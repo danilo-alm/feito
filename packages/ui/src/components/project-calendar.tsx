@@ -16,6 +16,7 @@ import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconRepeat, 
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { TaskRow } from "./task-row";
+import { ViewTools } from "./view-tools";
 
 export type CalendarPeriod = "month" | "week";
 /** Sentido da última navegação: a grade nova entra deslizando desse lado. */
@@ -182,7 +183,8 @@ export function CalendarLayout({ page, actions, archived, mobile }: {
   };
 
   const toolbar = (
-    <div className="pcal-bar">
+    <ViewTools className="pcal-bar">
+      <h2 className="pcal-title" aria-live="polite"><span key={title} className="pcal-title-text" data-dir={direction}>{title}</span></h2>
       <div className="pcal-nav">
         <button type="button" className="icon-btn" aria-label={period === "month" ? t("Mês anterior") : t("Semana anterior")}
           data-tooltip={period === "month" ? t("Mês anterior") : t("Semana anterior")} onClick={() => move(-1)}><IconChevronLeft /></button>
@@ -190,7 +192,6 @@ export function CalendarLayout({ page, actions, archived, mobile }: {
         <button type="button" className="icon-btn" aria-label={period === "month" ? t("Próximo mês") : t("Próxima semana")}
           data-tooltip={period === "month" ? t("Próximo mês") : t("Próxima semana")} onClick={() => move(1)}><IconChevronRight /></button>
       </div>
-      <h2 className="pcal-title" aria-live="polite"><span key={title} className="pcal-title-text" data-dir={direction}>{title}</span></h2>
       <div className="seg compact pcal-period" data-period={period} role="radiogroup" aria-label={t("Período do calendário")}>
         {(["month", "week"] as const).map((value) => (
           <button key={value} type="button" role="radio" aria-checked={period === value}
@@ -202,10 +203,10 @@ export function CalendarLayout({ page, actions, archived, mobile }: {
       {!mobile && (
         <button type="button" className={`btn${noDateOpen ? " on" : ""}`} aria-expanded={noDateOpen} aria-controls="pcal-nodate"
           onClick={() => setNoDateOpen((open) => !open)}>
-          <IconCalendar />{t("Sem data")}<span key={undated.length} className="badge pcal-count">{undated.length}</span>
+          <IconCalendar /><span className="pcal-btn-label">{t("Sem data")}</span><span key={undated.length} className="badge pcal-count">{undated.length}</span>
         </button>
       )}
-    </div>
+    </ViewTools>
   );
 
   if (mobile) {
@@ -604,12 +605,12 @@ export function AgendaCalendar({ dates, tasks, side, actions, mobile, onAdd }: {
   return (
     <div className="content pcal">
       {side && (
-        <div className="pcal-bar pcal-bar-end">
+        <ViewTools className="pcal-bar pcal-bar-end">
           <button type="button" className={`btn${sideOpen ? " on" : ""}`} aria-expanded={sideOpen} aria-controls="pcal-nodate"
             onClick={() => setSideOpen((open) => !open)}>
-            <IconCalendar />{side.title}<span key={side.tasks.length} className="badge pcal-count">{side.tasks.length}</span>
+            <IconCalendar /><span className="pcal-btn-label">{side.title}</span><span key={side.tasks.length} className="badge pcal-count">{side.tasks.length}</span>
           </button>
-        </div>
+        </ViewTools>
       )}
       <DndContext sensors={sensors} collisionDetection={pointerWithin}
         onDragStart={(event) => setDragging(all.find((task) => task.id === event.active.id) ?? null)}

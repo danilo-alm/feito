@@ -473,15 +473,16 @@ button.t-origin:hover{background:var(--hover)}
 
 /* Painel */
 .board{--task-indent-step:18px;flex:1;display:flex;gap:16px;overflow:hidden;padding:12px 32px 32px;align-items:flex-start}
-.column{flex:0 0 288px;display:flex;flex-direction:column;border-radius:12px;padding:4px 6px 8px;min-height:120px}
+/* Coluna do Painel: faixa tingida em volta dos cartões, para cada seção ler como um bloco. */
+.column{flex:0 0 288px;display:flex;flex-direction:column;border-radius:16px;padding:6px 10px 8px;min-height:120px;background:var(--surface-sunken);border:1px solid var(--line)}
 .column.target{background:var(--accent-soft);outline:2px dashed var(--accent);outline-offset:-2px}
-.col-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:8px 6px 10px}
+.col-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:4px 2px 8px}
 .col-h .count{font-weight:500;color:var(--text-2);font-size:13px}
 .col-h .icon-btn{margin-left:auto;width:28px;height:28px}
 /* Painel das agendas: colunas fixas (Atrasadas e os dias), só para ver e concluir. */
 .col-h.late{color:var(--late)}
 .agenda-empty{padding:4px 6px 8px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px 10px 10px;display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;position:relative;transition:border-color var(--dur-base) var(--ease-out)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 10px;display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;position:relative;transition:border-color var(--dur-base) var(--ease-out)}
 .card.sub{margin-inline-start:calc(var(--task-depth,1) * var(--task-indent-step,18px))}
 .card:hover,.card.hover-demo{border-color:var(--line-strong)}
 .card.hover-demo{box-shadow:var(--shadow)}
@@ -1045,7 +1046,7 @@ body:has(.drag-overlay) {user-select:none;-webkit-user-select:none}
 .list-group+.list-group .sec-h{padding-top:14px}
 .qa-title:focus-visible,.qa-desc:focus-visible,.title-input:focus-visible,.desc-input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--focus);border-radius:6px 6px 0 0}
 .board{align-items:stretch}
-.column{flex:0 0 264px}
+.column{flex:0 0 288px}
 .project-content{flex:1;overflow-y:auto}
 .project-content>.content{overflow:visible}
 .project-content .column{max-height:none;overflow:visible}
@@ -1600,8 +1601,8 @@ body:has(.sync-status) .update-notice {
 .pcal-bar .btn.on,.ptable-bar .btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
 .pcal-bar .btn svg,.ptable-bar .btn svg{width:16px;height:16px}
 .pcal-bar .btn.on .badge{background:var(--surface);border-color:transparent;color:var(--accent-text)}
-.pcal-nav{display:flex;align-items:center;gap:2px}
-.pcal-title{font-size:16px;font-weight:600;margin-right:auto}
+.pcal-nav{display:flex;align-items:center;gap:2px;margin-right:auto}
+.pcal-title{font-size:16px;font-weight:600}
 .seg.compact.pcal-period{position:relative;grid-template-columns:repeat(2,minmax(0,1fr))}
 .pcal-body{display:flex;align-items:flex-start;gap:16px}
 .pcal-scroll{flex:1;min-width:0;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
@@ -1637,7 +1638,7 @@ body:has(.sync-status) .update-notice {
 .pcal-more{align-self:flex-start;border:0;background:none;padding:2px 6px;border-radius:6px;font-size:12px;font-weight:600;color:var(--text-2)}
 .pcal-more:hover{background:var(--hover);color:var(--text)}
 .pcal-drag{display:flex;align-items:center;gap:6px;width:220px;min-height:28px;padding:2px 8px;border:1px solid var(--accent);border-radius:7px;background:var(--surface);box-shadow:var(--lift);transform:rotate(-1.5deg);font-size:12.5px;pointer-events:none}
-.pcal-nodate{flex:0 0 272px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);position:sticky;top:0}
+.pcal-nodate{flex:0 0 272px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-sunken);position:sticky;top:0}
 /* Alça na borda esquerda do painel, no mesmo padrão do menu lateral. */
 .pcal-resize{position:absolute;z-index:2;top:8px;bottom:8px;left:-13px;width:10px;cursor:col-resize;touch-action:none;border-radius:5px}
 .pcal-resize::after{content:"";position:absolute;inset:0 4px;border-radius:1px;background:var(--line-strong);opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
@@ -1691,17 +1692,16 @@ body:has(.sync-status) .update-notice {
 /* ---------- Tabela do projeto ---------- */
 .ptable{display:flex;flex-direction:column;gap:10px;--task-indent-step:22px}
 .ptable-bar{justify-content:flex-end}
-.ptable-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ptable-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .ptable-grid{width:100%;min-width:860px;border-collapse:separate;border-spacing:0;font-size:13.5px}
 .ptable-grid th,.ptable-grid td{text-align:left;padding:0 12px;height:42px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
-.ptable-grid td+td,.ptable-grid thead th+th{border-left:1px solid var(--line)}
-.ptable-grid thead th{height:38px;font-size:12px;font-weight:600;color:var(--text-2);background:var(--bg);border-bottom-color:var(--line-strong);position:sticky;top:0;z-index:1}
+.ptable-grid thead th{height:40px;font-size:12px;font-weight:600;color:var(--text-2);background:var(--surface-sunken);border-bottom-color:var(--line-strong);position:sticky;top:0;z-index:1}
 .ptable-grid thead th:first-child{width:44%}
 .ptable-sort{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 6px;margin:0 -6px;border-radius:6px;font-weight:600;font-size:12px;color:var(--text-2)}
 .ptable-sort:hover{background:var(--hover);color:var(--text)}
 .ptable-sort.on{color:var(--text)}
 .ptable-sort svg{width:13px;height:13px}
-.ptable-group th{height:44px;padding-top:10px;font-size:14px;font-weight:700;color:var(--text);background:var(--bg);border-bottom-color:var(--line-strong)}
+.ptable-group th{height:36px;font-size:13px;font-weight:700;color:var(--text);background:color-mix(in srgb,var(--surface) 50%,var(--surface-sunken))}
 .ptable-group .count{margin-left:8px;font-weight:500;font-size:13px;color:var(--text-2)}
 .ptable-done-h th{font-size:13px;color:var(--text-2)}
 .ptable-row:hover{background:color-mix(in srgb,var(--surface) 55%,var(--hover))}
@@ -1792,3 +1792,22 @@ body:has(.sync-status) .update-notice {
 .ptable-row{transition:background-color var(--dur-fast) var(--ease-out)}
 .ptable-grid :is(th,td){transition:opacity var(--dur-base) var(--ease-out)}
 @starting-style{.ptable-grid :is(th,td){opacity:0}}
+
+/* ---------- Ferramentas da visão na barra superior ---------- */
+/* Botão Mostrar: ícone, nome do layout atual e seta, com borda, como um seletor. */
+.tools .tool-btn.view-btn.view-btn{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 8px 0 9px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.tools .tool-btn.view-btn.view-btn:hover,.tools .tool-btn.view-btn.view-btn.on{background:var(--hover);border-color:var(--line-strong)}
+.view-btn>svg:first-child{color:var(--text-2)}
+.view-btn .view-chev{width:14px;height:14px;color:var(--text-2)}
+/* Colunas da Tabela e navegação do Calendário: entram antes de Compartilhar, separadas por um traço. */
+.view-tools{display:contents}
+.view-tools>:is(.pcal-bar,.ptable-bar){display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:0;margin-inline-end:4px}
+.view-tools>:is(.pcal-bar,.ptable-bar)::after{content:"";width:1px;height:18px;margin-inline-start:4px;background:var(--line-strong)}
+.view-tools .pcal-title{margin:0 4px 0 0;font-size:14px;font-weight:700;white-space:nowrap}
+.view-tools .pcal-nav{margin:0;gap:4px}
+.view-tools .pcal-nav .icon-btn{width:32px;height:32px;border:1px solid var(--line);background:var(--surface)}
+.view-tools .btn{height:32px;min-height:0;padding:0 10px;font-size:13px}
+.view-tools .seg.compact{padding:2px;border-radius:9px}
+.view-tools .seg.compact .seg-o{min-height:26px;padding:0 10px;font-size:12.5px}
+.view-tools .pcal-period::before{top:2px;bottom:2px;left:2px;width:calc((100% - 6px) / 2)}
+@media (max-width:1099px){.view-tools .pcal-btn-label{display:none}}

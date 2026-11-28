@@ -38,6 +38,7 @@ import { ShareMenu, useProjectShare, type ProjectSharing } from "./share-menu";
 import { SORT_LABEL, ViewMenu } from "./view-menu";
 import { CalendarLayout } from "./project-calendar";
 import { TableLayout } from "./project-table";
+import { useViewToolsSlot, ViewToolsProvider } from "./view-tools";
 
 const groupNode = (sectionId: string | null) => document.querySelector<HTMLElement>(`[data-drop-group="${groupKey(sectionId)}"]`);
 const noCollapsedTasks: ReadonlySet<string> = new Set();
@@ -85,6 +86,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const projectContent = useRef<HTMLDivElement>(null);
   const projectTitle = useRef<HTMLDivElement>(null);
   const [titleAboveView, setTitleAboveView] = useState(false);
+  const viewTools = useViewToolsSlot(!mobile);
   const showCompactTitle = !!page && !page.project.isInbox;
   const projectStatus = page?.project.status;
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -387,6 +389,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   );
   const tools = (visible: boolean) => (
     <>
+      {visible && viewTools.target}
       {!project.isInbox && <ShareMenu projectId={project.id} archived={archived} sharing={sharing} />}
       {!archived && <ViewMenu view={view} scope={project.isInbox ? "inbox" : "project"} onChange={(patch) => void changeView(patch)} />}
       {!project.isInbox && (
@@ -413,6 +416,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
             }} />
         </div>}
       </Dialog>
+      <ViewToolsProvider value={viewTools.slot}>
       <div className="project-content" ref={projectContent}>
         <div style={{ padding: "4px 32px 0" }} className="project-head">
           <div className={wide ? "" : "col"}>
@@ -466,6 +470,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           </DragOverlay>
         </DndContext>}
       </div>
+      </ViewToolsProvider>
       {actions.moveDialog}
     </>
   );

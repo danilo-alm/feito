@@ -18,6 +18,7 @@ import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, type ArrangeItem } from "./task-row";
 import { MenuButton, Popover, useContextMenu } from "./ui";
+import { ViewTools } from "./view-tools";
 
 type Actions = ReturnType<typeof useTaskActions>;
 export type TableColumn = "date" | "priority" | "labels" | "subtasks" | "description";
@@ -181,10 +182,10 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
 
   return (
     <div className="content ptable">
-      <div className="ptable-bar">
+      <ViewTools className="ptable-bar">
         <button ref={setColumnsAnchor} type="button" className={`btn${columnsOpen ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={columnsOpen}
           onClick={() => setColumnsOpen((open) => !open)}><IconTable />{t("Colunas")}</button>
-      </div>
+      </ViewTools>
       <Popover anchor={columnsAnchor} open={columnsOpen} onClose={() => setColumnsOpen(false)} label={t("Colunas da tabela")} align="end" width={240}>
         <div className="menu" role="group" aria-label={t("Colunas da tabela")}>
           <div className="mi" aria-disabled="true" style={{ color: "var(--text-2)" }}>

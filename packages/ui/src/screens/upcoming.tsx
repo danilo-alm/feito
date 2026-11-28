@@ -8,6 +8,7 @@ import { useQuery } from "../client/store";
 import type { UpcomingView } from "@feito/core/types";
 import { useApp } from "../components/app";
 import { PageHeader, PageTaskCount } from "../components/chrome";
+import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { FlatGroup } from "../components/flat-list";
 import { CreateSlot, useStartCreate } from "../components/task-editor";
 import { IconChevronLeft, IconChevronRight, IconPlus, IconUpcoming } from "../components/icons";
@@ -31,6 +32,7 @@ export default function UpcomingPage() {
   const phone = useIsPhone();
   const wide = isWideAgenda(layout, phone);
   const viewMenu = <AgendaViewMenu layout={layout} onChange={setLayout} />;
+  const viewTools = useViewToolsSlot(!mobile);
   const dayTitle = (date: string) =>
     dateLabel(date, app.reference) === t("Amanhã") ? t("Amanhã · {0}", [shortDate(date)]) : shortDate(date);
   const nav = (
@@ -43,7 +45,8 @@ export default function UpcomingPage() {
   );
   return (
     <>
-      <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{nav}{viewMenu}</>} />
+      <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{nav}{viewMenu}</>} mobileTools={<>{nav}{viewMenu}</>} />
+      <ViewToolsProvider value={viewTools.slot}>
       <div className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
           <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1>{data && <PageTaskCount count={data.days.reduce((sum, day) => sum + day.tasks.length, 0)} />}</div>
@@ -79,6 +82,7 @@ export default function UpcomingPage() {
         {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={data.days.map((day) => day.date)}
           groups={data.days.map((day) => ({ key: day.date, title: dayTitle(day.date), date: day.date, tasks: day.tasks }))} />}
       </div>
+      </ViewToolsProvider>
       {actions.moveDialog}
     </>
   );

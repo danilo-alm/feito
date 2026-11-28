@@ -52,7 +52,7 @@ async function pickLayout(page: Page, current: string, next: string) {
 test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", async ({ page }) => {
   await openAgenda(page, "/#/hoje");
   await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
-  await expect(page.locator(".tb .tb-tools-wide .tool-btn .tool-label")).toHaveText("Mostrar");
+  await expect(page.locator(".tb .tb-tools-wide .tool-btn .tool-label")).toHaveText("Agenda");
   // Sem escolha salva, Hoje abre na Agenda: com horário na régua, atrasadas e sem horário ao lado.
   await expect(page.getByRole("region", { name: "Com horário" })).toContainText("Reunião de obra");
   await expect(page.getByRole("region", { name: "Atrasadas" })).toContainText("Pagar a conta de luz");

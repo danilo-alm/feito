@@ -14,6 +14,7 @@ import { AddTaskSlot } from "../components/task-editor";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { AgendaLayout, AgendaViewMenu, isWideAgenda, useAgendaLayout, type AgendaGroup } from "../components/agenda-view";
 import { DayTimeline } from "../components/day-timeline";
+import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 
 export default function TodayPage() {
   const t = useT();
@@ -27,6 +28,7 @@ export default function TodayPage() {
   const phone = useIsPhone();
   const wide = isWideAgenda(layout, phone);
   const viewMenu = <AgendaViewMenu layout={layout} onChange={setLayout} withTimeline />;
+  const viewTools = useViewToolsSlot(!mobile);
   const toggle = (
     <button type="button" className={`btn ghost${showDone ? " on" : ""}`} aria-pressed={showDone}
       style={{ color: showDone ? "var(--accent-text)" : "var(--text-2)" }} onClick={() => setShowDone((value) => !value)}>
@@ -34,12 +36,13 @@ export default function TodayPage() {
   );
   return (
     <>
-      <PageHeader crumb={t("Agenda do dia")} title={t("Hoje")} tools={<>{toggle}{viewMenu}</>}
+      <PageHeader crumb={t("Agenda do dia")} title={t("Hoje")} tools={<>{viewTools.target}{toggle}{viewMenu}</>}
         mobileTools={<>
           <button type="button" className="icon-btn" aria-pressed={showDone} aria-label={t("Mostrar concluídas de hoje")}
             onClick={() => setShowDone((value) => !value)} style={showDone ? { color: "var(--accent-text)" } : undefined}><IconCheck /></button>
           {viewMenu}
         </>} />
+      <ViewToolsProvider value={viewTools.slot}>
       <div className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : layout === "timeline" ? "col col-wide" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
           <div className="page-h">
@@ -87,6 +90,7 @@ export default function TodayPage() {
               tasks: [...data.today, ...showDone ? data.completedToday ?? [] : []] },
           ] satisfies AgendaGroup[]} />}
       </div>
+      </ViewToolsProvider>
       {actions.moveDialog}
     </>
   );

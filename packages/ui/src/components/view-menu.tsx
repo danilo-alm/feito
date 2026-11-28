@@ -112,11 +112,12 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
 
   return (
     <>
-      <button ref={setAnchor} type="button" className={`icon-btn tool-btn${open ? " on" : ""}`}
+      <button ref={setAnchor} type="button" className={`icon-btn tool-btn view-btn${open ? " on" : ""}`}
         data-tooltip={label} aria-label={label} aria-haspopup="dialog" aria-expanded={open}
         onClick={() => open ? close() : setOpen(true)}>
         <LayoutIcon />
-        <span className="tool-label">{t("Mostrar")}</span>
+        <span className="tool-label">{timelineOn ? t("Agenda") : t(LAYOUT_LABEL[layout])}</span>
+        <IconChevronDown className="view-chev" />
       </button>
       {mobile
         ? <Dialog open={open} onClose={close} title={t("Visualização")}>{body}</Dialog>
