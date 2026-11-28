@@ -4,7 +4,7 @@ import { useT } from "./language";
 import { loadLocale } from "../client/locale";
 
 import { LanguagePicker } from "./language-picker";
-import { Link } from "../navigation";
+import { Link, useRouter } from "../navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
@@ -23,12 +23,13 @@ import { Dialog, Popover, ReadFallback } from "./ui";
 // Ajustes em grupos de linhas: ícone, nome e explicação à esquerda, controle à direita.
 // O web e o desktop montam a página com os mesmos grupos; o desktop acrescenta os espaços de trabalho.
 
-export type SettingsTab = { id: string; label: string; content: ReactNode };
+export type SettingsTab = { id: string; label: string; content: ReactNode; anchors?: readonly string[] };
 const TAB_KEY = "feito:settings-tab";
 
 /** Ajustes em abas: uma seção por vez, e a última aberta volta na próxima visita. Setas trocam de aba. */
-export function SettingsTabs({ tabs }: { tabs: SettingsTab[] }) {
+export function SettingsTabs({ tabs, route }: { tabs: SettingsTab[]; route: URL }) {
   const t = useT();
+  const router = useRouter();
   const [current, setCurrent] = useState(() => {
     try {
       const saved = localStorage.getItem(TAB_KEY);
@@ -39,20 +40,26 @@ export function SettingsTabs({ tabs }: { tabs: SettingsTab[] }) {
     return tabs[0].id;
   });
   const list = useRef<HTMLDivElement>(null);
+  const anchor = route.hash.slice(1);
+  const linked = tabs.find((tab) => tab.id === anchor || tab.anchors?.includes(anchor));
+  const active = linked ?? tabs.find((tab) => tab.id === current) ?? tabs[0];
+  useEffect(() => {
+    if (linked) document.getElementById(anchor)?.scrollIntoView();
+  }, [anchor, linked?.id]);
   const pick = (id: string) => {
     setCurrent(id);
     try { localStorage.setItem(TAB_KEY, id); } catch { /* Só lembra durante a visita. */ }
+    if (linked) router.replace(route.pathname + route.search);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity }[event.key];
     if (step === undefined) return;
     event.preventDefault();
-    const index = tabs.findIndex((tab) => tab.id === current);
+    const index = tabs.indexOf(active);
     const next = Number.isFinite(step) ? (index + step + tabs.length) % tabs.length : step < 0 ? 0 : tabs.length - 1;
     pick(tabs[next].id);
     list.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
   };
-  const active = tabs.find((tab) => tab.id === current) ?? tabs[0];
   return (
     <>
       <div ref={list} className="set-tabs" role="tablist" aria-label={t("Seções dos ajustes")} onKeyDown={onKeyDown}>

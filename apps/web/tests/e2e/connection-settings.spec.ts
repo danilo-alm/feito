@@ -15,6 +15,7 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
       : { user, mustChangePassword: false } });
   });
   await page.goto("/ajustes");
+  await page.getByRole("tab", { name: "Conta", exact: true }).click();
   const edit = page.getByRole("button", { name: "Editar conexão", exact: true });
   await expect(edit).toBeVisible();
   if (!isMobile) {

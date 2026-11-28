@@ -27,8 +27,8 @@ test.describe("movimento", () => {
     });
     await button.hover();
     await expect(tip).toHaveText("Mostrar: Lista", { timeout: 800 });
-    await expect(tip).toHaveCSS("background-color", "rgb(44, 42, 39)");
-    await expect(tip).toHaveCSS("color", "rgb(237, 233, 226)");
+    await expect(tip).toHaveCSS("background-color", "rgb(32, 34, 39)");
+    await expect(tip).toHaveCSS("color", "rgb(236, 237, 239)");
     await expect(page.locator("body")).toHaveAttribute("data-tooltip-entered", "true");
     await tip.hover();
     await expect(tip).toBeVisible();

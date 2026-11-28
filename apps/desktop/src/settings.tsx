@@ -5,6 +5,7 @@ import { PageHeader } from "@feito/ui/components/chrome";
 import { AgendaSettings, AppearanceSettings, ArchivedSettings, SettingsTabs, SettingsVersion } from "@feito/ui/components/settings";
 import { version } from "../src-tauri/tauri.conf.json";
 import { desktop } from "./data/native";
+import { useRoute } from "./platform/navigation";
 import { SpaceManager } from "./spaces";
 
 /**
@@ -13,6 +14,7 @@ import { SpaceManager } from "./spaces";
  */
 export function DesktopSettings() {
   const t = useT();
+  const route = useRoute();
   const app = useApp();
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
 
@@ -25,7 +27,7 @@ export function DesktopSettings() {
             <h1 className="title">{t("Ajustes")}</h1>
             <p className="hint">{t("Espaços, preferências e seus dados.")}</p>
           </div>
-          <SettingsTabs tabs={[
+          <SettingsTabs route={route} tabs={[
             { id: "aparencia", label: t("Aparência"), content: <AppearanceSettings /> },
             { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
             { id: "arquivados", label: t("Projetos arquivados"), content: <ArchivedSettings /> },

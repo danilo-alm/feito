@@ -1,4 +1,4 @@
-import { expect, projectState, row, seedProject, test } from "./fixtures";
+import { expect, projectState, row, seedProject, selectFeitoDark, test } from "./fixtures";
 
 test.describe("telas do dia a dia", () => {
   for (const layout of ["list", "board"] as const) {
@@ -138,12 +138,13 @@ test.describe("telas do dia a dia", () => {
     const title = page.getByRole("heading", { name: "Reforma", level: 1 }).getByRole("button");
     const description = page.getByRole("button", { name: "Editar descrição do projeto" });
     await expect(description).toHaveText("Organizar a reforma.");
-    const taskWidth = await row(page, "Medir a sala").evaluate((el) => getComputedStyle(el).width);
+    await expect(row(page, "Medir a sala")).toBeVisible();
+    const headingWidth = await page.locator(".project-heading-fields").evaluate((el) => getComputedStyle(el).width);
     // O ícone do projeto divide a linha com o título.
     const icon = await page.getByRole("button", { name: "Mudar ícone e cor do projeto" }).evaluate((el) => el.getBoundingClientRect().width);
-    const titleWidth = `${parseFloat(taskWidth) - icon}px`;
+    const titleWidth = `${parseFloat(headingWidth) - icon}px`;
     await expect(title).toHaveCSS("width", titleWidth);
-    await expect(description).toHaveCSS("width", taskWidth);
+    await expect(description).toHaveCSS("width", headingWidth);
     if (!isMobile) {
       for (const field of [title, description]) {
         await field.hover();
@@ -329,7 +330,7 @@ test.describe("telas do dia a dia", () => {
     await page.keyboard.press("Escape");
     const updated = row(page, "Definir orçamento final");
     await expect(updated.getByRole("button", { name: /prioridade 2$/ })).toBeVisible();
-    await expect(updated).not.toContainText("P2");
+    await expect(updated.getByText("P2", { exact: true })).toBeVisible();
 
     await page.goto("/busca");
     await page.getByLabel("Buscar tarefas por título ou descrição").fill("orcamento final");
@@ -348,9 +349,9 @@ test.describe("telas do dia a dia", () => {
       await page.goto(`/projetos/${project.id}`);
       const task = row(page, title);
       await expect(task).toHaveClass(layout === "board" ? /\bcard\b/ : /\btask\b/);
-      // A prioridade aparece só pela cor do círculo, sem o nome escrito na tarefa.
+      // O círculo e a etiqueta de prioridade dão pistas visuais complementares.
       await expect(task.locator(".chk")).toHaveClass(/\bp2\b/);
-      await expect(task).not.toContainText("P2");
+      await expect(task.getByText("P2", { exact: true })).toBeVisible();
       const detail = page.getByRole("dialog", { name: title, exact: true });
       const date = page.getByRole("dialog", { name: "Data", exact: true });
       if (isMobile) {
@@ -377,12 +378,14 @@ test.describe("telas do dia a dia", () => {
     await expect(page.getByRole("button", { name: "Semana anterior" })).toBeEnabled();
 
     await page.goto("/ajustes");
-    await page.getByRole("radio", { name: "Escuro" }).click();
-    await expect(page.getByRole("radio", { name: "Escuro" })).toHaveAttribute("aria-checked", "true");
-    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.getByRole("tab", { name: "Aparência", exact: true }).click();
+    await selectFeitoDark(page);
     await page.reload();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await page.getByRole("radio", { name: "Sistema" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "feito-dark");
+    const follow = page.getByRole("switch", { name: "Seguir o sistema" });
+    await follow.click();
+    await expect(follow).toBeChecked();
+    await page.getByRole("tab", { name: "Dados", exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Exportar", exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/^feito-dados-\d{4}-\d{2}-\d{2}\.json$/);
@@ -390,6 +393,7 @@ test.describe("telas do dia a dia", () => {
 
   test("Ajustes escolhe o fuso horário pela busca", async ({ page }) => {
     await page.goto("/ajustes");
+    await page.getByRole("tab", { name: "Fuso horário", exact: true }).click();
     const trigger = page.getByRole("button", { name: "Fuso horário do perfil" });
     const original = (await trigger.textContent()) ?? "";
     await trigger.click();

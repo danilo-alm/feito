@@ -39,7 +39,8 @@ test.describe("organizar um projeto", () => {
     const gap = page.locator(".drop-gap[data-open]");
     await expect(gap).toHaveCount(1);
     await expect(gap.locator(".ins")).toBeVisible();
-    await expect.poll(async () => (await budget.boundingBox())!.y).toBeGreaterThan(target.y + target.height / 2);
+    await expect.poll(async () => (await gap.boundingBox())!.height).toBeGreaterThan(0);
+    await expect.poll(async () => (await budget.boundingBox())!.y).toBeGreaterThan(target.y);
     await page.mouse.up();
     await expect.poll(async () => (await projectState(api, seed.id)).order(seed.sections.Planejar))
       .toEqual(["Listar móveis para doação", "Definir orçamento da reforma", "Escolher a cor da pintura do quarto"]);

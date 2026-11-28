@@ -161,8 +161,9 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
   await page.goto("/hoje");
   const firstRow = row(page, first.title);
   await expect(firstRow).toBeVisible();
-  const todayCount = page.getByRole("region", { name: /^Hoje · / }).locator(".count");
-  const initialCount = Number(await todayCount.textContent());
+  const todayCount = page.locator(".page-count");
+  await expect(todayCount).toHaveText(/^\d+ tarefas?$/);
+  const initialCount = Number.parseInt((await todayCount.innerText()), 10);
   if (isMobile) await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).click();
   else await page.keyboard.press("q");
   const title = "Buscar ferramentas";
@@ -172,7 +173,7 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
   await quickTitle.fill(title);
   await quickTitle.press("Enter");
   await expect(secondRow).toHaveAttribute("data-task-id", savedId);
-  await expect(todayCount).toHaveText(String(initialCount + 1));
+  await expect(todayCount).toHaveText(`${initialCount + 1} tarefas`);
   const secondId = (await secondRow.getAttribute("data-task-id"))!;
   await expect.poll(async () => (await page.request.get(`/api/v1/tasks/${secondId}`)).status()).toBe(200);
   expect(await api("GET", `/tasks/${secondId}`)).toMatchObject({ dueDate: referenceDate });
@@ -191,7 +192,7 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
     await write.release();
     await expect(firstRow).toBeVisible();
     await expect(secondRow).toBeHidden();
-    await expect(todayCount).toHaveText(String(initialCount));
+    await expect(todayCount).toHaveText(`${initialCount} ${initialCount === 1 ? "tarefa" : "tarefas"}`);
     expect(await api("GET", `/tasks/${first.id}`)).toMatchObject({ status: "active" });
     await expect.poll(() => api<TaskDetail>("GET", `/tasks/${secondId}`).then(({ status }) => status)).toBe("completed");
   } finally {
@@ -243,7 +244,7 @@ test("conclusão recorrente adianta a data e Desfazer restaura a ocorrência ant
   await page.goto("/em-breve");
   await expect(tomorrow).toBeVisible();
   await todayLink.click();
-  const taskRow = row(page, task.title);
+  const taskRow = page.locator(`[data-task-id="${task.id}"]`);
   await expect(taskRow).toContainText("06:00");
   const complete = await holdPush(page, "POST", `/tasks/${task.id}/complete`);
   const undo = await holdPush(page, "POST", `/tasks/${task.id}/undo-completion`);

@@ -26,7 +26,8 @@ test.describe("entrar", () => {
     await usePortuguese(page);
 
     // Sair encerra a sessão e protege as telas.
-    await page.goto("/ajustes");
+    await page.getByRole("link", { name: /Abrir ajustes$/ }).click();
+    await expect(page.getByRole("tab", { name: "Conta", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("region", { name: "Sincronização", exact: true })).toContainText("Nenhuma alteração pendente.");
     await page.getByRole("button", { name: "Sair" }).click();
     await page.waitForURL("**/entrar");

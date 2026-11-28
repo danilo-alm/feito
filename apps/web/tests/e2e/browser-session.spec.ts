@@ -48,6 +48,7 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await expect(row(page, "Só neste navegador")).toHaveCount(0);
   const settings = await context.newPage();
   await settings.goto("/ajustes");
+  await settings.getByRole("tab", { name: "Conta", exact: true }).click();
   await expect(settings.getByRole("region", { name: "Acesso offline" }))
     .toContainText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
   await context.setOffline(true);

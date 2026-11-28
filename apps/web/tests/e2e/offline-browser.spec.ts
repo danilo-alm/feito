@@ -1,16 +1,15 @@
-import { openPortugueseLocalWorkspace } from "./fixtures";
+import { openPortugueseLocalWorkspace, selectFeitoDark } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 
 test("reabre e grava no espaço sem conta sem rede depois da preparação", async ({ page, context, isMobile }) => {
   await page.goto("/entrar");
   await openPortugueseLocalWorkspace(page);
   await page.goto("/ajustes");
+  await page.getByRole("tab", { name: "Conta", exact: true }).click();
   const settings = page.getByRole("region", { name: "Acesso offline" });
   await expect(settings.getByRole("status")).toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
-  const dark = page.getByRole("radio", { name: "Escuro" });
-  await dark.click();
-  await expect(dark).toBeChecked();
-  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.getByRole("tab", { name: "Aparência", exact: true }).click();
+  await selectFeitoDark(page);
 
   const files = await page.evaluate(async () => {
     const names = (await caches.keys()).filter((name) => name.startsWith("feito:static:"));
@@ -79,6 +78,7 @@ test("atualiza só quando a pessoa pede, com uma única aba, e preserva os dados
 
   const settings = await context.newPage();
   await settings.goto("/ajustes");
+  await settings.getByRole("tab", { name: "Conta", exact: true }).click();
   const offline = settings.getByRole("region", { name: "Acesso offline" });
   await expect(offline.getByRole("status")).toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
   const cached = (tab: Page) => tab.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("feito:static:")).sort());

@@ -105,3 +105,15 @@ export async function openPortugueseLocalWorkspace(page: Page) {
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   await usePortuguese(page);
 }
+
+export async function selectFeitoDark(page: Page) {
+  await page.emulateMedia({ colorScheme: "light" });
+  const follow = page.getByRole("switch", { name: "Seguir o sistema" });
+  await expect(follow).toBeChecked();
+  await follow.click();
+  await expect(follow).not.toBeChecked();
+  const dark = page.getByRole("radio", { name: "Feito Escuro", exact: true });
+  await dark.click();
+  await expect(dark).toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "feito-dark");
+}

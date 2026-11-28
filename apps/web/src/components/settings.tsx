@@ -17,13 +17,14 @@ import { importSources } from "@feito/core/domain/import-sources";
 import { PageHeader } from "@feito/ui/components/chrome";
 import { Link } from "@feito/ui/navigation";
 import { persistBrowserData, useBrowserStatus, workspace } from "@/browser/client";
-import { browserRouter } from "@/browser/navigation";
+import { browserRouter, useBrowserRoute } from "@/browser/navigation";
 import { OfflineStatus } from "./offline-status";
 import { ConnectionSettings } from "./connection-settings";
 import { syncLabels, pendingLabel, discardMessage } from "./sync-labels";
 
 export function BrowserSettings() {
   const t = useT();
+  const route = useBrowserRoute();
   return (
     <>
       <PageHeader crumb={t("Conta e preferências")} mobileTitle={t("Ajustes")} back="/navegar" />
@@ -32,12 +33,12 @@ export function BrowserSettings() {
           <h1 className="title">{t("Ajustes")}</h1>
           <p className="hint">{t("Conta, preferências e seus dados.")}</p>
         </div>
-        <SettingsTabs tabs={[
+        <SettingsTabs route={route} tabs={[
           { id: "aparencia", label: t("Aparência"), content: <AppearanceSettings /> },
           { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
           { id: "arquivados", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
           { id: "dados", label: t("Dados"), content: <DataSettings /> },
-          { id: "conta", label: t("Conta"), content: <><AccountSettings /><OfflineStatus /></> },
+          { id: "conta", label: t("Conta"), anchors: ["sincronizacao", "acesso-offline"], content: <><AccountSettings /><OfflineStatus /></> },
         ]} />
         <SettingsVersion version={version} />
       </div></div>

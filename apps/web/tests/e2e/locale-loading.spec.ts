@@ -69,7 +69,9 @@ test.describe("catálogos sob demanda", () => {
 
 test("abre pela primeira vez todos os catálogos sem rede e restaura o idioma após recarregar", async ({ page, context }) => {
   await openSettings(page);
+  await page.getByRole("tab", { name: "Account", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Ready for offline use in this browser." })).toBeVisible({ timeout: 25_000 });
+  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   const offlineScripts = new Set<string>();
   page.on("response", (response) => {
     if (response.request().resourceType() === "script" && response.fromServiceWorker()) offlineScripts.add(response.url());

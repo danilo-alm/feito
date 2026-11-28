@@ -77,8 +77,10 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await page.goto("/entrar");
   await openPortugueseLocalWorkspace(page);
   await page.goto("/ajustes");
+  await page.getByRole("tab", { name: "Conta", exact: true }).click();
   await expect(page.getByRole("region", { name: "Acesso offline" }).getByRole("status"))
     .toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
+  await page.getByRole("tab", { name: "Aparência", exact: true }).click();
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

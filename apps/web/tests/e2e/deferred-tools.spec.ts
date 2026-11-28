@@ -117,6 +117,7 @@ test.describe("ferramentas sob demanda", () => {
 test("importa, exporta e formata descrições pela primeira vez sem rede", async ({ page, context, isMobile }) => {
   await openWorkspace(page);
   await page.goto("/ajustes");
+  await page.getByRole("tab", { name: "Account", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Ready for offline use in this browser." })).toBeVisible({ timeout: 25_000 });
   await createProject(page, isMobile, "Offline tools");
   await context.setOffline(true);

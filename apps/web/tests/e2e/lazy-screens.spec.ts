@@ -21,7 +21,7 @@ test("busca e ajustes carregam código somente ao abrir suas telas", async ({ pa
   expect([...scripts].some((url) => !initial.has(url))).toBe(true);
   const afterSearch = new Set(scripts);
 
-  if (isMobile) await page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("link", { name: "Browse", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   expect([...scripts].some((url) => !afterSearch.has(url))).toBe(true);
