@@ -591,8 +591,10 @@ button.t-origin:hover{background:var(--hover)}
 .td-sec-h svg{width:18px;height:18px;flex:none;color:var(--text-2);transition:transform var(--dur-base) var(--ease-in-out)}
 .td-sec-h .md-rot{transform:rotate(-90deg)}
 .td-sec-t{font-size:14px;font-weight:700}
-.td-list{display:flex;flex-direction:column;padding-left:34px}
+.td-list{display:flex;flex-direction:column;padding-left:34px;max-height:min(42dvh,420px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.td-list::-webkit-scrollbar,.md-list::-webkit-scrollbar{display:none}
 .td-list>.task{border-bottom:1px solid var(--line)}
+.td-list>.add-task,.md-list>.add-task{flex:none;margin-top:6px}
 .td-list-empty{margin-top:8px}
 .td-hint{padding-left:34px}
 /* Comentários da tarefa (computador e celular). */
@@ -664,7 +666,7 @@ button.t-origin:hover{background:var(--hover)}
 .md-subs-h .icon-btn{margin-left:auto}
 .md-subs-h svg{transition:transform var(--dur-base) var(--ease-in-out)}
 .md-subs-h .md-rot{transform:rotate(-90deg)}
-.md-list{padding:2px 16px}
+.md-list{padding:2px 16px;max-height:min(38dvh,360px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .md-list>.task{border-bottom:1px solid var(--line)}
 .md-list .add-task{height:52px;font-size:16px;color:var(--text)}
 .md-subs>.hint{padding:0 4px}
