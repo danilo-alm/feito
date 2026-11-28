@@ -667,7 +667,8 @@ button.t-origin:hover{background:var(--hover)}
 .md-subs-h .icon-btn{margin-left:auto}
 .md-subs-h svg{transition:transform var(--dur-base) var(--ease-in-out)}
 .md-subs-h .md-rot{transform:rotate(-90deg)}
-.md-list{padding:2px 16px;max-height:min(38dvh,360px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+/* Na folha do celular, a lista não prende a rolagem: no topo ou no fim dela, o gesto passa para a folha. */
+.md-list{padding:2px 16px;max-height:min(38dvh,360px);overflow-y:auto;scrollbar-width:none}
 .md-list>.task{border-bottom:1px solid var(--line)}
 .md-list .add-task{height:52px;font-size:16px;color:var(--text)}
 .md-subs>.hint{padding:0 4px}
