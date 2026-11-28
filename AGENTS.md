@@ -54,6 +54,7 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 
 ## Development and operations
 
+- Write commit messages using [Conventional Commits](https://www.conventionalcommits.org/), in the format `<type>(<scope>): <description>`; use a scope when it adds useful context.
 - Install dependencies from the root with `pnpm install --frozen-lockfile`. Use `pnpm dev:desktop` for the desktop app. For local development, use `compose.dev.yaml` or `pnpm dev` with HTTPS and `FEITO_ORIGIN` matching the origin accessed by the browser. `scripts/new-env.sh` generates a private environment file.
 - Production uses the Next.js standalone output. `compose.prod.yaml` uses Caddy and an internal PostgreSQL instance. `compose.prod.tunnel.yaml` uses external PostgreSQL with verified TLS, and `cloudflared` forwards to `http://app:3000` on the Compose network. Migrations run before the app. Use `GET /api/health` to check installation health.
 - Use a disposable database and dedicated credentials for development and tests. `compose.yaml` starts only PostgreSQL. Consult the backup, restore, and rotation documentation before changes affecting existing installations. [Installation](apps/web/README.md) · [Operations and maintenance](docs/03-operations.md)

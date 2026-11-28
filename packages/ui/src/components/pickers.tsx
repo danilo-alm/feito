@@ -8,12 +8,13 @@ import {
   weekday, weekdayShort, weekend, weekHead,
 } from "../client/dates";
 import { api } from "../client/api";
+import { tagColor } from "../client/colors";
 import { useQuery } from "../client/store";
 import type { Frequency, Label, Priority, ProjectPage } from "@feito/core/types";
 import { useApp } from "./app";
 import {
   DueIcon, IconBan, IconCalendar, IconCalendarDay, IconCheck, IconChevronLeft, IconChevronRight, IconFlag, IconInbox, IconNextWeek,
-  IconPlus, IconSofa, IconSun,
+  IconPlus, IconSofa, IconSun, IconTag,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
@@ -135,8 +136,9 @@ export function LabelPicker({ selected, onChange }: { selected: string[]; onChan
         {visible.map((label) => (
           <button key={label.id} type="button" role="option" aria-selected={selected.includes(label.id)} className="mi"
             onClick={() => toggle(label.id)}>
-            <span style={{ width: 16, display: "grid", placeItems: "center" }}>{selected.includes(label.id) && <IconCheck />}</span>
+            <IconTag style={{ color: tagColor(label.id) }} />
             <span style={{ flex: 1 }}>{label.name}</span>
+            {selected.includes(label.id) && <IconCheck />}
           </button>
         ))}
         {needle && !exact && (
