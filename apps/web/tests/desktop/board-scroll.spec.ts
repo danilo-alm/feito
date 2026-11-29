@@ -287,14 +287,9 @@ test.describe("no celular", () => {
 
   async function finger(page: Page) {
     const client = await page.context().newCDPSession(page);
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => client.send("Input.dispatchTouchEvent", {
-      type, touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    return (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x = 0, y = 0) => client.send("Input.dispatchTouchEvent", {
+      type, touchPoints: type === "touchStart" || type === "touchMove" ? [{ x, y }] : [],
     });
-    /** Deslizar para cima com o dedo, rolando como o navegador rola um toque real. */
-    const swipeUp = (x: number, y: number, distance: number) => client.send("Input.synthesizeScrollGesture", {
-      x, y, yDistance: -distance, gestureSourceType: "touch", preventFling: true,
-    });
-    return { touch, swipeUp };
   }
 
   for (const colorScheme of ["light", "dark"] as const) {
@@ -313,9 +308,16 @@ test.describe("no celular", () => {
       expect(box.height).toBeGreaterThan(400);
       expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
 
-      const { touch, swipeUp } = await finger(page);
-      await swipeUp(Math.round(box.x + box.width / 2), Math.round(box.y + box.height - 40), 300);
+      const touch = await finger(page);
+      const swipeX = box.x + box.width / 2;
+      const swipeY = box.y + box.height - 40;
+      await touch("touchStart", swipeX, swipeY);
+      for (let step = 1; step <= 10; step++) {
+        await touch("touchMove", swipeX, swipeY - 30 * step);
+      }
       await expect.poll(() => scrollTop(area)).toBeGreaterThan(150);
+      // Cancela a inércia antes de reiniciar a posição para o arraste prolongado.
+      await touch("touchCancel");
       expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
       await expect(page.getByRole("heading", { name: "Reforma", level: 1 })).toBeInViewport();
       await expect(first.locator(".col-h")).toBeInViewport();
