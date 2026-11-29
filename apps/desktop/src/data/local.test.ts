@@ -1,5 +1,6 @@
 import { defaultPreferences } from "@feito/core/domain/preferences";
-import { describe, expect, it } from "vitest";
+import { Temporal } from "@js-temporal/polyfill";
+import { describe, expect, it, vi } from "vitest";
 import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
 import { parseDocument } from "@feito/core/portability/validate";
 import { downloadReplica, reconcileReplica, synchronizeReplica } from "@feito/core/product/replica";
@@ -38,6 +39,59 @@ describe("espaço local do Feito", () => {
       .toEqual([child.result.id]);
     expect((await run<SearchResult>({ method: "POST", path: "/search", body: { text: "lampada" } })).results.map(({ id }) => id))
       .toEqual([child.result.id]);
+  });
+
+  it("reusa a busca paginada para os mesmos filtros, espaço e dia", async () => {
+    const firstId = "00000000-0000-4000-8000-000000000001";
+    const secondId = "00000000-0000-4000-8000-000000000002";
+    const otherId = "00000000-0000-4000-8000-000000000003";
+    let workspace = newWorkspace();
+    for (const id of [otherId, secondId, firstId]) {
+      const response = await handleLocal(workspace, {
+        method: "POST", path: "/tasks", body: { id, title: id === otherId ? "Outra tarefa" : "Comprar café" },
+      });
+      expect(response.status).toBe(201);
+      workspace = response.workspace;
+    }
+    const other = workspace.tasks.find(({ id }) => id === otherId)!;
+    const description = vi.spyOn(other.data, "description", "get").mockReturnValue("");
+    const clock = vi.spyOn(Temporal.Now, "instant").mockReturnValue(Temporal.Instant.from("2026-11-28T12:00:00Z"));
+    const search = async (cursor?: string, text = "cafe") => {
+      const response = await handleLocal(workspace, {
+        method: "POST", path: "/search", body: { text, limit: 1, cursor },
+      });
+      expect(response.status).toBe(200);
+      return response.body as SearchResult;
+    };
+    try {
+      const first = await search();
+      expect(first.results.map(({ id }) => id)).toEqual([firstId]);
+      expect(first.nextCursor).toBeTruthy();
+      expect(description).toHaveBeenCalledTimes(1);
+      expect((await search(first.nextCursor!, "CAFÉ")).results.map(({ id }) => id)).toEqual([secondId]);
+      expect(description).toHaveBeenCalledTimes(1);
+
+      await search();
+      expect((await search(undefined, "outra")).results.map(({ id }) => id)).toEqual([otherId]);
+
+      await search();
+      clock.mockReturnValue(Temporal.Instant.from("2026-11-29T12:00:00Z"));
+      const rollover = await search(first.nextCursor!);
+      expect(rollover.referenceDate).toBe("2026-11-29");
+      expect(rollover.results.map(({ id }) => id)).toEqual([secondId]);
+
+      await search();
+      const second = workspace.tasks.find(({ id }) => id === secondId)!;
+      const changed = await handleLocal(workspace, {
+        method: "PATCH", path: `/tasks/${secondId}`, body: { revision: second.revision, title: "Comprar chá" },
+      });
+      expect(changed.status).toBe(200);
+      workspace = changed.workspace;
+      expect(await search(first.nextCursor!)).toMatchObject({ results: [], nextCursor: null });
+    } finally {
+      clock.mockRestore();
+      description.mockRestore();
+    }
   });
 
   it("reaplica uma criação e uma conclusão recorrente com os mesmos IDs e instante", async () => {

@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createProfileStorage } from "../../src/browser/sqlite/profile-storage";
+import { createSqliteProduct } from "../../src/browser/sqlite/product";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browser/sqlite/storage";
+import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
 import type { SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import type { SearchResult } from "@feito/core/types";
 
 const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const readSql = (file: string) => readFileSync(new URL(file, common), "utf8");
@@ -47,6 +51,49 @@ describe("shared offline SQLite workspace", () => {
     store = createSqliteStorage(db, queries);
   });
   afterEach(() => db?.close());
+
+  it("reads the workspace once while paging search until the SQLite selection changes", async () => {
+    const profileQueries = Object.fromEntries(["read-profile.sql", "save-profile.sql"].map((file) => [file, readSql("queries/" + file)]));
+    const profile = createProfileStorage(db, profileQueries, "https://feito.invalid");
+    const execute = createSqliteProduct(profile, store);
+    const epoch = "search-test";
+    const selection = { epoch, space: { kind: "local" as const }, discoverSession: false };
+    let workspace = newWorkspace();
+    const ids = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"];
+    for (const id of ids) {
+      const created = await handleLocal(workspace, { method: "POST", path: "/tasks", body: { id, title: "Comprar café" } });
+      expect(created.status).toBe(201);
+      workspace = created.workspace;
+    }
+    expect(profile.commit(12, { selection, data: { workspace } })).toBe(true);
+    const select = vi.spyOn(db, "selectValue");
+    const reads = () => select.mock.calls.filter(([sql]) => sql === profileQueries["read-profile.sql"]).length;
+    const search = async (cursor?: string) => {
+      const response = await execute({
+        epoch, method: "POST", path: "/search", read: true, authoredAt: "2026-11-28T12:00:00Z", taskChanges: false,
+        body: { text: "cafe", limit: 1, cursor },
+      });
+      expect(response.status).toBe(200);
+      return response.body as SearchResult;
+    };
+    const first = await search();
+    expect(first.results.map(({ id }) => id)).toEqual([ids[0]]);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await search(first.nextCursor!);
+    expect(second.results.map(({ id }) => id)).toEqual([ids[1]]);
+    expect(second.nextCursor).toBeTruthy();
+    expect(reads()).toBe(1);
+
+    const third = workspace.tasks.find(({ id }) => id === ids[2])!;
+    const changed = await handleLocal(workspace, {
+      method: "PATCH", path: `/tasks/${third.id}`, body: { revision: third.revision, title: "Comprar chá" },
+    });
+    expect(changed.status).toBe(200);
+    const otherTab = createProfileStorage(db, profileQueries, "https://feito.invalid");
+    expect(otherTab.commit(13, { data: { workspace: changed.workspace } })).toBe(true);
+    expect(await search(second.nextCursor!)).toMatchObject({ results: [], nextCursor: null });
+    expect(reads()).toBe(2);
+  });
 
   it("applies the version transactionally and rejects unknown storage without overwriting it", () => {
     expect(db.selectValue("PRAGMA user_version")).toBe(migrations.length);

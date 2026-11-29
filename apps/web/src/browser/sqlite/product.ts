@@ -1,6 +1,7 @@
 import { entityId } from "@feito/core/validation/product";
 import { handleLocal } from "@feito/core/product/local-executor";
 import { canSync, queueOperation } from "@feito/core/product/replica";
+import type { SearchResult } from "@feito/core/types";
 import { accountReplica, localSpace, type BrowserProductRequest, type BrowserProductResult } from "../storage";
 import type { createProfileStorage } from "./profile-storage";
 import type { createSqliteStorage } from "./storage";
@@ -24,6 +25,17 @@ export function createSqliteProduct(
         return fail(422, "BROWSER_UNAVAILABLE", "Esta ação requer uma conta conectada à instalação.");
       }
       const selected = { epoch, generation: summary.generation, spaceId: summary.spaceId };
+      if (method === "POST" && path === "/search") {
+        const workspace = storage.searchWorkspace(selected);
+        if (!workspace) continue;
+        const space = summary.selection.space;
+        const { status, body: result } = await handleLocal(workspace, {
+          method, path, body, revision: selected.generation,
+          session: space.kind === "account" ? { user: space.user, mustChangePassword: false } : undefined,
+        });
+        if (status !== 200 || !(result as SearchResult).nextCursor) storage.clearSearch();
+        return { status, body: result, summary };
+      }
       const taskSegment = /^\/tasks\/([^/]+)$/.exec(path)?.[1];
       const taskId = taskSegment && entityId.safeParse(taskSegment).data;
       if (taskId && method === "GET") {

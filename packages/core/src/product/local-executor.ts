@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 import type { Me, Session, TaskChanges } from "../types";
+import { referenceDate } from "../domain/preferences";
 import { compareSearchKey, matchesSearch, normalizeSearchText, searchKey } from "../domain/search";
 import { ApiError, notFound } from "./errors";
 import { inboxProject, taskItemsWithOrigin } from "./product-dto";
@@ -107,32 +108,55 @@ async function getLabelTasks(access: TaskAccess<ProductAccess>, id: string, limi
   });
 }
 
-function getSearch(access: TaskAccess<ProductAccess>, input: ReturnType<typeof searchInput.parse>) {
-  const text = normalizeSearchText(input.text ?? "");
-  const { projectId, labelId, priority, date, cursor, limit } = input;
+function indexSearch(access: ProductAccess, input: ReturnType<typeof searchInput.parse>, text: string, criteria: string) {
+  const { projectId, labelId, priority, date } = input;
   const hasCriteria = Boolean(text || projectId || labelId || priority !== undefined || date);
   return readTaskView(access, { operation: "search", projectId, labelId, skipTasks: !hasCriteria }, async (view) => {
-    const { referenceDate } = view;
     const results = [...view.candidates.values()]
-      .filter((task) => matchesSearch(task, input, text, referenceDate))
-      .sort((a, b) => compareSearchKey(searchKey(a), searchKey(b)));
-    let after: ReturnType<typeof searchKey> | undefined;
-    if (cursor) {
-      const [completed, id, extra] = cursor.split(".");
-      if (extra !== undefined || (completed !== "0" && completed !== "1") || !entityId.safeParse(id).success) {
-        throw validation("cursor", "A página solicitada é inválida.");
-      }
-      after = { completed: completed === "1", id };
-    }
-    const start = after ? results.findIndex((task) => compareSearchKey(searchKey(task), after) > 0) : 0;
-    const tasks = start < 0 ? [] : results.slice(start, start + limit);
-    const items = taskItemsWithOrigin(await view.contextFor(tasks));
-    const last = tasks.at(-1);
-    return {
-      referenceDate, results: tasks.map(items),
-      nextCursor: last && start + tasks.length < results.length ? `${Number(last.data.completedAt !== null)}.${last.id}` : null,
-    };
+      .filter((task) => matchesSearch(task, input, text, view.referenceDate))
+      .map((task) => ({ task, key: searchKey(task) }))
+      .sort((a, b) => compareSearchKey(a.key, b.key));
+    // The local view provides the whole workspace, including relatives outside the result set.
+    const item = taskItemsWithOrigin(await view.contextFor([]));
+    return { criteria, referenceDate: view.referenceDate, results, item };
   });
+}
+
+const searchIndexes = new WeakMap<Workspace, Awaited<ReturnType<typeof indexSearch>>>();
+
+async function getSearch(access: ProductAccess, input: ReturnType<typeof searchInput.parse>) {
+  const text = normalizeSearchText(input.text ?? "");
+  const { projectId, labelId, priority, date, includeCompleted, cursor, limit } = input;
+  const { workspace } = access;
+  const criteria = JSON.stringify([text, projectId, labelId, priority, date, includeCompleted]);
+  const cached = searchIndexes.get(workspace);
+  const index = cached?.criteria === criteria
+    && cached.referenceDate === referenceDate(workspace.preferences.timezone)
+    ? cached : await indexSearch(access, input, text, criteria);
+  let after: ReturnType<typeof searchKey> | undefined;
+  if (cursor) {
+    const [completed, id, extra] = cursor.split(".");
+    if (extra !== undefined || (completed !== "0" && completed !== "1") || !entityId.safeParse(id).success) {
+      throw validation("cursor", "A página solicitada é inválida.");
+    }
+    after = { completed: completed === "1", id };
+  }
+  const { results, item } = index;
+  let start = 0;
+  if (after) {
+    let end = results.length;
+    while (start < end) {
+      const middle = Math.floor((start + end) / 2);
+      if (compareSearchKey(results[middle].key, after) <= 0) start = middle + 1;
+      else end = middle;
+    }
+  }
+  const page = results.slice(start, start + limit);
+  const last = page.at(-1);
+  const nextCursor = last && start + limit < results.length ? `${Number(last.key.completed)}.${last.key.id}` : null;
+  if (nextCursor) searchIndexes.set(workspace, index);
+  else searchIndexes.delete(workspace);
+  return { referenceDate: index.referenceDate, results: page.map(({ task }) => item(task)), nextCursor };
 }
 
 async function taskRoute({ access, method, url, body }: RouteRequest, idText?: string, action?: string) {

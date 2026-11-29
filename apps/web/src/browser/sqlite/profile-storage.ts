@@ -1,6 +1,7 @@
 import type { Database } from "@sqlite.org/sqlite-wasm";
-import type { SQLiteProfile } from "@feito/core/product/sqlite-batches";
-import type { BrowserRecord, BrowserSummary, BrowserUpdate, LocalSpace, Space } from "../storage";
+import type { Workspace } from "@feito/core/product/local-executor";
+import type { SQLiteProfile, SQLiteSelection } from "@feito/core/product/sqlite-batches";
+import { accountReplica, localSpace, type BrowserRecord, type BrowserSummary, type BrowserUpdate, type LocalSpace, type Space } from "../storage";
 
 type Profile = Omit<SQLiteProfile, "local" | "remotes"> & {
   local: (NonNullable<SQLiteProfile["local"]>) | null;
@@ -8,6 +9,8 @@ type Profile = Omit<SQLiteProfile, "local" | "remotes"> & {
 };
 
 export function createProfileStorage(db: Database, queries: Record<string, string>, origin: string) {
+  let searchSnapshot: (SQLiteSelection & { workspace: Workspace }) | undefined;
+
   function read(): BrowserRecord | undefined {
     const json = db.selectValue(queries["read-profile.sql"], [0]);
     if (typeof json !== "string") return undefined;
@@ -29,6 +32,8 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
       FROM selection LEFT JOIN spaces ON spaces.id = selection.space_id
       LEFT JOIN replica_state ON replica_state.space_id = selection.space_id WHERE selection.id = 1
     `);
+    if (searchSnapshot && (row?.generation !== searchSnapshot.generation
+      || row?.space_id !== searchSnapshot.spaceId || row?.epoch !== searchSnapshot.epoch)) clearSearch();
     if (!row) return undefined;
     const space: Space = row.kind === "local" ? { kind: "local" } : row.kind === "remote"
       ? { kind: "account", user: { id: String(row.account_id), email: String(row.account_email) } }
@@ -44,6 +49,20 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
     };
   }
 
+  function clearSearch() {
+    searchSnapshot = undefined;
+  }
+
+  function searchWorkspace(selection: SQLiteSelection) {
+    if (searchSnapshot?.spaceId === selection.spaceId && searchSnapshot.epoch === selection.epoch
+      && searchSnapshot.generation === selection.generation) return searchSnapshot.workspace;
+    const record = read();
+    if (record?.generation !== selection.generation || record.selection.epoch !== selection.epoch) return;
+    const workspace = accountReplica(record)?.working ?? localSpace(record)?.workspace;
+    if (workspace) searchSnapshot = { ...selection, workspace };
+    return workspace;
+  }
+
   function save(profile: unknown) {
     db.exec({ sql: queries["save-profile.sql"], bind: [JSON.stringify(profile)] });
   }
@@ -53,7 +72,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
   }
 
   return {
-    read, summary,
+    read, summary, searchWorkspace, clearSearch,
     initialize(legacy?: SQLiteProfile) {
       db.transaction("IMMEDIATE", () => {
         if (db.selectValue("SELECT 1 FROM selection WHERE id = 1") === 1) return;
@@ -62,7 +81,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
       });
     },
     commit(generation: number, update: BrowserUpdate) {
-      return db.transaction("IMMEDIATE", () => {
+      const committed = db.transaction("IMMEDIATE", () => {
         const current = db.selectObject(`
           SELECT selection.*, spaces.kind, spaces.account_id, spaces.account_email
           FROM selection LEFT JOIN spaces ON spaces.id = selection.space_id WHERE selection.id = 1
@@ -91,6 +110,8 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
         });
         return true;
       });
+      if (committed) clearSearch();
+      return committed;
     },
   };
 }
