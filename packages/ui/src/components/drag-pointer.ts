@@ -85,12 +85,21 @@ export const LONG_PRESS_TOLERANCE = 8;
  * (abriria a tarefa ou fecharia a folha recém-aberta).
  */
 export function swallowReleaseClick() {
+  const release = () => {
+    window.clearTimeout(timeout);
+    window.removeEventListener("click", swallow, true);
+    window.removeEventListener("pointerdown", release, true);
+  };
   const swallow = (event: MouseEvent) => {
+    if (event.detail === 0) return;
     event.preventDefault();
     event.stopPropagation();
+    release();
   };
-  window.addEventListener("click", swallow, { capture: true, once: true });
-  window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 600);
+  const timeout = window.setTimeout(release, 600);
+  window.addEventListener("click", swallow, true);
+  // Um novo toque ou clique já pertence a outro gesto, mesmo se a soltura não gerou clique.
+  window.addEventListener("pointerdown", release, true);
 }
 
 /** Depois de soltar um arraste, descarta o clique que o navegador gera sobre o link ou botão de origem. */
