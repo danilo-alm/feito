@@ -75,7 +75,7 @@ test("personaliza o destaque apenas quando o tema ativo é do Feito", async ({ p
   const light = page.getByRole("radiogroup", { name: "Quando o sistema estiver claro" });
   await light.getByRole("radio", { name: "Catppuccin Latte" }).click();
   await expect(root).toHaveAttribute("data-theme", "catppuccin-latte");
-  await expect(root).toHaveCSS("--accent", /^#2f7d1e$/i);
+  await expect(root).toHaveCSS("--accent", /^#8839ef$/i);
   await expect(trigger).toBeDisabled();
   await expect(trigger).toHaveAccessibleDescription("O tema atual usa uma cor de destaque própria.");
   await expect(palette).toBeHidden();
