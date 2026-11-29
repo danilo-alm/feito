@@ -1,0 +1,118 @@
+import { expect, type Locator } from "@playwright/test";
+import { handleLocal } from "../../../desktop/src/data/local";
+import type { TaskDetail } from "@feito/core/types";
+import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+
+test.use({ reducedMotion: "no-preference" });
+
+const height = (dialog: Locator) => dialog.evaluate((node) => (node as HTMLElement).offsetHeight);
+
+for (const width of [1180, 390]) {
+  test(`troca de tarefa reaproveita o detalhe e anima a altura em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
+    const first = await handleLocal(newPortugueseWorkspace(), {
+      method: "POST", path: "/tasks", body: { title: "Tarefa breve", description: "Um parágrafo." },
+    });
+    const second = await handleLocal(first.workspace, {
+      method: "POST", path: "/tasks", body: {
+        title: "Tarefa longa", description: Array.from({ length: 12 }, (_, index) => `Parágrafo ${index + 1}.`).join("\n\n"),
+      },
+    });
+    expect(second.status).toBe(201);
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: second.workspace } });
+    await page.goto("/#/entrada");
+    await page.getByRole("main").locator(".t-title").getByText("Tarefa breve", { exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const title = dialog.getByRole("textbox", { name: "Título", exact: true });
+    await expect(title).toHaveValue("Tarefa breve");
+    await expect(dialog.locator("..")).toHaveAttribute("data-state", "entered");
+    const initialHeight = await height(dialog);
+    const originalTitle = await title.elementHandle();
+    const originalDialog = await dialog.elementHandle();
+    const next = dialog.getByRole("button", { name: "Mostrar próxima tarefa" });
+    const previous = dialog.getByRole("button", { name: "Mostrar tarefa anterior" });
+    await expect(next).toBeEnabled();
+    await expect(previous).toBeDisabled();
+
+    // Segura a primeira leitura da próxima tarefa para observar o estado durante a troca.
+    await page.evaluate((id) => {
+      const { __TAURI_INTERNALS__: bridge } = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (command: string, args?: { id?: string }) => Promise<unknown> };
+      };
+      const invoke = bridge.invoke;
+      const gate = new Promise<void>((resolve) => document.addEventListener("release-task-read", () => resolve(), { once: true }));
+      bridge.invoke = async (command, args) => {
+        if (command === "read_workspace_context" && args?.id === id) await gate;
+        return invoke(command, args);
+      };
+    }, (second.body as TaskDetail).id);
+
+    await dialog.evaluate((node) => {
+      new MutationObserver(() => {
+        const resize = node.getAnimations().find(({ effect }) =>
+          effect instanceof KeyframeEffect && effect.getKeyframes().some((frame) => "height" in frame));
+        const frames = (resize?.effect as KeyframeEffect | undefined)?.getKeyframes();
+        node.dataset.resizeHeights = frames?.map(({ height }) => height).join(",") ?? "";
+        const sidebar = node.querySelector(".d-side");
+        if (resize?.effect && sidebar && frames && parseFloat(String(frames[0].height)) > parseFloat(String(frames[1].height))) {
+          // Meça o fundo da lateral enquanto o diálogo ainda está mais alto que o conteúdo novo.
+          const time = resize.currentTime ?? 0;
+          resize.currentTime = Number(resize.effect.getTiming().duration) / 2;
+          const bottom = node.getBoundingClientRect().bottom - parseFloat(getComputedStyle(node).borderBottomWidth);
+          node.dataset.sidebarBottomGap = String(Math.abs(bottom - sidebar.getBoundingClientRect().bottom));
+          resize.currentTime = time;
+        }
+      }).observe(node, { attributes: true, attributeFilter: ["aria-label"] });
+    });
+
+    // Setas no título focado sem edição navegam. Com edição iniciada, ficam no campo.
+    await title.click();
+    await page.keyboard.press("ArrowDown");
+    await expect(title).toHaveValue("Tarefa breve");
+    await expect(next).toBeEnabled();
+    await title.press("Escape");
+    await title.focus();
+    await page.keyboard.press("ArrowDown");
+    const body = dialog.locator(".task-detail-body");
+    await expect(body).toHaveAttribute("inert", "");
+    await expect(next).toBeDisabled();
+    await expect(previous).toBeEnabled();
+    await expect(body.locator("#detail-title")).toHaveValue("Tarefa breve");
+    expect(await height(dialog)).toBe(initialHeight);
+
+    // Voltar antes da resposta mantém a primeira tarefa. A solicitação seguinte ainda pode abri-la.
+    await page.keyboard.press("Shift+Tab");
+    await expect(dialog.getByRole("button", { name: "Fechar (Esc)" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(title).toHaveValue("Tarefa breve");
+    await next.click();
+    await expect(body).toHaveAttribute("inert", "");
+    await page.evaluate(() => document.dispatchEvent(new Event("release-task-read")));
+    await expect(title).toHaveValue("Tarefa longa");
+    expect(await dialog.evaluate((node, original) => node === original, originalDialog)).toBe(true);
+    expect(await title.evaluate((node, original) => node === original, originalTitle)).toBe(true);
+    const heights = (await dialog.getAttribute("data-resize-heights"))?.split(",").map(parseFloat);
+    expect(heights?.[0]).toBe(initialHeight);
+    expect(heights?.[1]).toBeGreaterThan(initialHeight);
+    await expect.poll(() => height(dialog)).toBe(heights?.[1]);
+
+    await page.keyboard.press("ArrowUp");
+    await expect(title).toHaveValue("Tarefa breve");
+    await expect(dialog).toHaveAttribute("data-resize-heights", `${heights?.[1]}px,${initialHeight}px`);
+    if (width === 1180) {
+      const gap = await dialog.getAttribute("data-sidebar-bottom-gap");
+      expect(gap).not.toBeNull();
+      expect(Number(gap)).toBeLessThan(1);
+    }
+    await expect.poll(() => height(dialog)).toBe(initialHeight);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await next.click();
+    await expect(title).toHaveValue("Tarefa longa");
+    await expect(dialog).toHaveAttribute("data-resize-heights", "");
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+}

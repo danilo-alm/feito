@@ -578,6 +578,7 @@ button.t-origin:hover{background:var(--hover)}
 /* Detalhe da tarefa: título e conteúdo no tom mais escuro; o painel lateral de campos fica no mais claro. */
 .dialog:has(>.task-detail-head){background:var(--surface-sunken)}
 /* Detalhe da tarefa no computador: coluna principal com tarefa-pai, título, descrição e subtarefas recolhíveis. */
+.td-columns{display:flex;flex:1 0 auto;flex-wrap:wrap}
 .td-main{flex:999 1 420px;min-width:0;padding:20px 24px 24px;display:flex;flex-direction:column;gap:10px}
 .td-parent{align-self:flex-start;display:flex;align-items:center;gap:10px;max-width:100%;height:34px;padding:0 10px 0 12px;border:1px solid var(--line-strong);border-radius:10px;background:none;color:var(--text);font:inherit;font-size:14px}
 .td-parent:hover{background:var(--hover)}
@@ -891,10 +892,14 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .dialog:focus{outline:none}
 .dialog-h{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 22px;border-bottom:1px solid var(--line)}
 .dialog-h h2{font-size:16px;font-weight:700;flex:1}
-.task-detail-head{padding:8px 8px 8px 22px}
+.task-detail-head{flex:none;padding:8px 8px 8px 22px}
+.task-detail-body{flex:none}
+/* Preenche a altura animada do diálogo para que o fundo e a borda da lateral cheguem até a base. */
+.task-detail-body:has(>.td-columns){display:flex;flex:1 0 auto;flex-direction:column}
 .task-detail-head .crumb{flex:1;min-width:0}
 .task-detail-head .crumb>span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .task-detail-tools{display:flex;gap:4px;flex:none}
+.task-detail-tools>div{display:flex}
 .task-detail-tools .icon-btn:disabled{opacity:.4;background:transparent;color:var(--text-2)}
 .dialog-b{padding:18px 22px;display:flex;flex-direction:column;gap:14px}
 .dialog-b.connection-form{gap:12px}

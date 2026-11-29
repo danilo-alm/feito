@@ -10,7 +10,7 @@ Consequências práticas:
 
 - Um componente que aparece e some **não** faz `if (!open) return null`. Ele usa o mecanismo de presença (seção 4), que mantém o nó montado durante a saída.
 - Durações e curvas vêm só dos tokens (seção 2). Número mágico em CSS ou TypeScript é defeito de revisão.
-- Anime `opacity` e `transform`. Outras propriedades só com justificativa. A única exceção aceita hoje é a altura de blocos recolhíveis, via `grid-template-rows`.
+- Anime `opacity` e `transform`. A altura pode ser animada em blocos recolhíveis, via `grid-template-rows`, e na troca de conteúdo do detalhe da tarefa para manter o diálogo estável.
 
 ## 2. Tokens
 
@@ -34,6 +34,7 @@ A saída é mais curta que a entrada em elementos que o usuário fecha. O títul
 | --- | --- | --- | --- |
 | Scrim | Fade de opacidade (`base`). | Fade (`fast`; `base` no celular). | `Dialog` |
 | Diálogo no desktop | Fade + escala de 0,96 para 1 + 8 px de subida (`base`, `ease-out`). | Fade + escala 0,98 + 4 px (`fast`, `ease-in`). | `Dialog` |
+| Troca entre tarefas no detalhe | O diálogo permanece aberto e interpola a altura visível (`slow`, `ease-in-out`) quando a próxima tarefa carrega. | — | `TaskDetailDialog`, `useContentResize` |
 | Folha inferior (celular) | Desliza de baixo (`slow`). | Desce (`base`). | `Dialog` no layout de celular (abaixo de 600 px ou celular deitado), incluindo `MenuButton` |
 | Popover e menu | Fade + escala 0,96 com `transform-origin` no lado da âncora, inclusive quando vira para cima (`base`). | Fade + escala 0,98 (`fast`). | `Popover`, `MenuButton` no desktop |
 | Tooltip | Fade (`base`) após 320 ms com o ponteiro sobre o controle ou imediatamente ao receber foco pelo teclado. | Fade (`fast`). | `TooltipLayer`, em controles marcados com `data-tooltip` |
@@ -112,6 +113,7 @@ function Painel({ open, children }: { open: boolean; children: ReactNode }) {
 - **Foco:** o focus trap do diálogo vale desde a entrada. Ao fechar, o foco volta para quem abriu (ou sai do diálogo, se quem abriu era o `body`) já no início da saída. O `Popover` posiciona o nó no DOM antes do foco inicial, porque um nó com `visibility: hidden` não recebe foco.
 - **Esc, clique fora, pilha de diálogos e setas nos menus** são registrados enquanto `open` é verdadeiro, não enquanto o nó existe: o que está saindo não reage a nada.
 - **Esc durante a edição:** num campo que salva ao sair (título e descrição do detalhe da tarefa), o primeiro Esc salva e sai do campo, sem fechar o diálogo; o seguinte fecha. O foco vai para o próprio diálogo, e nenhum campo fica destacado. O campo trata o Esc e chama `stopPropagation`. Um campo que só recebeu o foco automático, sem clique nem digitação, não segura o Esc.
+- **Setas no detalhe da tarefa:** ↑ e ↓ percorrem a ordem dos botões de navegação. Durante a edição, as setas continuam disponíveis para mover o cursor.
 - **Toque:** em telas de toque (`hover: none` ou `pointer: coarse`), inclusive em tablets com largura de desktop, nada pode aparecer por hover: o iOS gasta o primeiro toque mostrando o conteúdo, sem disparar o clique. Controles que o hover revela ficam sempre visíveis. Coberto nas tarefas e na barra lateral por `tests/desktop/touch-tasks.spec.ts` e `touch-sidebar.spec.ts`.
 - **Interrupções:** abrir e fechar rápido ou reabrir durante a saída não cria nó duplicado nem estado preso. Coberto por `tests/unit/presence.test.ts` e `tests/e2e/motion.spec.ts`.
 - **Sem layout shift:** sobreposições são `position: fixed`; banners presentes na carga não animam (`appear: false`); a borda da barra móvel existe sempre, transparente, e só muda de cor.
@@ -132,7 +134,7 @@ function Painel({ open, children }: { open: boolean; children: ReactNode }) {
 
 - [ ] Nenhum `if (!open) return null` (ou `{cond && <Overlay/>}`) para algo que aparece e some; usa `Dialog`, `Popover`, `MenuButton`, `Collapse` ou `usePresence`.
 - [ ] Durações e curvas só com `--dur-*` e `--ease-*`. Elementos que o usuário fecha têm saída mais curta que a entrada.
-- [ ] Anima só `opacity` e `transform` (exceção: altura de `Collapse`); `will-change` só durante a animação.
+- [ ] Anima só `opacity` e `transform` (exceções: altura de `Collapse` e do detalhe da tarefa); `will-change` só durante a animação.
 - [ ] Entrada por `@starting-style` em `[data-state=entering]`; saída por `[data-state=exiting]`.
 - [ ] O nó que sai tem `inert`/`aria-hidden` e não recebe cliques.
 - [ ] Itens de lista têm chave estável (`data-task-id` ou `data-flip`).

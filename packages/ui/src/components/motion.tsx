@@ -1,7 +1,7 @@
 "use client";
 // Mecanismo de movimento do Feito: nada aparece ou some sem transição.
 // Padrão obrigatório para toda tela nova; leia docs/04-motion-and-interaction.md antes de mudar.
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { MOTION_FALLBACK_MS, nextPresence, parseDuration, type MotionToken, type PresenceState } from "../client/presence";
 
 export type { MotionToken, PresenceState };
@@ -56,6 +56,52 @@ export function useSticky<T>(value: T, live: boolean): T {
 /** Atributos para o nó que está saindo: não recebe cliques, foco nem leitura por tecnologia assistiva. */
 export function exitingProps(state: PresenceState) {
   return state === "exiting" ? { inert: true, "aria-hidden": true } as const : {};
+}
+
+/** Anima a altura visível na troca de conteúdo, respeitando os limites da caixa no CSS. */
+export function useContentResize(ref: RefObject<HTMLElement | null>, open: boolean, contentKey: string | null) {
+  const height = useRef(0);
+  const previousKey = useRef<string | null>(null);
+  const animation = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!open || !node) return;
+    height.current = node.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      if (!animation.current) height.current = node.offsetHeight;
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      animation.current?.cancel();
+      animation.current = null;
+    };
+  }, [ref, open]);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const previous = previousKey.current;
+    previousKey.current = contentKey;
+    if (!open || !node) return;
+    const from = animation.current ? node.offsetHeight : height.current;
+    animation.current?.cancel();
+    animation.current = null;
+    const to = node.offsetHeight;
+    height.current = to;
+    if (!previous || !contentKey || from === to) return;
+    const duration = motionMs("slow");
+    if (!duration) return;
+    // Libera a altura ao terminar para que edições e mudanças da janela sigam o layout natural.
+    const resize = node.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration, easing: easing("in-out"),
+    });
+    animation.current = resize;
+    resize.onfinish = () => {
+      if (animation.current !== resize) return;
+      animation.current = null;
+      height.current = node.offsetHeight;
+    };
+  }, [ref, open, contentKey]);
 }
 
 /** Bloco recolhível: anima a altura (grid-template-rows 0fr → 1fr) e a opacidade. */

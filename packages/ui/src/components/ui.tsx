@@ -45,7 +45,8 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
     first?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Tab" || !node) return;
-      const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => item.offsetParent !== null);
+      const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+        .filter((item) => item.offsetParent !== null && !item.closest("[inert]"));
       if (!items.length) return;
       const [head, tail] = [items[0], items[items.length - 1]];
       // O próprio diálogo recebe o foco quando o Esc sai de um campo: Shift+Tab não pode escapar dele.
@@ -72,7 +73,7 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
 const dialogStack: object[] = [];
 
 export function Dialog({
-  open, onClose, title, children, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable,
+  open, onClose, title, children, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown,
 }: {
   open: boolean;
   onClose: () => void;
@@ -84,11 +85,14 @@ export function Dialog({
   initialFocus?: RefObject<HTMLElement | null>;
   hideHeader?: boolean;
   width?: number;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   /** No celular, abre a folha pela metade; arrastar a alça ou rolar o conteúdo para cima ocupa a tela. */
   expandable?: boolean;
 }) {
   const t = useT();
-  const ref = useRef<HTMLDivElement>(null);
+  const internalRef = useRef<HTMLDivElement>(null);
+  const ref = panelRef ?? internalRef;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const mobile = useIsMobile();
@@ -122,6 +126,7 @@ export function Dialog({
         className={`pop dialog${view.wide ? " wide" : ""}${sheet.active ? ` sheet-x${sheet.expanded ? " full" : ""}` : ""}`}
         style={view.width ? { width: `min(${view.width}px, 100%)` } : undefined}
         onScroll={sheet.onScroll}
+        onKeyDown={onKeyDown}
         role="dialog"
         aria-modal="true"
         tabIndex={-1}
