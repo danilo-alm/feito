@@ -3,7 +3,7 @@
 import { getLocale } from "../client/locale";
 import { useT } from "./language";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiFailure } from "../client/api";
 import { dateInSentence, dateLabel } from "../client/dates";
 import { useQuery } from "../client/store";
@@ -114,18 +114,22 @@ export function useTaskActions() {
   return { complete, reopen, toggle, remove, reschedule, setPriority, duplicate, openMove, moveDialog };
 }
 
+/** “Mover para…”. Como no seletor de destino, um projeto que só tem a seção padrão é escolhido direto. */
 function MoveDialog({ task, onClose }: { task: TaskItem | null; onClose: () => void }) {
   const t = useT();
   const app = useApp();
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Projeto clicado que ainda espera as seções para decidir se há o que perguntar. */
+  const [clicked, setClicked] = useState<string | null>(null);
   const projects = useMemo(() => {
     if (!app.nav) return [];
     const inbox = { id: app.nav.inbox.projectId, name: t("Entrada"), isInbox: true, defaultSectionName: null };
     return [inbox, ...app.nav.projects];
   }, [app.nav, t]);
   const sections = useQuery<ProjectPage>(expanded ? `project:${expanded}` : null, () => api.projects.get(expanded!));
+  const loaded = sections.data && sections.data.project.id === expanded ? sections.data : undefined;
   const needle = filter.trim().toLocaleLowerCase(getLocale());
 
   const choose = async (projectId: string, sectionId: string | null) => {
@@ -139,6 +143,17 @@ function MoveDialog({ task, onClose }: { task: TaskItem | null; onClose: () => v
     setBusy(false);
     if (saved) onClose();
   };
+
+  // Fechar antes de as seções chegarem cancela a escolha.
+  useEffect(() => {
+    if (!task) setClicked(null);
+  }, [task]);
+  useEffect(() => {
+    if (!task || !clicked || loaded?.project.id !== clicked) return;
+    setClicked(null);
+    if (!loaded.sections.length) void choose(clicked, null);
+    // `choose` muda a cada renderização; só o clique e as seções carregadas decidem.
+  }, [clicked, loaded]);
 
   return (
     <Dialog open={!!task} onClose={onClose} title={t("Mover para…")}>
@@ -154,31 +169,41 @@ function MoveDialog({ task, onClose }: { task: TaskItem | null; onClose: () => v
             const open = expanded === project.id;
             const current = task?.projectId === project.id;
             const defaultSectionName = project.defaultSectionName ?? t("Sem seção");
+            const page = loaded?.project.id === project.id ? loaded : undefined;
+            const single = page?.sections.length === 0;
             return (
               <div key={project.id}>
                 <button type="button" className="mi" role="option" aria-selected={current && task?.sectionId === null}
-                  aria-expanded={project.isInbox ? undefined : open}
-                  onClick={() => (project.isInbox ? choose(project.id, null) : setExpanded(open ? null : project.id))}>
+                  aria-expanded={project.isInbox || single ? undefined : open}
+                  onClick={() => {
+                    if (project.isInbox || single) return void choose(project.id, null);
+                    setExpanded(open ? null : project.id);
+                    setClicked(open ? null : project.id);
+                  }}>
                   {project.isInbox ? <IconInbox /> : <ProjectGlyph id={project.id} />}
                   <span style={{ flex: 1 }}>{project.name}</span>
                   {current && <span className="sub">{t("atual")}</span>}
                 </button>
-                <Collapse open={open}>
+                <Collapse open={open && !single}>
                   <div>
-                    <button type="button" className="mi" role="option" style={{ paddingLeft: 36 }} aria-selected={false}
-                      onClick={() => choose(project.id, null)}>
-                      <span style={{ flex: 1 }}>{defaultSectionName}</span>
-                      {current && task?.sectionId === null && <IconCheck />}
-                    </button>
-                    {sections.data?.project.id === project.id && sections.data.sections.map((section) => (
-                      <button key={section.id} type="button" className="mi" role="option" style={{ paddingLeft: 36 }}
-                        aria-selected={task?.sectionId === section.id}
-                        onClick={() => choose(project.id, section.id)}>
-                        <span style={{ flex: 1 }}>{section.name}</span>
-                        {task?.sectionId === section.id && <span className="sub">{t("atual")}</span>}
-                      </button>
-                    ))}
-                    {sections.loading && !sections.data && <div className="hint" style={{ padding: "6px 36px" }}>{t("Carregando seções…")}</div>}
+                    {/* Enquanto carrega não se sabe se há o que perguntar; se falhar, resta a seção padrão. */}
+                    {!page && !sections.error ? <div className="hint" style={{ padding: "6px 36px" }}>{t("Carregando seções…")}</div> : (
+                      <>
+                        <button type="button" className="mi" role="option" style={{ paddingLeft: 36 }} aria-selected={false}
+                          onClick={() => choose(project.id, null)}>
+                          <span style={{ flex: 1 }}>{defaultSectionName}</span>
+                          {current && task?.sectionId === null && <IconCheck />}
+                        </button>
+                        {page?.sections.map((section) => (
+                          <button key={section.id} type="button" className="mi" role="option" style={{ paddingLeft: 36 }}
+                            aria-selected={task?.sectionId === section.id}
+                            onClick={() => choose(project.id, section.id)}>
+                            <span style={{ flex: 1 }}>{section.name}</span>
+                            {task?.sectionId === section.id && <span className="sub">{t("atual")}</span>}
+                          </button>
+                        ))}
+                      </>
+                    )}
                   </div>
                 </Collapse>
               </div>
