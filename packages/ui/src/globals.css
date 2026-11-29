@@ -248,6 +248,7 @@ h1,h2,h3,p{margin:0}
 .side .proj-row.on{background:color-mix(in srgb,var(--proj,var(--accent)) var(--tint),transparent);color:var(--text)}
 .side .proj-row.on svg{color:var(--proj,var(--accent-text))}
 .nav .count{margin-left:auto;min-width:var(--nav-end-size);text-align:center;font-size:12px;color:var(--text-2);font-weight:500}
+.side-divider{flex:none;margin-top:8px;border-top:1px solid var(--line)}
 .nav-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--text-2);padding:18px 10px 6px}
 .proj-row{position:relative}
 /* Subprojetos: cada nível recua a linha; na linha em arraste, o recuo mostra o nível em que o projeto vai cair. */

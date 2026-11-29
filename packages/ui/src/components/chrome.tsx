@@ -129,6 +129,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
       <NavLink href="/entrada" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/entrada")} />
       <NavLink href="/hoje" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/hoje")} />
       <NavLink href="/em-breve" icon={<IconUpcoming />} label={t("Em breve")} active={is("/em-breve")} />
+      <div className="side-divider" aria-hidden="true" />
       {/* Só projetos e etiquetas rolam: o topo e os Ajustes ficam sempre à vista. */}
       <div className="side-scroll">
         <div className="nav-label">
