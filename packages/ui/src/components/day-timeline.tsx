@@ -269,11 +269,11 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
     <>
       {overdue.length > 0 && (
         <div className="tl-overdue" onPointerDown={onPointerDown}>
-          <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} />
+          <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} rescheduleAll collapsible />
         </div>
       )}
       <div ref={untimedZone} className={`tl-untimed${overUntimed ? " drag-over" : ""}`} onPointerDown={onPointerDown}>
-        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions}
+        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible
           empty={<p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} />
       </div>
       {addTask}
@@ -286,7 +286,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
     const nowLine = <div className="tl-now-row" aria-label={t("Agora, {0}", [now])}><span>{now}</span><i /></div>;
     return (
       <div className="tl-mobile">
-        {overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} />}
+        {overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} rescheduleAll collapsible />}
         <section className="tl-list" aria-label={t("Com horário")}>
           <h2 className="tl-h">{t("Com horário")}<span className="count">{timed.length}</span></h2>
           {sorted.map((task, index) => (
@@ -298,7 +298,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
           {isToday && nowIndex < 0 && sorted.length > 0 && nowLine}
           {!sorted.length && <p className="hint tl-empty">{t("Nenhuma tarefa com horário hoje.")}</p>}
         </section>
-        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} />
+        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible />
         {addTask}
       </div>
     );

@@ -10,6 +10,7 @@ import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
 import { TaskRow } from "./task-row";
+import { RescheduleGroupAction } from "./flat-list";
 import { ViewMenu } from "./view-menu";
 
 type Actions = ReturnType<typeof useTaskActions>;
@@ -63,7 +64,8 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
         const active = group.tasks.filter((task) => task.status === "active");
         return (
           <section key={group.key} className="column" aria-label={t("Coluna {0}", [group.title])} data-flip={`agenda-col:${group.key}`}>
-            <div className={`col-h${group.late ? " late" : ""}`}>{group.title}<span className="count">{active.length}</span></div>
+            <div className={`col-h${group.late ? " late" : ""}`}>{group.title}<span className="count">{active.length}</span>
+              {group.late && <RescheduleGroupAction tasks={group.tasks} actions={actions} />}</div>
             {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin timeOnly={!!group.date} />)}
             {!group.tasks.length && <p className="hint agenda-empty">{t("Nada planejado.")}</p>}
             {group.date && (

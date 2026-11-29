@@ -96,6 +96,18 @@ export function useTaskActions() {
     }), { success: dueDate ? t("Agendada para {0}", [dateInSentence(dateLabel(dueDate, app.reference))]) : t("Data removida") });
   }, [app, toast, t]);
 
+  const rescheduleMany = useCallback(async (tasks: TaskItem[], dueDate: string) => {
+    if (!tasks.length) return;
+    await app.run(async () => {
+      const results = await Promise.allSettled(tasks.map((task) => editTask(app.taskContext, task, { dueDate })));
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure?.status === "rejected") throw failure.reason;
+      return results;
+    }, {
+      success: t("{0} tarefas reagendadas para {1}", [tasks.length, dateInSentence(dateLabel(dueDate, app.reference))]),
+    });
+  }, [app, t]);
+
   const setPriority = useCallback(async (task: TaskItem, priority: Priority) => {
     if (priority === task.priority) return;
     await app.run(() => editTask(app.taskContext, task, { priority }), {
@@ -111,7 +123,7 @@ export function useTaskActions() {
   const openMove = useCallback((task: TaskItem) => setMoving(task), []);
   const moveDialog = <MoveDialog task={moving} onClose={() => setMoving(null)} />;
 
-  return { complete, reopen, toggle, remove, reschedule, setPriority, duplicate, openMove, moveDialog };
+  return { complete, reopen, toggle, remove, reschedule, rescheduleMany, setPriority, duplicate, openMove, moveDialog };
 }
 
 /** “Mover para…”. Como no seletor de destino, um projeto que só tem a seção padrão é escolhido direto. */

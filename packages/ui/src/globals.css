@@ -344,6 +344,13 @@ h1,h2,h3,p{margin:0}
 
 /* tarefa — linha da Lista */
 .sec-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:22px 4px 8px;border-bottom:1px solid var(--line)}
+.sec-h .sec-collapse{width:18px;height:20px;display:grid;place-items:center;flex:none;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.sec-collapse svg{width:15px;height:15px;transition:transform var(--dur-base) var(--ease-out)}
+.sec-collapse .md-rot{transform:rotate(-90deg)}
+.sec-collapse:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+.flat-group-content{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows var(--dur-base) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
+.flat-group-content[data-collapsed]{grid-template-rows:0fr;opacity:0;pointer-events:none;transition-duration:var(--dur-fast);transition-timing-function:var(--ease-in)}
+.flat-group-content-inner{min-height:0;overflow:hidden}
 .sec-h .count{font-weight:500;color:var(--text-2);font-size:13px}
 .sec-h .icon-btn{width:28px;height:28px;margin-left:auto}
 .task{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line);position:relative;background:var(--bg)}
@@ -361,6 +368,9 @@ h1,h2,h3,p{margin:0}
 .sec-h .count{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);display:inline-grid;place-items:center;font-size:11.5px;font-weight:600}
 .sec-h.late{color:var(--late)}
 .sec-h.late .count{background:var(--late-soft);color:var(--late)}
+.late-reschedule{margin-left:auto;padding:2px 0;border:0;background:none;color:var(--late);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.late-reschedule:hover{text-decoration:underline}
+.late-reschedule:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px}
 .task.sub{padding-inline-start:calc(4px + var(--task-depth,1) * var(--task-indent-step,30px))}
 .task-tree-inset{margin-inline-start:calc(var(--task-depth,0) * var(--task-indent-step,30px))}
 .grip{position:absolute;left:-26px;align-self:flex-start;margin-top:-2px;width:22px;height:24px;display:grid;place-items:center;color:var(--text-2);opacity:0;border-radius:6px;cursor:grab}
