@@ -279,7 +279,10 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
   );
 }
 
-function MonthScroller({ value, reference, onPick }: { value: string | null; reference: string; onPick: (date: string) => void }) {
+/** Calendário com os meses em sequência. `min` desabilita os dias anteriores. */
+export function MonthScroller({ value, reference, onPick, min }: {
+  value: string | null; reference: string; onPick: (date: string) => void; min?: string;
+}) {
   const t = useT();
   const first = monthStart(value && value < reference ? value : reference);
   const last = monthStart(value && value > reference ? value : reference, CALENDAR_MONTHS - 1);
@@ -338,6 +341,7 @@ function MonthScroller({ value, reference, onPick }: { value: string | null; ref
                 return (
                   <button key={date} type="button" className={`cal-day ${state}`} aria-label={longDate(date)}
                     aria-pressed={date === value} aria-current={date === reference ? "date" : undefined}
+                    disabled={min !== undefined && date < min}
                     onClick={() => onPick(date)}>{i + 1}</button>
                 );
               })}

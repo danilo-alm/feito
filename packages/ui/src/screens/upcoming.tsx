@@ -15,6 +15,7 @@ import { IconChevronLeft, IconChevronRight, IconPlus, IconUpcoming } from "../co
 import { useTaskActions } from "../components/task-actions";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { AgendaLayout, AgendaViewMenu, isWideAgenda, useAgendaLayout } from "../components/agenda-view";
+import { WeekMonthBar, WeekStrip } from "../components/week-strip";
 
 export default function UpcomingPage() {
   const t = useT();
@@ -27,6 +28,9 @@ export default function UpcomingPage() {
   const query = useQuery<UpcomingView>(`upcoming:${first}`, () => api.views.upcoming(first));
   const data = query.data?.start === first ? query.data : undefined;
   const last = addDays(first, 6);
+  const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked && dates.includes(picked) ? picked : first;
   const mobile = useIsMobile();
   const [layout, setLayout] = useAgendaLayout("upcomingLayout");
   const phone = useIsPhone();
@@ -35,33 +39,53 @@ export default function UpcomingPage() {
   const viewTools = useViewToolsSlot(!mobile);
   const dayTitle = (date: string) =>
     dateLabel(date, app.reference) === t("Amanhã") ? t("Amanhã · {0}", [shortDate(date)]) : shortDate(date);
+  const goTo = (date: string) => {
+    setStart(date);
+    setPicked(null);
+  };
+  const previousWeek = () => goTo(addDays(first, -7));
+  const nextWeek = () => goTo(addDays(first, 7));
+  const dayLabel = (date: string) => {
+    const count = data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
+    return `${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`;
+  };
+  // Rola sem mudar o endereço: no desktop, a âncora é a rota, e um `#day-…` levaria para outra tela.
+  const showDay = (date: string) => document.getElementById(`day-${date}`)?.scrollIntoView();
   const nav = (
     <>
       <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={first <= tomorrow}
-        onClick={() => setStart(addDays(first, -7))}><IconChevronLeft /></button>
+        onClick={previousWeek}><IconChevronLeft /></button>
       <span style={{ fontSize: 13, fontWeight: 600, padding: "0 6px", whiteSpace: "nowrap" }}>{rangeLabel(first, last)}</span>
-      <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={() => setStart(addDays(first, 7))}><IconChevronRight /></button>
+      <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={nextWeek}><IconChevronRight /></button>
     </>
   );
   return (
     <>
-      <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{nav}{viewMenu}</>} mobileTools={<>{nav}{viewMenu}</>} />
+      <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{nav}{viewMenu}</>}
+        mobileTools={phone ? viewMenu : <>{nav}{viewMenu}</>}
+        compactTitle={phone ? <h1 className="compact-title"><span>{t("Em breve")}</span></h1> : undefined} />
       <ViewToolsProvider value={viewTools.slot}>
       <div className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
-          <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1>{data && <PageTaskCount count={data.days.reduce((sum, day) => sum + day.tasks.length, 0)} />}</div>
-          {!wide && <div className="week" role="list" aria-label={t("Dias da semana")}>
-            {Array.from({ length: 7 }, (_, index) => addDays(first, index)).map((date) => {
-              const { weekday, day } = dayParts(date);
-              const count = data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
-              return (
-                <a key={date} role="listitem" href={`#day-${date}`} className={`day-btn${date === first ? " on" : ""}`}
-                  aria-label={`${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`}>
-                  <span className="w">{weekday}</span><span className="n">{day}</span>
-                </a>
-              );
-            })}
-          </div>}
+          {phone ? <>
+            <WeekMonthBar date={wide ? first : selected} min={tomorrow} reference={app.reference} onPick={goTo}
+              onPrevious={first > tomorrow ? previousWeek : undefined} onNext={nextWeek} />
+            {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel}
+              onPick={(date) => { setPicked(date); showDay(date); }} />}
+          </> : <>
+            <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1>{data && <PageTaskCount count={data.days.reduce((sum, day) => sum + day.tasks.length, 0)} />}</div>
+            {!wide && <div className="week" role="list" aria-label={t("Dias da semana")}>
+              {dates.map((date) => {
+                const { weekday, day } = dayParts(date);
+                return (
+                  <a key={date} role="listitem" href={`#day-${date}`} className={`day-btn${date === first ? " on" : ""}`}
+                    aria-label={dayLabel(date)} onClick={(event) => { event.preventDefault(); showDay(date); }}>
+                    <span className="w">{weekday}</span><span className="n">{day}</span>
+                  </a>
+                );
+              })}
+            </div>}
+          </>}
           {!data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : !wide && data.days.map((day) => {
             const title = dayTitle(day.date);
             return (

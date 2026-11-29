@@ -1089,6 +1089,30 @@ body:has(.drag-overlay) {user-select:none;-webkit-user-select:none}
 .day-btn .n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-weight:500;color:inherit}
 .day-btn.on{color:var(--text);font-weight:700}
 .day-btn.on .n{background:var(--accent);color:var(--on-accent);font-weight:700}
+/* "Em breve" no celular: título no meio da barra, mês com as setas e sete colunas de ponta a ponta. */
+.m-top:has(>h1.compact-title){padding:0 8px}
+h1.compact-title{font-size:inherit}
+.m-top>h1.compact-title{font-size:17px}
+.week-bar{display:flex;align-items:center;gap:4px;margin:4px -8px 0 0}
+.week-month{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:auto;padding:0 8px;margin-left:-8px;border:0;border-radius:10px;background:none;color:var(--text);font:inherit;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.week-month svg{width:16px;height:16px}
+.week-bar .icon-btn{width:44px;height:44px}
+.week-bar .icon-btn:disabled{opacity:.35;background:transparent}
+.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -16px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.week-strip .day-btn{flex-direction:column;gap:6px;min-height:72px;padding:6px 0 0;outline:none}
+.week-strip .day-btn .w{font-size:12px;font-weight:600;color:var(--text-3)}
+.week-strip .day-btn .n{flex-direction:column;width:42px;height:42px;border:1px solid transparent;border-radius:50%;color:var(--text);font-size:17px;line-height:19px;font-weight:500;font-variant-numeric:tabular-nums;transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
+.week-strip .day-btn .m{font-size:11px;line-height:13px;font-weight:600}
+.week-strip .day-btn.on .n{background:var(--accent);color:var(--on-accent);font-weight:700}
+.week-strip .day-btn:focus-visible .n{outline:2px solid var(--focus);outline-offset:2px}
+@media (forced-colors:active){.week-strip .day-btn.on .n{border-color:currentColor;border-width:2px}}
+@media (hover:hover){.week-month:hover{background:var(--hover)}.week-strip .day-btn:not(.on):hover .n{background:var(--hover)}}
+.week-picker{padding:4px 12px 20px}
+.week-picker .cal-nav .icon-btn{width:44px;height:44px}
+.week-picker .cal-head strong{font-size:15px}
+.week-picker .cal-scroll{height:min(320px,48dvh)}
+.week-picker .cal-day{width:40px;height:40px;font-size:15px}
+.week-picker .cal-day:disabled{opacity:.4;background:transparent;cursor:default}
 .list-group .add-sec-zone{padding:2px 0 0}
 .list-group .add-sec{height:26px}
 .list-group+.list-group .sec-h{padding-top:14px}
@@ -1230,8 +1254,6 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   html:has(:is(input,textarea,[contenteditable=true]):focus) :is(.tabbar,.fab){opacity:0;transform:translateY(12px);pointer-events:none}
   .toast-stack .toast{white-space:normal;height:auto;min-height:44px;padding:10px 14px}
   .seg-o:has(.badge) svg{margin-top:12px}
-  .day-btn{font-size:12px;gap:2px}
-  .day-btn .n{min-width:20px;height:20px;padding:0 3px}
   .btn,.icon-btn{min-height:40px}
 }
 @media (min-width: 600px) and (min-height: 500px), (min-width: 600px) and (pointer: fine){
