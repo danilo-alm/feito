@@ -84,20 +84,24 @@ function scrollerOf(node: HTMLElement | null) {
 
 /**
  * A régua define o horário em passos de 15 minutos. A lista Sem horário o remove.
+ * Uma atrasada solta em qualquer um dos dois passa para hoje.
  * Só com mouse ou caneta: no toque, o toque prolongado abre o menu e o horário fica no detalhe.
  */
-function useScheduleDrag({ tasks, grid, untimedZone, range, mobile, onDrop }: {
-  tasks: TaskItem[]; grid: RefObject<HTMLDivElement | null>; untimedZone: RefObject<HTMLDivElement | null>;
+function useScheduleDrag({ tasks, reference, grid, untimedZone, range, mobile, onDrop }: {
+  tasks: TaskItem[]; reference: string; grid: RefObject<HTMLDivElement | null>; untimedZone: RefObject<HTMLDivElement | null>;
   range: { first: number; last: number }; mobile: boolean; onDrop: (task: TaskItem, time: string | null) => void;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const cancelDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => cancelDrag.current?.(), [mobile]);
-  const latest = useRef({ tasks, range, onDrop });
-  latest.current = { tasks, range, onDrop };
+  const latest = useRef({ tasks, reference, range, onDrop });
+  latest.current = { tasks, reference, range, onDrop };
 
-  const targetAt = (x: number, y: number, offset: number, canClearTime: boolean): DropTarget => {
-    const zone = canClearTime ? untimedZone.current?.getBoundingClientRect() : null;
+  /** Se soltar nesse destino muda a data ou o horário. */
+  const changes = (task: TaskItem, time: string | null) => task.dueDate !== latest.current.reference || task.dueTime !== time;
+
+  const targetAt = (x: number, y: number, offset: number, canDropUntimed: boolean): DropTarget => {
+    const zone = canDropUntimed ? untimedZone.current?.getBoundingClientRect() : null;
     if (zone && x >= zone.left && x <= zone.right && y >= zone.top && y <= zone.bottom) return "untimed";
 
     const rect = grid.current?.getBoundingClientRect();
@@ -119,15 +123,16 @@ function useScheduleDrag({ tasks, grid, untimedZone, range, mobile, onDrop }: {
     const pointerId = event.pointerId;
     const rect = grid.current?.getBoundingClientRect();
     if (!rect) return;
-    // Mantém o ponto de pega do bloco em relação à linha do horário original.
-    const offset = task.dueTime ? start.y - rect.top - (minutesOf(task.dueTime) - latest.current.range.first * 60) / 60 * HOUR : 0;
+    // Mantém o ponto de pega do bloco em relação à linha do horário original. Linhas da lista lateral não têm essa linha.
+    const offset = row.matches(".tl-block") && task.dueTime
+      ? start.y - rect.top - (minutesOf(task.dueTime) - latest.current.range.first * 60) / 60 * HOUR : 0;
     let active = false;
     let cancelled = false;
     let point = start;
     let frame = 0;
     const scroller = scrollerOf(grid.current);
 
-    const dropTarget = () => targetAt(point.x, point.y, offset, task.dueTime !== null);
+    const dropTarget = () => targetAt(point.x, point.y, offset, changes(task, null));
     const update = () => setDrag({ task, x: point.x, y: point.y, target: dropTarget() });
     // Perto da borda da área rolável, a página rola para alcançar as horas fora da tela.
     const scroll = () => {
@@ -175,7 +180,7 @@ function useScheduleDrag({ tasks, grid, untimedZone, range, mobile, onDrop }: {
       if (target === null) return;
       const time = target === "untimed" ? null : clock(target);
       const current = latest.current.tasks.find((item) => item.id === task.id);
-      if (current?.status === "active" && current.dueTime !== time) latest.current.onDrop(current, time);
+      if (current?.status === "active" && changes(current, time)) latest.current.onDrop(current, time);
     };
     const up = (upEvent: PointerEvent) => {
       if (upEvent.pointerId !== pointerId) return;
@@ -252,17 +257,21 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
   const slotPreview = useRef<HTMLDivElement>(null);
   const pointerPreview = useRef<HTMLDivElement>(null);
   const { drag, onPointerDown } = useScheduleDrag({
-    tasks: [...timed, ...untimed], grid, untimedZone, range: { first, last }, mobile,
+    tasks: [...overdue, ...timed, ...untimed], reference, grid, untimedZone, range: { first, last }, mobile,
     onDrop: (task, time) => {
       flipFrom(task.id, time === null ? pointerPreview.current : slotPreview.current ?? pointerPreview.current);
-      void actions.reschedule(task, task.dueDate ?? reference, time);
+      void actions.reschedule(task, reference, time);
     },
   });
   const minutes = typeof drag?.target === "number" ? drag.target : null;
   const overUntimed = drag?.target === "untimed";
   const side = (
     <>
-      {overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} />}
+      {overdue.length > 0 && (
+        <div className="tl-overdue" onPointerDown={onPointerDown}>
+          <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} />
+        </div>
+      )}
       <div ref={untimedZone} className={`tl-untimed${overUntimed ? " drag-over" : ""}`} onPointerDown={onPointerDown}>
         <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions}
           empty={<p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} />

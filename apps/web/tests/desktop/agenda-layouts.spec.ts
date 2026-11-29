@@ -11,7 +11,8 @@ function civil(offset: number) {
   return date.toISOString().slice(0, 10);
 }
 
-async function openAgenda(page: Page, path: string, preferences: { todayLayout?: Layout; todayTimeline?: boolean } = {}) {
+async function openAgenda(page: Page, path: string, preferences: { todayLayout?: Layout; todayTimeline?: boolean } = {},
+  extraTasks: { title: string; dueDate: string; dueTime?: string }[] = []) {
   let workspace = newPortugueseWorkspace();
   Object.assign(workspace.preferences, preferences);
   const write = async (route: string, body: object) => {
@@ -26,6 +27,7 @@ async function openAgenda(page: Page, path: string, preferences: { todayLayout?:
   await write("/tasks", { title: "Reunião de obra", projectId: project.id, dueDate: civil(0), dueTime: "09:00" });
   await write("/tasks", { title: "Comprar tinta", projectId: project.id, dueDate: civil(1) });
   await write("/tasks", { title: "Pintar a sala", projectId: project.id, dueDate: civil(3), dueTime: "14:00" });
+  for (const task of extraTasks) await write("/tasks", task);
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
   await page.goto(path);
 }
@@ -167,6 +169,50 @@ test("Agenda permite arrastar uma tarefa de Sem horário para a grade e de volta
   await expect.poll(async () =>
     (await savedWorkspace(page)).tasks.find(({ data }) => data.title === title)?.data
   ).toMatchObject({ dueDate: date, dueTime: null });
+});
+
+test("Agenda traz uma atrasada para hoje ao soltar em Sem horário ou na grade", async ({ page }) => {
+  const date = civil(0);
+  await page.clock.setFixedTime(new Date(`${date}T15:00:00Z`));
+  await openAgenda(page, "/#/today", {}, [
+    { title: "Renovar o seguro", dueDate: civil(-3), dueTime: "18:00" },
+    { title: "Enviar o orçamento", dueDate: civil(-2) },
+    { title: "Ligar para o pintor", dueDate: civil(-1), dueTime: "18:00" },
+  ]);
+  const agenda = page.getByRole("region", { name: "Com horário" });
+  const overdue = page.getByRole("region", { name: "Atrasadas" });
+  const untimed = page.getByRole("region", { name: "Sem horário" });
+  const drag = async (title: string, to: "untimed" | "10:00") => {
+    const source = (await overdue.getByText(title, { exact: true }).boundingBox())!;
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await page.mouse.down();
+    if (to === "untimed") {
+      const zone = (await untimed.boundingBox())!;
+      await page.mouse.move(zone.x + zone.width / 2, zone.y + zone.height / 2, { steps: 8 });
+      await expect(untimed.locator("..")).toHaveClass(/\bdrag-over\b/);
+    } else {
+      const grid = (await agenda.locator(".tl-grid").boundingBox())!;
+      const hour = (await agenda.locator(".tl-hour").getByText(to, { exact: true }).boundingBox())!;
+      await page.mouse.move(grid.x + grid.width / 2, hour.y + hour.height / 2, { steps: 8 });
+      await expect(agenda.locator(".tl-drop .tl-time")).toHaveText(to);
+    }
+    await page.mouse.up();
+    await expect(overdue.getByText(title, { exact: true })).toHaveCount(0);
+    await expect.poll(async () => (await savedWorkspace(page)).tasks.find(({ data }) => data.title === title)?.data)
+      .toMatchObject({ dueDate: date, dueTime: to === "untimed" ? null : to });
+  };
+
+  for (const title of ["Pagar a conta de luz", "Renovar o seguro"]) {
+    await drag(title, "untimed");
+    await expect(untimed.getByText(title)).toBeVisible();
+  }
+  for (const title of ["Enviar o orçamento", "Ligar para o pintor"]) {
+    await drag(title, "10:00");
+    await expect(agenda.locator(".tl-block").filter({ hasText: title }).locator(".tl-time")).toHaveText("10:00");
+  }
+  // Sem mais atrasadas, o grupo sai da tela, e soltar não abre o detalhe.
+  await expect(overdue).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("A prévia desliza entre horários enquanto a tarefa é arrastada", async ({ page }) => {
