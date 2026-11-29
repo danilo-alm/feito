@@ -102,7 +102,8 @@ test.describe("telas do dia a dia", () => {
     const level6 = page.getByRole("dialog", { name: "Nível 6" });
     await level6.getByRole("button", { name: /^Nível 7/ }).click();
     const level7 = page.getByRole("dialog", { name: "Nível 7" });
-    await expect(level7.getByRole("textbox", { name: "Título" })).toBeFocused();
+    await expect(level7).toBeFocused();
+    await expect(level7.getByRole("textbox", { name: "Título" })).toHaveValue("Nível 7");
     await level7.getByRole("button", { name: "Adicionar subtarefa" }).click();
     const add = page.getByRole("dialog", { name: "Adicionar tarefa" });
     await add.getByRole("textbox", { name: "Título da tarefa" }).fill("Nível 8");
