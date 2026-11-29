@@ -577,7 +577,7 @@ button.t-origin:hover{background:var(--hover)}
 .td-ring{width:14px;height:14px;flex:none;border:1.5px solid var(--text-2);border-radius:50%}
 .td-title{display:flex;gap:12px;align-items:flex-start}
 .td-title .chk{margin-top:2px}
-.td-desc{display:flex;gap:8px;align-items:center;padding-left:34px}
+.td-desc{display:flex;gap:8px;align-items:flex-start;padding-left:34px}
 .td-desc .md-ic{width:18px;height:18px}
 .td-subs{display:flex;flex-direction:column;margin-top:8px}
 .td-sec-h{display:flex;align-items:center;gap:8px;height:40px;margin-left:-6px;padding:0 6px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--text);font:inherit;text-align:left}
@@ -634,7 +634,7 @@ button.t-origin:hover{background:var(--hover)}
 .md-title .title-input{font-size:20px}
 .md-title-input{display:block;resize:none;overflow:hidden}
 .md-row{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--line)}
-.md-row.md-desc{align-items:center;border-top:0;padding:4px 0 10px}
+.md-row.md-desc{align-items:flex-start;border-top:0;padding:4px 0 10px}
 /* A barra de formatação passa por baixo do ícone: em 320 px, os dez botões precisam da largura do cartão. */
 .md-desc .task-description>.collapse{margin-left:-32px}
 .md-ic{width:20px;height:20px;flex:none;color:var(--text-2)}
