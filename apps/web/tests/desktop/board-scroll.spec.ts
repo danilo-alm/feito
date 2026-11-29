@@ -1,0 +1,352 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { handleLocal, type Workspace } from "../../../desktop/src/data/local";
+import type { ProjectPage } from "@feito/core/types";
+import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+
+/** Data civil no fuso padrão do espaço, deslocada em dias. */
+function civil(offset: number) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Maceio" }).format(new Date());
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+const SECTIONS = ["Comprar", "Resolver", "Depois", "Algum dia"];
+const many = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => `${prefix} ${String(index + 1).padStart(2, "0")}`);
+
+async function openApp(page: Page, build: (write: (path: string, body: object, method?: "POST" | "PATCH") => Promise<{ id: string }>) => Promise<string>) {
+  let workspace = newPortugueseWorkspace();
+  const write = async (path: string, body: object, method: "POST" | "PATCH" = "POST") => {
+    const result = await handleLocal(workspace, { method, path, body });
+    expect(result.status, `${method} ${path}`).toBeLessThan(400);
+    workspace = result.workspace;
+    return result.body as { id: string };
+  };
+  const path = await build(write);
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
+  await page.goto(path);
+}
+
+/** Painel de um projeto com duas colunas mais altas que a janela e outras que passam da largura. */
+function openProject(page: Page, layout: "board" | "list" = "board") {
+  return openApp(page, async (write) => {
+    const project = await write("/projects", { name: "Reforma" });
+    for (const [index, name] of SECTIONS.entries()) {
+      const section = await write(`/projects/${project.id}/sections`, { name });
+      const titles = index < 2 ? many(name, 30) : [`${name} 01`];
+      for (const title of titles) await write("/tasks", { title, projectId: project.id, sectionId: section.id });
+    }
+    await write(`/projects/${project.id}/view`, { layout }, "PATCH");
+    return `/#/projects/${project.id}`;
+  });
+}
+
+async function savedWorkspace(page: Page) {
+  return page.evaluate(async () => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string) => Promise<{
+      value: { local: Workspace };
+    }> } }).__TAURI_INTERNALS__;
+    return (await internals.invoke("read_workspace")).value.local;
+  });
+}
+
+/** Títulos das tarefas ativas de uma seção, na ordem salva. */
+async function sectionTasks(page: Page, name: string) {
+  const workspace = await savedWorkspace(page);
+  const section = workspace.sections.find((item) => item.data.name === name)!;
+  const result = await handleLocal(workspace, { method: "GET", path: `/projects/${section.projectId}` });
+  const project = result.body as ProjectPage;
+  const titles = new Map(project.tasks.map((task) => [task.id, task]));
+  return project.groups.find((group) => group.sectionId === section.id)!.rootIds
+    .map((id) => titles.get(id)!).filter((task) => task.status === "active").map((task) => task.title);
+}
+
+const column = (page: Page, name: string) => page.getByRole("region", { name: `Coluna ${name}` });
+const body = (target: Locator) => target.locator(".col-body");
+const card = (page: Page, title: string) => page.locator(".card[data-task-id]").filter({ hasText: title });
+const scrollTop = (target: Locator) => target.evaluate((element) => Math.round(element.scrollTop));
+const overflow = (target: Locator) => target.evaluate((element) => element.scrollHeight - element.clientHeight);
+const pageOverflow = (page: Page) => page.evaluate(() => {
+  const content = document.querySelector(".project-content")!;
+  const root = document.scrollingElement!;
+  return { content: content.scrollHeight - content.clientHeight, document: root.scrollHeight - root.clientHeight };
+});
+
+/** O item aparece inteiro dentro da área rolável da coluna. */
+async function expectInColumn(item: Locator) {
+  await expect.poll(() => item.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const box = element.closest(".col-body")!.getBoundingClientRect();
+    return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+  })).toBe(true);
+}
+
+async function center(target: Locator) {
+  const box = (await target.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`o Painel do projeto rola coluna por coluna, com o cabeçalho parado (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await openProject(page);
+    const first = column(page, "Comprar");
+    const second = column(page, "Resolver");
+    await expect(card(page, "Comprar 01")).toBeVisible();
+
+    expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+    expect(await overflow(body(first))).toBeGreaterThan(500);
+    const header = (await first.locator(".col-h").boundingBox())!;
+    await body(first).hover();
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => scrollTop(body(first))).toBe(600);
+    expect(await scrollTop(body(second))).toBe(0);
+    expect(await first.locator(".col-h").boundingBox()).toEqual(header);
+    expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+    // O título do projeto continua na tela: o compacto da faixa não aparece.
+    await expect(page.getByRole("heading", { name: "Reforma", level: 1 })).toBeInViewport();
+    await expect(page.locator(".tb .compact-title")).toHaveAttribute("aria-hidden", "true");
+    await page.screenshot({ path: test.info().outputPath(`painel-${colorScheme}.png`) });
+
+    // A rolagem entre colunas continua horizontal.
+    const board = page.locator(".board");
+    await first.locator(".col-h").hover();
+    await page.mouse.wheel(500, 0);
+    await expect.poll(() => board.evaluate((element) => element.scrollLeft)).toBeGreaterThan(100);
+    expect(await scrollTop(body(first))).toBe(600);
+  });
+}
+
+test("a posição da coluna se mantém ao abrir o detalhe, concluir e usar o menu", async ({ page }) => {
+  await openProject(page);
+  const area = body(column(page, "Comprar"));
+  await area.evaluate((element) => { element.scrollTop = 600; });
+
+  await card(page, "Comprar 12").locator(".t-title").click();
+  const detail = page.getByRole("dialog", { name: "Comprar 12", exact: true });
+  await expect(detail).toBeVisible();
+  await detail.getByRole("button", { name: "Fechar (Esc)" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await scrollTop(area)).toBe(600);
+
+  await card(page, "Comprar 13").getByRole("button", { name: /^Concluir “Comprar 13”/ }).click();
+  await expect.poll(async () => await sectionTasks(page, "Comprar")).not.toContain("Comprar 13");
+  await expect(card(page, "Comprar 13")).toHaveCount(0);
+  expect(await scrollTop(area)).toBe(600);
+
+  // O menu sai da área rolável: aparece inteiro, mesmo sobre o cabeçalho ou a coluna vizinha.
+  await card(page, "Comprar 12").getByRole("button", { name: "Ações de “Comprar 12”" }).click();
+  const menu = page.getByRole("menu", { name: "Comprar 12" });
+  await expect(menu).toBeVisible();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  expect(await menu.evaluate((element) => !element.closest(".col-body"))).toBe(true);
+  await page.keyboard.press("Escape");
+  expect(await scrollTop(area)).toBe(600);
+});
+
+test("o teclado traz o foco para a vista e o editor em linha continua inteiro", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 700 });
+  await openProject(page);
+  const first = column(page, "Comprar");
+  const area = body(first);
+
+  const title = card(page, "Comprar 30").locator(".t-click");
+  await title.focus();
+  await expectInColumn(card(page, "Comprar 30"));
+  expect(await scrollTop(area)).toBeGreaterThan(0);
+
+  // Mover pelo teclado acompanha a tarefa, dentro da coluna e entre colunas.
+  await area.evaluate((element) => { element.scrollTop = 0; });
+  await card(page, "Comprar 01").locator(".t-click").focus();
+  for (let step = 2; step <= 12; step++) {
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect.poll(async () => (await sectionTasks(page, "Comprar")).indexOf("Comprar 01")).toBe(step - 1);
+    await expect(card(page, "Comprar 01").locator(".t-click")).toBeFocused();
+    await expectInColumn(card(page, "Comprar 01"));
+  }
+  await page.keyboard.press("Alt+Shift+ArrowRight");
+  await expect.poll(async () => await sectionTasks(page, "Resolver")).toContain("Comprar 01");
+  await expect(card(page, "Comprar 01").locator(".t-click")).toBeFocused();
+  await expectInColumn(card(page, "Comprar 01"));
+
+  await area.evaluate((element) => { element.scrollTop = 0; });
+  await first.getByRole("button", { name: "Adicionar tarefa" }).click();
+  const editor = first.locator("form.t-editor");
+  await expect(editor.getByRole("textbox", { name: "Título da tarefa" })).toBeFocused();
+  await expectInColumn(editor);
+  for (const name of ["Nova A", "Nova B", "Nova C"]) {
+    await editor.getByRole("textbox", { name: "Título da tarefa" }).fill(name);
+    await page.keyboard.press("Enter");
+    await expect(card(page, name)).toHaveCount(1);
+    await expectInColumn(editor);
+  }
+  expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+  await page.screenshot({ path: test.info().outputPath("editor-na-coluna.png") });
+});
+
+test("arrastar até a borda rola a coluna sob o ponteiro e solta onde ele está", async ({ page }) => {
+  await openProject(page);
+  const first = column(page, "Comprar");
+  const second = column(page, "Resolver");
+  const start = await center(card(page, "Comprar 02"));
+  const target = (await body(second).boundingBox())!;
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  expect(await scrollTop(body(second))).toBe(0);
+  const bottom = { x: target.x + target.width / 2, y: target.y + target.height - 8 };
+  await page.mouse.move(bottom.x, bottom.y, { steps: 8 });
+  // Com o ponteiro parado na borda, só a coluna de destino rola, até o fim.
+  await expect.poll(async () => (await overflow(body(second))) - (await scrollTop(body(second))), { timeout: 15_000 }).toBeLessThanOrEqual(1);
+  expect(await scrollTop(body(first))).toBe(0);
+  expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+  const overlay = (await page.locator(".drag-overlay").boundingBox())!;
+  expect(Math.abs(overlay.y + overlay.height / 2 - bottom.y)).toBeLessThan(80);
+  // O espaço de destino acompanha a rolagem.
+  await expect(second.locator(".drop-gap[data-open]")).toBeInViewport();
+  await page.screenshot({ path: test.info().outputPath("arrastando.png") });
+  await page.mouse.up();
+  await expect.poll(async () => (await sectionTasks(page, "Resolver")).slice(-2)).toEqual(["Resolver 30", "Comprar 02"]);
+  await expectInColumn(card(page, "Comprar 02"));
+
+  // E de volta para cima, na mesma coluna.
+  const from = await center(card(page, "Comprar 02"));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, target.y + 4, { steps: 12 });
+  await expect.poll(() => scrollTop(body(second)), { timeout: 15_000 }).toBe(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await sectionTasks(page, "Resolver"))[0]).toBe("Comprar 02");
+});
+
+test("as agendas em Painel rolam por coluna e o título da tela continua parado", async ({ page }) => {
+  await openApp(page, async (write) => {
+    for (const title of many("Atrasada", 25)) await write("/tasks", { title, dueDate: civil(-1) });
+    for (const title of many("Hoje", 25)) await write("/tasks", { title, dueDate: civil(0) });
+    for (const title of many("Amanhã", 25)) await write("/tasks", { title, dueDate: civil(1) });
+    return "/#/today";
+  });
+  const pick = async (current: string, next: string) => {
+    await page.getByRole("button", { name: `Mostrar: ${current}` }).click();
+    await page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: next }).click();
+    await page.keyboard.press("Escape");
+  };
+  const compact = page.locator(".tb .compact-title");
+
+  // A Lista continua rolando a tela; ao virar Painel, o título compacto some junto com a rolagem.
+  await pick("Agenda", "Lista");
+  await page.locator(".content").evaluate((element) => { element.scrollTop = 500; });
+  await expect(compact).toHaveAttribute("aria-hidden", "false");
+  await pick("Lista", "Painel");
+  await expect(compact).toHaveAttribute("aria-hidden", "true");
+
+  const columns = page.locator(".agenda-board .column");
+  await expect(columns).toHaveCount(2);
+  expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+  await body(columns.nth(1)).hover();
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => scrollTop(body(columns.nth(1)))).toBe(500);
+  expect(await scrollTop(body(columns.nth(0)))).toBe(0);
+  await expect(columns.nth(1).locator(".col-h")).toBeInViewport();
+  await expect(compact).toHaveAttribute("aria-hidden", "true");
+  await columns.nth(1).getByRole("button", { name: "Adicionar tarefa" }).click();
+  await expectInColumn(columns.nth(1).locator("form.t-editor"));
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: test.info().outputPath("hoje-painel.png") });
+
+  await page.goto("/#/upcoming");
+  await pick("Lista", "Painel");
+  await expect(columns).toHaveCount(7);
+  expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+  await body(columns.nth(0)).hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => scrollTop(body(columns.nth(0)))).toBe(400);
+  await expect(compact).toHaveAttribute("aria-hidden", "true");
+});
+
+test("em janela baixa a tela rola para as colunas continuarem usáveis", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await openProject(page);
+  const area = body(column(page, "Comprar"));
+  await expect(card(page, "Comprar 01")).toBeVisible();
+  expect((await column(page, "Comprar").boundingBox())!.height).toBeGreaterThanOrEqual(280);
+  expect((await pageOverflow(page)).content).toBeGreaterThan(0);
+  expect(await overflow(area)).toBeGreaterThan(0);
+});
+
+test("a Lista continua rolando a tela inteira", async ({ page }) => {
+  await openProject(page, "list");
+  await expect(page.getByText("Comprar 01", { exact: true })).toBeVisible();
+  expect((await pageOverflow(page)).content).toBeGreaterThan(1000);
+  await expect(page.locator(".col-body")).toHaveCount(0);
+});
+
+test.describe("no celular", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  async function finger(page: Page) {
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => client.send("Input.dispatchTouchEvent", {
+      type, touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    });
+    /** Deslizar para cima com o dedo, rolando como o navegador rola um toque real. */
+    const swipeUp = (x: number, y: number, distance: number) => client.send("Input.synthesizeScrollGesture", {
+      x, y, yDistance: -distance, gestureSourceType: "touch", preventFling: true,
+    });
+    return { touch, swipeUp };
+  }
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`o toque rola a coluna e o arraste alcança o fim dela (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await openProject(page);
+      const first = column(page, "Comprar");
+      const area = body(first);
+      await expect(card(page, "Comprar 01")).toBeVisible();
+      expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+      await page.getByRole("tab", { name: /^Comprar/ }).tap();
+      await expect(first).toBeInViewport({ ratio: 0.99 });
+      // A coluna termina acima da barra de abas, com o botão de adicionar alcançável.
+      const tabs = (await page.locator(".tabbar").boundingBox())!;
+      const box = (await first.boundingBox())!;
+      expect(box.height).toBeGreaterThan(400);
+      expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
+
+      const { touch, swipeUp } = await finger(page);
+      await swipeUp(Math.round(box.x + box.width / 2), Math.round(box.y + box.height - 40), 300);
+      await expect.poll(() => scrollTop(area)).toBeGreaterThan(150);
+      expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+      await expect(page.getByRole("heading", { name: "Reforma", level: 1 })).toBeInViewport();
+      await expect(first.locator(".col-h")).toBeInViewport();
+      await page.screenshot({ path: test.info().outputPath(`celular-painel-${colorScheme}.png`) });
+
+      await area.evaluate((element) => { element.scrollTo({ top: 0, behavior: "instant" }); });
+      const from = await center(card(page, "Comprar 01"));
+      await touch("touchStart", from.x, from.y);
+      // O toque prolongado inicia o arraste; só então o dedo se move.
+      await expect(page.locator(".drag-overlay")).toBeVisible();
+      for (let step = 1; step <= 10; step++) {
+        await touch("touchMove", from.x, from.y + (box.y + box.height - 6 - from.y) * step / 10);
+      }
+      await expect.poll(async () => (await overflow(area)) - (await scrollTop(area)), { timeout: 15_000 }).toBeLessThanOrEqual(1);
+      await touch("touchEnd");
+      await expect.poll(async () => (await sectionTasks(page, "Comprar")).at(-1)).toBe("Comprar 01");
+
+      // No celular o botão do fim da coluna abre a folha de captura, já no destino certo.
+      await first.getByRole("button", { name: "Adicionar tarefa" }).tap();
+      await expect(page.getByRole("dialog", { name: "Adicionar tarefa" })).toContainText("Reforma / Comprar");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await scrollTop(area)).toBeGreaterThan(0);
+      expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+    });
+  }
+
+  test("as abas das colunas continuam levando de uma coluna a outra", async ({ page }) => {
+    await openProject(page);
+    await page.getByRole("tab", { name: /^Depois/ }).tap();
+    await expect(column(page, "Depois")).toBeInViewport({ ratio: 0.9 });
+    expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
+  });
+});

@@ -24,7 +24,8 @@ import type { NamedDetails, ProjectDetails, ProjectPage, ProjectStyle, Section, 
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader, PageTaskCount } from "./chrome";
-import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
+import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
+import { isColumnBody, revealInColumn, useColumnAutoScroll } from "./column-scroll";
 import { Collapse, flipFrom, motionMs, refreshFlip } from "./motion";
 import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
@@ -57,6 +58,8 @@ type DragState = {
   depth: number;
   /** Distância do ponteiro até a borda esquerda da seção de origem, no início. */
   offset: number;
+  /** Altura do ponteiro no início do gesto: a rolagem das colunas só vale no sentido em que ele andar. */
+  startY: number;
   /** Altura do espaço aberto onde a tarefa vai cair. */
   gap: number;
   slot: Slot | null;
@@ -92,6 +95,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const [drag, setDrag] = useState<DragState | null>(null);
   const collapsed = useCollapsedTasks();
   const focusAfter = useRef<string | null>(null);
+  const lastMove = useRef<DragMoveEvent | null>(null);
+  const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
   const [importDialog, openImport] = useImportDialog();
   const [exportDialog, openExport] = useExportDialog();
 
@@ -123,12 +128,24 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       const target = document.querySelector<HTMLElement>(`[data-task-id="${task.id}"] .t-click`);
       if (!target) continue;
       target.focus();
+      revealInColumn(target.closest<HTMLElement>("[data-task-id]")!);
       focusAfter.current = null;
       break;
     }
   }, [page]);
 
   useTouchScrollGuard();
+  useColumnAutoScroll(drag?.startY ?? null);
+  const dragging = !!drag;
+  // A rolagem de uma coluna muda as posições sem o ponteiro andar: recalcula onde a tarefa vai cair.
+  useEffect(() => {
+    if (!dragging) return;
+    const onScroll = (event: Event) => {
+      if (isColumnBody(event.target) && lastMove.current) moveRef.current(lastMove.current);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [dragging]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } }),
@@ -198,6 +215,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
 
   const onDragStart = (event: DragStartEvent) => {
     listenPointer(true);
+    lastMove.current = null;
     const id = String(event.active.id);
     const task = tasks.get(id);
     const origin = originSlot(page, id, tasks, collapsedDuringDrag);
@@ -207,11 +225,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     const left = groupNode(task.sectionId)?.getBoundingClientRect().left ?? 0;
     const result = resolveSlot(page, id, origin.sectionId, origin.index, origin.depth, collapsedDuringDrag);
     setDrag({
-      activeId: id, depth: origin.depth, offset: startX(event) - left, gap: height,
+      activeId: id, depth: origin.depth, offset: startX(event) - left, startY: startY(event), gap: height,
       slot: result?.slot ?? null, plan: result?.plan ?? null, live: false,
     });
   };
   const onDragMove = (event: DragMoveEvent) => {
+    lastMove.current = event;
     const overId = event.over ? String(event.over.id) : null;
     if (!drag || !overId?.startsWith("group:")) return;
     const raw = overId.slice(6);
@@ -235,6 +254,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       return { ...current, ...result, live: true };
     });
   };
+  moveRef.current = onDragMove;
   const settle = () => {
     listenPointer(false);
     // Os vizinhos estão afastados para abrir espaço: a animação depois de soltar parte daí.
@@ -447,7 +467,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         </div>
         {calendar && <CalendarLayout page={page} actions={actions} archived={archived} mobile={mobile} />}
         {!calendar && <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragMove={onDragMove}
-          autoScroll={{ threshold: { x: 0.1, y: 0.1 }, acceleration: 8, layoutShiftCompensation: false }}
+          autoScroll={{ threshold: { x: 0.1, y: 0.1 }, acceleration: 8, layoutShiftCompensation: false,
+            canScroll: (element) => !isColumnBody(element) }}
           measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
           onDragEnd={onDragEnd} onDragCancel={onDragCancel}
           accessibility={{ screenReaderInstructions: { draggable: t("Para mover sem arrastar, use Alt e as setas ou o menu de ações da tarefa.") } }}>
@@ -940,24 +961,26 @@ function BoardLayout({ page, tasks, renderTask, indicator, targetSection, dropGa
                 className={`column${target ? " target" : ""}`}>
                 <SectionHeader board sectionId={group.sectionId} name={name} count={active.length}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu} />
-                {description && <p className="section-description">{description}</p>}
-                {dropGap(group.sectionId, null)}
-                {active.flatMap(block)}
-                {columnDrop && <div className="slot column-drop">{t("Soltar aqui muda para")}{" "}{title}</div>}
-                {!archived && (
-                  <AddTaskSlot slot={`add:${project.id}:${group.sectionId ?? "none"}`} defaults={{ projectId: project.id, sectionId: group.sectionId }}>
-                    {(start) => (
-                      <button type="button" className="col-add" data-flip={`col-add:${group.sectionId ?? "none"}`} onClick={start}>
-                        <IconPlus className="plus" />{t("Adicionar tarefa")}</button>
-                    )}
-                  </AddTaskSlot>
-                )}
-                {done.length > 0 && (
-                  <>
-                    <div className="sub" data-flip={`col-done:${group.sectionId ?? "none"}`} style={{ padding: "10px 6px 6px", fontWeight: 600 }}>{t("Concluídas ·")}{" "}{done.length}</div>
-                    {done.flatMap(block)}
-                  </>
-                )}
+                <div className="col-body">
+                  {description && <p className="section-description">{description}</p>}
+                  {dropGap(group.sectionId, null)}
+                  {active.flatMap(block)}
+                  {columnDrop && <div className="slot column-drop">{t("Soltar aqui muda para")}{" "}{title}</div>}
+                  {!archived && (
+                    <AddTaskSlot slot={`add:${project.id}:${group.sectionId ?? "none"}`} defaults={{ projectId: project.id, sectionId: group.sectionId }}>
+                      {(start) => (
+                        <button type="button" className="col-add" data-flip={`col-add:${group.sectionId ?? "none"}`} onClick={start}>
+                          <IconPlus className="plus" />{t("Adicionar tarefa")}</button>
+                      )}
+                    </AddTaskSlot>
+                  )}
+                  {done.length > 0 && (
+                    <>
+                      <div className="sub" data-flip={`col-done:${group.sectionId ?? "none"}`} style={{ padding: "10px 6px 6px", fontWeight: 600 }}>{t("Concluídas ·")}{" "}{done.length}</div>
+                      {done.flatMap(block)}
+                    </>
+                  )}
+                </div>
               </GroupDrop>
             </Fragment>
           );

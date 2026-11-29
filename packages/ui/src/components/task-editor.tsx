@@ -14,6 +14,7 @@ import { cacheScope, getQueryData, useQuery } from "../client/store";
 import { createTask, editTask, type MutationContext } from "../client/task-mutations";
 import type { EditTask, Frequency, Label, Priority, ProjectPage, TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
+import { revealInColumn } from "./column-scroll";
 import {
   DueIcon, IconCalendar, IconCheck, IconChevronDown, IconClock, IconFlag, IconInbox, IconPlus, IconRepeat, IconSub, IconTag, IconX,
 } from "./icons";
@@ -158,6 +159,29 @@ export function TaskEditor({
     const node = title.current;
     node?.focus();
     node?.setSelectionRange(node.value.length, node.value.length);
+  }, [inline, title]);
+
+  // No Painel, o editor com foco continua inteiro à vista na coluna, também quando uma tarefa criada o empurra para baixo.
+  useEffect(() => {
+    const form = title.current?.form;
+    const body = inline && form?.closest(".col-body");
+    if (!form || !body) return;
+    // Quem rolou a coluna para longe do editor continua onde está.
+    let inView = true;
+    const onScroll = () => {
+      const editor = form.getBoundingClientRect();
+      const area = body.getBoundingClientRect();
+      inView = editor.bottom > area.top && editor.top < area.bottom;
+    };
+    const reveal = () => { if (inView && form.contains(document.activeElement)) revealInColumn(form); };
+    reveal();
+    const observer = new MutationObserver(reveal);
+    observer.observe(body, { childList: true, subtree: true });
+    body.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      body.removeEventListener("scroll", onScroll);
+    };
   }, [inline, title]);
 
   const submit = async () => {

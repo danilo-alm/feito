@@ -38,6 +38,15 @@ export function startX(event: Pick<DragMoveEvent, "activatorEvent">) {
   return startPoint(event).clientX;
 }
 
+export function startY(event: Pick<DragMoveEvent, "activatorEvent">) {
+  return startPoint(event).clientY;
+}
+
+/** Posição do ponteiro agora; `null` sem arraste ou antes do primeiro movimento. */
+export function dragPointer() {
+  return lastPointerX === null || lastPointerY === null ? null : { x: lastPointerX, y: lastPointerY };
+}
+
 /** Horizontal distance from where the drag began (the page does not scroll sideways). */
 export function pointerDeltaX(event: DragMoveEvent) {
   const start = startPoint(event).clientX;

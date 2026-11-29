@@ -158,9 +158,11 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
     setScrolled(false);
     const onScroll = (event: Event) => {
       const target = event.target;
-      if (target instanceof Element && target.closest(".side, .dialog-wrap, .popover")) return;
-      // Rolagens só horizontais (colunas do Painel) não mexem no título.
-      if (target instanceof Element && target !== document.documentElement && target.scrollHeight <= target.clientHeight) return;
+      // As colunas do Painel rolam por conta própria, com o título da tela parado no lugar.
+      if (target instanceof Element && target.closest(".side, .dialog-wrap, .popover, .board")) return;
+      // Rolagens só horizontais não mexem no título. O conteúdo da rota conta mesmo sem sobra: ao virar Painel, volta ao topo.
+      if (target instanceof Element && target !== document.documentElement && !target.matches(".content, .project-content")
+        && target.scrollHeight <= target.clientHeight) return;
       const top = target === document || target === document.documentElement ? window.scrollY
         : target instanceof Element ? target.scrollTop : 0;
       setScrolled(top > 40);

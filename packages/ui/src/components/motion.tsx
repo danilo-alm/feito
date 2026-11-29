@@ -121,7 +121,7 @@ export function Collapse({ open, children, appear = true, className = "" }: {
 
 // ---------- Listas (FLIP) ----------
 
-type Snapshot = { node: HTMLElement; x: number; y: number; rect: DOMRect };
+type Snapshot = { node: HTMLElement; x: number; y: number; rect: DOMRect; /** Coluna rolável que recorta o item. */ clip: Element | null };
 
 const FLIP_SELECTOR = "[data-flip],[data-task-id]";
 const flipKey = (node: HTMLElement) => node.dataset.flip ?? node.dataset.taskId;
@@ -180,7 +180,7 @@ function snapshot(root: HTMLElement) {
     const key = flipKey(node);
     // Itens ocultos (como o ramo em arraste) não têm posição: ao reaparecer, entram como novos.
     if (key && !map.has(key) && node.getClientRects().length) {
-      map.set(key, { node, ...layoutOffset(node), rect: node.getBoundingClientRect() });
+      map.set(key, { node, ...layoutOffset(node), rect: node.getBoundingClientRect(), clip: node.closest(".col-body") });
     }
   }
   return map;
@@ -286,10 +286,18 @@ export function useFlip(ref: RefObject<HTMLElement | null>, { paused }: { paused
         for (const attribute of ["data-task-id", "data-flip", "id"]) ghost.removeAttribute(attribute);
         ghost.classList.add("flip-ghost");
         const shift = scrollDelta(then, before, next);
+        const top = then.rect.top + shift.dy;
         Object.assign(ghost.style, {
-          top: `${then.rect.top + shift.dy}px`, left: `${then.rect.left + shift.dx}px`,
+          top: `${top}px`, left: `${then.rect.left + shift.dx}px`,
           width: `${then.rect.width}px`, height: `${then.rect.height}px`,
         });
+        // O fantasma fica fora da coluna: sem o recorte, um item rolado para fora apareceria sobre o cabeçalho.
+        if (then.clip?.isConnected) {
+          const box = then.clip.getBoundingClientRect();
+          const above = Math.max(0, box.top - top);
+          const below = Math.max(0, top + then.rect.height - box.bottom);
+          if (above || below) ghost.style.clipPath = `inset(${above}px 0 ${below}px 0)`;
+        }
         ghostLayer().append(ghost);
         const exit = motionMs("fast");
         const remove = () => ghost.remove();

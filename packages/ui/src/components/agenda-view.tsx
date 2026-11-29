@@ -66,16 +66,18 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
           <section key={group.key} className="column" aria-label={t("Coluna {0}", [group.title])} data-flip={`agenda-col:${group.key}`}>
             <div className={`col-h${group.late ? " late" : ""}`}>{group.title}<span className="count">{active.length}</span>
               {group.late && <RescheduleGroupAction tasks={group.tasks} actions={actions} />}</div>
-            {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin timeOnly={!!group.date} />)}
-            {!group.tasks.length && <p className="hint agenda-empty">{t("Nada planejado.")}</p>}
-            {group.date && (
-              <AddTaskSlot slot={`add:agenda:${group.date}`} defaults={{ dueDate: group.date }}>
-                {(start) => (
-                  <button type="button" className="col-add" data-flip={`col-add:agenda:${group.key}`} onClick={start}>
-                    <IconPlus className="plus" />{t("Adicionar tarefa")}</button>
-                )}
-              </AddTaskSlot>
-            )}
+            <div className="col-body">
+              {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin timeOnly={!!group.date} />)}
+              {!group.tasks.length && <p className="hint agenda-empty">{t("Nada planejado.")}</p>}
+              {group.date && (
+                <AddTaskSlot slot={`add:agenda:${group.date}`} defaults={{ dueDate: group.date }}>
+                  {(start) => (
+                    <button type="button" className="col-add" data-flip={`col-add:agenda:${group.key}`} onClick={start}>
+                      <IconPlus className="plus" />{t("Adicionar tarefa")}</button>
+                  )}
+                </AddTaskSlot>
+              )}
+            </div>
           </section>
         );
       })}

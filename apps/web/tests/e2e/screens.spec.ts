@@ -1,51 +1,73 @@
 import { expect, projectState, row, seedProject, selectFeitoDark, test } from "./fixtures";
 
 test.describe("telas do dia a dia", () => {
-  for (const layout of ["list", "board"] as const) {
-    test(`rola o título e a descrição junto com as tarefas em ${layout}`, async ({ page, api, isMobile }) => {
-      const name = "Oficina";
-      const { id } = await api<{ id: string }>("POST", "/projects", {
-        name, description: "Descrição do projeto longo.", color: "violeta", icon: "star",
-      });
-      await api("PATCH", `/projects/${id}/view`, { layout });
-      for (let index = 1; index <= 25; index++) {
-        await api("POST", "/tasks", { projectId: id, title: `Tarefa ${index}` });
-      }
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-      await page.goto(`/projects/${id}`);
-
-      const title = page.getByRole("heading", { name, level: 1 });
-      const description = page.getByRole("button", { name: "Editar descrição do projeto" });
-      const toolbar = page.locator(isMobile ? ".m-top" : ".topbar");
-      const compactTitle = toolbar.locator(".compact-title");
-      const fadeDuration = () => compactTitle.evaluate((element) =>
-        element.getAnimations().find((animation) =>
-          animation instanceof CSSTransition && animation.transitionProperty === "opacity")?.effect?.getTiming().duration);
-      await expect(title).toBeInViewport();
-      await expect(description).toBeInViewport();
-      await expect(compactTitle).toBeHidden();
-
-      const lastTask = row(page, "Tarefa 25");
-      await lastTask.scrollIntoViewIfNeeded();
-      await expect.poll(fadeDuration, { intervals: [16, 32, 50] }).toBe(500);
-      await expect(compactTitle).toHaveCSS("opacity", "1");
-      await expect(lastTask).toBeInViewport();
-      await expect(title).not.toBeInViewport();
-      await expect(description).not.toBeInViewport();
-      await expect(compactTitle).toBeVisible();
-      await expect(compactTitle).toHaveText(name);
-      await expect(compactTitle.locator("svg")).toHaveCSS("color", "rgb(110, 69, 201)");
-      const center = (box: { x: number; width: number }) => box.x + box.width / 2;
-      expect(Math.abs(center((await compactTitle.boundingBox())!) - center((await toolbar.boundingBox())!))).toBeLessThan(2);
-
-      await title.scrollIntoViewIfNeeded();
-      await expect.poll(fadeDuration, { intervals: [16, 32, 50] }).toBe(500);
-      await expect(title).toBeInViewport();
-      await expect(compactTitle).toBeHidden();
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await expect(compactTitle).toHaveCSS("transition-property", "none");
+  test("rola o título e a descrição junto com as tarefas na Lista", async ({ page, api, isMobile }) => {
+    const name = "Oficina";
+    const { id } = await api<{ id: string }>("POST", "/projects", {
+      name, description: "Descrição do projeto longo.", color: "violeta", icon: "star",
     });
-  }
+    await api("PATCH", `/projects/${id}/view`, { layout: "list" });
+    for (let index = 1; index <= 25; index++) {
+      await api("POST", "/tasks", { projectId: id, title: `Tarefa ${index}` });
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`/projects/${id}`);
+
+    const title = page.getByRole("heading", { name, level: 1 });
+    const description = page.getByRole("button", { name: "Editar descrição do projeto" });
+    const toolbar = page.locator(isMobile ? ".m-top" : ".topbar");
+    const compactTitle = toolbar.locator(".compact-title");
+    const fadeDuration = () => compactTitle.evaluate((element) =>
+      element.getAnimations().find((animation) =>
+        animation instanceof CSSTransition && animation.transitionProperty === "opacity")?.effect?.getTiming().duration);
+    await expect(title).toBeInViewport();
+    await expect(description).toBeInViewport();
+    await expect(compactTitle).toBeHidden();
+
+    const lastTask = row(page, "Tarefa 25");
+    await lastTask.scrollIntoViewIfNeeded();
+    await expect.poll(fadeDuration, { intervals: [16, 32, 50] }).toBe(500);
+    await expect(compactTitle).toHaveCSS("opacity", "1");
+    await expect(lastTask).toBeInViewport();
+    await expect(title).not.toBeInViewport();
+    await expect(description).not.toBeInViewport();
+    await expect(compactTitle).toBeVisible();
+    await expect(compactTitle).toHaveText(name);
+    await expect(compactTitle.locator("svg")).toHaveCSS("color", "rgb(110, 69, 201)");
+    const center = (box: { x: number; width: number }) => box.x + box.width / 2;
+    expect(Math.abs(center((await compactTitle.boundingBox())!) - center((await toolbar.boundingBox())!))).toBeLessThan(2);
+
+    await title.scrollIntoViewIfNeeded();
+    await expect.poll(fadeDuration, { intervals: [16, 32, 50] }).toBe(500);
+    await expect(title).toBeInViewport();
+    await expect(compactTitle).toBeHidden();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(compactTitle).toHaveCSS("transition-property", "none");
+  });
+
+  test("no Painel, o título e a descrição ficam parados e só a coluna rola", async ({ page, api }) => {
+    const { id } = await api<{ id: string }>("POST", "/projects", { name: "Bancada", description: "Descrição do painel longo." });
+    await api("PATCH", `/projects/${id}/view`, { layout: "board" });
+    for (let index = 1; index <= 25; index++) await api("POST", "/tasks", { projectId: id, title: `Cartão ${index}` });
+    await page.goto(`/projects/${id}`);
+
+    const column = page.locator("section.column").first();
+    const area = column.locator(".col-body");
+    const screenOverflow = () => page.evaluate(() => [document.scrollingElement!, document.querySelector(".project-content")!]
+      .map((element) => element.scrollHeight - element.clientHeight));
+    await expect(row(page, "Cartão 1")).toBeVisible();
+    await expect.poll(screenOverflow).toEqual([0, 0]);
+
+    await row(page, "Cartão 25").locator(".t-click").focus();
+    await expect(row(page, "Cartão 25")).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(column.locator(".col-h")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading", { name: "Bancada", level: 1 })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Editar descrição do projeto" })).toBeInViewport();
+    await expect(page.locator(".compact-title").filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator(".topbar, .m-top").filter({ visible: true })).toBeInViewport();
+    expect(await screenOverflow()).toEqual([0, 0]);
+  });
 
   for (const layout of ["list", "board"] as const) {
     test(`recolhe e mostra as subtarefas pela seta de cada nível em ${layout}`, async ({ page, api }) => {
