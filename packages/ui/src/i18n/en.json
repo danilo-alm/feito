@@ -626,6 +626,7 @@
   "Aparência": "Appearance",
   "Tema": "Theme",
   "Claro, escuro ou igual ao sistema.": "Light, dark or follow the system.",
+  "Mostrar barras de rolagem": "Show scrollbars",
   "Mostrar indicador de sincronização": "Show sync indicator",
   "Exibe a bolinha com o estado da sincronização neste dispositivo.": "Displays the dot with the sync status on this device.",
   "Fuso horário do perfil": "Profile time zone",

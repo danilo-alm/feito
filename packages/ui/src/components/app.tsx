@@ -5,6 +5,7 @@ import { LanguageLoadError, LanguageProvider, useLocale, useT } from "./language
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "../navigation";
 import { setLocale } from "../client/locale";
+import { useShowScrollbars } from "../client/device-preferences";
 import { api, ApiFailure, configureApi, errorMessage } from "../client/api";
 import { registerTagOrder } from "../client/colors";
 import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../client/composer";
@@ -143,6 +144,11 @@ function visibleTaskOrder(id: string) {
 }
 
 export function AppProviders({ children, contextMenus = false }: { children: ReactNode; contextMenus?: boolean }) {
+  const showScrollbars = useShowScrollbars();
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-show-scrollbars", showScrollbars);
+  }, [showScrollbars]);
+
   return (
     <LanguageProvider wait><ContextMenusProvider value={contextMenus}>
       <ToastProvider>{children}</ToastProvider>

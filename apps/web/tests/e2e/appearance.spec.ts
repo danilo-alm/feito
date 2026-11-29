@@ -1,6 +1,44 @@
 import { expect, test } from "@playwright/test";
 import { openPortugueseLocalWorkspace } from "./fixtures";
 
+test("mostra as barras de rolagem ao ativar a opção e lembra a escolha", async ({ page, isMobile }) => {
+  await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
+  await page.goto("/entrar");
+  await openPortugueseLocalWorkspace(page);
+  await page.goto("/ajustes");
+
+  const switcher = page.getByRole("switch", { name: "Mostrar barras de rolagem" });
+  const root = page.locator("html");
+  const language = page.getByRole("button", { name: "Idioma", exact: true });
+  const options = page.getByRole("listbox", { name: "Idioma" });
+  await expect(switcher).not.toBeChecked();
+  await expect(root).toHaveCSS("scrollbar-width", "none");
+  await language.click();
+  await expect(options).toHaveCSS("scrollbar-width", "none");
+  await options.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
+
+  if (isMobile) await switcher.tap();
+  else await switcher.press("Space");
+  await expect(switcher).toBeChecked();
+  await expect(root).toHaveCSS("scrollbar-width", "auto");
+  await language.click();
+  await expect(options).toHaveCSS("scrollbar-width", "auto");
+  if (await page.evaluate(() => CSS.supports("scrollbar-color", "red transparent"))) {
+    const scrollbarColor = await root.evaluate((element) => getComputedStyle(element).scrollbarColor);
+    expect(scrollbarColor).not.toBe("auto");
+    await expect(options).toHaveCSS("scrollbar-color", scrollbarColor);
+  }
+
+  await page.reload();
+  await expect(switcher).toBeChecked();
+  await expect(root).toHaveCSS("scrollbar-width", "auto");
+  await switcher.click();
+  await expect(root).toHaveCSS("scrollbar-width", "none");
+  await page.reload();
+  await expect(switcher).not.toBeChecked();
+  await expect(root).toHaveCSS("scrollbar-width", "none");
+});
+
 test("personaliza o destaque apenas quando o tema ativo é do Feito", async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/entrar");

@@ -2,7 +2,7 @@
 
 import { useT } from "./language";
 import { Link } from "../navigation";
-import { useSyncIndicatorHidden } from "../client/sync-indicator";
+import { useSyncIndicatorHidden } from "../client/device-preferences";
 
 export function SyncStatus({ state, label, href }: { state: string; label: string; href: string }) {
   const t = useT();

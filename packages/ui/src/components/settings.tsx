@@ -8,13 +8,13 @@ import { Link, useRouter } from "../navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
-import { setSyncIndicatorHidden, useSyncIndicatorHidden } from "../client/sync-indicator";
+import { setShowScrollbars, setSyncIndicatorHidden, useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, systemColorScheme, themeName, type ThemeName } from "../client/themes";
 import { refreshProjects, useApp } from "./app";
 import { AccentColorEditor } from "./accent-color-editor";
 import {
-  IconCheck, IconChevronDown, IconChevronRight, IconClock, IconHash, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
+  IconCheck, IconChevronDown, IconChevronRight, IconClock, IconHash, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
 import { PickerGrid } from "./project-style";
 import { TimezonePicker } from "./timezone-picker";
@@ -313,6 +313,7 @@ export function AppearanceSettings() {
   const t = useT();
   const app = useApp();
   const save = useSavePreferences();
+  const showScrollbars = useShowScrollbars();
   const syncIndicatorHidden = useSyncIndicatorHidden();
   return (
     <SettingsGroup id="aparencia" title={t("Aparência")}>
@@ -321,6 +322,12 @@ export function AppearanceSettings() {
           control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
             onChange={(locale) => save({ locale })} />} />
         <ThemeSettings />
+        <SettingsRow icon={<IconList />} label={t("Mostrar barras de rolagem")} labelFor="show-scrollbars"
+          control={
+            <button id="show-scrollbars" type="button" role="switch" aria-checked={showScrollbars}
+              className={`switch${showScrollbars ? " on" : ""}`}
+              onClick={() => setShowScrollbars(!showScrollbars)} />
+          } />
         <SettingsRow icon={<IconRepeat />} label={t("Mostrar indicador de sincronização")} labelFor="sync-indicator"
           hint={t("Exibe a bolinha com o estado da sincronização neste dispositivo.")}
           control={
