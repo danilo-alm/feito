@@ -84,3 +84,22 @@ test("com o conteúdo rolado, a alça reduz a folha e ela continua reduzida", as
   await expect.poll(() => scrollTop(sheet)).toBe(0);
   await expect(sheet).not.toHaveClass(/\bfull\b/);
 });
+
+test("o campo de comentário fica centralizado na barra ao pé da folha", async ({ page }) => {
+  const sheet = await openSheet(page);
+  const field = sheet.getByRole("textbox", { name: "Comentar", exact: true });
+  const offsets = () => field.evaluate((node) => {
+    const bar = node.parentElement!.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    return { top: box.top - bar.top, bottom: bar.bottom - box.bottom };
+  });
+
+  const empty = await offsets();
+  expect(empty.top).toBe(empty.bottom);
+
+  await field.fill("Anotado");
+  const send = await sheet.getByRole("button", { name: "Enviar comentário" }).boundingBox();
+  const filled = await field.boundingBox();
+  expect(filled!.y + filled!.height / 2).toBe(send!.y + send!.height / 2);
+  expect(await offsets()).toEqual(empty);
+});

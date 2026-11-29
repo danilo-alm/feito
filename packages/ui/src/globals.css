@@ -631,7 +631,7 @@ button.t-origin:hover{background:var(--hover)}
 /* No celular o campo fica preso ao pé da folha, como uma barra flutuante. */
 .md-body>.cm-composer{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:2;margin-top:auto;padding-top:0}
 .md-body>.cm-composer .cm-avatar{display:none}
-.md-body>.cm-composer .cm-input{background:var(--surface-raised);box-shadow:var(--lift);min-height:48px;border-radius:24px}
+.md-body>.cm-composer .cm-input{background:var(--surface-raised);box-shadow:var(--lift);min-height:48px;padding-block:7px;padding-right:7px;border-radius:24px}
 .md-body .cm-field{font-size:16px}
 /* Detalhe da tarefa no celular: cartão principal, faixa de campos rolável na horizontal e subtarefas abaixo. */
 .md-body{display:flex;flex-direction:column;gap:20px;padding:12px 16px calc(24px + env(safe-area-inset-bottom))}
@@ -1319,10 +1319,17 @@ textarea.project-heading-input{resize:none;overflow:hidden}
 .te-ok:hover{background:var(--accent-hover)}
 .te-ok:disabled{opacity:.45;cursor:not-allowed}
 .te-ok svg{stroke-width:2.6}
-.te-foot{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);margin:6px -20px 0;padding:12px 20px 0;flex-wrap:wrap}
+/* Uma linha só: os botões mantêm o tamanho e o destino encolhe com reticências.
+   Abaixo de 360px não cabe, então o rodapé volta a quebrar em vez de vazar. */
+.te-foot{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);margin:6px -20px 0;padding:12px 20px 0}
+@media (max-width: 359px){.te-foot{flex-wrap:wrap}}
+.te-foot>.btn{flex:none}
+.te-foot>.pill{min-width:0;flex-shrink:1}
+.te-foot>.pill svg{flex:none}
+.te-foot .te-dest{min-width:0}
 .te-foot .hint{min-width:0;overflow:hidden;white-space:nowrap;flex-shrink:1}
 .te-foot .hint .kbd{flex:none}
-@media (min-width: 600px) and (min-height: 500px), (min-width: 600px) and (pointer: fine){.te-foot{flex-wrap:nowrap}}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px){.te-foot{gap:6px}.te-foot>.btn.ghost{padding:0 10px}}
 
 /* Grupos de ícones no menu da tarefa (Data, Prioridade). */
 .mgroup{padding:4px 4px 2px}
