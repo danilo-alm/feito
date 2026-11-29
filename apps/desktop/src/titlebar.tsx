@@ -2,10 +2,10 @@ import { useT } from "@feito/ui/components/language";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { IconChevronLeft, IconChevronRight, IconSearch } from "@feito/ui/components/icons";
+import { IconChevronLeft, IconChevronRight } from "@feito/ui/components/icons";
 import { TitlebarContext } from "@feito/ui/components/titlebar";
 import { desktop } from "./data/native";
-import { useHistoryNavigation, usePathname, useRouter } from "./platform/navigation";
+import { useHistoryNavigation, usePathname } from "./platform/navigation";
 
 export type TitlebarPlatform = "macos" | "windows" | "linux";
 
@@ -117,7 +117,6 @@ function WindowControls({ platform, maximized }: { platform: "windows" | "linux"
  */
 export function Titlebar({ platform, children }: { platform: TitlebarPlatform; children: ReactNode }) {
   const t = useT();
-  const router = useRouter();
   const pathname = usePathname();
   const history = useHistoryNavigation();
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
@@ -197,11 +196,6 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
         <div className="tb-glass tb-glass-main" aria-hidden="true" />
         <div className="tb-row">
           <div className="tb-lead tb-app">
-            {workspace && !mac && (
-              <button type="button" className="tb-search" aria-keyshortcuts="/" onClick={() => router.push("/search")}>
-                <IconSearch />{t("Buscar")}<span className="kbd">/</span>
-              </button>
-            )}
             {workspace && (
               <button type="button" className="tb-btn tb-sidebar" aria-label={sidebarLabel} data-tooltip={`${sidebarLabel} (${sidebarShortcut})`}
                 aria-expanded={!collapsed} aria-keyshortcuts={mac ? "Meta+\\" : "Control+\\"} onClick={toggleSidebar}>

@@ -16,6 +16,7 @@ import { isFeitoTheme, systemColorScheme } from "../client/themes";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
 import { isHexAccent, type Me, type Navigation, type Preferences, type Theme } from "@feito/core/types";
 import { motionMs, useFlip } from "./motion";
+import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
 import { ContextMenusProvider, Dialog, Spinner, ToastProvider, useToast, type ToastAction } from "./ui";
@@ -90,6 +91,7 @@ function useThemeSync(preferences: Preferences | undefined, persist: boolean) {
 export type QuickAddDefaults = InsertDefaults;
 export const PROJECT_SHORTCUT_KEYS = "123456789";
 const PROJECT_SHORTCUT_DELAY_MS = 200;
+const SearchPanel = lazyScreen(() => import("./search-dialog"));
 
 type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel: string; danger?: boolean };
 type PromptOptions = { title: string; label: string; initial?: string; confirmLabel: string };
@@ -110,6 +112,9 @@ type AppContextValue = {
   timezone: string;
   taskContext: MutationContext;
   refresh: () => Promise<unknown>;
+  openSearch: () => void;
+  advancedSearchText: string | undefined;
+  openAdvancedSearch: (text: string) => void;
   openQuickAdd: (defaults?: QuickAddDefaults) => void;
   openTask: (id: string, order?: readonly string[]) => void;
   confirm: (options: ConfirmOptions) => Promise<boolean>;
@@ -230,6 +235,14 @@ export function AppShell({
 
   const [overlay, setOverlay] = useState<Overlay>({ quickAdd: null, task: null });
   const close = useCallback((key: keyof Overlay) => setOverlay((current) => ({ ...current, [key]: null })), []);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchPanel = useRef<HTMLDivElement>(null);
+  const [advancedSearchText, setAdvancedSearchText] = useState<string>();
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  useEffect(() => {
+    closeSearch();
+    if (pathname !== "/search") setAdvancedSearchText(undefined);
+  }, [pathname, closeSearch]);
 
   const [showProjectShortcuts, setShowProjectShortcuts] = useState(false);
   const switchProject = useEffectEvent((event: KeyboardEvent) => {
@@ -251,12 +264,12 @@ export function AppShell({
         setOverlay((current) => ({ ...current, quickAdd: current.quickAdd ?? {} }));
       } else if (event.key === "/") {
         event.preventDefault();
-        router.push("/search");
+        if (!event.repeat) setSearchOpen(true);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [router]);
+  }, []);
 
   // Ctrl + número navega imediatamente. Segurar Ctrl revela os atalhos.
   useEffect(() => {
@@ -333,12 +346,18 @@ export function AppShell({
     timezone: me.data.preferences.timezone,
     taskContext: { reference: nav.data?.referenceDate ?? me.data.referenceDate, inboxId: me.data.inboxProjectId },
     refresh: () => invalidate(),
+    openSearch: () => setSearchOpen(true),
+    advancedSearchText,
+    openAdvancedSearch: (text) => {
+      setAdvancedSearchText(text);
+      router.push("/search");
+    },
     openQuickAdd: (defaults = {}) => setOverlay((current) => ({ ...current, quickAdd: defaults })),
     openTask: (id, order = visibleTaskOrder(id)) => setOverlay((current) => ({ ...current, task: { id, order } })),
     confirm,
     prompt,
     run,
-  } : null, [me.data, nav.data, showProjectShortcuts, browserTools, confirm, prompt, run]);
+  } : null, [me.data, nav.data, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
 
   if (!value) {
     if (me.error && !(me.error instanceof ApiFailure && me.error.status === 401)) {
@@ -366,6 +385,9 @@ export function AppShell({
         <Main>{children}</Main>
       </div>
       {renderOverlays(overlay, close)}
+      <Dialog open={searchOpen} onClose={closeSearch} title={t("Buscar")} className="search-dialog" hideHeader width={740} panelRef={searchPanel} initialFocus={searchPanel}>
+        {searchOpen && <SearchPanel panel={searchPanel} onClose={closeSearch} />}
+      </Dialog>
       <ConfirmDialog state={confirmState} onDone={(result) => { confirmState?.resolve(result); setConfirmState(null); }} />
       <PromptDialog state={promptState} onDone={(result) => { promptState?.resolve(result); setPromptState(null); }} />
       <FailedDraftsDialog />

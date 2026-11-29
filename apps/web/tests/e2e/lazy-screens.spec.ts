@@ -16,12 +16,13 @@ test("busca e ajustes carregam código somente ao abrir suas telas", async ({ pa
   if (isMobile) {
     await page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("link", { name: "Browse", exact: true }).click();
   }
-  await page.getByRole("link", { name: /^Search(?: \/)?$/ }).click();
-  await expect(page.getByRole("searchbox", { name: "Search tasks by title or description", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Search", exact: true });
+  await expect(search.getByRole("combobox", { name: "Search tasks, projects, and labels" })).toBeVisible();
   expect([...scripts].some((url) => !initial.has(url))).toBe(true);
   const afterSearch = new Set(scripts);
 
-  if (isMobile) await page.getByRole("button", { name: "Back", exact: true }).click();
+  await search.getByRole("button", { name: "Close (Esc)" }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   expect([...scripts].some((url) => !afterSearch.has(url))).toBe(true);
@@ -36,9 +37,9 @@ test("tenta novamente quando o arquivo de uma tela falha", async ({ page, isMobi
     await expect(page.getByRole("heading", { name: "Browse", exact: true })).toBeVisible();
   }
   await page.route("**/_next/static/chunks/*.js", (route) => route.abort());
-  await page.getByRole("link", { name: /^Search(?: \/)?$/ }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Could not load Feito." })).toBeVisible();
   await page.unroute("**/_next/static/chunks/*.js");
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(page.getByRole("searchbox", { name: "Search tasks by title or description", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Search", exact: true }).getByRole("combobox")).toBeVisible();
 });

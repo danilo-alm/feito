@@ -73,12 +73,13 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
 const dialogStack: object[] = [];
 
 export function Dialog({
-  open, onClose, title, children, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown,
+  open, onClose, title, children, className, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  className?: string;
   footer?: ReactNode;
   wide?: boolean;
   labelledBy?: string;
@@ -98,7 +99,7 @@ export function Dialog({
   const mobile = useIsMobile();
   // Presença: o diálogo fica montado durante a saída (veja docs/04-motion-and-interaction.md).
   const { mounted, state } = usePresence(open, mobile ? { enter: "slow", exit: "base" } : { enter: "base", exit: "fast" });
-  const view = useSticky({ title, children, footer, wide, labelledBy, hideHeader, width, expandable }, open);
+  const view = useSticky({ title, children, className, footer, wide, labelledBy, hideHeader, width, expandable }, open);
   useFocusTrap(ref, open, initialFocus);
   const sheet = useExpandableSheet(ref, open && mobile && !!view.expandable, onClose);
   useEffect(() => {
@@ -123,7 +124,7 @@ export function Dialog({
       <div className="scrim" onClick={open ? onClose : undefined} />
       <div
         ref={ref}
-        className={`pop dialog${view.wide ? " wide" : ""}${sheet.active ? ` sheet-x${sheet.expanded ? " full" : ""}` : ""}`}
+        className={`pop dialog${view.wide ? " wide" : ""}${sheet.active ? ` sheet-x${sheet.expanded ? " full" : ""}` : ""}${view.className ? ` ${view.className}` : ""}`}
         style={view.width ? { width: `min(${view.width}px, 100%)` } : undefined}
         onScroll={sheet.onScroll}
         onKeyDown={onKeyDown}

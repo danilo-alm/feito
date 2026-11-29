@@ -28,8 +28,8 @@ export default function SearchPage() {
   const t = useT();
   const app = useApp();
   const actions = useTaskActions();
-  const [text, setText] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const [text, setText] = useState(app.advancedSearchText ?? "");
+  const [debounced, setDebounced] = useState(text);
   const [projectId, setProjectId] = useState<string | undefined>();
   const [labelId, setLabelId] = useState<string | undefined>();
   const [priority, setPriority] = useState<Priority | undefined>();
@@ -45,7 +45,10 @@ export default function SearchPage() {
     const timer = window.setTimeout(() => setDebounced(text), 250);
     return () => window.clearTimeout(timer);
   }, [text]);
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    if (app.advancedSearchText !== undefined) setText(app.advancedSearchText);
+    input.current?.focus();
+  }, [app.advancedSearchText]);
 
   const criteria: SearchInput = useMemo(() => ({
     text: debounced.trim() || undefined, projectId, labelId, priority, date, includeCompleted,

@@ -92,7 +92,9 @@ function orderMenu<T extends { id: string }>(
   ];
 }
 
-function NavLink({ href, icon, label, count, active }: { href: string; icon: ReactNode; label: string; count?: number; active: boolean }) {
+function NavLink({ href, icon, label, count, active }: {
+  href: string; icon: ReactNode; label: string; count?: number; active: boolean;
+}) {
   return (
     <Link href={href} className={`nav${active ? " on" : ""}`} aria-current={active ? "page" : undefined}>
       {icon}<SidebarName>{label}</SidebarName>
@@ -123,9 +125,9 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         </button>
         <SidebarToggle place="sidebar" />
       </div>
-      <Link href="/search" className={`nav nav-search${is("/search") ? " on" : ""}`} aria-current={is("/search") ? "page" : undefined}>
-        <IconSearch /><SidebarName>{t("Buscar")}</SidebarName><span className="kbd" style={{ marginLeft: "auto" }}>/</span>
-      </Link>
+      <button type="button" className="nav nav-button" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
+        <IconSearch /><SidebarName>{t("Buscar")}</SidebarName><span className="kbd nav-shortcut" aria-hidden="true">/</span>
+      </button>
       <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")} />
       <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
       <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
@@ -336,7 +338,9 @@ export function BrowsePanel() {
   return (
     <div className="browse">
       <ul className="b-group" aria-label={t("Atalhos")}>
-        <BrowseRow href="/search" icon={<IconSearch />} label={t("Buscar")} />
+        <li><button type="button" className="b-row" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
+          <span className="b-ico"><IconSearch /></span><span className="b-name">{t("Buscar")}</span>
+        </button></li>
         <BrowseRow href="/settings" icon={<IconGear />} label={t("Ajustes")} />
       </ul>
 

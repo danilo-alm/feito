@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { normalizeSearchText } from "@feito/core/domain/search";
+import type { SearchInput } from "@feito/core/types";
+import { api } from "../client/api";
+import { tagColor } from "../client/colors";
+import { dateLabel } from "../client/dates";
+import { useQuery } from "../client/store";
+import { useRouter } from "../navigation";
+import { useApp } from "./app";
+import { IconCalendar, IconCheckCircle, IconChevronRight, IconGear, IconInbox, IconPlus, IconSearch, IconSliders,
+  IconTag, IconTaskList, IconToday, IconUpcoming, IconX } from "./icons";
+import { useT } from "./language";
+import { ProjectGlyph } from "./project-style";
+import { ReadFallback, useIsTouch } from "./ui";
+
+const TASK_LIMIT = 12;
+
+type Option = {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  detail?: ReactNode;
+  onSelect: () => void;
+};
+
+export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLDivElement | null>; onClose: () => void }) {
+  const t = useT();
+  const app = useApp();
+  const router = useRouter();
+  const touch = useIsTouch();
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const [text, setText] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [selectedId, setSelectedId] = useState<string>();
+  const term = text.trim();
+  const normalized = normalizeSearchText(term);
+
+  useEffect(() => {
+    if (touch) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === panel.current) input.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel, touch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(term), 250);
+    return () => window.clearTimeout(timer);
+  }, [term]);
+
+  const criteria: SearchInput = { text: debounced, includeCompleted: true, limit: TASK_LIMIT };
+  const key = normalized && debounced === term ? `search:${JSON.stringify(criteria)}` : null;
+  const query = useQuery(key, () => api.search(criteria));
+  const pending = !!(normalized && !query.data && !query.error);
+  const go = (href: string) => { onClose(); router.push(href); };
+  const matches = (label: string) => normalizeSearchText(label).includes(normalized);
+  const navigation: Option[] = [
+    { id: "inbox", label: t("Entrada"), icon: <IconInbox />, onSelect: () => go("/inbox") },
+    { id: "today", label: t("Hoje"), icon: <IconToday />, onSelect: () => go("/today") },
+    { id: "upcoming", label: t("Em breve"), icon: <IconUpcoming />, onSelect: () => go("/upcoming") },
+    { id: "settings", label: t("Ajustes"), icon: <IconGear />, onSelect: () => go("/settings") },
+  ];
+  const addTask: Option = { id: "add", label: t("Adicionar tarefa"), icon: <IconPlus />,
+    onSelect: () => { onClose(); app.openQuickAdd(); } };
+  const projects: Option[] = (app.nav?.projects ?? []).filter((project) => matches(project.name)).slice(0, normalized ? 6 : 4)
+    .map((project) => ({ id: `project-${project.id}`, label: project.name, icon: <ProjectGlyph id={project.id} />,
+      onSelect: () => go(`/projects/${project.id}`) }));
+  const labels: Option[] = normalized ? (app.nav?.labels ?? []).filter((label) => matches(label.name)).slice(0, 6)
+    .map((label) => ({ id: `label-${label.id}`, label: label.name, icon: <IconTag style={{ color: tagColor(label.id) }} />,
+      onSelect: () => go(`/labels/${label.id}`) })) : [];
+  const results = (query.data?.results ?? []).slice(0, TASK_LIMIT);
+  const taskIds = results.map((task) => task.id);
+  const tasks: Option[] = results.map((task) => ({
+    id: `task-${task.id}`, label: task.title,
+    icon: task.status === "completed" ? <IconCheckCircle /> : <IconTaskList />,
+    detail: <>
+      {task.origin && <span className="search-option-origin">{task.origin.isInbox ? t("Entrada") : task.origin.projectName}</span>}
+      {task.status === "active" && task.dueDate && <span className={`search-option-date${task.overdue ? " late" : ""}`}>
+        <IconCalendar />{dateLabel(task.dueDate, app.reference)}
+      </span>}
+    </>,
+    onSelect: () => { onClose(); app.openTask(task.id, taskIds); },
+  }));
+  const groups = [
+    { id: "tasks", label: t("Tarefas"), options: tasks },
+    { id: "navigation", label: t("Navegação"), options: navigation.filter((option) => matches(option.label)) },
+    { id: "actions", label: t("Atalhos"), options: matches(addTask.label) ? [addTask] : [] },
+    { id: "projects", label: t("Meus projetos"), options: projects },
+    { id: "labels", label: t("Etiquetas"), options: labels },
+  ];
+  const options = groups.flatMap((group) => group.options);
+  const current = options.find((option) => option.id === selectedId) ?? options[0];
+  const optionId = (id: string) => `${listId}-${id}`;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!current || event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      current.onSelect();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = options[(options.indexOf(current) + step + options.length) % options.length];
+      setSelectedId(next.id);
+      document.getElementById(optionId(next.id))?.scrollIntoView({ block: "nearest" });
+    }
+  };
+
+  return (
+    <div className="search-panel">
+      <header className="search-panel-head">
+        <IconSearch />
+        <input ref={input} type="text" role="combobox" aria-label={t("Buscar tarefas, projetos e etiquetas")}
+          aria-expanded={options.length > 0} aria-controls={listId} aria-autocomplete="list"
+          aria-activedescendant={current && optionId(current.id)} placeholder={t("Buscar tarefas, projetos e etiquetas")}
+          autoComplete="off" enterKeyHint="search" value={text} onKeyDown={onKeyDown}
+          onChange={(event) => {
+            setText(event.target.value); setSelectedId(undefined);
+            if (list.current) list.current.scrollTop = 0;
+          }} />
+        <button type="button" className="icon-btn" aria-label={t("Fechar (Esc)")} onClick={onClose}><IconX /></button>
+      </header>
+      <div className="search-panel-body" ref={list}>
+        <div role="listbox" id={listId} aria-label={t("Buscar")} aria-busy={pending} hidden={!options.length}>
+          {groups.filter((group) => group.options.length).map((group) => (
+            <div key={group.id} role="group" aria-labelledby={`${listId}-${group.id}`} className="search-option-group">
+              <h2 id={`${listId}-${group.id}`}>{group.label}</h2>
+              {group.options.map((option) => (
+                <div key={option.id} id={optionId(option.id)} role="option" aria-selected={option === current}
+                  className="search-option" onMouseDown={(event) => event.preventDefault()} onClick={option.onSelect}>
+                  <span className="search-option-icon" aria-hidden="true">{option.icon}</span>
+                  <span className="search-option-name">{option.label}</span>
+                  {option.detail && <span className="search-option-detail">{option.detail}</span>}
+                  <IconChevronRight className="search-option-arrow" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        {pending && <p className="search-panel-status" role="status">{t("Buscando…")}</p>}
+        {!!query.error && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
+        {query.data && !options.length && <p className="search-panel-status" role="status">{t("Nenhum resultado encontrado.")}</p>}
+      </div>
+      <footer className="search-panel-footer">
+        <button type="button" className="text-btn" onClick={() => { onClose(); app.openAdvancedSearch(term); }}>
+          <IconSliders />{t("Busca avançada")}
+        </button>
+        <span className="search-panel-keys" aria-hidden="true">
+          <span><kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd></span>
+          <span><kbd className="kbd">↵</kbd> {t("Abrir")}</span>
+          <span><kbd className="kbd">Esc</kbd> {t("Fechar")}</span>
+        </span>
+      </footer>
+    </div>
+  );
+}

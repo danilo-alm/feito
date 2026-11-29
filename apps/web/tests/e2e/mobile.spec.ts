@@ -113,8 +113,13 @@ test.describe("celular", () => {
     await expect(page.locator(".add-sec-m")).toBeVisible();
     await page.getByRole("button", { name: "Voltar" }).click();
     await page.waitForURL("**/browse");
-    await page.getByRole("link", { name: "Buscar" }).click();
-    await page.waitForURL("**/search");
+    await page.getByRole("button", { name: "Buscar", exact: true }).tap();
+    const searchPanel = page.getByRole("dialog", { name: "Buscar" });
+    await expect(searchPanel.getByRole("option", { name: "Adicionar tarefa" })).toBeInViewport();
+    await expect(searchPanel.getByRole("combobox")).not.toBeFocused();
+    await expect(page).toHaveURL(/\/browse$/);
+    await searchPanel.getByRole("button", { name: "Fechar (Esc)" }).tap();
+    await expect(searchPanel).toBeHidden();
   });
 
   test("escolher a data não abre o teclado: o campo só recebe foco ao ser tocado", async ({ page, api }) => {

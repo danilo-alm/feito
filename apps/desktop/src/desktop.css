@@ -206,40 +206,6 @@
   display: none;
 }
 
-.tb-search {
-  display: none;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 4px 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text-2);
-  background: var(--surface);
-  font-size: 13px;
-  text-align: start;
-  cursor: text;
-  transition: border-color var(--dur-slow) var(--ease-out);
-}
-
-.tb-search:hover {
-  border-color: var(--line-strong);
-}
-
-.tb-search svg {
-  width: 16px;
-  height: 16px;
-}
-
-.tb-search .kbd {
-  min-width: 18px;
-  height: 18px;
-  margin-inline-start: auto;
-  font-size: 10.5px;
-}
-
 /* Botões da janela no Windows: retângulos de 46 × 40 colados ao canto. */
 .tb-window {
   display: flex;
@@ -352,6 +318,14 @@ html:has(.dialog-wrap) .tb-app {
   opacity: .45;
 }
 
+.desktop-overlay .dialog-wrap:has(> .search-dialog) {
+  padding-top: calc(var(--desktop-titlebar-height) + var(--tb-fade));
+}
+
+.desktop-overlay .dialog.search-dialog {
+  max-height: calc(100dvh - var(--desktop-titlebar-height) - var(--tb-fade) - 16px);
+}
+
 /* Em janelas estreitas, a folha cheia para abaixo da faixa: a alça continua visível e arrastável. */
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
   .desktop-overlay .dialog-wrap:has(> .dialog.sheet-x) {
@@ -426,15 +400,6 @@ html:has(.dialog-wrap) .tb-app {
 
   .desktop-overlay[data-sidebar="open"] .tb-glass-main {
     left: var(--sidebar-width);
-  }
-
-  /* Windows e Linux: a linha da faixa sobre o menu leva a busca, que sai da lista. */
-  .desktop-overlay[data-sidebar="open"]:is([data-titlebar="windows"], [data-titlebar="linux"]) .tb-search {
-    display: flex;
-  }
-
-  .desktop-overlay[data-sidebar="open"]:is([data-titlebar="windows"], [data-titlebar="linux"]) .side .nav-search {
-    display: none;
   }
 
 }
