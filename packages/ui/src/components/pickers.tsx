@@ -152,38 +152,59 @@ export function LabelPicker({ selected, onChange }: { selected: string[]; onChan
   );
 }
 
+/** Destino de uma tarefa. Um projeto que só tem a seção padrão é escolhido direto, sem perguntar a seção. */
 export function DestinationPicker({ projectId, sectionId, onPick }: {
   projectId: string; sectionId: string | null; onPick: (projectId: string, sectionId: string | null) => void;
 }) {
   const t = useT();
   const app = useApp();
   const [expanded, setExpanded] = useState<string | null>(projectId);
+  /** Projeto clicado que ainda espera as seções para decidir se há o que perguntar. */
+  const [clicked, setClicked] = useState<string | null>(null);
   const page = useQuery<ProjectPage>(expanded ? `project:${expanded}` : null, () => api.projects.get(expanded!));
+  const loaded = page.data && page.data.project.id === expanded ? page.data : undefined;
   const inboxId = app.nav?.inbox.projectId ?? app.me.inboxProjectId;
   const projects = app.nav?.projects ?? [];
+  useEffect(() => {
+    if (!clicked || loaded?.project.id !== clicked) return;
+    setClicked(null);
+    if (!loaded.sections.length) onPick(clicked, null);
+    // `onPick` muda a cada renderização; só o clique e as seções carregadas decidem.
+  }, [clicked, loaded]);
   return (
     <div className="menu" style={{ maxHeight: 340, overflow: "auto", width: 280 }} role="listbox" aria-label={t("Destino")}>
       <button type="button" role="option" aria-selected={projectId === inboxId} className="mi" onClick={() => onPick(inboxId, null)}>
         <IconInbox /><span style={{ flex: 1 }}>{t("Entrada")}</span>{projectId === inboxId && <IconCheck />}
       </button>
-      {projects.map((project) => (
-        <div key={project.id}>
-          <button type="button" className="mi" aria-expanded={expanded === project.id}
-            onClick={() => setExpanded(expanded === project.id ? null : project.id)}>
-            <ProjectGlyph id={project.id} /><span style={{ flex: 1 }}>{project.name}</span>
-          </button>
-          <Collapse open={expanded === project.id && page.data?.project.id === project.id}>
-            {page.data && [{ id: null, name: page.data.project.defaultSectionName ?? t("Sem seção") }, ...page.data.sections].map((section) => (
-              <button key={section.id ?? "none"} type="button" role="option" className="mi" style={{ paddingLeft: 36 }}
-                aria-selected={projectId === project.id && sectionId === section.id}
-                onClick={() => onPick(project.id, section.id)}>
-                <span style={{ flex: 1 }}>{section.name}</span>
-                {projectId === project.id && sectionId === section.id && <IconCheck />}
-              </button>
-            ))}
-          </Collapse>
-        </div>
-      ))}
+      {projects.map((project) => {
+        const sections = loaded?.project.id === project.id ? loaded.sections : undefined;
+        const single = sections?.length === 0;
+        const selected = single && projectId === project.id;
+        return (
+          <div key={project.id}>
+            <button type="button" className="mi" role={single ? "option" : undefined}
+              aria-selected={single ? selected : undefined} aria-expanded={single ? undefined : expanded === project.id}
+              onClick={() => {
+                if (single) return onPick(project.id, null);
+                const next = expanded === project.id ? null : project.id;
+                setExpanded(next);
+                setClicked(next);
+              }}>
+              <ProjectGlyph id={project.id} /><span style={{ flex: 1 }}>{project.name}</span>{selected && <IconCheck />}
+            </button>
+            <Collapse open={!!sections?.length}>
+              {!!sections?.length && [{ id: null, name: loaded!.project.defaultSectionName ?? t("Sem seção") }, ...sections].map((section) => (
+                <button key={section.id ?? "none"} type="button" role="option" className="mi" style={{ paddingLeft: 36 }}
+                  aria-selected={projectId === project.id && sectionId === section.id}
+                  onClick={() => onPick(project.id, section.id)}>
+                  <span style={{ flex: 1 }}>{section.name}</span>
+                  {projectId === project.id && sectionId === section.id && <IconCheck />}
+                </button>
+              ))}
+            </Collapse>
+          </div>
+        );
+      })}
     </div>
   );
 }
