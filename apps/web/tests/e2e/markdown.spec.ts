@@ -4,7 +4,7 @@ import type { TaskDetail } from "@feito/core/types";
 test("renderiza Markdown e preserva a fonte ao editar a descrição", async ({ page, api }) => {
   const source = "## Planejamento\n\n**Materiais**\n\n- Madeira\n- Parafusos\n\n[Referência](https://example.com)";
   const task = await api<TaskDetail>("POST", "/tasks", { title: "Descrição em Markdown", description: source });
-  await page.goto(`/entrada?tarefa=${task.id}`);
+  await page.goto(`/inbox?task=${task.id}`);
   const detail = page.getByRole("dialog", { name: task.title, exact: true });
   const preview = detail.getByRole("region", { name: "Descrição", exact: true });
   await expect(preview.getByRole("heading", { name: "Planejamento" })).toBeVisible();

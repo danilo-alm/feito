@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { handleLocal } from "../../../desktop/src/data/local";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
-async function openApp(page: Page, path = "/#/hoje") {
+async function openApp(page: Page, path = "/#/today") {
   let workspace = newPortugueseWorkspace();
   for (const [index, [route, name]] of ([["/projects", "Casa"], ["/projects", "Trabalho"], ["/projects", "Viagem"],
     ["/labels", "agora"], ["/labels", "depois"]] as const).entries()) {
@@ -18,8 +18,8 @@ async function openApp(page: Page, path = "/#/hoje") {
 
 const sidebarNames = (page: Page, selector: string) =>
   page.locator(`nav.side ${selector} .proj-link`).allTextContents();
-const sidebarProjects = (page: Page) => page.locator("nav.side .proj-row").filter({ has: page.locator('a[href*="projetos"]') });
-const sidebarLabels = (page: Page) => page.locator("nav.side .proj-row").filter({ has: page.locator('a[href*="etiquetas"]') });
+const sidebarProjects = (page: Page) => page.locator("nav.side .proj-row").filter({ has: page.locator('a[href^="#/projects/"]') });
+const sidebarLabels = (page: Page) => page.locator("nav.side .proj-row").filter({ has: page.locator('a[href^="#/labels/"]') });
 
 /** Nomes guardados pela ponte nativa simulada, na ordem da navegação do espaço salvo. */
 async function savedOrder(page: Page) {
@@ -53,7 +53,7 @@ test("reordena projetos e etiquetas da barra lateral com o mouse, o teclado e o 
   expect(await sidebarNames(page, ".proj-row")).toEqual(["Casa", "Trabalho", "Viagem", "agora", "depois"]);
 
   await dragWithMouse(page, sidebarProjects(page).filter({ hasText: "Viagem" }), sidebarProjects(page).filter({ hasText: "Casa" }), -8);
-  await expect(page).toHaveURL(/#\/hoje$/);
+  await expect(page).toHaveURL(/#\/today$/);
   await expect(sidebarProjects(page)).toHaveText(["Viagem", "Casa", "Trabalho"]);
   await expect.poll(() => savedOrder(page)).toMatchObject({ projects: ["Viagem", "Casa", "Trabalho"] });
 
@@ -62,7 +62,7 @@ test("reordena projetos e etiquetas da barra lateral com o mouse, o teclado e o 
   await page.keyboard.press("Alt+ArrowDown");
   await expect(sidebarProjects(page)).toHaveText(["Viagem", "Trabalho", "Casa"]);
   await expect(casa).toBeFocused();
-  await expect(page).toHaveURL(/#\/hoje$/);
+  await expect(page).toHaveURL(/#\/today$/);
 
   await sidebarLabels(page).filter({ hasText: "depois" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Mover para cima" }).click();
@@ -132,9 +132,9 @@ test.describe("aba Navegar no celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("segura e arrasta um projeto para outra posição sem abrir o link", async ({ page }) => {
-    await openApp(page, "/#/navegar");
+    await openApp(page, "/#/browse");
     const rows = page.locator(".browse li[data-reorder-item]");
-    const projects = rows.filter({ has: page.locator('a[href*="projetos"]') });
+    const projects = rows.filter({ has: page.locator('a[href^="#/projects/"]') });
     await expect(projects).toHaveText(["Casa", "Trabalho", "Viagem"]);
 
     const from = (await projects.filter({ hasText: "Trabalho" }).boundingBox())!;
@@ -153,7 +153,7 @@ test.describe("aba Navegar no celular", () => {
     await touch("touchEnd", to.y + 6);
 
     await expect(projects).toHaveText(["Trabalho", "Casa", "Viagem"]);
-    await expect(page).toHaveURL(/#\/navegar$/);
+    await expect(page).toHaveURL(/#\/browse$/);
     await expect.poll(() => savedOrder(page)).toMatchObject({ projects: ["Trabalho", "Casa", "Viagem"] });
   });
 });

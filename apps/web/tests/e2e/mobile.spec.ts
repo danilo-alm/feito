@@ -32,7 +32,7 @@ test.describe("celular", () => {
 
   test("pressionar e segurar arrasta; deslizar rápido só rola", async ({ page, api }) => {
     const seed = await seedProject(api, `Toque ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     const before = (await projectState(api, seed.id)).order(seed.sections.Planejar);
 
     // Movimento antes do tempo de ativação não arrasta.
@@ -55,7 +55,7 @@ test.describe("celular", () => {
     const seed = await seedProject(api, `Menu ${Date.now()}`);
     const title = "Listar móveis para doação";
     const before = (await projectState(api, seed.id)).order(seed.sections.Planejar);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     const menuButton = row(page, title).getByRole("button", { name: `Ações de “${title}”` });
     await expect(menuButton).toHaveCount(1);
     expect((await menuButton.boundingBox())!.width).toBeLessThanOrEqual(1);
@@ -77,7 +77,7 @@ test.describe("celular", () => {
     // Numa lista sem arraste (busca), o toque prolongado também abre o menu.
     const unique = `Segurar na busca ${Date.now()}`;
     await api("POST", "/tasks", { projectId: seed.id, title: unique });
-    await page.goto("/busca");
+    await page.goto("/search");
     await page.getByRole("searchbox").fill(unique);
     await longPress(page, unique);
     await expect(page.getByRole("dialog", { name: unique, exact: true }).getByRole("menuitem", { name: "Editar" })).toBeVisible();
@@ -86,16 +86,16 @@ test.describe("celular", () => {
   test("navega pela aba Navegar até o projeto e troca a visualização", async ({ page, api }) => {
     const name = `Navegar ${Date.now()}`;
     const seed = await seedProject(api, name);
-    await page.goto("/hoje");
+    await page.goto("/today");
     const tabs = page.getByRole("navigation", { name: "Navegação" });
     await expect(tabs.getByRole("link")).toHaveText(["Entrada", "Hoje", "Em breve", "Navegar"]);
     await tabs.getByRole("link", { name: "Navegar" }).click();
-    await page.waitForURL("**/navegar");
+    await page.waitForURL("**/browse");
     await expect(page.getByRole("button", { name: "Abrir navegação" })).toHaveCount(0);
     const projects = page.getByRole("list", { name: "Meus projetos" });
     await expect(projects).toBeVisible();
     await projects.getByRole("link", { name: new RegExp(`^${name}`) }).click();
-    await page.waitForURL(`**/projetos/${seed.id}`);
+    await page.waitForURL(`**/projects/${seed.id}`);
     await expect(tabs.getByRole("link", { name: "Navegar" })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: /Mostrar: Lista/ }).click();
     const sheet = page.getByRole("dialog", { name: "Visualização" });
@@ -112,15 +112,15 @@ test.describe("celular", () => {
     await sheet.getByRole("button", { name: "Fechar (Esc)" }).click();
     await expect(page.locator(".add-sec-m")).toBeVisible();
     await page.getByRole("button", { name: "Voltar" }).click();
-    await page.waitForURL("**/navegar");
+    await page.waitForURL("**/browse");
     await page.getByRole("link", { name: "Buscar" }).click();
-    await page.waitForURL("**/busca");
+    await page.waitForURL("**/search");
   });
 
   test("escolher a data não abre o teclado: o campo só recebe foco ao ser tocado", async ({ page, api }) => {
     const seed = await seedProject(api, `Data ${Date.now()}`);
     const title = "Medir a parede da sala";
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     const picker = page.locator(".popover .due-pop");
     const input = picker.getByLabel("Digite um vencimento");
     const expectNoKeyboard = async () => {
@@ -136,13 +136,13 @@ test.describe("celular", () => {
     await expect(input).toBeFocused();
 
     // Pelo detalhe da tarefa.
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     await row(page, title).locator(".t-title").tap();
     await page.getByRole("dialog", { name: title, exact: true }).getByRole("button", { name: "Adicionar data" }).tap();
     await expectNoKeyboard();
 
     // No intervalo da busca, onde o seletor substitui o conteúdo de um popover já aberto.
-    await page.goto("/busca");
+    await page.goto("/search");
     await page.getByRole("button", { name: /^Data/ }).tap();
     await page.getByRole("button", { name: /^Data inicial/ }).tap();
     await expectNoKeyboard();

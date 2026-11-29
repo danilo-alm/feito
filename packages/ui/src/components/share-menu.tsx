@@ -9,7 +9,7 @@ import { IconCheck, IconDuplicate, IconExternal, IconEye, IconGlobe, IconLink, I
 import { Dialog, Popover, useIsMobile, useToast } from "./ui";
 
 /** Rota pública do front para um projeto compartilhado (docs/02-backend-endpoints.md, compartilhamento). */
-export const publicProjectPath = (token: string) => `/compartilhado/${encodeURIComponent(token)}`;
+export const publicProjectPath = (token: string) => `/shared/${encodeURIComponent(token)}`;
 
 export type ProjectSharing =
   | { origin: string; openPublicPage: (token: string) => Promise<void>; unavailable?: never }

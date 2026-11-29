@@ -13,7 +13,7 @@ test.describe("movimento", () => {
   test("tooltips aparecem rapidamente e esmaecem ao sair", async ({ page, isMobile }) => {
     test.skip(isMobile, "A entrada por ponteiro é exercitada com mouse.");
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/entrada");
+    await page.goto("/inbox");
     const button = page.getByRole("button", { name: "Mostrar: Lista" });
     const tip = page.getByRole("tooltip");
     await expect(button).toBeVisible();
@@ -46,7 +46,7 @@ test.describe("movimento", () => {
 
   test("toque abre o controle sem exibir tooltip", async ({ page, isMobile }) => {
     test.skip(!isMobile, "O perfil de celular usa entrada por toque.");
-    await page.goto("/entrada");
+    await page.goto("/inbox");
     await page.getByRole("button", { name: "Mostrar: Lista" }).tap();
     await expect(page.getByRole("dialog", { name: "Visualização" })).toBeVisible();
     await expect(page.getByRole("tooltip")).toHaveCount(0);
@@ -55,7 +55,7 @@ test.describe("movimento", () => {
   test("ao arrastar, as tarefas abrem espaço com animação e a linha solta não volta ao ponto de partida", async ({ page, api, isMobile }) => {
     test.skip(isMobile, "Arraste com mouse.");
     const seed = await seedProject(api, `Espaço ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     const task = row(page, "Listar móveis para doação");
     const budget = row(page, "Definir orçamento da reforma");
     await task.scrollIntoViewIfNeeded();
@@ -81,7 +81,7 @@ test.describe("movimento", () => {
   });
 
   test("o diálogo sai animado e só então desmonta; reabrir durante a saída reaproveita o nó", async ({ page, isMobile }) => {
-    await page.goto("/hoje");
+    await page.goto("/today");
     await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
     const wrap = page.locator(".dialog-wrap");
     const dialog = page.getByRole("dialog", { name: "Adicionar tarefa" });
@@ -110,7 +110,7 @@ test.describe("movimento", () => {
   });
 
   test("abrir e fechar um menu rapidamente não deixa nó preso nem duplicado", async ({ page, isMobile }) => {
-    await page.goto("/entrada");
+    await page.goto("/inbox");
     const trigger = page.getByRole("button", { name: /Mostrar/ });
     await expect(trigger).toBeVisible();
     for (let index = 0; index < 5; index++) await trigger.click({ delay: 0, force: true });
@@ -125,7 +125,7 @@ test.describe("movimento", () => {
 
   test("o aviso de conclusão fica inerte enquanto sai em fade", async ({ page, api }) => {
     const seed = await seedProject(api, `Movimento ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     const target = row(page, "Kit de ferramentas");
     await target.getByRole("button", { name: /^Concluir “Kit de ferramentas”/ }).click();
     const toast = page.locator(".toast-stack .toast").filter({ hasText: "Concluída" });

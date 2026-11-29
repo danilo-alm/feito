@@ -55,7 +55,7 @@ export default function UpcomingPage() {
               const { weekday, day } = dayParts(date);
               const count = data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
               return (
-                <a key={date} role="listitem" href={`#dia-${date}`} className={`day-btn${date === first ? " on" : ""}`}
+                <a key={date} role="listitem" href={`#day-${date}`} className={`day-btn${date === first ? " on" : ""}`}
                   aria-label={`${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`}>
                   <span className="w">{weekday}</span><span className="n">{day}</span>
                 </a>
@@ -65,7 +65,7 @@ export default function UpcomingPage() {
           {!data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : !wide && data.days.map((day) => {
             const title = dayTitle(day.date);
             return (
-              <div key={day.date} id={`dia-${day.date}`} style={{ scrollMarginTop: 80 }}>
+              <div key={day.date} id={`day-${day.date}`} style={{ scrollMarginTop: 80 }}>
                 <FlatGroup title={title} count={day.tasks.length || undefined} tasks={day.tasks} actions={actions} timeOnly
                   aside={(
                     <button type="button" className="icon-btn" style={{ marginLeft: "auto", width: 28, height: 28, minHeight: 0 }}

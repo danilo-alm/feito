@@ -230,7 +230,7 @@ type ProjectPage = {
 | `GET /api/v1/public/projects/{token}` | Token do compartilhamento. Sessão opcional. `?includeCompleted=true\|false` é opcional. | `200 PublicProjectPage`. Token inválido, desconhecido ou revogado, inclusive por arquivamento, devolve `404 NOT_FOUND`. |
 
 1. No menu do projeto, consulte `GET /projects/{id}/share`. Use `PUT` para ativar e `DELETE` para revogar. A Caixa de entrada, projetos de outro dono e projetos excluídos devolvem `404 NOT_FOUND` nessas rotas. As mutações autenticadas seguem as regras de sessão e origem da seção 1.
-2. Monte o link a partir do token e da rota pública do front, sugerida como `/compartilhado/{token}` na mesma origem. Use o token de `GET` ou `PUT` para copiar o link enquanto o compartilhamento estiver ativo.
+2. Monte o link a partir do token e da rota pública do front, sugerida como `/shared/{token}` na mesma origem. Use o token de `GET` ou `PUT` para copiar o link enquanto o compartilhamento estiver ativo.
 3. Na página pública, chame `GET /api/v1/public/projects/{token}` sem exigir login. Use `groups` e `childIds` para montar Lista ou Painel e leia `description` no próprio payload ao abrir uma tarefa. Use texto simples na renderização. O DTO público tem tipos próprios e a interface deve apresentar somente controles de leitura. Para `404`, mostre que o link do projeto está indisponível.
 
 Quem tem o link pode consultar o estado atual do projeto, incluindo descrições, subtarefas, datas e etiquetas vinculadas. Omitir `includeCompleted` usa `project.view.showCompleted` como valor inicial. O visitante pode escolher `true` ou `false` no GET sem salvar uma preferência. As rotas privadas de tarefas, seções, projetos e exportação seguem exigindo a sessão do dono.

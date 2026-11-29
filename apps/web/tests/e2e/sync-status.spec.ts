@@ -2,7 +2,7 @@ import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 test("permite esconder o indicador e mantém a escolha ao recarregar", async ({ page }) => {
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   const toggle = page.getByRole("switch", { name: "Mostrar indicador de sincronização", exact: true });
   const indicator = page.locator(".sync-status");
   await expect(toggle).toBeChecked();
@@ -20,7 +20,7 @@ test("permite esconder o indicador e mantém a escolha ao recarregar", async ({ 
 });
 
 test("indicador mostra só a bolinha e revela o estado ao receber foco", async ({ page, isMobile }) => {
-  await page.goto("/hoje");
+  await page.goto("/today");
   const indicator = page.getByRole("link", { name: "Sincronizado. Abrir ajustes", exact: true });
   const label = indicator.locator("span");
   const matchesTheme = (locator: Locator) => expect.poll(() => locator.evaluate((element) =>
@@ -49,12 +49,12 @@ test("indicador mostra só a bolinha e revela o estado ao receber foco", async (
   await expect(label).toHaveCSS("padding", "4px 10px");
   await expect(label).toHaveCSS("border-radius", "999px");
   await indicator.press("Enter");
-  await expect(page).toHaveURL(/\/ajustes#sincronizacao$/);
+  await expect(page).toHaveURL(/\/settings#sync$/);
 });
 
 test("indicador revela o estado no hover", async ({ page, isMobile }) => {
   test.skip(isMobile, "O celular usa toque e foco em vez de hover.");
-  await page.goto("/hoje");
+  await page.goto("/today");
   const indicator = page.getByRole("link", { name: "Sincronizado. Abrir ajustes", exact: true });
   await indicator.hover();
   await expect(indicator.locator("span")).toHaveCSS("opacity", "1");

@@ -7,7 +7,7 @@ const stateName = "feito:version";
 const pinnedKey = "/__feito/pinned";
 const manifestKey = "/__feito/manifest";
 const publicFiles = new Set(packageFiles.entries.map(({ url }) => url).filter((url) => !url.startsWith("/_next/static/")));
-const workspacePaths = new Set(["/", "/navegador", "/entrar", "/trocar-senha", "/entrada", "/hoje", "/em-breve", "/navegar", "/busca", "/ajustes"]);
+const workspacePaths = new Set(["/", "/browser", "/sign-in", "/change-password", "/inbox", "/today", "/upcoming", "/browse", "/search", "/settings"]);
 let preparing;
 
 async function openPackage() {
@@ -62,7 +62,7 @@ async function acceptedPackage() {
 
 function isWorkspace({ pathname }) {
   const path = pathname === "/" ? "/" : pathname.replace(/\/$/, "");
-  return workspacePaths.has(path) || /^\/(projetos|etiquetas)\/[^/]+$/.test(path);
+  return workspacePaths.has(path) || /^\/(projects|labels)\/[^/]+$/.test(path);
 }
 
 async function checkVersion(running, source) {

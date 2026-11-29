@@ -18,7 +18,7 @@ async function openTableProject(page: Page) {
   });
   expect(viewed.status).toBeLessThan(400);
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: viewed.workspace } });
-  await page.goto(`/#/projetos/${project.id}`);
+  await page.goto(`/#/projects/${project.id}`);
 }
 
 test("trocar o layout não mostra aviso", async ({ page }) => {
@@ -27,7 +27,7 @@ test("trocar o layout não mostra aviso", async ({ page }) => {
   });
   const project = created.body as { id: string };
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
-  await page.goto(`/#/projetos/${project.id}`);
+  await page.goto(`/#/projects/${project.id}`);
 
   await page.getByRole("button", { name: /^Mostrar/ }).click();
   const menu = page.getByRole("dialog", { name: "Visualização" });

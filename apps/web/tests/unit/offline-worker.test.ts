@@ -66,7 +66,7 @@ function browser() {
       handlers.get("fetch")?.({ request, respondWith: (promise: Promise<Response>) => { result = promise; } });
       return result;
     }
-    async function send(data: unknown, from = "/hoje", id = "esta") {
+    async function send(data: unknown, from = "/today", id = "esta") {
       let answer: unknown;
       let done: Promise<void> | undefined;
       handlers.get("message")?.({
@@ -123,14 +123,14 @@ test("abre links locais offline e deixa API, compartilhamento e RSC seguirem pel
   const env = await setup();
   await env.lifecycle("install");
   env.setOnline(false);
-  expect(await env.text(env.fetch("/projetos/um-id?tarefa=outra"))).toBe("Entrada Atual");
+  expect(await env.text(env.fetch("/projects/um-id?task=outra"))).toBe("Entrada Atual");
   expect(await env.text(env.fetch(chunk, "cors"))).toBe("Arquivo Atual");
-  expect(env.fetch("/compartilhado/token")).toBeUndefined();
+  expect(env.fetch("/shared/token")).toBeUndefined();
   expect(env.fetch("/api/v1/auth/session", "cors")).toBeUndefined();
   expect(env.fetch("/api/v1/desktop-sync", "cors", { method: "POST" })).toBeUndefined();
-  expect(env.fetch("/hoje?_rsc=abc", "cors")).toBeUndefined();
-  expect(env.fetch("/hoje", "cors", { headers: { RSC: "1" } })).toBeUndefined();
-  expect(env.fetch("https://outra-origem.test/hoje")).toBeUndefined();
+  expect(env.fetch("/today?_rsc=abc", "cors")).toBeUndefined();
+  expect(env.fetch("/today", "cors", { headers: { RSC: "1" } })).toBeUndefined();
+  expect(env.fetch("https://outra-origem.test/today")).toBeUndefined();
 });
 
 test("recupera o conjunto de arquivos quando o navegador perde parte do cache", async () => {
@@ -138,13 +138,13 @@ test("recupera o conjunto de arquivos quando o navegador perde parte do cache", 
   await env.lifecycle("install");
   env.assets.delete(origin + chunk);
   env.setOnline(false);
-  const unavailable = await env.fetch("/ajustes");
+  const unavailable = await env.fetch("/settings");
   expect(unavailable?.status).toBe(503);
   const fallback = await unavailable?.text();
   expect(fallback).toContain('<html lang="en">');
   expect(fallback).toContain("<h1>Feito needs a connection</h1>");
   env.setOnline(true);
-  expect(await env.text(env.fetch("/ajustes"))).toBe("Entrada Atual");
+  expect(await env.text(env.fetch("/settings"))).toBe("Entrada Atual");
   expect(env.assets.has(origin + chunk)).toBe(true);
 });
 
@@ -174,14 +174,14 @@ test("uma versão nova só entra em uso quando a pessoa pede", async () => {
   expect(env.storage.has("feito:static:Um")).toBe(true);
   env.setOnline(false);
   // O worker novo continua servindo a versão aceita, mesmo depois de todas as abas fecharem.
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Um");
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Um");
   expect(await env.text(env.second.fetch("/_next/static/Um/tela.js", "cors"))).toBe("Arquivo Um");
   expect(await env.text(env.second.fetch("/_next/static/Dois/tela.js", "cors"))).toBe("Arquivo Dois");
   expect(await env.second.send({ type: "feito:version", build: "Um" })).toEqual({ update: true });
   expect(await env.second.send("feito:prepare-offline")).toBe(true);
 
   expect(await env.second.send("feito:update")).toBe("ready");
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Dois");
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Dois");
   expect(env.storage.has("feito:static:Um")).toBe(false);
   expect(await env.second.send({ type: "feito:version", build: "Dois" })).toEqual({ update: false });
 });
@@ -201,13 +201,13 @@ test("ativa o worker que ficou esperando somente quando há uma versão aceita",
 
 test("atualiza somente sem outras abas do app abertas", async () => {
   const env = await deployed();
-  env.windows.push({ id: "esta", url: origin + "/ajustes" }, { id: "publica", url: origin + "/compartilhado/token" },
-    { id: "outra", url: origin + "/projetos/um-id" });
+  env.windows.push({ id: "esta", url: origin + "/settings" }, { id: "publica", url: origin + "/shared/token" },
+    { id: "outra", url: origin + "/projects/um-id" });
   expect(await env.second.send("feito:update")).toBe("tabs");
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Um");
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Um");
   env.windows.pop();
   expect(await env.second.send("feito:update")).toBe("ready");
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Dois");
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Dois");
 });
 
 test("mantém a versão aceita ao passar por vários deploys sem atualizar", async () => {
@@ -217,22 +217,22 @@ test("mantém a versão aceita ao passar por vários deploys sem atualizar", asy
   await third.lifecycle("activate");
   expect(env.storage.has("feito:static:Um")).toBe(true);
   expect(env.storage.has("feito:static:Dois")).toBe(false);
-  expect(await env.text(third.fetch("/hoje"))).toBe("Entrada Um");
+  expect(await env.text(third.fetch("/today"))).toBe("Entrada Um");
 });
 
 test("acompanha uma tela do app que já chegou do servidor na versão nova", async () => {
   const env = await deployed();
   // Projetos compartilhados vêm sempre da rede e não abrem os dados locais.
-  expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/compartilhado/token")).toEqual({ update: true });
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Um");
-  expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/entrada")).toEqual({ update: false });
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Dois");
+  expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/shared/token")).toEqual({ update: true });
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Um");
+  expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/inbox")).toEqual({ update: false });
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Dois");
 });
 
 test("usa a versão nova quando o navegador perde arquivos da versão aceita", async () => {
   const env = await deployed();
   env.open("feito:static:Um").delete(origin + "/_next/static/Um/tela.js");
   env.setOnline(false);
-  expect(await env.text(env.second.fetch("/hoje"))).toBe("Entrada Dois");
+  expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Dois");
   expect(env.storage.has("feito:static:Um")).toBe(false);
 });

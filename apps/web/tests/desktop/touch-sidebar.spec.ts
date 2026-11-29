@@ -19,7 +19,7 @@ async function openSidebar(page: Page) {
   const tag = await write("/labels", { name: label });
   await write("/tasks", { title: "Medir a parede", projectId: project.id, labelIds: [tag.id] });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
 }
 
 const row = (page: Page, name: string) => page.locator(".proj-row").filter({ hasText: name });
@@ -47,7 +47,7 @@ test.describe("barra lateral no iPad", () => {
     await actions(page, filled).tap();
     await expect(page.getByRole("menuitem", { name: "Editar projeto" })).toBeVisible();
     await expect(row(page, filled).locator(".count")).toHaveCSS("opacity", "1");
-    await expect(page).toHaveURL(/#\/hoje$/);
+    await expect(page).toHaveURL(/#\/today$/);
     await page.keyboard.press("Escape");
 
     await row(page, filled).getByRole("link").tap();

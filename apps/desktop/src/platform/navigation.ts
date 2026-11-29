@@ -4,7 +4,7 @@ const base = "https://feito.desktop";
 const navigation = "feito:navigate";
 
 function current() {
-  return location.hash.startsWith("#/") ? location.hash.slice(1) : "/hoje";
+  return location.hash.startsWith("#/") ? location.hash.slice(1) : "/today";
 }
 
 function subscribe(onChange: () => void) {
@@ -57,7 +57,7 @@ function updatePosition() {
 }
 
 window.addEventListener("popstate", updatePosition);
-// Âncoras nativas (#dia-…) criam entradas sem índice: elas continuam a pilha a partir da anterior.
+// Âncoras nativas (#day-…) criam entradas sem índice: elas continuam a pilha a partir da anterior.
 window.addEventListener("hashchange", () => {
   if (typeof (history.state as { index?: unknown } | null)?.index !== "number") {
     const index = position.index + 1;

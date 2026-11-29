@@ -360,12 +360,12 @@ export function ArchivedSettings() {
   const app = useApp();
   const archived = useQuery<{ projects: ProjectSummary[] }>("archived", () => api.projects.list("archived"));
   return (
-    <SettingsGroup id="arquivados" title={t("Projetos arquivados")}>
+    <SettingsGroup id="archived" title={t("Projetos arquivados")}>
       <div className="set-card">
         {!archived.data && <div className="set-row"><ReadFallback error={archived.error} loading={archived.loading} onRetry={archived.reload} /></div>}
         {archived.data?.projects.length === 0 && <div className="set-row"><span className="hint">{t("Nenhum projeto arquivado.")}</span></div>}
         {archived.data?.projects.map((project) => (
-          <SettingsRow key={project.id} icon={<IconHash />} label={<Link href={`/projetos/${project.id}`}>{project.name}</Link>} control={
+          <SettingsRow key={project.id} icon={<IconHash />} label={<Link href={`/projects/${project.id}`}>{project.name}</Link>} control={
             <button type="button" className="btn" onClick={() => void app.run(() => api.projects.unarchive(project.id, project.revision), {
               success: t("“{0}” reativado", [project.name]), revalidate: refreshProjects,
             })}>{t("Reativar")}</button>

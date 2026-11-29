@@ -50,7 +50,7 @@ async function pickLayout(page: Page, current: string, next: string) {
 }
 
 test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", async ({ page }) => {
-  await openAgenda(page, "/#/hoje");
+  await openAgenda(page, "/#/today");
   await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
   await expect(page.locator(".tb .tb-tools-wide .tool-btn .tool-label")).toHaveText("Agenda");
   // Sem escolha salva, Hoje abre na Agenda: com horário na régua, atrasadas e sem horário ao lado.
@@ -90,7 +90,7 @@ test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", 
 test("Agenda permite mover uma tarefa com horário em passos de 15 minutos", async ({ page }) => {
   const date = civil(0);
   await page.clock.setFixedTime(new Date(`${date}T15:00:00Z`));
-  await openAgenda(page, "/#/hoje");
+  await openAgenda(page, "/#/today");
   const title = "Reunião de obra";
   const agenda = page.getByRole("region", { name: "Com horário" });
   const block = agenda.locator(".tl-block").filter({ hasText: title });
@@ -138,7 +138,7 @@ test("Agenda permite mover uma tarefa com horário em passos de 15 minutos", asy
 test("Agenda permite arrastar uma tarefa de Sem horário para a grade e de volta", async ({ page }) => {
   const date = civil(0);
   await page.clock.setFixedTime(new Date(`${date}T15:00:00Z`));
-  await openAgenda(page, "/#/hoje");
+  await openAgenda(page, "/#/today");
   const agenda = page.getByRole("region", { name: "Com horário" });
   const untimed = page.getByRole("region", { name: "Sem horário" });
   const title = "Regar as plantas";
@@ -172,7 +172,7 @@ test("Agenda permite arrastar uma tarefa de Sem horário para a grade e de volta
 test("A prévia desliza entre horários enquanto a tarefa é arrastada", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
   await page.clock.setFixedTime(new Date(`${civil(0)}T15:00:00Z`));
-  await openAgenda(page, "/#/hoje");
+  await openAgenda(page, "/#/today");
   const agenda = page.getByRole("region", { name: "Com horário" });
   const task = agenda.getByRole("button", { name: "Reunião de obra", exact: true });
   const box = (await task.boundingBox())!;
@@ -196,7 +196,7 @@ test("A prévia desliza entre horários enquanto a tarefa é arrastada", async (
 });
 
 test("Em breve mostra um dia por coluna no Painel e a semana no Calendário", async ({ page }) => {
-  await openAgenda(page, "/#/em-breve");
+  await openAgenda(page, "/#/upcoming");
   await pickLayout(page, "Lista", "Painel");
   const columns = page.locator(".agenda-board .column");
   await expect(columns).toHaveCount(7);
@@ -215,7 +215,7 @@ test.describe("rótulos dos botões da barra de título", () => {
   test.use({ viewport: { width: 1000, height: 800 } });
 
   test("ficam só com o ícone quando a janela é estreita", async ({ page }) => {
-    await openAgenda(page, "/#/hoje");
+    await openAgenda(page, "/#/today");
     const show = page.locator(".tb .tb-tools-wide .tool-btn");
     await expect(show).toBeVisible();
     await expect(show.locator(".tool-label")).toBeHidden();
@@ -226,7 +226,7 @@ test.describe("agendas no celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("abre pelo toque a tarefa com horário na lista da Agenda", async ({ page }) => {
-    await openAgenda(page, "/#/hoje");
+    await openAgenda(page, "/#/today");
     const agenda = page.getByRole("region", { name: "Com horário" });
     const title = "Reunião de obra";
     await agenda.getByRole("button", { name: title, exact: true }).tap();
@@ -234,7 +234,7 @@ test.describe("agendas no celular", () => {
   });
 
   test("Em breve troca para Painel e Calendário pela folha Mostrar", async ({ page }) => {
-    await openAgenda(page, "/#/em-breve");
+    await openAgenda(page, "/#/upcoming");
     await page.getByRole("button", { name: "Mostrar: Lista" }).click();
     const sheet = page.getByRole("dialog", { name: "Visualização" });
     await sheet.getByRole("radio", { name: "Painel" }).click();
@@ -251,7 +251,7 @@ test.describe("agendas no celular", () => {
   });
 
   test("uma visão salva em Tabela vira Lista, sem a opção no menu nem mudar o que está salvo", async ({ page }) => {
-    await openAgenda(page, "/#/hoje", { todayLayout: "table", todayTimeline: false });
+    await openAgenda(page, "/#/today", { todayLayout: "table", todayTimeline: false });
     await expect(page.getByText("Regar as plantas")).toBeVisible();
     await expect(page.locator(".ptable")).toHaveCount(0);
 
@@ -275,9 +275,9 @@ test.describe("agendas no tablet", () => {
   test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
 
   test("Hoje e Em breve mostram a Tabela", async ({ page }) => {
-    await openAgenda(page, "/#/hoje", { todayLayout: "table", todayTimeline: false });
+    await openAgenda(page, "/#/today", { todayLayout: "table", todayTimeline: false });
     await expect(page.getByRole("table", { name: "Tarefas" })).toContainText("Regar as plantas");
-    await page.goto("/#/em-breve");
+    await page.goto("/#/upcoming");
     await page.getByRole("button", { name: "Mostrar: Lista" }).click();
     await page.getByRole("dialog", { name: "Visualização" }).getByRole("radio", { name: "Tabela" }).click();
     await page.keyboard.press("Escape");

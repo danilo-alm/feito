@@ -3,9 +3,9 @@ import { openPortugueseLocalWorkspace } from "./fixtures";
 
 test("mostra as barras de rolagem ao ativar a opção e lembra a escolha", async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/ajustes");
+  await page.goto("/settings");
 
   const switcher = page.getByRole("switch", { name: "Mostrar barras de rolagem" });
   const root = page.locator("html");
@@ -41,9 +41,9 @@ test("mostra as barras de rolagem ao ativar a opção e lembra a escolha", async
 
 test("personaliza o destaque apenas quando o tema ativo é do Feito", async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/ajustes");
+  await page.goto("/settings");
 
   const root = page.locator("html");
   const trigger = page.getByRole("button", { name: /^Cor de destaque/ });

@@ -123,12 +123,12 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         </button>
         <SidebarToggle place="sidebar" />
       </div>
-      <Link href="/busca" className={`nav nav-search${is("/busca") ? " on" : ""}`} aria-current={is("/busca") ? "page" : undefined}>
+      <Link href="/search" className={`nav nav-search${is("/search") ? " on" : ""}`} aria-current={is("/search") ? "page" : undefined}>
         <IconSearch /><SidebarName>{t("Buscar")}</SidebarName><span className="kbd" style={{ marginLeft: "auto" }}>/</span>
       </Link>
-      <NavLink href="/entrada" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/entrada")} />
-      <NavLink href="/hoje" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/hoje")} />
-      <NavLink href="/em-breve" icon={<IconUpcoming />} label={t("Em breve")} active={is("/em-breve")} />
+      <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")} />
+      <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
+      <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
       <div className="side-divider" aria-hidden="true" />
       {/* Só projetos e etiquetas rolam: o topo e os Ajustes ficam sempre à vista. */}
       <div className="side-scroll">
@@ -140,7 +140,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         {nav && (
           <ReorderList items={nav.projects} onMove={moveProject} instructions={projectInstructions} tree={projectParent}
             renderItem={(project, reorder) => (
-              <ProjectRow project={project} active={is(`/projetos/${project.id}`)} reorder={reorder}
+              <ProjectRow project={project} active={is(`/projects/${project.id}`)} reorder={reorder}
                 shortcut={PROJECT_SHORTCUT_KEYS[nav.projects.indexOf(project)]}
                 onEdit={() => projectDetails.edit(project)} orderMenu={() => projectOrderMenu(t, nav.projects, project, moveProject)} />
             )}
@@ -148,7 +148,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         )}
         {nav && !nav.projects.length && <p className="hint" style={{ padding: "2px 10px 6px" }}>{t("Crie seu primeiro projeto com o +.")}</p>}
         {!!nav?.archivedCount && (
-          <Link href="/ajustes#arquivados" className="nav" style={{ color: "var(--text-2)" }}>
+          <Link href="/settings#archived" className="nav" style={{ color: "var(--text-2)" }}>
             <IconArchive /><SidebarName>{t("Arquivados")}</SidebarName><span className="count">{nav.archivedCount}</span>
           </Link>
         )}
@@ -156,14 +156,14 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         {nav && (
           <ReorderList items={nav.labels} onMove={moveLabel} instructions={instructions}
             renderItem={(label, reorder) => (
-              <LabelRow label={label} active={is(`/etiquetas/${label.id}`)} reorder={reorder}
+              <LabelRow label={label} active={is(`/labels/${label.id}`)} reorder={reorder}
                 orderMenu={() => orderMenu(t, nav.labels, label, moveLabel)} />
             )}
             renderOverlay={(label) => <LabelRow label={label} active={false} orderMenu={() => []} />} />
         )}
       </div>
       <div className="side-foot">
-        <NavLink href="/ajustes" icon={<IconGear />} label={t("Ajustes")} active={is("/ajustes")} />
+        <NavLink href="/settings" icon={<IconGear />} label={t("Ajustes")} active={is("/settings")} />
       </div>
       {projectDetails.dialog}
     </nav>{handle}</>
@@ -205,7 +205,7 @@ function LabelRow({ label, active, reorder, orderMenu }: {
   return (
     <div className={`nav proj-row${active ? " on" : ""}${reorder?.dragging ? " drag-src" : ""}`}
       {...rowProps(reorder, contextMenu.onContextMenu)}>
-      <Link href={`/etiquetas/${label.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}
+      <Link href={`/labels/${label.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}
         aria-keyshortcuts={reorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}>
         <IconTag style={{ color: tagColor(label.id) }} /><SidebarName>{label.name}</SidebarName>
       </Link>
@@ -241,7 +241,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
         body: t("O projeto sai das listas, da busca e da agenda, com tarefas e estados guardados. Você pode reativar em Ajustes."),
         confirmLabel: t("Arquivar"),
       });
-      if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects }) && active) router.push("/hoje");
+      if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects }) && active) router.push("/today");
     } },
     "separator",
     { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, onSelect: async () => {
@@ -255,7 +255,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
         await api.projects.remove(project.id, project.revision);
         toast(t("Projeto excluído"));
         await invalidate(refreshProjects);
-        if (active) router.push("/hoje");
+        if (active) router.push("/today");
       } catch (error) {
         toast(error instanceof ApiFailure && error.code === "PROJECT_NOT_EMPTY"
           ? t("O projeto ainda tem tarefas. Arquive-o ou mova as tarefas antes.") : errorMessage(error), { bad: true });
@@ -267,7 +267,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
     <div className={`nav proj-row tree-row${active ? " on" : ""}${reorder?.dragging ? " drag-src" : ""}`}
       style={{ ...reorder?.depth ? { "--depth": reorder.depth } : {}, "--proj": projectStyle(project.id).color } as CSSProperties}
       {...rowProps(reorder, contextMenu.onContextMenu)}>
-      <Link href={`/projetos/${project.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}
+      <Link href={`/projects/${project.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}
         aria-keyshortcuts={[shortcut && `Control+${shortcut}`, reorder && TREE_KEYS].filter(Boolean).join(" ") || undefined}>
         <ProjectGlyph id={project.id} /><SidebarName>{project.name}</SidebarName>
       </Link>
@@ -283,7 +283,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
 }
 
 /** Rotas que pertencem à aba Navegar no celular. */
-const BROWSE_ROUTES = ["/navegar", "/busca", "/projetos", "/etiquetas", "/ajustes"];
+const BROWSE_ROUTES = ["/browse", "/search", "/projects", "/labels", "/settings"];
 
 export function MobileChrome() {
   const t = useT();
@@ -297,10 +297,10 @@ export function MobileChrome() {
     <>
       <button type="button" className="fab" aria-label={t("Adicionar tarefa")} onClick={() => app.openQuickAdd()}><IconPlus /></button>
       <nav className="tabbar" aria-label={t("Navegação")}>
-        {tab("/entrada", t("Entrada"), <IconInbox />)}
-        {tab("/hoje", t("Hoje"), <IconToday />)}
-        {tab("/em-breve", t("Em breve"), <IconUpcoming />)}
-        {tab("/navegar", t("Navegar"), <IconBrowse />, BROWSE_ROUTES.some(under))}
+        {tab("/inbox", t("Entrada"), <IconInbox />)}
+        {tab("/today", t("Hoje"), <IconToday />)}
+        {tab("/upcoming", t("Em breve"), <IconUpcoming />)}
+        {tab("/browse", t("Navegar"), <IconBrowse />, BROWSE_ROUTES.some(under))}
       </nav>
     </>
   );
@@ -336,8 +336,8 @@ export function BrowsePanel() {
   return (
     <div className="browse">
       <ul className="b-group" aria-label={t("Atalhos")}>
-        <BrowseRow href="/busca" icon={<IconSearch />} label={t("Buscar")} />
-        <BrowseRow href="/ajustes" icon={<IconGear />} label={t("Ajustes")} />
+        <BrowseRow href="/search" icon={<IconSearch />} label={t("Buscar")} />
+        <BrowseRow href="/settings" icon={<IconGear />} label={t("Ajustes")} />
       </ul>
 
       <div className="b-head">
@@ -349,11 +349,11 @@ export function BrowsePanel() {
           <ReorderList items={nav.projects} onMove={manualOrder("projects")} tree={projectParent}
             instructions={t("Para reordenar sem arrastar, use Alt e as setas. Alt e as setas para os lados mudam o projeto principal.")}
             renderItem={(project, reorder) => (
-              <BrowseRow href={`/projetos/${project.id}`} icon={<ProjectGlyph id={project.id} />} label={project.name} tree
+              <BrowseRow href={`/projects/${project.id}`} icon={<ProjectGlyph id={project.id} />} label={project.name} tree
                 count={project.activeCount} shortcut={PROJECT_SHORTCUT_KEYS[nav.projects.indexOf(project)]} reorder={reorder} />
             )}
             renderOverlay={(project) => (
-              <ul className="b-group"><BrowseRow href={`/projetos/${project.id}`} icon={<ProjectGlyph id={project.id} />}
+              <ul className="b-group"><BrowseRow href={`/projects/${project.id}`} icon={<ProjectGlyph id={project.id} />}
                 label={project.name} count={project.activeCount} /></ul>
             )} />
         )}
@@ -363,7 +363,7 @@ export function BrowsePanel() {
           </button></li>
         )}
         {!!nav?.archivedCount && (
-          <BrowseRow href="/ajustes#arquivados" icon={<IconArchive />} label={t("Projetos arquivados")} count={nav.archivedCount} />
+          <BrowseRow href="/settings#archived" icon={<IconArchive />} label={t("Projetos arquivados")} count={nav.archivedCount} />
         )}
       </ul>
       {projectDetails.dialog}
@@ -374,11 +374,11 @@ export function BrowsePanel() {
           <ul className="b-group" aria-labelledby="b-etiquetas">
             <ReorderList items={nav.labels} onMove={manualOrder("labels")} instructions={instructions}
               renderItem={(label, reorder) => (
-                <BrowseRow href={`/etiquetas/${label.id}`} icon={<IconTag style={{ color: tagColor(label.id) }} />} label={label.name}
+                <BrowseRow href={`/labels/${label.id}`} icon={<IconTag style={{ color: tagColor(label.id) }} />} label={label.name}
                   count={label.activeCount} reorder={reorder} />
               )}
               renderOverlay={(label) => (
-                <ul className="b-group"><BrowseRow href={`/etiquetas/${label.id}`} icon={<IconTag style={{ color: tagColor(label.id) }} />}
+                <ul className="b-group"><BrowseRow href={`/labels/${label.id}`} icon={<IconTag style={{ color: tagColor(label.id) }} />}
                   label={label.name} count={label.activeCount} /></ul>
               )} />
           </ul>

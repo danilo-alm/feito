@@ -19,7 +19,7 @@ if (["opfs", "opfs-sahpool"].includes(process.env.FEITO_SQLITE_PROOF)) {
 
 // O mesmo build fornece o HTML genérico e seus recursos imutáveis. Um deploy
 // que troque de versão durante o download não pode misturar os dois conjuntos.
-await copyFile(join(pages, "navegador.html"), join(staticDir, build, "feito-shell.html"));
+await copyFile(join(pages, "browser.html"), join(staticDir, build, "feito-shell.html"));
 
 const staticFiles = await readdir(staticDir, { recursive: true, withFileTypes: true });
 const assets = staticFiles

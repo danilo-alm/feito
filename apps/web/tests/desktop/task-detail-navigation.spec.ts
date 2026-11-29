@@ -21,7 +21,7 @@ for (const width of [1180, 390]) {
     });
     expect(second.status).toBe(201);
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: second.workspace } });
-    await page.goto("/#/entrada");
+    await page.goto("/#/inbox");
     await page.getByRole("main").locator(".t-title").getByText("Tarefa breve", { exact: true }).click();
     const dialog = page.getByRole("dialog");
     const title = dialog.getByRole("textbox", { name: "Título", exact: true });

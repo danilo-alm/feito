@@ -57,7 +57,7 @@ export function LoginForm() {
     try {
       const session = await api.auth.login(email.trim(), password);
       persistBrowserData();
-      browserRouter.replace(session.mustChangePassword ? "/trocar-senha" : safeNext(route));
+      browserRouter.replace(session.mustChangePassword ? "/change-password" : safeNext(route));
     } catch (failure) {
       setPassword("");
       if (failure instanceof ApiFailure && failure.code === "RATE_LIMITED") {
@@ -127,7 +127,7 @@ export function ChangePasswordForm() {
     setError(null);
     try {
       await api.auth.changePassword(current, next);
-      browserRouter.replace("/hoje");
+      browserRouter.replace("/today");
     } catch (failure) {
       if (failure instanceof ApiFailure && failure.code === "INVALID_CREDENTIALS") setError(t("A senha atual não confere."));
       else setError(errorMessage(failure));
@@ -140,7 +140,7 @@ export function ChangePasswordForm() {
     try {
       const { pending } = await workspace.logout(confirmed, status.epoch);
       if (pending) setPending(pending);
-      else browserRouter.replace("/entrar");
+      else browserRouter.replace("/sign-in");
     } catch {
       setError(t("Não foi possível apagar os dados da conta neste navegador. Tente de novo."));
     }
@@ -150,7 +150,7 @@ export function ChangePasswordForm() {
     <AuthFrame
       title={provisional ? t("Defina sua senha") : t("Trocar senha")}
       subtitle={provisional ? t("Você entrou com uma senha provisória. Escolha uma nova para continuar.") : t("As outras sessões abertas serão encerradas.")}
-      footer={provisional ? <button type="button" className="text-btn" onClick={() => void logout()}>{t("Sair")}</button> : <Link href="/ajustes" className="text-btn">{t("Voltar aos ajustes")}</Link>}
+      footer={provisional ? <button type="button" className="text-btn" onClick={() => void logout()}>{t("Sair")}</button> : <Link href="/settings" className="text-btn">{t("Voltar aos ajustes")}</Link>}
     >
       <form className="panel" style={{ display: "flex", flexDirection: "column", gap: 16, padding: 24 }} onSubmit={submit} noValidate>
         {error && <div className="banner error" role="alert">{error}</div>}

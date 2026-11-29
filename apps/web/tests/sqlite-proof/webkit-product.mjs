@@ -33,11 +33,11 @@ try {
   assert(healthy, "The disposable HTTPS server did not start");
   context = await webkit.launchPersistentContext(profile, { ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  await page.goto(new URL("/entrar", origin).href);
+  await page.goto(new URL("/sign-in", origin).href);
   assert(await page.evaluate(() => crossOriginIsolated));
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
   await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
-  await page.goto(new URL("/entrada", origin).href);
+  await page.goto(new URL("/inbox", origin).href);
   await page.getByRole("heading", { name: "Inbox", level: 1 }).waitFor();
   await page.keyboard.press("q");
   const title = "WebKit OPFS persistent profile";
@@ -54,7 +54,7 @@ try {
   await stopped;
 
   const reopened = await context.newPage();
-  await reopened.goto(new URL("/entrada", origin).href);
+  await reopened.goto(new URL("/inbox", origin).href);
   assert(await reopened.evaluate(() => crossOriginIsolated && !!navigator.serviceWorker.controller));
   await reopened.getByRole("button", { name: /Complete.*WebKit OPFS persistent profile/ }).waitFor();
   console.log("WebKit persistent profile: durable creation and offline reopening passed.");

@@ -36,18 +36,18 @@ async function diskKeys(page: Page) {
 
 test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem conta", async ({ page, context, isMobile }, info) => {
   const { active } = JSON.parse(readFileSync(ACCOUNTS_FILE, "utf8"));
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/entrada");
+  await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   await add(page, isMobile, "Só neste navegador");
   await expect(row(page, "Só neste navegador")).toBeVisible();
 
-  await login(page, active[info.project.name], "/entrar?voltar=%2Fentrada");
+  await login(page, active[info.project.name], "/sign-in?next=%2Finbox");
   await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   await expect(row(page, "Só neste navegador")).toHaveCount(0);
   const settings = await context.newPage();
-  await settings.goto("/ajustes");
+  await settings.goto("/settings");
   await settings.getByRole("tab", { name: "Conta", exact: true }).click();
   await expect(settings.getByRole("region", { name: "Acesso offline" }))
     .toContainText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
@@ -56,7 +56,7 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await expect(row(page, "Só na fila da conta")).toBeVisible();
   await expect(settings.getByRole("region", { name: "Sincronização", exact: true })).toContainText("1 alteração pendente");
   const reopened = await context.newPage();
-  const offlineNavigation = await reopened.goto("/entrada");
+  const offlineNavigation = await reopened.goto("/inbox");
   expect(offlineNavigation?.fromServiceWorker()).toBe(true);
   await expect(row(reopened, "Só na fila da conta")).toBeVisible();
   await expect(row(reopened, "Só neste navegador")).toHaveCount(0);

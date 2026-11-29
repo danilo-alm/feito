@@ -33,7 +33,7 @@ export default function LabelPage({ params }: { params: Promise<{ id: string }> 
   );
   return (
     <>
-      <PageHeader crumb={t("Etiqueta")} mobileTitle={label?.name} back="/navegar" tools={tools(!mobile)} mobileTools={tools(mobile)} />
+      <PageHeader crumb={t("Etiqueta")} mobileTitle={label?.name} back="/browse" tools={tools(!mobile)} mobileTools={tools(mobile)} />
       <div className="content">
         <div className="col">
           <div className="page-h" onContextMenu={contextMenu.onContextMenu}><h1 className="title">{label?.name ?? t("Etiqueta")}</h1>

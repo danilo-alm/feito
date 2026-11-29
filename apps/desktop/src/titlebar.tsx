@@ -198,7 +198,7 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
         <div className="tb-row">
           <div className="tb-lead tb-app">
             {workspace && !mac && (
-              <button type="button" className="tb-search" aria-keyshortcuts="/" onClick={() => router.push("/busca")}>
+              <button type="button" className="tb-search" aria-keyshortcuts="/" onClick={() => router.push("/search")}>
                 <IconSearch />{t("Buscar")}<span className="kbd">/</span>
               </button>
             )}

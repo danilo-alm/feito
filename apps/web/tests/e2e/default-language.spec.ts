@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test("opens in English by default and preserves an explicit language choice", async ({ page, isMobile }) => {
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Sign in to Feito" })).toBeVisible();
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await expect(page.getByRole("button", { name: "Language", exact: true })).toContainText("English");
   await page.screenshot({ path: `/tmp/feito-default-english-web-${isMobile ? "mobile" : "desktop"}.png`, fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });

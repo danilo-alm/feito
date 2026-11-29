@@ -4,7 +4,7 @@ import { sessionFile } from "./global-setup";
 type Account = { email: string; password: string };
 export type Api = <T = unknown>(method: string, path: string, body?: unknown) => Promise<T>;
 
-export async function login(page: Page, account: Account, path = "/entrar") {
+export async function login(page: Page, account: Account, path = "/sign-in") {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Entrar no Feito" })).toBeVisible();
   await page.getByLabel("E-mail").fill(account.email);
@@ -93,7 +93,7 @@ export async function mouseDrag(
 /** Select Portuguese explicitly for existing interaction scenarios. */
 export async function usePortuguese(page: Page) {
   const path = new URL(page.url()).pathname;
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");

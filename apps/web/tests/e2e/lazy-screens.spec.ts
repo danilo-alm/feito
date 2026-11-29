@@ -8,7 +8,7 @@ test("busca e ajustes carregam código somente ao abrir suas telas", async ({ pa
   page.on("request", (request) => {
     if (request.resourceType() === "script") scripts.add(request.url());
   });
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const initial = new Set(scripts);
@@ -28,7 +28,7 @@ test("busca e ajustes carregam código somente ao abrir suas telas", async ({ pa
 });
 
 test("tenta novamente quando o arquivo de uma tela falha", async ({ page, isMobile }) => {
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   if (isMobile) {

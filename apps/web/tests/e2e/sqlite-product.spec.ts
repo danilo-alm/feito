@@ -34,7 +34,7 @@ test("opens the legacy workspace through the product UI and saves another task i
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
   }), { project, id });
-  await page.goto("/entrada");
+  await page.goto("/inbox");
   await expect(row(page, "Tarefa no IndexedDB")).toBeVisible();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
@@ -86,7 +86,7 @@ signedIn("downloads the selected account into SQLite without writing to the API"
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/api/v1/") && request.method() !== "GET") writes.push(pathname);
   });
-  await page.goto("/entrada");
+  await page.goto("/inbox");
   await expect(row(page, "Dados já sincronizados")).toBeVisible();
   await page.reload();
   await expect(row(page, "Dados já sincronizados")).toBeVisible();

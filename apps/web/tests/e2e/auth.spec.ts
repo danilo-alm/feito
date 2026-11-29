@@ -12,7 +12,7 @@ test.describe("entrar", () => {
     await expect(page.locator(".banner.error")).toHaveText("E-mail ou senha incorretos.");
 
     await login(page, fresh);
-    await page.waitForURL("**/trocar-senha");
+    await page.waitForURL("**/change-password");
     await expect(page.getByRole("heading", { name: "Defina sua senha" })).toBeVisible();
     const next = `${fresh.password}-definitiva`;
     await page.getByLabel("Senha provisória").fill(fresh.password);
@@ -21,7 +21,7 @@ test.describe("entrar", () => {
     await page.getByLabel("Nova senha", { exact: true }).fill(next);
     await page.getByLabel("Repita a nova senha").fill(next);
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
-    await page.waitForURL("**/hoje");
+    await page.waitForURL("**/today");
     await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
     await usePortuguese(page);
 
@@ -30,11 +30,11 @@ test.describe("entrar", () => {
     await expect(page.getByRole("tab", { name: "Conta", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("region", { name: "Sincronização", exact: true })).toContainText("Nenhuma alteração pendente.");
     await page.getByRole("button", { name: "Sair" }).click();
-    await page.waitForURL("**/entrar");
-    await page.goto("/entrada");
-    await page.waitForURL(/\/entrar\?voltar=%2Fentrada/);
+    await page.waitForURL("**/sign-in");
+    await page.goto("/inbox");
+    await page.waitForURL(/\/sign-in\?next=%2Finbox/);
     await login(page, { email: fresh.email, password: next }, page.url());
-    await page.waitForURL("**/entrada");
+    await page.waitForURL("**/inbox");
     await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   });
 });

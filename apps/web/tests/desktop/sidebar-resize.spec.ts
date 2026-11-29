@@ -4,7 +4,7 @@ import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 test("menu acompanha cada movimento sem animação ou destaque verde", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
   const separator = page.getByRole("separator", { name: "Redimensionar menu lateral" });
   await expect(separator).toBeVisible();
   // Reproduz o arraste após uso do teclado, que antes deixava o foco persistente.
@@ -65,7 +65,7 @@ test("menu redimensiona, preserva a largura e mantém ações e nomes longos ace
   workspace.projects.push({ ...workspace.projects[0], id: crypto.randomUUID(), isInbox: false,
     data: { ...workspace.projects[0].data, name } });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
   const separator = page.getByRole("separator", { name: "Redimensionar menu lateral" });
   const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
   await expect(separator).toBeVisible();
@@ -131,7 +131,7 @@ for (const titlebar of [false, true]) {
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
     // Mantém a ponte nativa, usando a mesma estrutura de menu do web, sem a faixa do Tauri.
     if (!titlebar) await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "Feito Browser" }));
-    await page.goto("/#/hoje");
+    await page.goto("/#/today");
     const separator = page.getByRole("separator", { name: "Redimensionar menu lateral" });
     const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
     await separator.press("Home");

@@ -2,9 +2,9 @@ import { openPortugueseLocalWorkspace, selectFeitoDark } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 
 test("reabre e grava no espaço sem conta sem rede depois da preparação", async ({ page, context, isMobile }) => {
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await page.getByRole("tab", { name: "Conta", exact: true }).click();
   const settings = page.getByRole("region", { name: "Acesso offline" });
   await expect(settings.getByRole("status")).toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
@@ -16,12 +16,12 @@ test("reabre e grava no espaço sem conta sem rede depois da preparação", asyn
     return (await Promise.all(names.map(async (name) => (await (await caches.open(name)).keys()).map(({ url }) => new URL(url).pathname)))).flat();
   });
   expect(files).toContainEqual(expect.stringMatching(/\/_next\/static\/[^/]+\/feito-shell\.html$/));
-  expect(files.some((path) => path.startsWith("/api/") || path.startsWith("/compartilhado/") || path === "/entrar")).toBe(false);
+  expect(files.some((path) => path.startsWith("/api/") || path.startsWith("/shared/") || path === "/sign-in")).toBe(false);
 
   await page.close();
   await context.setOffline(true);
   const reopened = await context.newPage();
-  const navigation = await reopened.goto("/em-breve");
+  const navigation = await reopened.goto("/upcoming");
   expect(navigation?.fromServiceWorker()).toBe(true);
   await expect(reopened.getByRole("heading", { name: "Em breve", level: 1 })).toBeVisible();
   await expect(reopened.locator("html")).toHaveClass(/\bdark\b/);
@@ -58,7 +58,7 @@ test("reabre e grava no espaço sem conta sem rede depois da preparação", asyn
   const project = reopened.getByRole("dialog", { name: "Novo projeto" });
   await project.getByRole("textbox", { name: "Nome do projeto" }).fill("Planejamento offline");
   await project.getByRole("button", { name: "Criar projeto" }).click();
-  await expect(reopened).toHaveURL(/\/projetos\/[\da-f-]+$/);
+  await expect(reopened).toHaveURL(/\/projects\/[\da-f-]+$/);
   const deepLink = await context.newPage();
   const deepNavigation = await deepLink.goto(reopened.url());
   expect(deepNavigation?.fromServiceWorker()).toBe(true);
@@ -67,9 +67,9 @@ test("reabre e grava no espaço sem conta sem rede depois da preparação", asyn
 
 test("atualiza só quando a pessoa pede, com uma única aba, e preserva os dados locais", async ({ page, context, request, isMobile }) => {
   test.skip(!process.env.FEITO_E2E_KEY && process.env.FEITO_E2E_LOCAL_SERVER !== "1", "A troca de versão usa o servidor HTTPS local dos testes.");
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/entrada");
+  await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   if (isMobile) await page.locator("button[aria-label='Adicionar tarefa']").click();
   else await page.keyboard.press("q");
@@ -77,7 +77,7 @@ test("atualiza só quando a pessoa pede, com uma única aba, e preserva os dados
   await title.fill("Salvar antes de atualizar");
 
   const settings = await context.newPage();
-  await settings.goto("/ajustes");
+  await settings.goto("/settings");
   await settings.getByRole("tab", { name: "Conta", exact: true }).click();
   const offline = settings.getByRole("region", { name: "Acesso offline" });
   await expect(offline.getByRole("status")).toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
@@ -95,7 +95,7 @@ test("atualiza só quando a pessoa pede, com uma única aba, e preserva os dados
 
     // Fechar todas as abas não troca a versão.
     const reopened = await context.newPage();
-    await reopened.goto("/entrada");
+    await reopened.goto("/inbox");
     const notice = reopened.getByRole("button", { name: "Nova versão disponível", exact: true });
     await expect(notice).toBeVisible({ timeout: 25_000 });
     // O espaço sem conta não tem indicador de sincronização: simula o de uma conta para conferir a posição.
@@ -111,7 +111,7 @@ test("atualiza só quando a pessoa pede, com uma única aba, e preserva os dados
     await expect.poll(() => cached(reopened)).toEqual([accepted, `${accepted}-e2e`]);
 
     const other = await context.newPage();
-    await other.goto("/hoje");
+    await other.goto("/today");
     await notice.click();
     const dialog = reopened.getByRole("dialog", { name: "Atualizar o Feito" });
     await expect(dialog).toContainText("Feche outras abas do Feito antes de prosseguir.");

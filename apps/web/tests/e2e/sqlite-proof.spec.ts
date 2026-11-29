@@ -19,7 +19,7 @@ test("opens the SQLite proof from the Next.js build after going offline", async 
   expect((await request.get(`${path}/sqlite3.wasm`)).headers()["content-type"]).toContain("application/wasm");
   const load = (target: Page) => target.evaluate(async (module) => { await import(module); }, script);
 
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/service-worker.js");
@@ -31,7 +31,7 @@ test("opens the SQLite proof from the Next.js build after going offline", async 
   const selection = { spaceId: "remote", epoch: "epoch", generation: 12 };
   await run(page, "setupRelational");
   const second = await context.newPage();
-  await second.goto("/navegador");
+  await second.goto("/browser");
   await load(second);
   const edit = (id: string, title: string): SQLiteTitleEdit => ({
     selection, taskId: "task", revision: 1, title,
@@ -51,7 +51,7 @@ test("opens the SQLite proof from the Next.js build after going offline", async 
 
   await context.setOffline(true);
   const reopened = await context.newPage();
-  const response = await reopened.goto("/navegador");
+  const response = await reopened.goto("/browser");
   expect(response?.fromServiceWorker()).toBe(true);
   expect(await reopened.evaluate(() => crossOriginIsolated)).toBe(true);
   await load(reopened);
@@ -128,7 +128,7 @@ test("copies a v1 IndexedDB profile into an empty OPFS file and retains the sour
 
   await context.setOffline(true);
   const reopened = await context.newPage();
-  expect((await reopened.goto("/navegador"))?.fromServiceWorker()).toBe(true);
+  expect((await reopened.goto("/browser"))?.fromServiceWorker()).toBe(true);
   await reopened.evaluate(async (script) => { await import(script); }, client);
   expect(await run(reopened, "readRelationalTask", { selection: active, id: taskId }))
     .toMatchObject({ revision: 7, title: "Pending legacy title" });

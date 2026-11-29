@@ -14,7 +14,7 @@ async function openTasks(page: Page) {
     workspace = result.workspace;
   }
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
 }
 
 const row = (page: Page, title: string) => page.locator(".task").filter({ hasText: title });
@@ -28,7 +28,7 @@ for (const [name, viewport] of [["deitado", { width: 1180, height: 820 }], ["em 
       await openTasks(page);
       expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true);
 
-      for (const path of ["/#/hoje", "/#/entrada"]) {
+      for (const path of ["/#/today", "/#/inbox"]) {
         await page.goto(path);
         for (const title of titles) {
           const task = row(page, title);
@@ -66,7 +66,7 @@ test("com mouse, as ações continuam aparecendo ao passar sobre a tarefa", asyn
   await expect(untimed.getByRole("button", { name: `Ações de “${titles[0]}”` })).toBeVisible();
   await expect(untimed.getByRole("button", { name: `Editar “${titles[0]}”` })).toBeHidden();
 
-  await page.goto("/#/entrada");
+  await page.goto("/#/inbox");
   await page.mouse.move(0, 0);
   const task = row(page, titles[0]);
   await expect(task.locator(".t-acts")).toHaveCSS("opacity", "0");

@@ -21,7 +21,7 @@ export function useLabelMenu(label: Label | undefined, active: boolean) {
     "separator",
     { label: t("Excluir etiqueta…"), icon: <IconTrash />, danger: true, onSelect: async () => {
       const ok = await app.confirm({ title: t("Excluir a etiqueta “{0}”?", [label.name]), body: t("As tarefas continuam, só perdem esta etiqueta."), confirmLabel: t("Excluir"), danger: true });
-      if (ok && await app.run(() => api.labels.remove(label.id, label.revision).then(() => true), { success: t("Etiqueta excluída"), revalidate: refreshLabels }) && active) router.push("/hoje");
+      if (ok && await app.run(() => api.labels.remove(label.id, label.revision).then(() => true), { success: t("Etiqueta excluída"), revalidate: refreshLabels }) && active) router.push("/today");
     } },
   ] : [];
 }

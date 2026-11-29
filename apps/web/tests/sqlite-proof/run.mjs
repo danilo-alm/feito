@@ -111,7 +111,7 @@ try {
   }
   await second.close();
   offline = true;
-  const reopened = await openTab("/navegador");
+  const reopened = await openTab("/browser");
   const cold = await run(reopened, "readProject", { projectId: 1 });
   const warm = await run(reopened, "readProject", { projectId: 1 });
   assert.equal(cold.result[0].title, "First edit");
@@ -133,14 +133,14 @@ try {
   assert.deepEqual((await run(reopened, "commitRelationalTitle", edit)).result, { generation: 13, revision: 2 });
   assert.equal((await run(reopened, "commitRelationalTitle", edit)).result, "duplicate");
   await reopened.close();
-  const relational = await openTab("/navegador");
+  const relational = await openTab("/browser");
   assert.equal((await run(relational, "readRelationalTask", { selection: { ...selection, generation: 13 }, id: "task" })).result.title, "Relational edit");
   const indexedDb = await relational.evaluate(async (size) => {
     const benchmark = await import("/benchmark.mjs");
     return benchmark.seedAndEdit(size);
   }, size);
   await relational.close();
-  const baseline = await openTab("/navegador");
+  const baseline = await openTab("/browser");
   const indexedDbReads = await baseline.evaluate(async () => {
     const benchmark = await import("/benchmark.mjs");
     return { reopenMs: await benchmark.readProject(), warmProjectMs: await benchmark.readProject() };

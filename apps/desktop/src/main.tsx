@@ -34,12 +34,12 @@ const syncLabels = {
 };
 
 const routes: Record<string, ReactNode> = {
-  "/hoje": <Today />,
-  "/entrada": <Inbox />,
-  "/em-breve": <Upcoming />,
-  "/busca": <Search />,
-  "/navegar": <Browse />,
-  "/ajustes": <DesktopSettings />,
+  "/today": <Today />,
+  "/inbox": <Inbox />,
+  "/upcoming": <Upcoming />,
+  "/search": <Search />,
+  "/browse": <Browse />,
+  "/settings": <DesktopSettings />,
 };
 
 function WorkspaceScreen() {
@@ -57,15 +57,15 @@ function WorkspaceScreen() {
     void open().then(() => desktop.sync(), (error: unknown) => setStorageError(openFailure(error)));
   };
   const initializeWorkspace = () => openStorage(desktop.initialize);
-  const id = /^\/(projetos|etiquetas)\/([0-9a-f-]+)$/i.exec(route.pathname);
-  const linked = route.searchParams.get("tarefa");
+  const id = /^\/(projects|labels)\/([0-9a-f-]+)$/i.exec(route.pathname);
+  const linked = route.searchParams.get("task");
   let page = routes[route.pathname];
-  if (id?.[1] === "projetos") page = <ProjectView key={id[2]} projectId={id[2]} sharing={remoteOrigin
+  if (id?.[1] === "projects") page = <ProjectView key={id[2]} projectId={id[2]} sharing={remoteOrigin
     ? { origin: remoteOrigin, openPublicPage: (token) => openPublicProject(remoteOrigin, token) }
     : { unavailable: status.active === "server"
       ? t("Entre novamente no servidor para compartilhar este projeto.")
       : t("Conecte-se a um servidor para compartilhar este projeto.") }} />;
-  if (id?.[1] === "etiquetas") {
+  if (id?.[1] === "labels") {
     let params = labels.get(id[2]);
     if (!params) {
       params = Promise.resolve({ id: id[2] });
@@ -121,18 +121,18 @@ function WorkspaceScreen() {
           <TaskDetailDialog selection={state.task ?? (linked ? { id: linked, order: [] } : null)} onClose={() => {
             if (linked) {
               const destination = new URL(route);
-              destination.searchParams.delete("tarefa");
+              destination.searchParams.delete("task");
               router.replace(destination.pathname + destination.search + destination.hash);
             }
             close("task");
           }} />
           {status.active === "server" && (
-            <SyncStatus state={syncState} label={t(syncLabels[syncState])} href="/ajustes" />
+            <SyncStatus state={syncState} label={t(syncLabels[syncState])} href="/settings" />
           )}
         </>
       )}
     >
-      {page ?? routes["/hoje"]}
+      {page ?? routes["/today"]}
     </AppShell>
   );
 }

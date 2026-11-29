@@ -12,7 +12,7 @@ test.describe("telas do dia a dia", () => {
         await api("POST", "/tasks", { projectId: id, title: `Tarefa ${index}` });
       }
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      await page.goto(`/projetos/${id}`);
+      await page.goto(`/projects/${id}`);
 
       const title = page.getByRole("heading", { name, level: 1 });
       const description = page.getByRole("button", { name: "Editar descrição do projeto" });
@@ -55,7 +55,7 @@ test.describe("telas do dia a dia", () => {
       const child = await api<{ id: string }>("POST", "/tasks", { parentId: root.id, title: "Caixas" });
       await api("POST", "/tasks", { parentId: child.id, title: "Fita" });
       await api("POST", "/tasks", { projectId: project.id, title: "Sem filhos" });
-      await page.goto(`/projetos/${project.id}`);
+      await page.goto(`/projects/${project.id}`);
 
       const collapseRoot = row(page, "Mudança").getByRole("button", { name: "Recolher subtarefas de “Mudança”" });
       const collapseChild = row(page, "Caixas").getByRole("button", { name: "Recolher subtarefas de “Caixas”" });
@@ -77,7 +77,7 @@ test.describe("telas do dia a dia", () => {
       await expect(row(page, "Fita")).toHaveCount(0);
       await row(page, "Caixas").getByRole("button", { name: "Mostrar subtarefas de “Caixas”" }).click();
       await expect(row(page, "Fita")).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/projetos/${project.id}$`));
+      await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
     });
   }
 
@@ -87,7 +87,7 @@ test.describe("telas do dia a dia", () => {
     for (let depth = 1; depth <= 7; depth++) {
       parent = await api<{ id: string }>("POST", "/tasks", { parentId: parent.id, title: `Nível ${depth}` });
     }
-    await page.goto(`/projetos/${project.id}`);
+    await page.goto(`/projects/${project.id}`);
     const inset = (title: string) => row(page, title).evaluate((element) => parseFloat(getComputedStyle(element).paddingInlineStart));
     await expect(row(page, "Nível 5")).toBeVisible();
     expect(await inset("Nível 5")).toBeGreaterThan(await inset("Nível 4"));
@@ -124,13 +124,13 @@ test.describe("telas do dia a dia", () => {
   });
 
   test("adiciona seção inline no painel e edita a descrição do projeto", async ({ page, api, isMobile }) => {
-    await page.goto(isMobile ? "/navegar" : "/hoje");
+    await page.goto(isMobile ? "/browse" : "/today");
     await page.getByRole("button", { name: "Novo projeto" }).click();
     const create = page.getByRole("dialog", { name: "Novo projeto" });
     await create.getByRole("textbox", { name: "Nome do projeto" }).fill("Reforma");
     await create.getByRole("textbox", { name: "Descrição do projeto" }).fill("Organizar a reforma.");
     await create.getByRole("button", { name: "Criar projeto" }).click();
-    await page.waitForURL("**/projetos/*");
+    await page.waitForURL("**/projects/*");
     const projectId = new URL(page.url()).pathname.split("/").at(-1);
     await expect.poll(async () => (await page.request.get(`/api/v1/projects/${projectId}`)).status()).toBe(200);
     await api("POST", "/tasks", { projectId, title: "Medir a sala" });
@@ -205,7 +205,7 @@ test.describe("telas do dia a dia", () => {
       const { project } = await api<{ project: { icon: string; color: string | null } }>("GET", `/projects/${id}`);
       return [project.icon, project.color];
     };
-    await page.goto(`/projetos/${id}`);
+    await page.goto(`/projects/${id}`);
 
     const trigger = page.getByRole("button", { name: "Mudar ícone e cor do projeto" });
     await trigger.click();
@@ -246,7 +246,7 @@ test.describe("telas do dia a dia", () => {
     const { id } = await api<{ id: string }>("POST", "/projects", { name: "Seções editáveis" });
     await api("POST", `/projects/${id}/sections`, { name: "Compras", description: "Pesquisar preços." });
     await api("POST", "/tasks", { projectId: id, title: "Revisar o orçamento" });
-    await page.goto(`/projetos/${id}`);
+    await page.goto(`/projects/${id}`);
 
     const list = page.locator(".content");
     await expect(list.getByRole("button", { name: "Compras", exact: true })).toBeVisible();
@@ -287,7 +287,7 @@ test.describe("telas do dia a dia", () => {
 
   test("cria pela captura rápida, conclui em Hoje e reabre no projeto", async ({ page, api, isMobile }) => {
     const title = `Comprar tinta ${Date.now()}`;
-    await page.goto("/hoje");
+    await page.goto("/today");
     await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
     if (isMobile) await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).click();
     else await page.keyboard.press("q");
@@ -304,7 +304,7 @@ test.describe("telas do dia a dia", () => {
     await expect(page.getByRole("status").getByText("Concluída")).toBeVisible();
     await expect(row(page, title)).toBeHidden();
 
-    await page.goto("/entrada");
+    await page.goto("/inbox");
     await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: /Mostrar/ }).click();
     await page.getByRole("switch", { name: "Mostrar concluídas" }).click();
@@ -315,7 +315,7 @@ test.describe("telas do dia a dia", () => {
 
   test("abre o detalhe pela descrição, edita e encontra pela busca sem acento", async ({ page, api }) => {
     const seed = await seedProject(api, `Detalhe ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     await row(page, "Definir orçamento da reforma").getByText("Teto de R$ 8 mil", { exact: true }).click();
     const detail = page.getByRole("dialog", { name: /^Definir orçamento/ });
     await expect(detail.getByRole("region", { name: "Descrição", exact: true })).toHaveText("Teto de R$ 8 mil");
@@ -332,7 +332,7 @@ test.describe("telas do dia a dia", () => {
     await expect(updated.getByRole("button", { name: /prioridade 2$/ })).toBeVisible();
     await expect(updated.getByText("P2", { exact: true })).toBeVisible();
 
-    await page.goto("/busca");
+    await page.goto("/search");
     await page.getByLabel("Buscar tarefas por título ou descrição").fill("orcamento final");
     await expect(row(page, "Definir orçamento final")).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "resultado" })).toContainText("1 resultado");
@@ -346,7 +346,7 @@ test.describe("telas do dia a dia", () => {
 
     for (const layout of ["list", "board"]) {
       await api("PATCH", `/projects/${project.id}/view`, { layout });
-      await page.goto(`/projetos/${project.id}`);
+      await page.goto(`/projects/${project.id}`);
       const task = row(page, title);
       await expect(task).toHaveClass(layout === "board" ? /\bcard\b/ : /\btask\b/);
       // O círculo e a etiqueta de prioridade dão pistas visuais complementares.
@@ -370,14 +370,14 @@ test.describe("telas do dia a dia", () => {
   });
 
   test("Em breve navega por semanas e Ajustes aplica o tema escuro", async ({ page }) => {
-    await page.goto("/em-breve");
+    await page.goto("/upcoming");
     await expect(page.getByRole("heading", { name: "Em breve", level: 1 })).toBeVisible();
     await expect(page.locator(".day-btn")).toHaveCount(7);
     await expect(page.getByRole("button", { name: "Semana anterior" })).toBeDisabled();
     await page.getByRole("button", { name: "Próxima semana" }).click();
     await expect(page.getByRole("button", { name: "Semana anterior" })).toBeEnabled();
 
-    await page.goto("/ajustes");
+    await page.goto("/settings");
     await page.getByRole("tab", { name: "Aparência", exact: true }).click();
     await selectFeitoDark(page);
     await page.reload();
@@ -392,7 +392,7 @@ test.describe("telas do dia a dia", () => {
   });
 
   test("Ajustes escolhe o fuso horário pela busca", async ({ page }) => {
-    await page.goto("/ajustes");
+    await page.goto("/settings");
     await page.getByRole("tab", { name: "Fuso horário", exact: true }).click();
     const trigger = page.getByRole("button", { name: "Fuso horário do perfil" });
     const original = (await trigger.textContent()) ?? "";

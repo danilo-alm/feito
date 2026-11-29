@@ -150,7 +150,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     event.preventDefault();
     openRelatedTask(id, order);
   };
-  const taskLink = (id: string) => new URL(`/entrada?tarefa=${encodeURIComponent(id)}`, window.location.origin).href;
+  const taskLink = (id: string) => new URL(`/inbox?task=${encodeURIComponent(id)}`, window.location.origin).href;
   const copyLink = async (id: string) => {
     const link = taskLink(id);
     try {

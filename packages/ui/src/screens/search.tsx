@@ -84,7 +84,7 @@ export default function SearchPage() {
 
   return (
     <>
-      <PageHeader crumb={t("Busca")} mobileTitle={t("Buscar")} back="/navegar"
+      <PageHeader crumb={t("Busca")} mobileTitle={t("Buscar")} back="/browse"
         tools={<span className="hint" style={{ display: "flex", gap: 6, alignItems: "center" }}><span className="kbd">Esc</span>{t("limpa o texto")}</span>} />
       <div className="content">
         <div className="col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>

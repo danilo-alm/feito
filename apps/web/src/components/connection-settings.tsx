@@ -42,7 +42,7 @@ export function ConnectionSettings({ email }: { email: string }) {
       try { address = connectionOrigin(origin); }
       catch { throw new Error(t("Informe o endereço HTTPS da instalação, sem caminho nem parâmetros.")); }
       if (address !== window.location.origin) {
-        window.location.assign(new URL("/entrar?voltar=%2Fajustes", address).href);
+        window.location.assign(new URL("/sign-in?next=%2Fsettings", address).href);
         return;
       }
       const status = workspace.getStatus();
@@ -51,7 +51,7 @@ export function ConnectionSettings({ email }: { email: string }) {
       }
       const session = await api.auth.login(username.trim(), submittedPassword);
       setOpen(false);
-      if (session.mustChangePassword) browserRouter.replace("/trocar-senha");
+      if (session.mustChangePassword) browserRouter.replace("/change-password");
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {

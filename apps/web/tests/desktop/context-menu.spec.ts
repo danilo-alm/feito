@@ -25,7 +25,7 @@ async function openProject(page: Page, layout: "list" | "board" | "table" = "lis
   }
   await write(`/projects/${project.id}/view`, { layout }, "PATCH");
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto(`/#/projetos/${project.id}`);
+  await page.goto(`/#/projects/${project.id}`);
 }
 
 test("bloqueia o menu nativo antes de abrir um espaço", async ({ page }, testInfo) => {
@@ -176,7 +176,7 @@ test("abre as ações do projeto na barra lateral e no cabeçalho, e as da seç�
   const sidebarTrigger = page.getByRole("button", { name: `Ações de ${projectName}` });
   const project = page.getByRole("link", { name: projectName });
   await project.click({ button: "right" });
-  await expect(page).toHaveURL(/#\/entrada$/);
+  await expect(page).toHaveURL(/#\/inbox$/);
   await expect(sidebarTrigger).toHaveAttribute("aria-expanded", "true");
   await expect(menu.getByRole("menuitem", { name: "Editar projeto" })).toBeFocused();
   await page.keyboard.press("Escape");

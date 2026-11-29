@@ -20,7 +20,7 @@ async function openSheet(page: Page) {
     workspace = child.workspace;
   }
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
   await page.locator(".task").filter({ hasText: title }).locator(".t-title").tap();
   const sheet = page.getByRole("dialog", { name: title, exact: true });
   await expect(sheet.getByRole("button", { name: "Expandir painel" })).toBeVisible();

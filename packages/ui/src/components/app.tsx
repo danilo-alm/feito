@@ -178,7 +178,7 @@ export function AppShell({
       onAuthFailure: (code) => {
         clearCache();
         const returnTo = pathname + window.location.search;
-        router.replace(code === "PASSWORD_CHANGE_REQUIRED" ? "/trocar-senha" : `/entrar?voltar=${encodeURIComponent(returnTo)}`);
+        router.replace(code === "PASSWORD_CHANGE_REQUIRED" ? "/change-password" : `/sign-in?next=${encodeURIComponent(returnTo)}`);
       },
     });
   }, [router, pathname, manageAuthentication]);
@@ -209,7 +209,7 @@ export function AppShell({
   }, [workspaceLocale, !!me.data, languageAttempt, toast, t]);
 
   useEffect(() => {
-    if (me.data?.mustChangePassword) router.replace("/trocar-senha");
+    if (me.data?.mustChangePassword) router.replace("/change-password");
   }, [me.data, router]);
 
   // Revalida ao voltar para a aba e periodicamente, para acompanhar a virada do dia.
@@ -237,7 +237,7 @@ export function AppShell({
     const project = nav.data?.projects[PROJECT_SHORTCUT_KEYS.indexOf(event.key)];
     if (!project) return;
     event.preventDefault();
-    if (!event.repeat && pathname !== `/projetos/${project.id}`) router.push(`/projetos/${project.id}`);
+    if (!event.repeat && pathname !== `/projects/${project.id}`) router.push(`/projects/${project.id}`);
   });
 
   // Atalhos globais: Q cria, / busca.
@@ -251,7 +251,7 @@ export function AppShell({
         setOverlay((current) => ({ ...current, quickAdd: current.quickAdd ?? {} }));
       } else if (event.key === "/") {
         event.preventDefault();
-        router.push("/busca");
+        router.push("/search");
       }
     };
     document.addEventListener("keydown", onKey);

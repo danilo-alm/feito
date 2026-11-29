@@ -14,7 +14,7 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
       ? { user, cursor: 0, workspace }
       : { user, mustChangePassword: false } });
   });
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await page.getByRole("tab", { name: "Conta", exact: true }).click();
   const edit = page.getByRole("button", { name: "Editar conexão", exact: true });
   await expect(edit).toBeVisible();
@@ -50,6 +50,6 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
   await expect(dialog.getByLabel("Senha", { exact: true })).toHaveCount(0);
   await page.route("https://outro.example/**", (route) => route.fulfill({ contentType: "text/html", body: "Outro servidor" }));
   await dialog.getByRole("button", { name: "Abrir servidor" }).click();
-  await expect(page).toHaveURL("https://outro.example/entrar?voltar=%2Fajustes");
+  await expect(page).toHaveURL("https://outro.example/sign-in?next=%2Fsettings");
   expect(logins).toHaveLength(1);
 });

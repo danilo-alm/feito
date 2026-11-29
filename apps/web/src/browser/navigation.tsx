@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore, type ComponentProps } from "react";
 
 const navigation = "feito:navigate";
 const fallback = "https://feito.invalid/";
-const appPaths = /^\/(?:hoje|entrada|em-breve|busca|navegar|ajustes|entrar|trocar-senha|projetos\/[^/]+|etiquetas\/[^/]+)?\/?$/;
+const appPaths = /^\/(?:today|inbox|upcoming|search|browse|settings|sign-in|change-password|projects\/[^/]+|labels\/[^/]+)?\/?$/;
 
 export function isBrowserRoute(pathname: string) {
   return appPaths.test(pathname);
@@ -61,13 +61,13 @@ export function BrowserLink({ href, onClick, ...props }: Omit<ComponentProps<"a"
 }
 
 export function safeNext(route: URL) {
-  const href = route.searchParams.get("voltar");
-  if (!href?.startsWith("/") || href.startsWith("//")) return "/hoje";
+  const href = route.searchParams.get("next");
+  if (!href?.startsWith("/") || href.startsWith("//")) return "/today";
   try {
     const url = new URL(href, route);
-    if (url.origin === route.origin && isBrowserRoute(url.pathname) && !["/entrar", "/trocar-senha"].includes(url.pathname)) {
+    if (url.origin === route.origin && isBrowserRoute(url.pathname) && !["/sign-in", "/change-password"].includes(url.pathname)) {
       return url.pathname + url.search + url.hash;
     }
   } catch { /* URLs inválidas caem em Hoje. */ }
-  return "/hoje";
+  return "/today";
 }

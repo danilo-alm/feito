@@ -11,10 +11,10 @@ import { createFromDraft, draftFromDefaults, sectionNameOf, TaskEditor } from ".
 import { Dialog } from "./ui";
 
 function inferDefaults(pathname: string, reference: string): QuickAddDefaults {
-  if (pathname.startsWith("/hoje")) return { dueDate: reference };
-  const project = pathname.match(/^\/projetos\/([^/]+)/);
+  if (pathname.startsWith("/today")) return { dueDate: reference };
+  const project = pathname.match(/^\/projects\/([^/]+)/);
   if (project) return { projectId: project[1] };
-  const label = pathname.match(/^\/etiquetas\/([^/]+)/);
+  const label = pathname.match(/^\/labels\/([^/]+)/);
   if (label) return { labelIds: [label[1]] };
   return {};
 }

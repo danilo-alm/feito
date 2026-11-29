@@ -233,7 +233,7 @@ export function ImportFlow({ variant, target, onClose }: { variant: Variant; tar
             <ul className={s.links}>
               {result.projectIds.map((id, index) => (
                 <li key={id}>
-                  <Link href={`/projetos/${id}`} className={s.link}>
+                  <Link href={`/projects/${id}`} className={s.link}>
                     <IconHash />
                     <span className={s.linkName}>{preview.projects[index]?.name}</span>
                     <span className={s.sub}>{plural(preview.projects[index]?.tasks ?? 0, t("tarefa"), t("tarefas"))}</span>

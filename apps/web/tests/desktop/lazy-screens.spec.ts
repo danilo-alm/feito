@@ -10,7 +10,7 @@ test("mantém o diálogo e o rascunho enquanto outra tela carrega", async ({ pag
     await route.continue();
   });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
   await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   await page.keyboard.press("q");
   const editor = page.getByRole("dialog", { name: "Adicionar tarefa", exact: true });
@@ -18,7 +18,7 @@ test("mantém o diálogo e o rascunho enquanto outra tela carrega", async ({ pag
   await title.fill("Rascunho durante o carregamento");
   try {
     // O histórico pode mudar com um diálogo aberto, sem remontar o AppShell.
-    await page.evaluate(() => { location.hash = "#/ajustes"; });
+    await page.evaluate(() => { location.hash = "#/settings"; });
     await requested.promise;
     await expect(page.locator("main .loading")).toBeVisible();
     await expect(title).toHaveValue("Rascunho durante o carregamento");
@@ -42,7 +42,7 @@ test("permite sair de uma tela enquanto seu código ainda carrega", async ({ pag
     await route.continue();
   });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
   await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   try {
     await page.getByRole("link", { name: "Ajustes", exact: true }).click();

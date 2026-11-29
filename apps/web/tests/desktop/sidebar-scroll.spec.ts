@@ -14,7 +14,7 @@ test("com muitos projetos e etiquetas, só a lista rola e o topo e os Ajustes fi
   for (let index = 1; index <= 14; index++) await create("/projects", `Projeto ${index}`);
   for (const name of ["casa", "rua", "agora"]) await create("/labels", name);
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto("/#/hoje");
+  await page.goto("/#/today");
 
   const sidebar = page.locator("nav.side");
   const list = sidebar.locator(".side-scroll");

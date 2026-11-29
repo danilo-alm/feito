@@ -110,7 +110,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   }, [mobile, projectId, projectStatus, showCompactTitle]);
 
   useEffect(() => {
-    if (query.error instanceof ApiFailure && query.error.code === "NOT_FOUND") router.replace("/hoje");
+    if (query.error instanceof ApiFailure && query.error.code === "NOT_FOUND") router.replace("/today");
   }, [query.error, router]);
 
   useEffect(() => {
@@ -337,7 +337,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           body: t("O projeto sai das listas, da busca e da agenda, com tarefas e estados guardados. Você pode reativar em Ajustes."),
           confirmLabel: t("Arquivar"),
         });
-        if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects })) router.push("/hoje");
+        if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects })) router.push("/today");
       } },
     "separator",
     { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, onSelect: async () => {
@@ -351,7 +351,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         await api.projects.remove(project.id, project.revision);
         toast(t("Projeto excluído"));
         await invalidate(refreshProjects);
-        router.push("/hoje");
+        router.push("/today");
       } catch (error) {
         toast(error instanceof ApiFailure && error.code === "PROJECT_NOT_EMPTY"
           ? t("O projeto ainda tem tarefas. Arquive-o ou mova as tarefas antes.") : errorMessage(error), { bad: true });
@@ -401,7 +401,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   return (
     <>
       <PageHeader crumb={crumb} tools={tools(!mobile)} mobileTools={tools(mobile)} compactTitle={compactTitle}
-        mobileTitle={project.isInbox ? t("Entrada") : undefined} back={project.isInbox ? undefined : "/navegar"} />
+        mobileTitle={project.isInbox ? t("Entrada") : undefined} back={project.isInbox ? undefined : "/browse"} />
       {importDialog}
       {exportDialog}
       {projectDetails.dialog}

@@ -7,7 +7,7 @@ const markdown = "# Plano\n\n**Comprar** e *medir*.\n\n- [x] Pronto\n- Pendente\
 
 test("formata a descrição ao sair do campo sem perder o rascunho", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-  await page.goto("/#/entrada");
+  await page.goto("/#/inbox");
   await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().click();
   const editor = page.getByRole("form", { name: "Adicionar tarefa", exact: true });
   await editor.getByRole("textbox", { name: "Título da tarefa" }).fill("Criada com Markdown");
@@ -36,7 +36,7 @@ for (const width of [320, 390]) {
       });
       const task = created.body as TaskDetail;
       await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
-      await page.goto(`/#/entrada?tarefa=${task.id}`);
+      await page.goto(`/#/inbox?task=${task.id}`);
       const detail = page.getByRole("dialog", { name: task.title, exact: true });
       await detail.getByRole("region", { name: "Descrição", exact: true }).tap();
       const tools = detail.getByRole("group", { name: "Formatação da descrição" });
@@ -65,7 +65,7 @@ for (const narrow of [false, true]) {
   test(`campos de tarefa sem zoom automático em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 844 });
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-    await page.goto("/#/entrada");
+    await page.goto("/#/inbox");
     await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().click();
     await page.setViewportSize({ width: narrow ? 390 : 1180, height: 844 });
     const editor = page.getByRole("form", { name: "Adicionar tarefa", exact: true });
@@ -95,7 +95,7 @@ for (const narrow of [false, true]) {
     });
     const task = created.body as TaskDetail;
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
-    await page.goto(`/#/entrada?tarefa=${task.id}`);
+    await page.goto(`/#/inbox?task=${task.id}`);
     const detail = page.getByRole("dialog", { name: task.title, exact: true });
     await detail.getByRole("region", { name: "Descrição", exact: true }).click();
     const input = detail.getByRole("textbox", { name: "Descrição", exact: true });
@@ -144,7 +144,7 @@ for (const narrow of [false, true]) {
     await expect(tools).toHaveCount(0);
     await expect(detail.getByRole("region", { name: "Descrição", exact: true }).locator("strong")).toHaveText("Desfazer");
     await page.keyboard.press("Escape");
-    await page.goto(`/#/entrada?tarefa=${task.id}`);
+    await page.goto(`/#/inbox?task=${task.id}`);
     await expect(detail.getByRole("region", { name: "Descrição", exact: true }).locator("strong")).toHaveText("Desfazer");
   });
 
@@ -155,7 +155,7 @@ for (const narrow of [false, true]) {
     });
     const task = created.body as TaskDetail;
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
-    await page.goto(`/#/entrada?tarefa=${task.id}`);
+    await page.goto(`/#/inbox?task=${task.id}`);
     const detail = page.getByRole("dialog", { name: task.title, exact: true });
     const preview = detail.getByRole("region", { name: "Descrição", exact: true });
     await expect(preview.getByRole("heading", { name: "Plano", exact: true })).toBeVisible();
@@ -187,7 +187,7 @@ for (const narrow of [false, true]) {
     await detail.getByRole("textbox", { name: "Título", exact: true }).click();
     await expect(preview.locator("del")).toHaveText("Antigo");
     await page.keyboard.press("Escape");
-    await page.goto(`/#/entrada?tarefa=${task.id}`);
+    await page.goto(`/#/inbox?task=${task.id}`);
     await expect(preview.locator("del")).toHaveText("Antigo");
 
     await detail.getByRole("button", { name: /^Concluir “/ }).click();

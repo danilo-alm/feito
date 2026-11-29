@@ -30,7 +30,7 @@ Atue como engenheiro responsável por implementar e validar o modo local e a sin
 
 ### 1. Levantamento e desenho verificável
 
-Leia apps/desktop/src/data/{desktop,local,native}.ts e data/local/, packages/core/src/product/, packages/ui/src/client/{api,store,task-mutations,task-projections}.ts, componentes de sessão/ajustes e adaptadores de navegação. Confira apps/web/src/app/(app)/layout.tsx, entrar/page.tsx, manifest.ts e rotas de autenticação/sync/eventos. Examine testes desktop, integração sync, Playwright e os workflows. Registre decisões necessárias nesta documentação, atualizando-a para refletir a implementação final.
+Leia apps/desktop/src/data/{desktop,local,native}.ts e data/local/, packages/core/src/product/, packages/ui/src/client/{api,store,task-mutations,task-projections}.ts, componentes de sessão/settings e adaptadores de navegação. Confira apps/web/src/app/(app)/layout.tsx, sign-in/page.tsx, manifest.ts e rotas de autenticação/sync/eventos. Examine testes desktop, integração sync, Playwright e os workflows. Registre decisões necessárias nesta documentação, atualizando-a para refletir a implementação final.
 
 ### 2. Compartilhamento do motor
 

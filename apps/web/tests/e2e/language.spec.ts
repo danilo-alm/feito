@@ -20,9 +20,9 @@ async function swipeUp(page: Page, x: number, y: number, distance = 160) {
 }
 
 async function openLanguageDialog(page: Page) {
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   return page.getByRole("dialog", { name: "Idioma" });
 }
@@ -74,9 +74,9 @@ test.describe("rolagem do menu de idiomas", () => {
 test("troca o idioma, preserva textos pessoais e reabre em inglês offline", async ({ page, context, isMobile }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await page.getByRole("tab", { name: "Conta", exact: true }).click();
   await expect(page.getByRole("region", { name: "Acesso offline" }).getByRole("status"))
     .toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
@@ -85,7 +85,7 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await page.getByRole("option", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
-  await page.goto("/entrada");
+  await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
   if (isMobile) await page.locator("button[aria-label='Add task']").click();
   else await page.keyboard.press("q");
@@ -94,7 +94,7 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await editor.getByLabel("Task title").press("Enter");
   await expect(page.getByText(/Task added to/)).toBeVisible();
   await expect(page.getByText("Hoje, café e organização", { exact: true })).toBeVisible();
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await page.screenshot({ path: `/tmp/feito-web-language-${isMobile ? "mobile" : "desktop"}.png`, fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveClass(/dark/);

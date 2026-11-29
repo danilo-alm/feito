@@ -3,10 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function openSettings(page: Page) {
-  await page.goto("/entrar");
+  await page.goto("/sign-in");
   await page.getByRole("button", { name: "Use in this browser without an account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
-  await page.goto("/ajustes");
+  await page.goto("/settings");
   await expect(page.getByRole("button", { name: "Language", exact: true })).toContainText("English");
 }
 

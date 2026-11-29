@@ -1,5 +1,23 @@
 import { expect, mouseDrag, projectState, row, seedProject, test } from "./fixtures";
 
+test("gera um link em inglês e abre o projeto compartilhado sem sessão", async ({ page, api, browser }) => {
+  const name = "Projeto para compartilhar";
+  const { id } = await api<{ id: string }>("POST", "/projects", { name });
+  await page.goto(`/projects/${id}`);
+  await page.getByRole("button", { name: "Compartilhar", exact: true }).click();
+  await page.getByRole("switch", { name: "Link público" }).click();
+  const link = page.getByRole("textbox", { name: "Link do projeto" });
+  await expect(link).toHaveValue(/\/shared\/[\da-f-]+$/);
+
+  const visitor = await browser.newPage();
+  try {
+    await visitor.goto(await link.inputValue());
+    await expect(visitor.getByRole("heading", { name, exact: true })).toBeVisible();
+  } finally {
+    await visitor.close();
+  }
+});
+
 test.describe("organizar um projeto", () => {
   test.skip(({ isMobile }) => isMobile, "Arraste com mouse");
 
@@ -9,7 +27,7 @@ test.describe("organizar um projeto", () => {
     const task = await api<{ id: string; revision: number }>("POST", "/tasks", {
       title: "Título original", projectId: project.id,
     });
-    await page.goto(`/projetos/${project.id}`);
+    await page.goto(`/projects/${project.id}`);
     const taskRow = row(page, "Título original");
     await taskRow.hover();
     await taskRow.getByRole("button", { name: "Editar “Título original”" }).click();
@@ -28,7 +46,7 @@ test.describe("organizar um projeto", () => {
 
   test("reordena abrindo espaço e cria subtarefa arrastando para a direita na Lista", async ({ page, api }) => {
     const seed = await seedProject(api, `Lista ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     await expect(row(page, "Listar móveis para doação")).toBeVisible();
 
     // Reordenar: na metade de cima de “Definir orçamento”, ela desce para abrir o espaço com a barra.
@@ -82,7 +100,7 @@ test.describe("organizar um projeto", () => {
 
   test("alterna Lista e Painel e muda a seção arrastando entre colunas", async ({ page, api }) => {
     const seed = await seedProject(api, `Painel ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     await page.getByRole("button", { name: /^Mostrar/ }).click();
     const menu = page.getByRole("dialog", { name: "Visualização" });
     await expect(menu.getByRole("radio", { name: "Calendário" })).toBeEnabled();
@@ -114,7 +132,7 @@ test.describe("organizar um projeto", () => {
     test(`arrasta só a subtarefa para outra seção em ${layout}`, async ({ page, api }) => {
       const seed = await seedProject(api, `Subtarefa ${layout} ${Date.now()}`);
       await api("PATCH", `/projects/${seed.id}/view`, { layout });
-      await page.goto(`/projetos/${seed.id}`);
+      await page.goto(`/projects/${seed.id}`);
       const childTitle = "Pedir amostras na loja";
       const parentTitle = "Escolher a cor da pintura do quarto";
       const child = row(page, childTitle);
@@ -141,7 +159,7 @@ test.describe("organizar um projeto", () => {
 
   test("teclado, menu e ordenação automática oferecem as mesmas operações", async ({ page, api }) => {
     const seed = await seedProject(api, `Teclado ${Date.now()}`);
-    await page.goto(`/projetos/${seed.id}`);
+    await page.goto(`/projects/${seed.id}`);
     await row(page, "Listar móveis para doação").locator(".t-click").focus();
     await page.keyboard.press("Alt+ArrowUp");
     await expect.poll(async () => (await projectState(api, seed.id)).order(seed.sections.Planejar))

@@ -11,7 +11,7 @@ for (const narrow of [false, true]) {
     });
     const task = created.body as TaskDetail;
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
-    await page.goto(`/#/entrada?tarefa=${task.id}`);
+    await page.goto(`/#/inbox?task=${task.id}`);
     const detail = page.getByRole("dialog");
     const title = detail.getByRole("textbox", { name: "Título", exact: true });
     const preview = detail.getByRole("region", { name: "Descrição", exact: true });

@@ -33,7 +33,7 @@ async function openTask(page: Page) {
     });
   });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-  await page.goto("/#/entrada");
+  await page.goto("/#/inbox");
   await page.locator(".task .t-title").filter({ hasText: title }).tap();
   return page.getByRole("dialog", { name: title, exact: true });
 }

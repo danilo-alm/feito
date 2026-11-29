@@ -20,16 +20,16 @@ import { SyncStatus } from "@feito/ui/components/sync-status";
 const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }));
 
 const routes: Record<string, ReactNode> = {
-  "/hoje": <Today />,
-  "/entrada": <Inbox />,
-  "/em-breve": <Upcoming />,
-  "/busca": <Search />,
-  "/navegar": <Browse />,
-  "/ajustes": <BrowserSettings />,
+  "/today": <Today />,
+  "/inbox": <Inbox />,
+  "/upcoming": <Upcoming />,
+  "/search": <Search />,
+  "/browse": <Browse />,
+  "/settings": <BrowserSettings />,
 };
 const titles: Partial<Record<string, string>> = {
-  "/hoje": "Hoje", "/entrada": "Entrada", "/em-breve": "Em breve", "/busca": "Busca",
-  "/navegar": "Navegar", "/ajustes": "Ajustes", "/entrar": "Entrar", "/trocar-senha": "Senha",
+  "/today": "Hoje", "/inbox": "Entrada", "/upcoming": "Em breve", "/search": "Busca",
+  "/browse": "Navegar", "/settings": "Ajustes", "/sign-in": "Entrar", "/change-password": "Senha",
 };
 
 function LoadingWorkspace({ children, busy = false }: { children?: ReactNode; busy?: boolean }) {
@@ -53,20 +53,20 @@ function BrowserContent() {
   const status = useBrowserStatus();
   const { pathname } = route;
   useEffect(startBrowserWorkspace, []);
-  const login = pathname === "/entrar";
-  const password = pathname === "/trocar-senha";
-  const home = pathname === "/" || pathname === "/navegador";
-  const replayLogin = route.searchParams.get("reautenticar") === "1";
+  const login = pathname === "/sign-in";
+  const password = pathname === "/change-password";
+  const home = pathname === "/" || pathname === "/browser";
+  const replayLogin = route.searchParams.get("reauthenticate") === "1";
 
   let destination: string | undefined;
   if (status.ready && !status.discovering && !status.storageError) {
-    if (status.provisional && !password) destination = "/trocar-senha";
+    if (status.provisional && !password) destination = "/change-password";
     else if (status.space.kind === "none" && !login) {
-      destination = password || home ? "/entrar" : `/entrar?voltar=${encodeURIComponent(pathname + route.search + route.hash)}`;
+      destination = password || home ? "/sign-in" : `/sign-in?next=${encodeURIComponent(pathname + route.search + route.hash)}`;
     } else if (status.space.kind === "account" && login && !replayLogin && status.sync !== "login") {
       destination = safeNext(route);
-    } else if (status.space.kind !== "none" && home) destination = "/hoje";
-    else if (status.space.kind === "local" && password) destination = "/ajustes";
+    } else if (status.space.kind !== "none" && home) destination = "/today";
+    else if (status.space.kind === "local" && password) destination = "/settings";
   }
 
   useEffect(() => {
@@ -94,20 +94,20 @@ function BrowserContent() {
     page = status.sync === "syncing" || status.space.kind === "local" ? <LoadingWorkspace busy /> : <LoadingWorkspace>
       <p role="alert">{status.error ? t(status.error) : t("Não foi possível abrir a cópia neste navegador.")}</p>
       {status.sync === "login"
-        ? <BrowserLink className="btn" href="/entrar?reautenticar=1">{t("Entrar novamente")}</BrowserLink>
+        ? <BrowserLink className="btn" href="/sign-in?reauthenticate=1">{t("Entrar novamente")}</BrowserLink>
         : <button type="button" className="btn" onClick={() => void workspace.sync({ force: true })}>{t("Tentar de novo")}</button>}
-      <BrowserLink className="btn ghost" href="/entrar?reautenticar=1">{t("Escolher outro espaço")}</BrowserLink>
+      <BrowserLink className="btn ghost" href="/sign-in?reauthenticate=1">{t("Escolher outro espaço")}</BrowserLink>
     </LoadingWorkspace>;
   } else {
-    const id = /^\/(projetos|etiquetas)\/([0-9a-f-]+)$/i.exec(pathname);
-    const linked = route.searchParams.get("tarefa");
-    let screen = routes[pathname] ?? routes["/hoje"];
+    const id = /^\/(projects|labels)\/([0-9a-f-]+)$/i.exec(pathname);
+    const linked = route.searchParams.get("task");
+    let screen = routes[pathname] ?? routes["/today"];
     const sharing = status.space.kind === "local" ? { unavailable: t("Entre em uma conta para compartilhar este projeto.") }
       : status.sync === "offline" ? { unavailable: t("Reconecte-se para compartilhar este projeto.") }
       : status.sync === "login" ? { unavailable: t("Entre novamente para compartilhar este projeto.") }
       : undefined;
-    if (id?.[1] === "projetos") screen = <ProjectView key={id[2]} projectId={id[2]} sharing={sharing} />;
-    if (id?.[1] === "etiquetas") screen = <LabelPage key={id[2]} id={id[2]} />;
+    if (id?.[1] === "projects") screen = <ProjectView key={id[2]} projectId={id[2]} sharing={sharing} />;
+    if (id?.[1] === "labels") screen = <LabelPage key={id[2]} id={id[2]} />;
     page = <AppShell manageAuthentication={false} persistTheme={false}
       renderChrome={(nav) => <Sidebar nav={nav} />}
       renderOverlays={(state, close) => (
@@ -118,13 +118,13 @@ function BrowserContent() {
             onClose={() => {
               if (linked) {
                 const destination = new URL(route);
-                destination.searchParams.delete("tarefa");
+                destination.searchParams.delete("task");
                 browserRouter.replace(destination.href);
               }
               close("task");
             }} />
           {status.space.kind === "account" && <SyncStatus state={status.sync}
-            label={t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : "")} href="/ajustes#sincronizacao" />}
+            label={t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : "")} href="/settings#sync" />}
         </>
       )}
     >{screen}</AppShell>;

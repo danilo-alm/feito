@@ -153,7 +153,7 @@ export function useProjectDetailsDialog() {
             );
             if (!saved) return;
             close();
-            if (!project) router.push(`/projetos/${saved.id}`);
+            if (!project) router.push(`/projects/${saved.id}`);
           }} />
       </div>}
     </Dialog>

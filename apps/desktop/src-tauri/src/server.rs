@@ -391,7 +391,7 @@ fn public_project_url(origin: &str, token: &str) -> Result<Url, &'static str> {
     if !is_uuid(token) {
         return Err("O link público do projeto é inválido.");
     }
-    url.set_path(&format!("/compartilhado/{token}"));
+    url.set_path(&format!("/shared/{token}"));
     Ok(url)
 }
 
@@ -715,9 +715,9 @@ mod tests {
             public_project_url("https://feito.example.com:8443", token)
                 .unwrap()
                 .as_str(),
-            "https://feito.example.com:8443/compartilhado/4aa87f4d-8772-4020-9f71-f2abd870d560"
+            "https://feito.example.com:8443/shared/4aa87f4d-8772-4020-9f71-f2abd870d560"
         );
         assert!(public_project_url("http://feito.example.com", token).is_err());
-        assert!(public_project_url("https://feito.example.com", "../ajustes").is_err());
+        assert!(public_project_url("https://feito.example.com", "../settings").is_err());
     }
 }

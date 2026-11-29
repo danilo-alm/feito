@@ -10,7 +10,7 @@ test.describe("recuperação e concorrência na interface", () => {
       status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "Agenda temporariamente indisponível." } },
     }), { times: 1 });
 
-    await page.goto("/hoje");
+    await page.goto("/today");
     const alert = page.getByRole("main").getByRole("alert");
     await expect(alert).toHaveText("Agenda temporariamente indisponível.");
     await page.getByRole("button", { name: /Try again|Tentar de novo/ }).click();
@@ -29,7 +29,7 @@ test.describe("recuperação e concorrência na interface", () => {
 
     let missed: TaskDetail;
     try {
-      await page.goto("/entrada");
+      await page.goto("/inbox");
       await expect(row(page, initial.title)).toBeVisible();
       missed = await seed("Tarefa criada com o canal indisponível");
       await expect(row(page, missed.title)).toHaveCount(0);
@@ -44,7 +44,7 @@ test.describe("recuperação e concorrência na interface", () => {
 
   test("preserva a descrição em edição enquanto recebe outra revisão", async ({ page, api }) => {
     const task = await api<TaskDetail>("POST", "/tasks", { title: "Revisar relatório", description: "Antes da edição" });
-    await page.goto("/entrada");
+    await page.goto("/inbox");
     await row(page, task.title).getByRole("button", { name: /^Revisar relatório/ }).click();
     const detail = page.getByRole("dialog", { name: task.title, exact: true });
     await detail.getByRole("region", { name: "Descrição", exact: true }).click();
@@ -79,7 +79,7 @@ test.describe("recuperação e concorrência na interface", () => {
       await route.continue();
     });
 
-    await page.goto("/entrada");
+    await page.goto("/inbox");
     await row(page, task.title).getByRole("button", { name: task.title, exact: true }).click();
     const detail = page.getByRole("dialog", { name: task.title, exact: true });
     // No celular o nome do botão passa a listar as etiquetas aplicadas.
@@ -117,7 +117,7 @@ test.describe("recuperação e concorrência na interface", () => {
       await Promise.all(Array.from({ length: 3 }, (_, index) => offset + index).flatMap((index) =>
         [original, next].map((text) => api("POST", "/tasks", { title: `${text} · tarefa ${index}` }))));
     }
-    await page.goto("/busca");
+    await page.goto("/search");
     const input = page.getByRole("searchbox", { name: "Buscar tarefas por título ou descrição" });
     const loadMore = page.getByRole("button", { name: "Carregar mais" });
     const results = (text: string) => page.locator("[data-task-id]", { has: page.locator(".t-title", { hasText: text }) });

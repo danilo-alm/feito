@@ -10,7 +10,7 @@ for (const shortcuts of [false, true]) {
       data: { ...workspace.projects[0].data, name: "Projeto de navegação" } };
     workspace.projects.push(project);
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-    await page.goto("/#/hoje");
+    await page.goto("/#/today");
     const row = page.locator(".proj-row").filter({ hasText: project.data.name });
     await expect(row).toBeVisible();
     const bounds = (await row.boundingBox())!;
@@ -32,8 +32,8 @@ for (const shortcuts of [false, true]) {
         await page.mouse.move(bounds.x + point.x, bounds.y + point.y);
         await expect(row).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
         await page.mouse.click(bounds.x + point.x, bounds.y + point.y);
-        await expect(page).toHaveURL(new RegExp(`/projetos/${project.id}$`));
-        await page.goto("/#/hoje");
+        await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
+        await page.goto("/#/today");
       }
       await row.hover();
       await page.screenshot({ path: test.info().outputPath(`sidebar-${colorScheme}.png`) });
@@ -42,19 +42,19 @@ for (const shortcuts of [false, true]) {
       await row.hover();
       await row.getByRole("button", { name: `Ações de ${project.data.name}` }).click();
       await expect(page.getByRole("menuitem", { name: "Editar projeto", exact: true })).toBeVisible();
-      await expect(page).toHaveURL(/\/hoje$/);
+      await expect(page).toHaveURL(/\/today$/);
       await page.keyboard.press("Escape");
     }
     const link = row.getByRole("link", { name: project.data.name });
     await link.focus();
     await link.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`/projetos/${project.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/#/navegar");
+    await page.goto("/#/browse");
     await page.screenshot({ path: test.info().outputPath("mobile-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
     await page.screenshot({ path: test.info().outputPath("mobile-light.png") });
     await page.getByRole("link", { name: new RegExp(project.data.name) }).tap();
-    await expect(page).toHaveURL(new RegExp(`/projetos/${project.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
   });
 }

@@ -27,7 +27,7 @@ export function BrowserSettings() {
   const route = useBrowserRoute();
   return (
     <>
-      <PageHeader crumb={t("Conta e preferências")} mobileTitle={t("Ajustes")} back="/navegar" />
+      <PageHeader crumb={t("Conta e preferências")} mobileTitle={t("Ajustes")} back="/browse" />
       <div className="content"><div className="settings">
         <div className="page-h">
           <h1 className="title">{t("Ajustes")}</h1>
@@ -36,9 +36,9 @@ export function BrowserSettings() {
         <SettingsTabs route={route} tabs={[
           { id: "aparencia", label: t("Aparência"), content: <AppearanceSettings /> },
           { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
-          { id: "arquivados", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
+          { id: "archived", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
           { id: "dados", label: t("Dados"), content: <DataSettings /> },
-          { id: "conta", label: t("Conta"), anchors: ["sincronizacao", "acesso-offline"], content: <><AccountSettings /><OfflineStatus /></> },
+          { id: "conta", label: t("Conta"), anchors: ["sync", "acesso-offline"], content: <><AccountSettings /><OfflineStatus /></> },
         ]} />
         <SettingsVersion version={version} />
       </div></div>
@@ -65,7 +65,7 @@ export function AccountSettings() {
         if (!confirmed) return;
         await workspace.logout(true, status.epoch);
       }
-      browserRouter.replace("/entrar");
+      browserRouter.replace("/sign-in");
     } catch {
       toast(t("Não foi possível apagar os dados da conta neste navegador. Tente de novo."), { bad: true });
     } finally {
@@ -77,7 +77,7 @@ export function AccountSettings() {
     try {
       persistBrowserData();
       await workspace.openLocal();
-      browserRouter.replace("/hoje");
+      browserRouter.replace("/today");
     } catch {
       toast(t("Não foi possível abrir o espaço sem conta. Tente de novo."), { bad: true });
     }
@@ -97,7 +97,7 @@ export function AccountSettings() {
     <SettingsGroup id="conta" title={t("Espaço neste navegador")}>
       <div className="set-card">
         <SettingsRow icon={<IconMonitor />} label={t("Espaço sem conta")} hint={t("As tarefas deste espaço ficam neste navegador.")} />
-        <SettingsLinkRow href="/entrar?reautenticar=1" icon={<IconMail />} label={t("Entrar em uma conta")}
+        <SettingsLinkRow href="/sign-in?reauthenticate=1" icon={<IconMail />} label={t("Entrar em uma conta")}
           hint={t("Abra uma cópia sincronizada da sua conta em um espaço separado.")} />
       </div>
     </SettingsGroup>
@@ -110,7 +110,7 @@ export function AccountSettings() {
           <SettingsRow icon={<IconMail />} label={t("E-mail de acesso")} hint={app.me.user.email} />
           {status.sync === "login" || status.sync === "offline"
             ? <SettingsRow icon={<IconLock />} label={t("Trocar senha")} hint={t("Conecte-se à conta para trocar a senha.")} />
-            : <SettingsLinkRow href="/trocar-senha" icon={<IconLock />} label={t("Trocar senha")}
+            : <SettingsLinkRow href="/change-password" icon={<IconLock />} label={t("Trocar senha")}
               hint={t("Quem administra esta instalação pode ajudar a recuperar o acesso.")} />}
           <SettingsLinkRow onClick={() => void localSpace()} icon={<IconMonitor />} label={t("Abrir espaço sem conta")}
             hint={t("A cópia e a fila desta conta ficam guardadas neste navegador.")} />
@@ -119,12 +119,12 @@ export function AccountSettings() {
               disabled={busy} onClick={() => void logout()}><IconLogout /></button>} />
         </div>
       </SettingsGroup>
-      <SettingsGroup id="sincronizacao" title={t("Sincronização")}>
+      <SettingsGroup id="sync" title={t("Sincronização")}>
         <div className="set-card">
           <SettingsRow icon={<IconClock />} label={<span role="status">{t(syncLabels[status.sync])}</span>}
             hint={status.pending ? pendingLabel(status.pending) : t("Nenhuma alteração pendente.")}
             control={<><ConnectionSettings email={app.me.user.email} />{status.sync === "login"
-              ? <Link className="btn" href="/entrar?reautenticar=1&voltar=%2Fajustes">{t("Entrar novamente")}</Link>
+              ? <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Fsettings">{t("Entrar novamente")}</Link>
               : <button type="button" className="icon-btn" aria-label={t("Sincronizar agora")} data-tooltip={t("Sincronizar agora")} disabled={status.sync === "syncing"}
                 onClick={() => void workspace.sync({ force: true })}><IconRepeat /></button>}</>}
             extra={(status.error || status.notice || status.blocked) && <div className="set-status">

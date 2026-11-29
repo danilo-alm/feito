@@ -26,7 +26,7 @@ for (const narrow of [false, true]) {
         return invoke(command, args);
       };
     });
-    await page.goto("/#/ajustes");
+    await page.goto("/#/settings");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const picker = page.getByRole("button", { name: "Language", exact: true });
     await picker.click();

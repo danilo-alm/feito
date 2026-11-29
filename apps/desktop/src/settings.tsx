@@ -20,7 +20,7 @@ export function DesktopSettings() {
 
   return (
     <>
-      <PageHeader crumb={t("Espaços e preferências")} mobileTitle={t("Ajustes")} back="/navegar" />
+      <PageHeader crumb={t("Espaços e preferências")} mobileTitle={t("Ajustes")} back="/browse" />
       <div className="content">
         <div className="settings">
           <div className="page-h">
@@ -30,7 +30,7 @@ export function DesktopSettings() {
           <SettingsTabs route={route} tabs={[
             { id: "aparencia", label: t("Aparência"), content: <AppearanceSettings /> },
             { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
-            { id: "arquivados", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
+            { id: "archived", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
             { id: "espacos", label: t("Espaços de trabalho"), content: <SpaceManager status={status} confirm={app.confirm} /> },
           ]} />
           <SettingsVersion version={version} />

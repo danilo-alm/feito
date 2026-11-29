@@ -45,7 +45,7 @@ for (const narrow of [false, true]) {
     await write(`/projects/${project.id}/sections`, { name: projectName });
     const task = await write("/tasks", { title: long, projectId: project.id }) as TaskDetail;
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
-    await page.goto(`/#/projetos/${project.id}?tarefa=${task.id}`);
+    await page.goto(`/#/projects/${project.id}?task=${task.id}`);
 
     const detail = page.getByRole("dialog");
     const detailTitle = detail.getByRole("textbox", { name: "Título", exact: true });

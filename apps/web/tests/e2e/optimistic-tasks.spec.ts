@@ -62,7 +62,7 @@ async function holdWrite(page: Page, method: string, path: string, fail = false)
 test("Enter insere a tarefa na seção e mantém seu ID local ao sincronizar", async ({ page, api }) => {
   const { id: projectId } = await api<{ id: string }>("POST", "/projects", { name: "Projeto da criação imediata" });
   const { id: sectionId } = await api<{ id: string }>("POST", `/projects/${projectId}/sections`, { name: "Preparar" });
-  await page.goto(`/projetos/${projectId}`);
+  await page.goto(`/projects/${projectId}`);
   const section = page.getByRole("region", { name: "Preparar", exact: true });
   await expect(section.locator(".count")).toHaveText("0");
 
@@ -100,7 +100,7 @@ test("Enter insere a tarefa na seção e mantém seu ID local ao sincronizar", a
 
 test("limpa o campo ao enviar e devolve o texto quando a gravação local falha", async ({ page, api }) => {
   const { id: projectId } = await api<{ id: string }>("POST", "/projects", { name: "Projeto da criação recuperada" });
-  await page.goto(`/projetos/${projectId}`);
+  await page.goto(`/projects/${projectId}`);
   await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().click();
   const write = await holdWrite(page, "POST", "/tasks", true);
   const input = page.getByRole("textbox", { name: "Título da tarefa" });
@@ -130,7 +130,7 @@ test("limpa o campo ao enviar e devolve o texto quando a gravação local falha"
 
 test("mostra o texto da criação que falhou quando o campo já tem texto novo", async ({ page, api }) => {
   const { id: projectId } = await api<{ id: string }>("POST", "/projects", { name: "Projeto da criação listada" });
-  await page.goto(`/projetos/${projectId}`);
+  await page.goto(`/projects/${projectId}`);
   await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().click();
   const write = await holdWrite(page, "POST", "/tasks", true);
   const input = page.getByRole("textbox", { name: "Título da tarefa" });
@@ -158,7 +158,7 @@ test("mostra o texto da criação que falhou quando o campo já tem texto novo",
 test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a outra", async ({ page, api, isMobile }) => {
   const { referenceDate } = await api<{ referenceDate: string }>("GET", "/views/today");
   const first = await api<TaskDetail>("POST", "/tasks", { title: "Conferir materiais", dueDate: referenceDate });
-  await page.goto("/hoje");
+  await page.goto("/today");
   const firstRow = row(page, first.title);
   await expect(firstRow).toBeVisible();
   const todayCount = page.locator(".page-count");
@@ -204,7 +204,7 @@ test("reagendamento remove de Hoje e inclui em Em breve antes da sincronização
   const { referenceDate } = await api<{ referenceDate: string }>("GET", "/views/today");
   const task = await api<TaskDetail>("POST", "/tasks", { title: "Separar as ferramentas", dueDate: referenceDate });
   const tomorrow = page.getByRole("region", { name: /^Amanhã · / });
-  await page.goto("/em-breve");
+  await page.goto("/upcoming");
   await expect(tomorrow).toBeVisible();
   await page.getByRole("link", { name: /^Hoje/ }).click();
 
@@ -241,7 +241,7 @@ test("conclusão recorrente adianta a data e Desfazer restaura a ocorrência ant
   });
   const tomorrow = page.getByRole("region", { name: /^Amanhã · / });
   const todayLink = page.getByRole("link", { name: /^Hoje/ });
-  await page.goto("/em-breve");
+  await page.goto("/upcoming");
   await expect(tomorrow).toBeVisible();
   await todayLink.click();
   const taskRow = page.locator(`[data-task-id="${task.id}"]`);
@@ -280,7 +280,7 @@ test("conclusão recorrente adianta a data e Desfazer restaura a ocorrência ant
 
 test("a subtarefa da fila continua visível após falha de rede e reabertura", async ({ page, context, api }) => {
   const parent = await api<TaskDetail>("POST", "/tasks", { title: "Montar a estante" });
-  await page.goto("/entrada");
+  await page.goto("/inbox");
   const parentButton = row(page, parent.title).getByRole("button", { name: /^Montar a estante(?: |$)/ });
   await parentButton.click();
   const detail = page.getByRole("dialog", { name: parent.title, exact: true });
