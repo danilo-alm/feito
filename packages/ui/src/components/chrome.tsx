@@ -25,6 +25,7 @@ import { ReorderList, type ReorderHandle } from "./reorder";
 import { MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
 import { SidebarName, useSidebarResize } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
+import { TabBar } from "./tab-bar";
 
 export function PageTaskCount({ count, more = false }: { count: number; more?: boolean }) {
   const t = useT();
@@ -292,18 +293,15 @@ export function MobileChrome() {
   const app = useApp();
   const pathname = usePathname();
   const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const tab = (href: string, label: string, icon: ReactNode, active = under(href)) => (
-    <Link href={href} className={`tab${active ? " on" : ""}`} aria-current={active ? "page" : undefined}>{icon}{label}</Link>
-  );
   return (
     <>
       <button type="button" className="fab" aria-label={t("Adicionar tarefa")} onClick={() => app.openQuickAdd()}><IconPlus /></button>
-      <nav className="tabbar" aria-label={t("Navegação")}>
-        {tab("/inbox", t("Entrada"), <IconInbox />)}
-        {tab("/today", t("Hoje"), <IconToday />)}
-        {tab("/upcoming", t("Em breve"), <IconUpcoming />)}
-        {tab("/browse", t("Navegar"), <IconBrowse />, BROWSE_ROUTES.some(under))}
-      </nav>
+      <TabBar label={t("Navegação")} tabs={[
+        { href: "/inbox", label: t("Entrada"), icon: <IconInbox />, active: under("/inbox") },
+        { href: "/today", label: t("Hoje"), icon: <IconToday />, active: under("/today") },
+        { href: "/upcoming", label: t("Em breve"), icon: <IconUpcoming />, active: under("/upcoming") },
+        { href: "/browse", label: t("Navegar"), icon: <IconBrowse />, active: BROWSE_ROUTES.some(under) },
+      ]} />
     </>
   );
 }
