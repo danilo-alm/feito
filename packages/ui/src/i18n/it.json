@@ -1036,5 +1036,7 @@
   "Nada sem horário hoje.": "Niente senza orario oggi.",
   "Nenhuma tarefa com horário hoje.": "Nessuna attività con orario oggi.",
   "Seções dos ajustes": "Sezioni delle impostazioni",
-  "Agenda": "Programma"
+  "Agenda": "Programma",
+  "Largura da coluna {0}": "Larghezza della colonna {0}",
+  "Arraste para ajustar a largura; clique duas vezes para voltar ao padrão": "Trascina per regolare la larghezza; fai doppio clic per ripristinarla"
 }

@@ -1036,5 +1036,7 @@
   "Nada sem horário hoje.": "Rien sans horaire aujourd’hui.",
   "Nenhuma tarefa com horário hoje.": "Aucune tâche avec horaire aujourd’hui.",
   "Seções dos ajustes": "Sections des réglages",
-  "Agenda": "Planning"
+  "Agenda": "Planning",
+  "Largura da coluna {0}": "Largeur de la colonne {0}",
+  "Arraste para ajustar a largura; clique duas vezes para voltar ao padrão": "Faites glisser pour ajuster la largeur ; double-cliquez pour la réinitialiser"
 }

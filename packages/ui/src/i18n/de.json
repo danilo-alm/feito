@@ -1036,5 +1036,7 @@
   "Nada sem horário hoje.": "Heute nichts ohne Uhrzeit.",
   "Nenhuma tarefa com horário hoje.": "Heute keine Aufgaben mit Uhrzeit.",
   "Seções dos ajustes": "Bereiche der Einstellungen",
-  "Agenda": "Tagesplan"
+  "Agenda": "Tagesplan",
+  "Largura da coluna {0}": "Breite der Spalte {0}",
+  "Arraste para ajustar a largura; clique duas vezes para voltar ao padrão": "Ziehen, um die Breite anzupassen; Doppelklick setzt sie zurück"
 }

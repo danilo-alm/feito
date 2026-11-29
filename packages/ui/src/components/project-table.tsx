@@ -17,7 +17,7 @@ import { DatePicker, PriorityMenu } from "./pickers";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, type ArrangeItem } from "./task-row";
-import { MenuButton, Popover, useContextMenu } from "./ui";
+import { MenuButton, Popover, useContextMenu, useMediaQuery } from "./ui";
 import { ViewTools } from "./view-tools";
 
 type Actions = ReturnType<typeof useTaskActions>;
@@ -51,6 +51,39 @@ function storeColumns(columns: TableColumn[]) {
     localStorage.setItem(COLUMNS_KEY, JSON.stringify(columns));
   } catch {
     // Sem armazenamento local, a escolha vale só nesta visita.
+  }
+}
+
+/** Coluna com largura ajustável: a da tarefa e as opcionais. A última visível fica com o espaço que sobra. */
+type SizedColumn = "title" | TableColumn;
+type ColumnWidths = Partial<Record<SizedColumn, number>>;
+const WIDTHS_KEY = "feito:table-widths";
+const DEFAULT_WIDTHS: Record<SizedColumn, number> = { title: 420, date: 150, priority: 110, labels: 180, subtasks: 110, description: 260 };
+const MIN_WIDTH: Record<SizedColumn, number> = { title: 200, date: 96, priority: 80, labels: 96, subtasks: 80, description: 120 };
+/** Largura mínima da última coluna, que absorve o resto. */
+const LAST_MIN = 120;
+const RESIZE_STEP = 16;
+
+function storedWidths(): ColumnWidths {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WIDTHS_KEY) ?? "null") as unknown;
+    if (!saved || typeof saved !== "object") return {};
+    const widths: ColumnWidths = {};
+    for (const key of Object.keys(DEFAULT_WIDTHS) as SizedColumn[]) {
+      const value = (saved as Record<string, unknown>)[key];
+      if (typeof value === "number" && Number.isFinite(value)) widths[key] = Math.max(MIN_WIDTH[key], Math.round(value));
+    }
+    return widths;
+  } catch {
+    return {};
+  }
+}
+
+function storeWidths(widths: ColumnWidths) {
+  try {
+    localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths));
+  } catch {
+    // Sem armazenamento local, a largura vale só nesta visita.
   }
 }
 
@@ -145,7 +178,13 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
   const [editing, setEditing] = useState<Editing>(null);
   const [columnsAnchor, setColumnsAnchor] = useState<HTMLButtonElement | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  useEffect(() => setColumnsState(storedColumns()), []);
+  const [widths, setWidths] = useState<ColumnWidths>({});
+  // Com mouse, as colunas têm largura fixa e ajustável; no toque, a tabela distribui a largura sozinha.
+  const resizable = useMediaQuery("(min-width: 600px) and (pointer: fine)");
+  useEffect(() => {
+    setColumnsState(storedColumns());
+    setWidths(storedWidths());
+  }, []);
 
   const tasks = new Map(list.map((task) => [task.id, task]));
   const rowsOf = (roots: TaskItem[]) => flat
@@ -165,6 +204,51 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
     setColumns(TABLE_COLUMNS.map(({ key }) => key).filter((key) => key === column ? !show(key) : show(key)));
   const cycleSort = (key: NonNullable<TableSort>["key"]) => setSort((current) =>
     current?.key !== key ? { key, dir: "asc" } : current.dir === "asc" ? { key, dir: "desc" } : null);
+  const visible: SizedColumn[] = ["title", ...TABLE_COLUMNS.map(({ key }) => key).filter(show)];
+  const last = visible[visible.length - 1];
+  const widthOf = (key: SizedColumn) => widths[key] ?? DEFAULT_WIDTHS[key];
+  const resizeTo = (key: SizedColumn, width: number, save: boolean) => setWidths((current) => {
+    const next = { ...current, [key]: Math.max(MIN_WIDTH[key], Math.round(width)) };
+    if (save) storeWidths(next);
+    return next;
+  });
+  const resetWidth = (key: SizedColumn) => setWidths((current) => {
+    const next = { ...current };
+    delete next[key];
+    storeWidths(next);
+    return next;
+  });
+  const resizer = (key: SizedColumn, label: string) => resizable && key !== last && (
+    <span className="ptable-resize" role="separator" aria-orientation="vertical" tabIndex={0}
+      aria-label={t("Largura da coluna {0}", [label])} aria-valuenow={widthOf(key)} aria-valuemin={MIN_WIDTH[key]}
+      data-tooltip={t("Arraste para ajustar a largura; clique duas vezes para voltar ao padrão")}
+      onDoubleClick={() => resetWidth(key)}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        resizeTo(key, widthOf(key) + (event.key === "ArrowRight" ? RESIZE_STEP : -RESIZE_STEP), true);
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const handle = event.currentTarget;
+        const startX = event.clientX;
+        const start = handle.parentElement?.getBoundingClientRect().width ?? widthOf(key);
+        handle.setPointerCapture(event.pointerId);
+        handle.classList.add("on");
+        const move = (moveEvent: PointerEvent) => resizeTo(key, start + moveEvent.clientX - startX, false);
+        const end = (endEvent: PointerEvent) => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", end);
+          handle.removeEventListener("pointercancel", end);
+          handle.classList.remove("on");
+          resizeTo(key, start + endEvent.clientX - startX, true);
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", end);
+        handle.addEventListener("pointercancel", end);
+      }} />
+  );
   const ariaSort = (key: NonNullable<TableSort>["key"]) => sort?.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
   const header = (key: NonNullable<TableSort>["key"], label: string) => (
     <th scope="col" aria-sort={ariaSort(key)}>
@@ -172,6 +256,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
         {/* Uma seta só, que gira entre crescente e decrescente. */}
         {label}{sort?.key === key && <IconArrowUp className={`ptable-arrow${sort.dir === "desc" ? " desc" : ""}`} />}
       </button>
+      {resizer(key, label)}
     </th>
   );
 
@@ -199,15 +284,21 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
         </div>
       </Popover>
       <div className="ptable-scroll">
-        <table className="ptable-grid" aria-label={label}>
+        <table className={`ptable-grid${resizable ? " sized" : ""}`} aria-label={label}
+          style={resizable ? { minWidth: visible.filter((key) => key !== last).reduce((sum, key) => sum + widthOf(key), LAST_MIN) } : undefined}>
+          {resizable && (
+            <colgroup>
+              {visible.map((key) => <col key={key} style={key === last ? undefined : { width: widthOf(key) }} />)}
+            </colgroup>
+          )}
           <thead>
             <tr>
               {header("title", t("Tarefa"))}
               {show("date") && header("date", t("Data"))}
               {show("priority") && header("priority", t("Prioridade"))}
-              {show("labels") && <th scope="col">{t("Etiquetas")}</th>}
-              {show("subtasks") && <th scope="col">{t("Subtarefas")}</th>}
-              {show("description") && <th scope="col">{t("Descrição")}</th>}
+              {show("labels") && <th scope="col">{t("Etiquetas")}{resizer("labels", t("Etiquetas"))}</th>}
+              {show("subtasks") && <th scope="col">{t("Subtarefas")}{resizer("subtasks", t("Subtarefas"))}</th>}
+              {show("description") && <th scope="col">{t("Descrição")}{resizer("description", t("Descrição"))}</th>}
             </tr>
           </thead>
           {groups.map((group) => {

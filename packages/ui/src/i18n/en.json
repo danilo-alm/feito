@@ -1036,5 +1036,7 @@
   "Nada sem horário hoje.": "Nothing without a time today.",
   "Nenhuma tarefa com horário hoje.": "No scheduled tasks today.",
   "Seções dos ajustes": "Settings sections",
-  "Agenda": "Schedule"
+  "Agenda": "Schedule",
+  "Largura da coluna {0}": "{0} column width",
+  "Arraste para ajustar a largura; clique duas vezes para voltar ao padrão": "Drag to adjust the width; double-click to reset"
 }

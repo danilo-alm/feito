@@ -356,16 +356,8 @@ h1,h2,h3,p{margin:0}
 .m-prio svg.fill{fill:currentColor;stroke:currentColor}
 .t-meta>span>span,.t-meta>button>span{font-weight:500}
 /* Seções em cartões: título no topo do cartão, tarefas separadas por linhas finas por dentro. */
-/* A margem esquerda do cartão guarda o puxador de arrastar e a seta das subtarefas, que ficam à esquerda da bolinha;
-   o título da seção recua até a margem normal. */
-.task-group,.list-group{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 14px 0 38px;margin:0 0 16px;box-shadow:var(--shadow)}
-.task-group>.sec-h,.list-group>.sec-h,.list-group+.list-group .sec-h{padding:12px 2px 10px;margin-left:-24px}
-/* Sem puxador (toque, celular, coluna estreita da agenda): margem curta dos dois lados. */
-@media (hover:none),(pointer:coarse){.task-group,.list-group{padding-left:14px}.task-group>.sec-h,.list-group>.sec-h,.list-group+.list-group .sec-h{margin-left:0}}
-.tl-side .task-group{padding-left:14px}.tl-side .task-group>.sec-h{margin-left:0}.tl-side .grip{display:none}
-.task-group .task,.list-group .task{background:var(--surface)}
-.task-group>.task:last-child,.list-group>.task:last-child{border-bottom:0}
-.task-group:not(:has(.task)):not(:has(.empty)){padding-bottom:4px}
+/* Seções sem moldura: título e tarefas direto no fundo da página. Na coluna da Agenda não há puxador. */
+.tl-side .grip{display:none}
 .sec-h .count{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);display:inline-grid;place-items:center;font-size:11.5px;font-weight:600}
 .sec-h.late{color:var(--late)}
 .sec-h.late .count{background:var(--late-soft);color:var(--late)}
@@ -473,10 +465,9 @@ button.t-origin:hover{background:var(--hover)}
 
 /* Painel */
 .board{--task-indent-step:18px;flex:1;display:flex;gap:16px;overflow:hidden;padding:12px 32px 32px;align-items:flex-start}
-/* Coluna do Painel: faixa tingida em volta dos cartões, para cada seção ler como um bloco. */
-.column{flex:0 0 288px;display:flex;flex-direction:column;border-radius:16px;padding:6px 10px 8px;min-height:120px;background:var(--surface-sunken);border:1px solid var(--line)}
+.column{flex:0 0 288px;display:flex;flex-direction:column;border-radius:12px;padding:4px 6px 8px;min-height:120px}
 .column.target{background:var(--accent-soft);outline:2px dashed var(--accent);outline-offset:-2px}
-.col-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:4px 2px 8px}
+.col-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:8px 6px 10px}
 .col-h .count{font-weight:500;color:var(--text-2);font-size:13px}
 .col-h .icon-btn{margin-left:auto;width:28px;height:28px}
 /* Painel das agendas: colunas fixas (Atrasadas e os dias), só para ver e concluir. */
@@ -586,8 +577,8 @@ button.t-origin:hover{background:var(--hover)}
 .td-ring{width:14px;height:14px;flex:none;border:1.5px solid var(--text-2);border-radius:50%}
 .td-title{display:flex;gap:12px;align-items:flex-start}
 .td-title .chk{margin-top:2px}
-.td-desc{display:flex;gap:8px;align-items:flex-start;padding-left:34px}
-.td-desc .md-ic{width:18px;height:18px;margin-top:5px}
+.td-desc{display:flex;gap:8px;align-items:center;padding-left:34px}
+.td-desc .md-ic{width:18px;height:18px}
 .td-subs{display:flex;flex-direction:column;margin-top:8px}
 .td-sec-h{display:flex;align-items:center;gap:8px;height:40px;margin-left:-6px;padding:0 6px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--text);font:inherit;text-align:left}
 .td-sec-h svg{width:18px;height:18px;flex:none;color:var(--text-2);transition:transform var(--dur-base) var(--ease-in-out)}
@@ -643,11 +634,10 @@ button.t-origin:hover{background:var(--hover)}
 .md-title .title-input{font-size:20px}
 .md-title-input{display:block;resize:none;overflow:hidden}
 .md-row{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--line)}
-.md-row.md-desc{align-items:flex-start;border-top:0;padding:4px 0 10px}
+.md-row.md-desc{align-items:center;border-top:0;padding:4px 0 10px}
 /* A barra de formatação passa por baixo do ícone: em 320 px, os dez botões precisam da largura do cartão. */
 .md-desc .task-description>.collapse{margin-left:-32px}
 .md-ic{width:20px;height:20px;flex:none;color:var(--text-2)}
-.md-desc .md-ic{margin-top:4px}
 .md-link{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:16px;text-align:left}
 .md-link svg{width:20px;height:20px;flex:none;color:var(--text-2)}
 .md-link.md-placeholder{color:var(--text-2)}
@@ -1157,8 +1147,6 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .project-head{padding:0 16px!important}
   .page-h .title{font-size:28px}
   .tabbar{display:grid;position:fixed}
-  .task-group,.list-group{padding-left:14px}
-  .task-group>.sec-h,.list-group>.sec-h,.list-group+.list-group .sec-h{margin-left:0}
   /* Fundo esmaecido atrás da pílula: a lista some por baixo dela em vez de cruzar as abas. */
   .app::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--mobile-tabbar-height) + 20px);background:linear-gradient(to top,var(--bg) 45%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none;z-index:4}
   .fab{display:grid;position:fixed}
@@ -1644,7 +1632,7 @@ body:has(.sync-status) .update-notice {
 .pcal-more{align-self:flex-start;border:0;background:none;padding:2px 6px;border-radius:6px;font-size:12px;font-weight:600;color:var(--text-2)}
 .pcal-more:hover{background:var(--hover);color:var(--text)}
 .pcal-drag{display:flex;align-items:center;gap:6px;width:220px;min-height:28px;padding:2px 8px;border:1px solid var(--accent);border-radius:7px;background:var(--surface);box-shadow:var(--lift);transform:rotate(-1.5deg);font-size:12.5px;pointer-events:none}
-.pcal-nodate{flex:0 0 272px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-sunken);position:sticky;top:0}
+.pcal-nodate{flex:0 0 272px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);position:sticky;top:0}
 /* Alça na borda esquerda do painel, no mesmo padrão do menu lateral. */
 .pcal-resize{position:absolute;z-index:2;top:8px;bottom:8px;left:-13px;width:10px;cursor:col-resize;touch-action:none;border-radius:5px}
 .pcal-resize::after{content:"";position:absolute;inset:0 4px;border-radius:1px;background:var(--line-strong);opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
@@ -1703,6 +1691,18 @@ body:has(.sync-status) .update-notice {
 .ptable-grid th,.ptable-grid td{text-align:left;padding:0 12px;height:42px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
 .ptable-grid thead th{height:40px;font-size:12px;font-weight:600;color:var(--text-2);background:var(--surface-sunken);border-bottom-color:var(--line-strong);position:sticky;top:0;z-index:1}
 .ptable-grid thead th:first-child{width:44%}
+/* Divisórias só no cabeçalho, onde ficam as alças de largura. Com mouse, a largura é fixa e o texto corta. */
+.ptable-grid thead th+th{border-left:1px solid var(--line)}
+.ptable-grid.sized{table-layout:fixed}
+.ptable-grid.sized thead th:first-child{width:auto}
+.ptable-grid.sized td{overflow:hidden;text-overflow:ellipsis}
+.ptable-grid.sized .ptable-title,.ptable-grid.sized .ptable-desc{max-width:100%}
+/* A alça fica inteira dentro da célula (a célula seguinte, também fixa no topo, cobriria o que passasse da borda). */
+.ptable-resize{position:absolute;top:0;bottom:0;right:0;z-index:2;width:8px;cursor:col-resize;touch-action:none;outline:none}
+.ptable-resize::after{content:"";position:absolute;top:0;bottom:0;right:0;width:3px;transition:background-color var(--dur-fast) var(--ease-out)}
+.ptable-resize:hover::after,.ptable-resize.on::after{background:var(--accent)}
+.ptable-resize:focus-visible::after{background:var(--focus)}
+html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!important;user-select:none}
 .ptable-sort{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 6px;margin:0 -6px;border-radius:6px;font-weight:600;font-size:12px;color:var(--text-2)}
 .ptable-sort:hover{background:var(--hover);color:var(--text)}
 .ptable-sort.on{color:var(--text)}
