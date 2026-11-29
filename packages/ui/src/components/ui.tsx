@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { errorMessage } from "../client/api";
 import { IconCheck, IconX } from "./icons";
 import { exitingProps, motionMs, useFlip, usePresence, useSticky } from "./motion";
+import { useSwipeDown } from "./swipe-dismiss";
 
 // ---------- Mídia ----------
 
@@ -637,13 +638,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const next = useRef(0);
   const stack = useRef<HTMLDivElement>(null);
+  const timers = useRef(new Map<number, number>());
+  const swipeable = useIsMobile();
   useFlip(stack);
-  // Saída em duas etapas: marca `leaving` (fade pelo CSS) e só remove depois da duração de saída.
-  const dismiss = useCallback((ids: number[]) => {
-    if (!ids.length) return;
-    setToasts((current) => current.map((toast) => (ids.includes(toast.id) ? { ...toast, leaving: true } : toast)));
-    window.setTimeout(() => setToasts((current) => current.filter((toast) => !ids.includes(toast.id))), motionMs("base"));
+  const hold = useCallback((id: number) => {
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
   }, []);
+  // Saída em duas etapas: marca `leaving` (fade pelo CSS) e só remove depois da duração de saída.
+  const dismiss = useCallback((ids: number[], exit = motionMs("base")) => {
+    if (!ids.length) return;
+    ids.forEach(hold);
+    setToasts((current) => current.map((toast) => (ids.includes(toast.id) ? { ...toast, leaving: true } : toast)));
+    window.setTimeout(() => setToasts((current) => current.filter((toast) => !ids.includes(toast.id))), exit);
+  }, [hold]);
+  const arm = useCallback((id: number) => {
+    hold(id);
+    timers.current.set(id, window.setTimeout(() => dismiss([id]), TOAST_MS));
+  }, [dismiss, hold]);
   const show = useCallback((message: string, options: ToastOptions = {}) => {
     const id = ++next.current;
     setToasts((current) => {
@@ -652,25 +664,37 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (overflow.length) queueMicrotask(() => dismiss(overflow));
       return [...current, { id, message, bad: !!options.bad, action: options.action, leaving: false }];
     });
-    window.setTimeout(() => dismiss([id]), TOAST_MS);
-  }, [dismiss]);
+    arm(id);
+  }, [arm, dismiss]);
   return (
     <ToastContext.Provider value={show}>
       {children}
       <div ref={stack} className="toast-stack" role="status" aria-live="polite">
         {toasts.map((toast) => (
-          <div key={toast.id} className={`toast${toast.bad ? " bad" : ""}`} style={{ paddingRight: toast.action ? 8 : 14 }}
-            data-flip={`toast:${toast.id}`} data-state={toast.leaving ? "exiting" : "entered"} {...exitingProps(toast.leaving ? "exiting" : "entered")}>
-            {toast.bad ? null : <IconCheck aria-hidden="true" />}
-            {toast.message}
-            {toast.action && <button type="button" className="btn" onClick={() => {
-              dismiss([toast.id]);
-              toast.action?.onClick();
-            }}>{toast.action.label}</button>}
-          </div>
+          <ToastItem key={toast.id} toast={toast} swipeable={swipeable} onDismiss={(exit) => dismiss([toast.id], exit)}
+            onHold={() => hold(toast.id)} onRelease={() => { if (!toast.leaving) arm(toast.id); }} />
         ))}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+/** No celular, o aviso pode ser descartado arrastando para baixo. */
+function ToastItem({ toast, swipeable, onDismiss, onHold, onRelease }: {
+  toast: Toast; swipeable: boolean; onDismiss: (exit?: number) => void; onHold: () => void; onRelease: () => void;
+}) {
+  const state = toast.leaving ? "exiting" : "entered";
+  const swipe = useSwipeDown({ enabled: swipeable && !toast.leaving, onHold, onRelease, onDismiss });
+  return (
+    <div className={`toast${toast.bad ? " bad" : ""}`} style={{ paddingRight: toast.action ? 8 : 14 }} {...swipe}
+      data-flip={`toast:${toast.id}`} data-state={state} {...exitingProps(state)}>
+      {toast.bad ? null : <IconCheck aria-hidden="true" />}
+      {toast.message}
+      {toast.action && <button type="button" className="btn" onClick={() => {
+        onDismiss();
+        toast.action?.onClick();
+      }}>{toast.action.label}</button>}
+    </div>
   );
 }
 

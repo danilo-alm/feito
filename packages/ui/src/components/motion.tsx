@@ -17,7 +17,8 @@ export function motionMs(token: MotionToken) {
   return parseDuration(raw, MOTION_FALLBACK_MS[token]);
 }
 
-function easing(name: "out" | "in" | "in-out") {
+/** Curva de um token (`--ease-out|in|in-out`) lida do CSS, para animações feitas em JavaScript. */
+export function motionEasing(name: "out" | "in" | "in-out") {
   const raw = typeof window === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue(`--ease-${name}`).trim();
   return raw || "ease-out";
 }
@@ -93,7 +94,7 @@ export function useContentResize(ref: RefObject<HTMLElement | null>, open: boole
     if (!duration) return;
     // Libera a altura ao terminar para que edições e mudanças da janela sigam o layout natural.
     const resize = node.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-      duration, easing: easing("in-out"),
+      duration, easing: motionEasing("in-out"),
     });
     animation.current = resize;
     resize.onfinish = () => {
@@ -244,18 +245,18 @@ export function useFlip(ref: RefObject<HTMLElement | null>, { paused }: { paused
           running.get(node)?.cancel();
           running.set(node, node.animate(
             [{ transform: `translate(${hint.rect.left - now.rect.left}px, ${hint.rect.top - now.rect.top}px)` }, { transform: "none" }],
-            { duration: motionMs("slow"), easing: easing("out") },
+            { duration: motionMs("slow"), easing: motionEasing("out") },
           ));
           // Atualizações do layout podem interromper o deslize sem interromper a opacidade.
           if (hint.opacity < 1) {
-            node.animate([{ opacity: hint.opacity }, { opacity: 1 }], { duration, easing: easing("in-out") });
+            node.animate([{ opacity: hint.opacity }, { opacity: 1 }], { duration, easing: motionEasing("in-out") });
           }
           continue;
         }
         if (!then) {
           // Quem tem `data-state` cuida da própria entrada (usePresence + CSS).
           if (node.dataset.state) continue;
-          node.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration, easing: easing("out") });
+          node.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration, easing: motionEasing("out") });
           continue;
         }
         let dx = then.x - now.x;
@@ -272,7 +273,7 @@ export function useFlip(ref: RefObject<HTMLElement | null>, { paused }: { paused
         if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
         running.set(node, node.animate(
           [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
-          { duration: motionMs("slow"), easing: easing("in-out") },
+          { duration: motionMs("slow"), easing: motionEasing("in-out") },
         ));
       }
 
@@ -294,7 +295,7 @@ export function useFlip(ref: RefObject<HTMLElement | null>, { paused }: { paused
         const remove = () => ghost.remove();
         const fade = ghost.animate(
           [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.98)" }],
-          { duration: exit, easing: easing("in"), fill: "forwards" },
+          { duration: exit, easing: motionEasing("in"), fill: "forwards" },
         );
         fade.onfinish = remove;
         fade.oncancel = remove;

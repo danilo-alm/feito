@@ -38,7 +38,7 @@ A saída é mais curta que a entrada em elementos que o usuário fecha. O títul
 | Folha inferior (celular) | Desliza de baixo (`slow`). | Desce (`base`). | `Dialog` no layout de celular (abaixo de 600 px ou celular deitado), incluindo `MenuButton` |
 | Popover e menu | Fade + escala 0,96 com `transform-origin` no lado da âncora, inclusive quando vira para cima (`base`). | Fade + escala 0,98 (`fast`). | `Popover`, `MenuButton` no desktop |
 | Tooltip | Fade (`base`) após 320 ms com o ponteiro sobre o controle ou imediatamente ao receber foco pelo teclado. | Fade (`fast`). | `TooltipLayer`, em controles marcados com `data-tooltip` |
-| Aviso (toast) | Sobe 12 px com fade (`slow`). | Fade + escala 0,98 (`base`); os demais deslizam para o lugar (`useFlip`). | `ToastProvider` |
+| Aviso (toast) | Sobe 12 px com fade (`slow`). | Fade + escala 0,98 (`base`); no celular, arrastado para baixo, cai para fora da tela (`fast` a `slow`, conforme a velocidade). Os demais deslizam para o lugar (`useFlip`). | `ToastProvider` |
 | Item de lista criado | Fade + 4 px (`base`). | — | `useFlip` no `<main>` |
 | Item de lista removido ou concluído que sai do filtro | — | Cópia fixa ("fantasma") esmaece (`fast`) enquanto os vizinhos deslizam para o espaço. | `useFlip` |
 | Item que muda de lugar (reordenar, concluir, mover, soltar arraste) | Desliza da posição anterior (`slow`, `ease-in-out`). Ao soltar um arraste, parte de onde a prévia foi solta. | — | `useFlip`, `flipFrom` |
@@ -50,6 +50,8 @@ A saída é mais curta que a entrada em elementos que o usuário fecha. O títul
 ### Gestos
 
 A folha expansível (`Dialog` com `expandable`, usada no detalhe da tarefa no celular) abre pela metade. Arrastar a alça para cima ou rolar o conteúdo ocupa a tela; a alça continua visível. Arrastar a alça para baixo reduz a folha cheia e fecha a folha pela metade. Na folha cheia, puxar o conteúdo para baixo a partir do topo também a reduz, com eventos de toque, porque o navegador cancela os eventos de ponteiro quando assume a rolagem. Coberto por `tests/desktop/task-sheet.spec.ts`.
+
+No celular, um aviso pode ser descartado arrastando para baixo (`useSwipeDown`). Ele acompanha o dedo, com resistência para cima; soltar depois de 28 px ou com um peteleco para baixo o joga para fora da tela, e um arraste curto volta ao lugar. A saída automática fica suspensa enquanto o dedo o segura, e um arraste que começa no botão do aviso não aciona a ação. Coberto por `tests/desktop/toast-swipe.spec.ts`.
 
 Não há gaveta lateral; o celular usa a aba Navegar. Para ela e para novos gestos:
 
