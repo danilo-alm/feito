@@ -1855,6 +1855,10 @@ html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!impo
 .tools .tool-btn.view-btn.view-btn:hover,.tools .tool-btn.view-btn.view-btn.on{background:var(--hover);border-color:var(--line-strong)}
 .view-btn>svg:first-child{color:var(--text-2)}
 .view-btn .view-chev{width:14px;height:14px;color:var(--text-2)}
+/* No celular o rótulo some: o botão volta a ser só o ícone, para o título compacto seguir centrado. */
+.m-top .tools .tool-btn.view-btn.view-btn{width:44px;padding:0;border-color:transparent;background:transparent}
+.m-top .tools .tool-btn.view-btn.view-btn:is(:hover,.on){background:var(--hover)}
+.m-top .view-btn .view-chev{display:none}
 /* Colunas da Tabela e navegação do Calendário: entram antes de Compartilhar, separadas por um traço. */
 .view-tools{display:contents}
 .view-tools>:is(.pcal-bar,.ptable-bar){display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:0;margin-inline-end:4px}
