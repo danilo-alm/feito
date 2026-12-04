@@ -3,6 +3,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultPreferences } from "@feito/core/domain/preferences";
+import { starterCounts } from "@feito/core/product/starter";
 import { connectDatabase } from "@/server/db/client";
 import { tenantKeys, tenants } from "@/server/db/schema";
 import { withTenant } from "@/server/db/tenant";
@@ -12,7 +13,7 @@ import type { previewImport } from "@/server/services/portability";
 import type { getMe } from "@/server/services/workspace";
 import type { ImportCounts } from "@/validation/portability";
 import {
-  accountFixture, completeTaskById, failure, newLabel, newProject, newSection, newTask,
+  accountFixture, completeTaskById, failure, nav, newLabel, newProject, newSection, newTask,
   page, payload, productAccess, send, type Client, type Resource, type Task,
 } from "./product-client";
 
@@ -77,7 +78,7 @@ describe("portable export and restoration", () => {
 
   it("round-trips product data between tenants with distinct DEKs and records one repeatable receipt", async () => {
     const clock = vi.spyOn(Temporal.Now, "instant").mockReturnValue(Temporal.Instant.from("2027-01-31T14:00:00Z"));
-    const [source, target] = await Promise.all([accountFixture(), accountFixture()]);
+    const [source, target] = await Promise.all([accountFixture(), accountFixture(false, "none")]);
     const other = await accountFixture(true);
     expect((await source("PATCH", "/preferences", { theme: "dark", timezone: "UTC" })).status).toBe(200);
     const project = await newProject(source, "Projeto ativo");
@@ -166,7 +167,7 @@ describe("portable export and restoration", () => {
   });
 
   it("rejects invalid files, mismatched bytes and operation IDs, expiry, and cross-account tokens", async () => {
-    const [source, target] = await Promise.all([accountFixture(), accountFixture()]);
+    const [source, target] = await Promise.all([accountFixture(), accountFixture(false, "none")]);
     const other = await accountFixture();
     await newTask(source, "Origem");
     const file = await download(source);
@@ -222,7 +223,7 @@ describe("portable export and restoration", () => {
   });
 
   it("rolls back data and bootstrap if the database rejects the receipt", async () => {
-    const [source, target] = await Promise.all([accountFixture(), accountFixture()]);
+    const [source, target] = await Promise.all([accountFixture(), accountFixture(false, "none")]);
     await newTask(source, "Tarefa da restauração");
     const file = await download(source);
     const operationId = randomUUID();
@@ -257,8 +258,34 @@ describe("portable export and restoration", () => {
     expect(receipt.summary.tasks).toBe(1);
   });
 
+  it("creates the initial content on first access and lets a backup replace it while unchanged", async () => {
+    const [source, target] = await Promise.all([accountFixture(), accountFixture(false, "none")]);
+    const used = await accountFixture(false, "none");
+    await newTask(source, "Do backup");
+    const file = await download(source);
+
+    // Concurrent first accesses create it only once.
+    const [first] = await Promise.all([nav(target), nav(target), target("GET", "/me")]);
+    expect(first.projects.map(({ name }) => name)).toEqual(["Getting to know Feito"]);
+    const started = JSON.parse(await download(target)) as PortableDocument;
+    expect(started.tasks).toHaveLength(starterCounts.tasks);
+    expect(started.sections).toHaveLength(starterCounts.sections);
+
+    const preview = await inspect(target, file, randomUUID());
+    expect(preview.destinationEmpty).toBe(true);
+    await payload<Receipt>(await confirm(target, file, preview));
+    expect(documentWithoutInstant(await download(target))).toEqual(documentWithoutInstant(file));
+
+    const view = await payload<{ today: Task[] }>(await used("GET", "/views/today"));
+    const before = await inspect(used, file, randomUUID());
+    const comment = await used("POST", `/tasks/${view.today[0].id}/comments`, { body: "Minha anotação" });
+    expect(comment.status).toBe(201);
+    await failure(await confirm(used, file, before), 409, "DESTINATION_NOT_EMPTY");
+    expect((JSON.parse(await download(used)) as PortableDocument).tasks).toHaveLength(starterCounts.tasks);
+  });
+
   it("enforces auth, origin, content type, and the transport limit", async () => {
-    const account = await accountFixture();
+    const account = await accountFixture(false, "none");
     await failure(await send("GET", "/export"), 401, "UNAUTHENTICATED");
     await failure(await send("POST", "/import/preview", undefined, {}, false), 403, "FORBIDDEN_ORIGIN");
     await failure(await account("POST", "/import/preview", undefined, {

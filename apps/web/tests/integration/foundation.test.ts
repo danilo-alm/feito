@@ -213,7 +213,8 @@ describe("Phase 1 HTTP contract", () => {
       inboxProjectId: expect.any(String),
     });
     const rows = await withTenant(runtime.db, identity.tenantId, (tx) => tx.select().from(projects));
-    expect(rows).toHaveLength(1);
+    // Concurrent first accesses create the Inbox and the starter project only once.
+    expect(rows.map(({ isInbox }) => isInbox).sort()).toEqual([false, true]);
 
     await expectError(await patch(cookie, { theme: "dark" }), 403, "PASSWORD_CHANGE_REQUIRED");
     await expectError(await passwordChange(cookie, identity.password, "abcd"), 422, "WEAK_PASSWORD");
@@ -375,8 +376,8 @@ describe("PostgreSQL roles, RLS and encrypted storage", () => {
     await expect(createTask(accessB, { ...payload, projectId: a.inboxProjectId }))
       .rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
 
-    const [storedA] = await withTenant(db, a.tenantId, (tx) => tx.select().from(tasks));
-    const [storedB] = await withTenant(db, b.tenantId, (tx) => tx.select().from(tasks));
+    const [storedA] = await withTenant(db, a.tenantId, (tx) => tx.select().from(tasks).where(eq(tasks.id, taskA)));
+    const [storedB] = await withTenant(db, b.tenantId, (tx) => tx.select().from(tasks).where(eq(tasks.id, taskB)));
     expect(storedA.ciphertext).not.toEqual(storedB.ciphertext);
     expect(storedA.ciphertext.toString("utf8")).not.toContain(payload.title);
     expect(storedA.ciphertext.toString("utf8")).not.toContain(payload.description);
@@ -402,9 +403,14 @@ describe("PostgreSQL roles, RLS and encrypted storage", () => {
     try {
       const shared = oneConnection.db;
       expect(await shared.select().from(tasks)).toEqual([]);
-      expect(await withTenant(shared, a.tenantId, (tx) => tx.select({ id: tasks.id }).from(tasks))).toEqual([{ id: taskA }]);
+      const visible = (tenantId: string) => withTenant(shared, tenantId, async (tx) => (await tx.select().from(tasks)).map((row) => [row.tenantId, row.id]));
+      const tasksA = await visible(a.tenantId);
+      expect(tasksA).toContainEqual([a.tenantId, taskA]);
+      expect(tasksA.every(([tenantId]) => tenantId === a.tenantId)).toBe(true);
       expect(await shared.select().from(tasks)).toEqual([]);
-      expect(await withTenant(shared, b.tenantId, (tx) => tx.select({ id: tasks.id }).from(tasks))).toEqual([{ id: taskB }]);
+      const tasksB = await visible(b.tenantId);
+      expect(tasksB).toContainEqual([b.tenantId, taskB]);
+      expect(tasksB.every(([tenantId]) => tenantId === b.tenantId)).toBe(true);
       expect(await withTenant(shared, "malformed", (tx) => tx.select().from(tasks))).toEqual([]);
       await expect(withTenant(shared, a.tenantId, async () => { throw new Error("rollback fixture"); }))
         .rejects.toThrow("rollback fixture");

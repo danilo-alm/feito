@@ -23,6 +23,8 @@ test.describe("entrar", () => {
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
     await page.waitForURL("**/today");
     await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    await expect(page.getByText("Welcome to Feito! Click the circle to complete me")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Getting to know Feito/ }).first()).toBeVisible();
     await usePortuguese(page);
 
     // Sair encerra a sessão e protege as telas.

@@ -9,9 +9,9 @@ export const AUTH_DIR = join(process.cwd(), "tests", "e2e", ".auth");
 export const ACCOUNTS_FILE = join(AUTH_DIR, "accounts.json");
 export const sessionFile = (name: string) => join(AUTH_DIR, `state-${name}.json`);
 
-function create(email: string, password: string) {
+function create(email: string, password: string, starter = false) {
   execFileSync(process.execPath, ["--conditions=react-server", "--import=tsx", "tests/e2e/create-account.ts", email], {
-    env: { ...process.env, FEITO_E2E_PASSWORD: password }, stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, FEITO_E2E_PASSWORD: password, FEITO_E2E_STARTER: starter ? "1" : "0" }, stdio: ["ignore", "ignore", "inherit"],
   });
 }
 
@@ -39,7 +39,7 @@ export default async function globalSetup() {
   const base = process.env.FEITO_E2E_URL ?? "https://127.0.0.1:3100";
   const secret = () => randomBytes(18).toString("base64url");
   const fresh = { email: `novo-${randomUUID()}@feito.test`, password: secret() };
-  create(fresh.email, fresh.password);
+  create(fresh.email, fresh.password, true);
   rmSync(AUTH_DIR, { recursive: true, force: true });
   mkdirSync(AUTH_DIR, { recursive: true, mode: 0o700 });
   const active: Record<string, { email: string; password: string }> = {};

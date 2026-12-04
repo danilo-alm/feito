@@ -545,7 +545,8 @@ type ImportPreview = {
 };
 ```
 
-- Conta vazia: só a Caixa de entrada inicial, sem tarefas, e preferências iniciais. Com dados, a prévia responde `destinationEmpty: false` sem token, e a confirmação devolve `409 DESTINATION_NOT_EMPTY`.
+- O primeiro acesso de uma conta cria a Caixa de entrada e o conteúdo inicial: algumas tarefas e um projeto que mostram como usar o app, em [`starter.ts`](../packages/core/src/product/starter.ts). Uma restauração em conta que nunca foi aberta não cria esse conteúdo.
+- Conta vazia: preferências iniciais e só a Caixa de entrada, ou também o conteúdo inicial sem nenhuma alteração, comentário, anexo ou link de compartilhamento. A restauração substitui o conteúdo inicial. Com dados, a prévia responde `destinationEmpty: false` sem token, e a confirmação devolve `409 DESTINATION_NOT_EMPTY`.
 - O token é assinado, dura 15 minutos e é vinculado à sessão, ao tenant, à operação e ao hash dos bytes. Se a interface omitir o ID na prévia, o servidor gera um. Na confirmação, use o ID devolvido e reenvie os bytes originais. Arquivo ou vínculo diferente devolve `422 IMPORT_INVALID`. Após `410 PREVIEW_EXPIRED`, consulte o recibo com a rota de operações.
 - Importar em uma transação: remapear IDs, reutilizar a Caixa de entrada provisionada, cifrar com a DEK do destino e gravar o recibo da operação. Qualquer falha mantém a conta como estava.
 - Prévia e confirmação têm limite padrão de 32 MiB, configurável até 64 MiB com `IMPORT_MAX_BYTES` em bytes. Um documento estruturalmente inválido retorna erros por caminho na prévia, sem token. `counts.projects` inclui a Caixa de entrada.

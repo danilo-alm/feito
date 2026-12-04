@@ -28,7 +28,7 @@ test("reabre e grava no espaço sem conta sem rede depois da preparação", asyn
   expect(await reopened.evaluate(() => fetch("/api/health/live").then(() => true, () => false))).toBe(false);
 
   const nav = reopened.getByRole("navigation", { name: isMobile ? "Navegação" : "Navegação principal", exact: true });
-  await nav.getByRole("link", { name: "Entrada", exact: true }).click();
+  await nav.getByRole("link", { name: /^Entrada/ }).click();
   await expect(reopened.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   if (isMobile) await reopened.locator("button[aria-label='Adicionar tarefa']").click();
   else await reopened.keyboard.press("q");

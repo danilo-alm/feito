@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
+import { starterCounts } from "@feito/core/product/starter";
 import type { Operation } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
 import { createBrowserWorkspace } from "../../src/browser/workspace";
@@ -136,7 +137,7 @@ describe("espaços no navegador", () => {
     expect(await title(reopened, a.id)).toBe("Compras");
     expect(await title(reopened, b.id)).toBe("Cozinha");
     const local = persisted.records.get("local");
-    expect(local && "workspace" in local && local.workspace.tasks).toHaveLength(2);
+    expect(local && "workspace" in local && local.workspace.tasks).toHaveLength(starterCounts.tasks + 2);
     expect(options.network).not.toHaveBeenCalled();
   });
 
@@ -383,7 +384,7 @@ describe("espaços no navegador", () => {
     request.headers["X-Operation-Id"] = crypto.randomUUID();
     request.body = await backup.blob();
     const restoring = await (await restore.fetch("/api/v1/import/preview", request)).json();
-    expect(restoring).toMatchObject({ destinationEmpty: true, counts: { projects: 2 } });
+    expect(restoring).toMatchObject({ destinationEmpty: true, counts: { projects: 2 + starterCounts.projects } });
     const restored = await restore.fetch("/api/v1/import/confirm", {
       ...request, headers: { ...request.headers, "X-Preview-Token": restoring.previewToken },
     });

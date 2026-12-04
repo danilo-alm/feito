@@ -9,7 +9,6 @@ import {
 } from "@feito/core/domain/product";
 import { walkTaskTree } from "@feito/core/domain/task-tree";
 import type { KeyConfig } from "@/server/crypto/config";
-import { PAYLOAD_VERSION, sealPayload, type PayloadContext } from "@/server/crypto/envelope";
 import { ApiError } from "@/server/errors";
 import { preferences as preferenceSchema } from "@feito/core/validation/preferences";
 import {
@@ -22,6 +21,9 @@ import {
   desktopClock, DesktopWriteOutcome, readDesktopReceipt, readDesktopTaskClocks, writeDesktopReceipt,
   writeDesktopTaskClocks, type DesktopOperation,
 } from "./desktop-sync";
+import {
+  attachmentContext, commentContext, context, occurrenceContext, productEncoder, taskContext,
+} from "./product-encoder";
 import { withDekWrite, withProductReader, type OpenDek, type ProductReader } from "./product-crypto";
 import {
   completedOccurrences, labels, preferences, projects, projectShares, sections, taskAttachments, taskComments, taskLabels, tasks,
@@ -31,18 +33,6 @@ import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 import { ensureWorkspace, preferenceContext } from "./workspace";
 
 export type ProductAccess = { db: Database; keys: KeyConfig; tenantId: string; desktopOperation?: DesktopOperation };
-type Metadata = Pick<PayloadContext, "tenantId" | "dekVersion" | "payloadVersion" | "revision">;
-
-function context(row: Metadata & { id: string }, type: PayloadContext["type"], links: PayloadContext["links"] = []) {
-  return { ...row, type, links };
-}
-
-function taskContext(row: Metadata & Pick<Task, "id" | "projectId" | "sectionId" | "parentId" | "occurrenceId">) {
-  const { projectId, sectionId, parentId, occurrenceId } = row;
-  const links = sectionId || parentId || occurrenceId ? [projectId, sectionId, parentId, occurrenceId] : [projectId];
-  // Root tasks without other relationships already existed in the Phase 1 format.
-  return context(row, "task", links);
-}
 
 export async function mapRows<Row extends { id: string }, Value>(rows: Row[], decode: (row: Row) => Promise<Value>) {
   const map = new Map<string, Value>();
@@ -102,10 +92,6 @@ export function mapTaskLabels(links: Pick<typeof taskLabels.$inferSelect, "taskI
   return taskLabelIds;
 }
 
-function occurrenceContext(row: Metadata & OccurrenceReference) {
-  return context({ ...row, id: row.occurrenceId }, "completed_occurrence", [row.taskId]);
-}
-
 export async function readOccurrenceRecord(
   reader: ProductReader, row: typeof completedOccurrences.$inferSelect,
 ): Promise<CompletedOccurrence> {
@@ -115,19 +101,11 @@ export async function readOccurrenceRecord(
   };
 }
 
-function commentContext(row: Metadata & Pick<TaskComment, "id" | "taskId">) {
-  return context(row, "task_comment", [row.taskId]);
-}
-
 export async function readCommentRecord(reader: ProductReader, row: typeof taskComments.$inferSelect): Promise<TaskComment> {
   return {
     id: row.id, revision: row.revision, taskId: row.taskId,
     data: await reader(row, commentContext(row), taskCommentPayload),
   };
-}
-
-function attachmentContext(row: Metadata & Pick<Attachment, "id" | "taskId" | "objectKey">) {
-  return context(row, "task_attachment", [row.taskId, row.objectKey]);
 }
 
 export async function readAttachmentRecord(reader: ProductReader, row: typeof taskAttachments.$inferSelect): Promise<Attachment> {
@@ -351,53 +329,6 @@ function desktopReferences(plan: Changes, removedOccurrence?: OccurrenceReferenc
     labels: ids(plan.label),
     taskLabels: [...new Set([...ids(plan.links), ...plan.task.removed])],
     occurrences: [...occurrenceTasks],
-  };
-}
-
-export function productEncoder(tenantId: string, version: number, key: Buffer) {
-  const fields = (revision: number) => ({ dekVersion: version, payloadVersion: PAYLOAD_VERSION, revision });
-  return {
-    project(project: Project) {
-      const metadata = fields(project.revision);
-      const aad = context({ tenantId, ...metadata, id: project.id }, "project", [project.isInbox]);
-      return { ...metadata, ...sealPayload(key, aad, project.data) };
-    },
-    section(section: Section) {
-      const metadata = fields(section.revision);
-      const aad = context({ tenantId, ...metadata, id: section.id }, "section", [section.projectId]);
-      return { ...metadata, ...sealPayload(key, aad, section.data) };
-    },
-    label(label: Label) {
-      const metadata = fields(label.revision);
-      const aad = context({ tenantId, ...metadata, id: label.id }, "label");
-      return { ...metadata, ...sealPayload(key, aad, label.data) };
-    },
-    task(task: Task) {
-      const metadata = fields(task.revision);
-      const { projectId, sectionId, parentId, occurrenceId } = task;
-      const links = { projectId, sectionId, parentId, occurrenceId };
-      return {
-        ...metadata, ...links,
-        ...sealPayload(key, taskContext({ tenantId, ...metadata, ...links, id: task.id }), task.data),
-      };
-    },
-    occurrence(occurrence: CompletedOccurrence) {
-      const metadata = fields(1);
-      const { taskId, occurrenceId, data } = occurrence;
-      const aad = occurrenceContext({ tenantId, ...metadata, taskId, occurrenceId });
-      return { ...metadata, taskId, occurrenceId, ...sealPayload(key, aad, data) };
-    },
-    comment(comment: TaskComment) {
-      const metadata = fields(comment.revision);
-      const { id, taskId, data } = comment;
-      return { ...metadata, id, taskId, ...sealPayload(key, commentContext({ tenantId, ...metadata, id, taskId }), data) };
-    },
-    attachment(attachment: Attachment) {
-      const metadata = fields(attachment.revision);
-      const { id, taskId, objectKey, data } = attachment;
-      const aad = attachmentContext({ tenantId, ...metadata, id, taskId, objectKey });
-      return { ...metadata, id, taskId, objectKey, ...sealPayload(key, aad, data) };
-    },
   };
 }
 

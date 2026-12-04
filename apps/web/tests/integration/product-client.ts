@@ -52,6 +52,7 @@ import * as sourcePreview from "@/app/api/v1/import/sources/[source]/preview/rou
 import * as sourceConfirm from "@/app/api/v1/import/sources/[source]/confirm/route";
 import { connectDatabase } from "@/server/db/client";
 import { user } from "@/server/db/schema";
+import { bootstrapWorkspace } from "@/server/db/workspace";
 import { getRuntime } from "@/server/runtime";
 import { administerAccount, createAccount, type AccountAction } from "@/server/services/admin";
 import type { getNavigation, getProject } from "@/server/services/projects";
@@ -173,12 +174,14 @@ export async function failure(response: Response, status: number, code: string) 
   return body.error;
 }
 
-export async function accountFixture(provisional = false) {
+/** Accounts start with only the Inbox. `"none"` keeps the first access of a new account, which creates the initial content. */
+export async function accountFixture(provisional = false, workspace: "empty" | "none" = "empty") {
   const email = `${randomUUID()}@example.test`;
   const password = randomBytes(24).toString("base64url");
   const store = { db: admin.db, config: runtime.identity.config };
   const id = await createAccount(store, email, password);
   const [identity] = await admin.db.select({ tenantId: user.tenantId }).from(user).where(eq(user.id, id));
+  if (workspace === "empty") await bootstrapWorkspace(runtime.db, runtime.keys, identity.tenantId, 0, async () => undefined);
   const response = await send("POST", "/auth/login", undefined, { email, password });
   expect(response.status).toBe(200);
   const cookie = response.headers.getSetCookie().find((value) => value.startsWith("__Secure-feito.session_token="))?.split(";")[0];

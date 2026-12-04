@@ -141,7 +141,7 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
           {!preview.errors.length && !preview.destinationEmpty && (
             <div style={{ display: "flex", gap: 8, color: "var(--late)", fontWeight: 600, alignItems: "flex-start" }}>
               <IconAlert className="sm" style={{ marginTop: 2 }} />
-              {t("O destino já tem dados. Use um espaço vazio, com apenas a Entrada inicial.")}</div>
+              {t("O destino já tem dados. Use um espaço novo, sem alterações.")}</div>
           )}
         </>
       )}
@@ -157,7 +157,7 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
 
   return (
     <SettingsRow icon={<IconUpload />} label={t("Restaurar backup")}
-      hint={t("Restaura um arquivo do Feito num espaço vazio, com apenas a Entrada inicial.")}
+      hint={t("Restaura um arquivo do Feito num espaço novo, sem alterações. O backup substitui as tarefas iniciais.")}
       control={<>
         <input ref={fileInput} type="file" accept={`application/json,.json${attachments ? ",application/zip,.zip" : ""}`} className="sr-only" id="import-file" tabIndex={-1}
           aria-hidden="true" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />

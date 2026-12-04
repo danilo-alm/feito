@@ -4,9 +4,10 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { wrapDek } from "@/server/crypto/envelope";
 import type { Transaction } from "./client";
 import {
-  productEncoder, readAttachmentRecord, readCommentRecord, readLabelRecord, readOccurrenceRecord, readPreferenceRecord, readProjectRecord,
+  readAttachmentRecord, readCommentRecord, readLabelRecord, readOccurrenceRecord, readPreferenceRecord, readProjectRecord,
   readSectionRecord, readTaskRecord, type ProductAccess,
 } from "./product";
+import { productEncoder } from "./product-encoder";
 import { reserveKek, useDek, withDekWrite, withProductReader, type ProductReader } from "./product-crypto";
 import {
   completedOccurrences, dekUsage, labels, preferences, projects, sections, taskAttachments, taskComments, tasks, tenantKeys,

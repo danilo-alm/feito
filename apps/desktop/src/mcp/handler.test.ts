@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { CompleteResponse, Navigation, TaskDetail, TodayView } from "@feito/core/types";
 import { toolList } from "@feito/core/mcp/tools";
 import { createDesktop, type Bridge } from "../data/desktop";
+import { newWorkspace } from "../data/local";
 import { createToolHandler } from "./handler";
 
 function memoryBridge(): Bridge {
-  let stored: Awaited<ReturnType<Bridge["read"]>> = null;
+  let stored: Awaited<ReturnType<Bridge["read"]>> = {
+    generation: 1, value: { version: 1, active: "local", local: newWorkspace() },
+  };
   return {
     read: async () => structuredClone(stored),
     write: async (generation, value) => {

@@ -9,6 +9,13 @@ async function openWorkspace(page: Page) {
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 }
 
+/** As tarefas iniciais têm descrição e já carregariam o Markdown. Esta tela não mostra tarefas. */
+async function openWithoutTasks(page: Page) {
+  await openWorkspace(page);
+  await page.goto("/browse");
+  await expect(page.getByRole("heading", { name: "Browse", level: 1 })).toBeVisible();
+}
+
 async function createProject(page: Page, isMobile: boolean, name: string) {
   if (isMobile) await page.getByRole("link", { name: "Browse", exact: true }).click();
   await page.getByRole("button", { name: "New project", exact: true }).click();
@@ -69,7 +76,7 @@ test.describe("ferramentas sob demanda", () => {
   }
 
   test("carrega Markdown só quando aparece texto e preserva edições feitas durante a espera", async ({ page, isMobile }) => {
-    await openWorkspace(page);
+    await openWithoutTasks(page);
     const requested = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     await page.route("**/_next/static/chunks/*.js", async (route) => {
@@ -98,7 +105,7 @@ test.describe("ferramentas sob demanda", () => {
   });
 
   test("mantém a descrição legível após falha e permite repetir a formatação pelo teclado", async ({ page, isMobile }) => {
-    await openWorkspace(page);
+    await openWithoutTasks(page);
     await page.route("**/_next/static/chunks/*.js", (route) => route.abort());
     const dialog = await addDescription(page, isMobile, "**Readable text**");
     await dialog.getByRole("textbox", { name: "Task title", exact: true }).click();

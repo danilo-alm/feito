@@ -1,6 +1,7 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { crc32, readZip } from "@feito/core/portability/zip";
+import { starterCounts } from "@feito/core/product/starter";
 import type { ImportPreview, SearchResult, TaskAttachments } from "@feito/core/types";
 import { memoryFiles, type AttachmentFiles } from "./attachments";
 import { createDesktop, type Bridge, type LocalBackup } from "./desktop";
@@ -109,7 +110,7 @@ describe("backup com anexos", () => {
     const { client, send, tasks } = local();
     const id = crypto.randomUUID();
     const preview = await (await send("preview", file, id)).json() as ImportPreview;
-    expect(preview).toMatchObject({ errors: [], counts: { tasks: 1 }, attachments: { count: 1, size: 4 } });
+    expect(preview).toMatchObject({ errors: [], destinationEmpty: true, counts: { tasks: starterCounts.tasks + 1 }, attachments: { count: 1, size: 4 } });
     // Repetir a confirmação não duplica os anexos.
     for (let attempt = 0; attempt < 2; attempt++) expect((await send("confirm", file, id, preview.previewToken)).status).toBe(200);
 
@@ -118,6 +119,24 @@ describe("backup com anexos", () => {
     expect(list.attachments).toMatchObject([{ name: "foto.jpg", kind: "image", taskId: task.id, createdAt: "2026-01-01T00:00:00.000Z" }]);
     const content = await client.fetch(`/api/v1/attachments/${list.attachments[0].id}/content`, { method: "GET" });
     expect(await content.text()).toBe("foto");
+  });
+
+  it("não restaura sobre uma tarefa inicial que recebeu um anexo", async () => {
+    const file = zip(await exported());
+    const { client, send } = local();
+    const { results: [task] } = await (await client.fetch("/api/v1/search", {
+      method: "POST", body: JSON.stringify({ text: "Welcome" }),
+    })).json() as SearchResult;
+    const id = crypto.randomUUID();
+    const preview = await (await send("preview", file, id)).json() as ImportPreview;
+    expect(preview.destinationEmpty).toBe(true);
+    const upload = await client.fetch(`/api/v1/tasks/${task.id}/attachments`, {
+      method: "POST", body: new Blob(["nota"]),
+      headers: { "Content-Type": "text/plain", "X-Attachment-Id": crypto.randomUUID(), "X-File-Name": "nota.txt" },
+    });
+    expect(upload.status).toBe(201);
+    expect((await send("confirm", file, id, preview.previewToken)).status).toBe(409);
+    expect(await (await send("preview", file, crypto.randomUUID())).json()).toMatchObject({ destinationEmpty: false });
   });
 
   it("recusa na prévia um ZIP incompleto, de outro app ou sem um dos arquivos", async () => {

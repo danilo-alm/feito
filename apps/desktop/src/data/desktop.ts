@@ -1,10 +1,12 @@
-import { handleLocal, newWorkspace, type Workspace } from "./local";
+import { starterWorkspace } from "@feito/core/product/starter";
+import { handleLocal, type Workspace } from "./local";
 import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
 import type { ImportPreview, Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
 import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
+import { localDestinationIsEmpty } from "@feito/core/portability/local";
 import { openBackup, type Backup } from "@feito/core/portability/backup";
 import { exportLocalWorkspace } from "@feito/core/portability/local";
 import { ApiError, notFound } from "@feito/core/product/errors";
@@ -212,12 +214,12 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     if (existing && existing.value.version !== 1) {
       throw Object.assign(new Error("Os dados locais foram gravados por outra versão do Feito."), { code: "newer-version" });
     }
-    saved = existing ?? await bridge.write(null, { version: 1, active: "local", local: newWorkspace() });
+    saved = existing ?? await bridge.write(null, { version: 1, active: "local", local: starterWorkspace() });
     publish(saved.value.active === "server" ? "syncing" : "local");
     return saved;
   }
 
-  /** Separa dados que não abrem mais e cria um espaço vazio. O nativo recusa os que ainda podem abrir. */
+  /** Separa dados que não abrem mais e cria um espaço novo. O nativo recusa os que ainda podem abrir. */
   function startOver(): Promise<void> {
     return locked(async () => {
       if (!saved) await bridge.reset?.();
@@ -501,7 +503,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     await locked(async () => {
       const { value } = await init();
       if (value.local) return;
-      await commit({ ...value, active: "local", local: newWorkspace() });
+      await commit({ ...value, active: "local", local: starterWorkspace() });
       onWorkspaceSwitch();
       publish();
     });
@@ -971,10 +973,14 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
           if (localImports.space !== space) localImports = { space, previews: new Map(), receipts: {} };
           const backup = !server && backupRoute.test(path) && initRequest.body instanceof Blob
             ? await openBackup(initRequest.body, maxFileBytes) : null;
+          // Um espaço que conta como vazio pode ter só as tarefas iniciais, que são poucas.
+          const hasAttachments = !server && backupRoute.test(path) && !!bridge.files && localDestinationIsEmpty(workspace)
+            && (await Promise.all(workspace.tasks.map((task) => bridge.files!.list(space!, task.id)))).some((files) => files.length);
           const reply = await localPortability({
             method, path, init: backup ? { ...initRequest, body: backup.document } : initRequest, workspace,
             imports: server ? undefined : localImports.receipts,
             previews: localImports.previews,
+            hasAttachments,
             commit: async (run) => {
               const { value: result, next } = await run({ workspace, imports: localImports.receipts, revision: generation + 1 });
               if (next) {

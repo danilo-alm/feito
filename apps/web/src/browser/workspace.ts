@@ -1,6 +1,7 @@
 import { isLocalPortability, localPortability, type Preview } from "@feito/core/portability/local-request";
 import { ApiError, notFound } from "@feito/core/product/errors";
-import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
+import { handleLocal } from "@feito/core/product/local-executor";
+import { starterWorkspace } from "@feito/core/product/starter";
 import { queueEntries } from "@feito/core/product/queue-entries";
 import {
   canSync, claimOperation, downloadReplica, executeQueued, reconcileReplica, ReplicaSyncError, synchronizeReplica,
@@ -375,7 +376,7 @@ export function createBrowserWorkspace({
         selection: {
           ...record.selection, epoch: crypto.randomUUID(), space: { kind: "local" }, discoverSession: false,
         },
-        localIfMissing: { workspace: newWorkspace() },
+        localIfMissing: { workspace: starterWorkspace() },
       } };
     });
   }
