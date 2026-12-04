@@ -24,6 +24,7 @@ import { useTaskActions } from "./task-actions";
 import { CommentComposer, TaskComments } from "./task-comments";
 import { TaskContent } from "./task-content";
 import { TaskDescription } from "./task-description";
+import { TaskHistory } from "./task-history";
 import { Checkbox } from "./task-row";
 import { Collapse, useContentResize, useSticky } from "./motion";
 import { Dialog, MenuButton, Popover, ReadFallback, useContextMenu, useIsMobile, useToast } from "./ui";
@@ -314,6 +315,9 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             )}
           </div>
         </div>
+        {current.recurrenceRule && (
+          <TaskHistory key={`history:${current.id}`} taskId={current.id} frequency={current.recurrenceRule.frequency} variant="mobile" />
+        )}
         {(!completed || current.children.length > 0) && (
           <section className="md-subs" aria-label={t("Subtarefas")}>
             <div className="md-subs-h">
@@ -374,6 +378,9 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           </section>
         ) : !completed && !task.recurrence && (
           <div className="td-list td-list-empty">{subtaskRows(task)}</div>
+        )}
+        {task.recurrenceRule && (
+          <TaskHistory key={`history:${task.id}`} taskId={task.id} frequency={task.recurrenceRule.frequency} variant="desktop" />
         )}
         {task.recurrence && <p className="hint td-hint">{t("Tarefas recorrentes não recebem subtarefas.")}</p>}
         {hasAttachments && <TaskAttachments key={`attachments:${task.id}`} task={task} variant="desktop" />}
