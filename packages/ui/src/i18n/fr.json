@@ -1255,5 +1255,8 @@
   "O que você muda sem conexão espera aqui até ser enviado.": "Ce que vous modifiez hors connexion attend ici son envoi.",
   "Não foi possível ler a fila deste espaço.": "Impossible de lire la file de cet espace.",
   "Abra este espaço para enviar a fila.": "Ouvrez cet espace pour envoyer la file.",
-  "Mais {0} na fila.": "{0} de plus dans la file."
+  "Mais {0} na fila.": "{0} de plus dans la file.",
+  "Menos": "Moins",
+  "Mais": "Plus",
+  "Informe um período de 1 a 31 dias.": "Indiquez une période de 1 à 31 jours."
 }

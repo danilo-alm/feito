@@ -1255,5 +1255,8 @@
   "O que você muda sem conexão espera aqui até ser enviado.": "Le modifiche fatte senza connessione restano qui finché non vengono inviate.",
   "Não foi possível ler a fila deste espaço.": "Impossibile leggere la coda di questo spazio.",
   "Abra este espaço para enviar a fila.": "Apri questo spazio per inviare la coda.",
-  "Mais {0} na fila.": "Altre {0} in coda."
+  "Mais {0} na fila.": "Altre {0} in coda.",
+  "Menos": "Meno",
+  "Mais": "Più",
+  "Informe um período de 1 a 31 dias.": "Indica un periodo da 1 a 31 giorni."
 }

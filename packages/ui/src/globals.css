@@ -2099,3 +2099,26 @@ html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!impo
 .view-tools .seg.compact .seg-o{min-height:26px;padding:0 10px;font-size:12.5px}
 .view-tools .pcal-period::before{top:2px;bottom:2px;left:2px;width:calc((100% - 6px) / 2)}
 @media (max-width:1099px){.view-tools .pcal-btn-label{display:none}}
+
+/* ---------- Mapa de conclusões ---------- */
+.amap{--amap-base:var(--amap-color,var(--accent));min-width:0}
+.amap-months,.amap-grid{display:grid;grid-template-columns:repeat(var(--amap-weeks),minmax(0,1fr));column-gap:3px}
+.amap-months{height:18px;font-size:11px;line-height:16px;color:var(--text-2)}
+.amap-months span{grid-row:1;white-space:nowrap}
+.amap-grid.day{grid-template-rows:repeat(7,auto);grid-auto-flow:column;row-gap:3px}
+.amap-cell{display:block;width:100%;min-width:0;min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:2px;background:var(--amap-fill);--amap-fill:var(--hover)}
+.amap-grid.week .amap-cell{height:20px;aspect-ratio:auto;border-radius:3px}
+.amap-cell[data-level="1"]{--amap-fill:color-mix(in srgb,var(--amap-base,var(--accent)) 28%,var(--bg))}
+.amap-cell[data-level="2"]{--amap-fill:color-mix(in srgb,var(--amap-base,var(--accent)) 50%,var(--bg))}
+.amap-cell[data-level="3"]{--amap-fill:color-mix(in srgb,var(--amap-base,var(--accent)) 74%,var(--bg))}
+.amap-cell[data-level="4"]{--amap-fill:var(--amap-base,var(--accent))}
+button.amap-cell:disabled{background:none;cursor:default}
+button.amap-cell:not(:disabled):hover{outline:2px solid var(--text-2);outline-offset:1px}
+button.amap-cell[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px}
+button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.amap-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin-top:8px;font-size:12px;line-height:16px;color:var(--text-2)}
+.amap-legend{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.amap-legend.scale{gap:3px}
+.amap-legend>span{display:inline-flex;align-items:center;gap:5px}
+.amap-legend .amap-cell{width:11px;flex:none}
+@media (forced-colors:active){.amap-cell{forced-color-adjust:none}}

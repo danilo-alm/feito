@@ -1255,5 +1255,8 @@
   "O que você muda sem conexão espera aqui até ser enviado.": "Changes you make offline wait here until they are sent.",
   "Não foi possível ler a fila deste espaço.": "Couldn’t read this workspace’s queue.",
   "Abra este espaço para enviar a fila.": "Open this workspace to send the queue.",
-  "Mais {0} na fila.": "{0} more in the queue."
+  "Mais {0} na fila.": "{0} more in the queue.",
+  "Menos": "Less",
+  "Mais": "More",
+  "Informe um período de 1 a 31 dias.": "Enter a period of 1 to 31 days."
 }

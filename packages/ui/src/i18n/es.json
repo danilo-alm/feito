@@ -1255,5 +1255,8 @@
   "O que você muda sem conexão espera aqui até ser enviado.": "Lo que cambias sin conexión espera aquí hasta enviarse.",
   "Não foi possível ler a fila deste espaço.": "No se pudo leer la cola de este espacio.",
   "Abra este espaço para enviar a fila.": "Abre este espacio para enviar la cola.",
-  "Mais {0} na fila.": "{0} más en la cola."
+  "Mais {0} na fila.": "{0} más en la cola.",
+  "Menos": "Menos",
+  "Mais": "Más",
+  "Informe um período de 1 a 31 dias.": "Indica un período de 1 a 31 días."
 }

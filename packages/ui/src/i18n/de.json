@@ -1255,5 +1255,8 @@
   "O que você muda sem conexão espera aqui até ser enviado.": "Was du ohne Verbindung änderst, wartet hier auf den Versand.",
   "Não foi possível ler a fila deste espaço.": "Die Warteschlange dieses Arbeitsbereichs konnte nicht gelesen werden.",
   "Abra este espaço para enviar a fila.": "Öffne diesen Arbeitsbereich, um die Warteschlange zu senden.",
-  "Mais {0} na fila.": "{0} weitere in der Warteschlange."
+  "Mais {0} na fila.": "{0} weitere in der Warteschlange.",
+  "Menos": "Weniger",
+  "Mais": "Mehr",
+  "Informe um período de 1 a 31 dias.": "Gib einen Zeitraum von 1 bis 31 Tagen an."
 }
