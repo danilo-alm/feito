@@ -5,7 +5,9 @@ import { TaskDescriptionExcerpt, TaskMarkdown } from "@feito/ui/components/markd
 import { TaskDescriptionExcerpt as DeferredExcerpt, TaskMarkdown as DeferredMarkdown } from "@feito/ui/components/task-markdown";
 import { getMarkdown } from "@feito/ui/client/markdown";
 
-const render = (text: string) => renderToStaticMarkup(createElement(TaskMarkdown, { children: text }));
+const renderMarked = (text: string) => renderToStaticMarkup(createElement(TaskMarkdown, { children: text }));
+/** O HTML sem as posições da fonte, que só a seleção de texto usa. */
+const render = (text: string) => renderMarked(text).replace(/ data-source="[^"]*"/g, "");
 
 describe("Markdown das descrições compartilhado entre web e desktop", () => {
   it("preserva texto escapado no HTML inicial sem carregar o formatador", () => {
@@ -32,6 +34,10 @@ describe("Markdown das descrições compartilhado entre web e desktop", () => {
       expect(html).toContain(fragment);
     }
     expect(html).toContain('href="https://example.com" target="_blank" rel="noopener noreferrer"');
+  });
+
+  it("marca a posição de cada texto na fonte", () => {
+    expect(renderMarked("# Plano")).toBe('<h1 data-source="2-7">Plano</h1>');
   });
 
   it("preserva texto simples e escapa HTML sem executá-lo", () => {
