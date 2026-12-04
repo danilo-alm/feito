@@ -245,7 +245,8 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
           </button>
           <Popover anchor={anchor} open={enabled && open} onClose={() => setOpen(false)}
             label={t("Cor de destaque")} align="end" width={264}>
-            <PickerGrid className="accent-picker" label={t("Cor de destaque")} options={accentOptions} selected={selected}
+            <PickerGrid className="accent-picker" label={t("Cor de destaque")} selected={selected}
+              options={accentOptions.map((option) => ({ ...option, label: t(option.label) }))}
               onSelect={(accent) => accent === "custom" ? openCustom() : pick(accent)} autoFocus showTooltips={false}>
               {(accent) => (
                 accent === "custom"
