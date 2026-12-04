@@ -134,6 +134,21 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
 
   useEffect(() => setCollapsed(readCollapsed(space)), [space]);
 
+  // Sem o menu Editar do macOS, o WebKitGTK e o WebView2 não ligam Ctrl+Z aos campos de texto: o atalho precisa chamar o comando de edição.
+  useEffect(() => {
+    if (mac) return;
+    const onUndo = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.metaKey || !event.ctrlKey || event.isComposing) return;
+      const key = event.key.toLowerCase();
+      const command = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" && !event.shiftKey ? "redo" : null;
+      if (!command || !isEditable(event.target) || (event.target as HTMLElement).tagName === "SELECT") return;
+      event.preventDefault();
+      document.execCommand(command);
+    };
+    window.addEventListener("keydown", onUndo);
+    return () => window.removeEventListener("keydown", onUndo);
+  }, [mac]);
+
   const toggleSidebar = () => {
     setCollapsed((current) => {
       const next = !current;
