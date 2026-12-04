@@ -10,6 +10,7 @@ import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
 import { setShowScrollbars, setSyncIndicatorHidden, useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
+import { setAppearance, useAppearance } from "../client/appearance";
 import { chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, systemColorScheme, themeName, type ThemeName } from "../client/themes";
 import { refreshProjects, useApp } from "./app";
 import { AccentColorEditor } from "./accent-color-editor";
@@ -279,34 +280,32 @@ function subscribeSystemColorScheme(onChange: () => void) {
 /** Tema: segue o sistema com um tema claro e um escuro, ou fica fixo em um tema. */
 function ThemeSettings() {
   const t = useT();
-  const app = useApp();
-  const save = useSavePreferences();
-  const preferences = app.me.preferences;
-  const follow = preferences.theme === "system";
-  const light = chosenLight(preferences);
-  const dark = chosenDark(preferences);
+  const appearance = useAppearance();
+  const follow = appearance.theme === "system";
+  const light = chosenLight(appearance);
+  const dark = chosenDark(appearance);
   const systemDark = useSyncExternalStore(subscribeSystemColorScheme, () => systemColorScheme().matches, () => false);
-  const current = (follow ? systemDark : preferences.theme === "dark") ? dark : light;
-  const pickFixed = (theme: ThemeName) => void save(isLightTheme(theme) ? { theme: "light", lightTheme: theme } : { theme: "dark", darkTheme: theme });
+  const current = (follow ? systemDark : appearance.theme === "dark") ? dark : light;
+  const pickFixed = (theme: ThemeName) => setAppearance(isLightTheme(theme) ? { theme: "light", lightTheme: theme } : { theme: "dark", darkTheme: theme });
   return (
     <>
       <SettingsRow icon={<IconMonitor />} label={t("Seguir o sistema")} labelFor="theme-follow"
         hint={t("Usa um tema quando o sistema estiver claro e outro quando estiver escuro.")}
         control={<button id="theme-follow" type="button" role="switch" aria-checked={follow} className={`switch${follow ? " on" : ""}`}
-          onClick={() => void save({ theme: follow ? (systemDark ? "dark" : "light") : "system" })} />}
+          onClick={() => setAppearance({ theme: follow ? (systemDark ? "dark" : "light") : "system" })} />}
         extra={follow ? (
           <div className="theme-groups">
             <div className="theme-group-h"><IconSun />{t("Quando o sistema estiver claro")}</div>
-            <ThemeGrid label={t("Quando o sistema estiver claro")} themes={lightThemes} value={light} onPick={(theme) => void save({ lightTheme: theme as LightTheme })} />
+            <ThemeGrid label={t("Quando o sistema estiver claro")} themes={lightThemes} value={light} onPick={(theme) => setAppearance({ lightTheme: theme as LightTheme })} />
             <div className="theme-group-h"><IconMoon />{t("Quando o sistema estiver escuro")}</div>
-            <ThemeGrid label={t("Quando o sistema estiver escuro")} themes={darkThemes} value={dark} onPick={(theme) => void save({ darkTheme: theme as DarkTheme })} />
+            <ThemeGrid label={t("Quando o sistema estiver escuro")} themes={darkThemes} value={dark} onPick={(theme) => setAppearance({ darkTheme: theme as DarkTheme })} />
           </div>
         ) : (
           <div className="theme-groups">
             <ThemeGrid label={t("Tema")} themes={[...lightThemes, ...darkThemes]} value={current} onPick={pickFixed} />
           </div>
         )} />
-      <AccentPicker theme={current} value={chosenAccent(preferences)} onPick={(accent) => void save({ accent })} />
+      <AccentPicker theme={current} value={chosenAccent(appearance)} onPick={(accent) => setAppearance({ accent })} />
     </>
   );
 }

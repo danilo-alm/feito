@@ -3,7 +3,8 @@ import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } f
 import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
-import { applyTheme, AppProviders, AppShell, storedAppearance } from "@feito/ui/components/app";
+import { applyAppearance } from "@feito/ui/client/appearance";
+import { AppProviders, AppShell } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { Spinner } from "@feito/ui/components/ui";
@@ -143,7 +144,7 @@ function WorkspaceScreen() {
   );
 }
 
-applyTheme(storedAppearance());
+applyAppearance();
 const titlebar = detectTitlebar();
 if (titlebar) {
   document.documentElement.classList.add("desktop-overlay");

@@ -12,80 +12,14 @@ import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../clien
 import { closeEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
 import { UploadNotices } from "./attachments";
-import { customAccentTokens } from "../client/accent-colors";
-import { isFeitoTheme, systemColorScheme } from "../client/themes";
+import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
-import { isHexAccent, type Me, type Navigation, type Preferences, type Theme } from "@feito/core/types";
+import type { Me, Navigation } from "@feito/core/types";
 import { motionMs, useFlip } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
 import { ContextMenusProvider, Dialog, Spinner, ToastProvider, useToast, type ToastAction } from "./ui";
-
-// ---------- Tema ----------
-
-export type Appearance = Pick<Preferences, "theme" | "lightTheme" | "darkTheme" | "accent">;
-const APPEARANCE_KEY = "feito:appearance";
-
-/** Aplica o modo, o tema claro ou escuro escolhido e a cor de destaque no elemento raiz. */
-export function applyTheme(appearance: Appearance | Theme, persist = true) {
-  const value: Appearance = typeof appearance === "string" ? { theme: appearance } : appearance;
-  try {
-    if (persist) localStorage.setItem(APPEARANCE_KEY, JSON.stringify(value));
-  } catch {
-    // Preferência visual opcional; o servidor continua com o valor salvo.
-  }
-  const dark = value.theme === "dark" || (value.theme === "system" && systemColorScheme().matches);
-  const root = document.documentElement;
-  root.classList.toggle("dark", dark);
-  const theme = dark ? value.darkTheme ?? "feito-dark" : value.lightTheme ?? "feito-light";
-  root.dataset.theme = theme;
-  if (isHexAccent(value.accent) && isFeitoTheme(theme)) {
-    const { accent, hover, foreground } = customAccentTokens(value.accent, dark);
-    root.dataset.accent = "custom";
-    root.style.setProperty("--custom-accent", accent);
-    root.style.setProperty("--custom-accent-hover", hover);
-    root.style.setProperty("--custom-on-accent", foreground);
-  } else {
-    root.style.removeProperty("--custom-accent");
-    root.style.removeProperty("--custom-accent-hover");
-    root.style.removeProperty("--custom-on-accent");
-    if (value.accent && value.accent !== "green" && !isHexAccent(value.accent)) root.dataset.accent = value.accent;
-    else delete root.dataset.accent;
-  }
-}
-
-/** Aparência guardada neste aparelho, para pintar o tema certo antes de as preferências chegarem. */
-export function storedAppearance(): Appearance {
-  try {
-    const saved = JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? "null") as Appearance | null;
-    if (saved && (saved.theme === "light" || saved.theme === "dark" || saved.theme === "system")) return saved;
-  } catch {
-    // Valor ausente ou corrompido: segue o sistema.
-  }
-  return { theme: "system" };
-}
-
-export function forgetAppearance() {
-  try { localStorage.removeItem(APPEARANCE_KEY); } catch { /* Nada guardado. */ }
-}
-
-function useThemeSync(preferences: Preferences | undefined, persist: boolean) {
-  const theme = preferences?.theme;
-  const lightTheme = preferences?.lightTheme;
-  const darkTheme = preferences?.darkTheme;
-  const accent = preferences?.accent;
-  useEffect(() => {
-    if (!theme) return;
-    const appearance: Appearance = { theme, lightTheme, darkTheme, accent };
-    applyTheme(appearance, persist);
-    if (theme !== "system") return;
-    const media = systemColorScheme();
-    const onChange = () => applyTheme(appearance, persist);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [theme, lightTheme, darkTheme, accent, persist]);
-}
 
 // ---------- Contexto ----------
 
@@ -154,6 +88,7 @@ export function AppProviders({ children, contextMenus = false }: { children: Rea
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-show-scrollbars", showScrollbars);
   }, [showScrollbars]);
+  useLayoutEffect(watchAppearance, []);
 
   return (
     <LanguageProvider wait><ContextMenusProvider value={contextMenus}>
@@ -164,12 +99,11 @@ export function AppProviders({ children, contextMenus = false }: { children: Rea
 }
 
 export function AppShell({
-  children, renderOverlays, renderChrome, browserTools = true, manageAuthentication = true, persistTheme = true,
+  children, renderOverlays, renderChrome, browserTools = true, manageAuthentication = true,
 }: {
   children: ReactNode;
   browserTools?: boolean;
   manageAuthentication?: boolean;
-  persistTheme?: boolean;
   renderOverlays: (state: Overlay, close: (key: keyof Overlay) => void) => ReactNode;
   renderChrome: (nav: Navigation | undefined) => ReactNode;
 }) {
@@ -192,7 +126,6 @@ export function AppShell({
   const me = useQuery<Me>("me", api.me);
   const nav = useQuery<Navigation>(me.data ? "nav" : null, api.navigation);
   if (nav.data) registerTagOrder(nav.data.projects, nav.data.labels.map((label) => label.id));
-  useThemeSync(me.data?.preferences, persistTheme);
   useWebSidebarRoot();
   const locale = useLocale();
   const workspaceLocale = me.data?.preferences.locale ?? defaultLocale;

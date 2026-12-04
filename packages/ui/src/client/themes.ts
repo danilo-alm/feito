@@ -1,6 +1,7 @@
 import { DARK_THEMES, LIGHT_THEMES, type Accent, type DarkTheme, type LightTheme, type Preferences } from "@feito/core/types";
 
 export type ThemeName = LightTheme | DarkTheme;
+export type Appearance = Pick<Preferences, "theme" | "lightTheme" | "darkTheme" | "accent">;
 
 // Nomes próprios dos temas de editor ficam no original; só os temas do Feito são traduzidos.
 const NAMES: Record<ThemeName, string> = {
@@ -31,6 +32,6 @@ export const systemColorScheme = () => window.matchMedia("(prefers-color-scheme:
 /** Nome exibido; os temas do Feito passam pela tradução. */
 export const themeName = (theme: ThemeName, t: (text: string) => string) => isFeitoTheme(theme) ? t(NAMES[theme]) : NAMES[theme];
 
-export const chosenLight = (preferences: Preferences): LightTheme => preferences.lightTheme ?? "feito-light";
-export const chosenDark = (preferences: Preferences): DarkTheme => preferences.darkTheme ?? "feito-dark";
-export const chosenAccent = (preferences: Preferences): Accent => preferences.accent ?? "green";
+export const chosenLight = (appearance: Appearance): LightTheme => appearance.lightTheme ?? "feito-light";
+export const chosenDark = (appearance: Appearance): DarkTheme => appearance.darkTheme ?? "feito-dark";
+export const chosenAccent = (appearance: Appearance): Accent => appearance.accent ?? "green";

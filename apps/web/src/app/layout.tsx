@@ -24,12 +24,16 @@ export const viewport: Viewport = {
   ],
 };
 
-const systemTheme = `if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")`;
+// Pinta o tema deste aparelho antes do React. Depois, vale `applyAppearance` em packages/ui/src/client/appearance.ts.
+const deviceTheme = `{let a;try{a=JSON.parse(localStorage.getItem("feito:appearance"))}catch{}
+const r=document.documentElement,d=a?.theme==="dark"||a?.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches;
+r.classList.toggle("dark",d);r.dataset.theme=(d?a?.darkTheme:a?.lightTheme)??(d?"feito-dark":"feito-light");
+if(a?.accent&&a.accent!=="green"&&a.accent[0]!=="#")r.dataset.accent=a.accent}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${interTight.variable}`} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: systemTheme }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: deviceTheme }} /></head>
       <body>
         <LanguageProvider><SkipToContent /></LanguageProvider>
         <OfflineRegistration />

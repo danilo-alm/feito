@@ -6,7 +6,6 @@ import { clearComposer } from "@feito/ui/client/composer";
 import { closeEditor } from "@feito/ui/client/editor-store";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
-import { applyTheme, forgetAppearance } from "@feito/ui/components/app";
 import { clearInlineCreateQueues } from "@feito/ui/components/task-editor";
 import { createBrowserSqliteStorage } from "./sqlite/client";
 import { createBrowserWorkspace, initialStatus } from "./workspace";
@@ -29,7 +28,6 @@ function clearMemory() {
   clearTaskMutationQueues();
   clearInlineCreateQueues();
   registerTagOrder([], []);
-  applyTheme("system", false);
 }
 
 /** Só XMLHttpRequest informa o andamento de um envio. */
@@ -82,8 +80,6 @@ export function persistBrowserData() {
 
 export function startBrowserWorkspace() {
   configureApi({ fetch: workspace.fetch, onAuthFailure: undefined });
-  // Preferências são lidas no espaço selecionado.
-  forgetAppearance();
 
   let stream: EventSource | undefined;
   let epoch: string | undefined;

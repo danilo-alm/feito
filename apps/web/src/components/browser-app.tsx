@@ -108,7 +108,7 @@ function BrowserContent() {
       : undefined;
     if (id?.[1] === "projects") screen = <ProjectView key={id[2]} projectId={id[2]} sharing={sharing} />;
     if (id?.[1] === "labels") screen = <LabelPage key={id[2]} id={id[2]} />;
-    page = <AppShell manageAuthentication={false} persistTheme={false}
+    page = <AppShell manageAuthentication={false}
       renderChrome={(nav) => <Sidebar nav={nav} />}
       renderOverlays={(state, close) => (
         <>

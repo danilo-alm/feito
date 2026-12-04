@@ -392,6 +392,31 @@ test.describe("telas do dia a dia", () => {
     }
   });
 
+  test("o tema fica só no aparelho em que foi escolhido", async ({ page, browser }) => {
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" && request.url().includes("/api/v1/preferences")) writes.push(request.url());
+    });
+    await page.goto("/settings");
+    await page.getByRole("tab", { name: "Aparência", exact: true }).click();
+    await selectFeitoDark(page);
+
+    const other = await browser.newContext({ storageState: { cookies: await page.context().cookies(), origins: [] }, colorScheme: "light" });
+    try {
+      const device = await other.newPage();
+      await device.goto("/settings");
+      await device.getByRole("tab", { name: "Aparência", exact: true }).click();
+      await expect(device.getByRole("switch", { name: "Seguir o sistema" })).toBeChecked();
+      await expect(device.locator("html")).toHaveAttribute("data-theme", "feito-light");
+    } finally {
+      await other.close();
+    }
+    await page.reload();
+    await expect(page.getByRole("switch", { name: "Seguir o sistema" })).not.toBeChecked();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "feito-dark");
+    expect(writes).toEqual([]);
+  });
+
   test("Em breve navega por semanas e Ajustes aplica o tema escuro", async ({ page }) => {
     await page.goto("/upcoming");
     await expect(page.getByRole("heading", { name: "Em breve", level: 1 })).toBeVisible();
