@@ -63,6 +63,9 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
             }
             case "start_product_events": return ++callbackId;
             case "stop_product_events": return;
+            case "start_mcp":
+            case "stop_mcp": return;
+            case "mcp_command": return "/Applications/Feito.app/Contents/MacOS/feito-desktop";
             case "plugin:window|is_maximized":
             case "plugin:window|is_fullscreen": return false;
             case "plugin:window|is_focused": return true;

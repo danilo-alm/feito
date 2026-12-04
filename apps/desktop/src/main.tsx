@@ -14,6 +14,7 @@ import { openFailure, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, watchServer } from "./data/native";
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import Link from "./platform/link";
+import { restoreMcp } from "./mcp/native";
 import { SyncStatus } from "@feito/ui/components/sync-status";
 import { SpaceManager } from "./spaces";
 import { StorageError } from "./storage-error";
@@ -144,6 +145,7 @@ if (titlebar) {
   document.documentElement.dataset.titlebar = titlebar;
 }
 configureApi({ fetch: desktop.fetch, saveFile: saveDownload });
+restoreMcp();
 document.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
 
 function DesktopApp() {

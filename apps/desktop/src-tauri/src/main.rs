@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod download;
+mod mcp;
 mod server;
 mod workspace;
 
@@ -10,6 +11,11 @@ use tauri::{
 };
 
 fn main() {
+    let context = tauri::generate_context!();
+    if std::env::args().nth(1).as_deref() == Some("--mcp") {
+        mcp::run_stdio(&mcp::identifier(&context.config().identifier));
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             let directory = app.path().app_local_data_dir()?;
@@ -26,6 +32,7 @@ fn main() {
                 workspace::WorkspaceStore::new(directory, service)
             };
             app.manage(store.clone());
+            app.manage(mcp::McpServer::default());
             app.manage(server::ServerSessions::new(store));
 
             let window = &app.config().app.windows[0];
@@ -56,6 +63,10 @@ fn main() {
             workspace::write_workspace,
             workspace::write_workspace_title,
             download::save_download,
+            mcp::start_mcp,
+            mcp::stop_mcp,
+            mcp::answer_mcp,
+            mcp::mcp_command,
             server::start_product_events,
             server::stop_product_events,
             server::open_public_project,
@@ -63,6 +74,6 @@ fn main() {
             server::upload_attachment,
             server::read_attachment
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Falha ao iniciar o Feito");
 }

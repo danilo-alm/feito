@@ -427,3 +427,15 @@ html:has(.dialog-wrap) .tb-app {
 .desktop-error-details {
   color: var(--text-2);
 }
+
+.mcp-config {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--hover);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}

@@ -6,6 +6,7 @@ import { DataSettings } from "@feito/ui/components/data-settings";
 import { AgendaSettings, AppearanceSettings, ArchivedSettings, SettingsTabs, SettingsVersion } from "@feito/ui/components/settings";
 import { version } from "../src-tauri/tauri.conf.json";
 import { desktop } from "./data/native";
+import { McpSettings } from "./mcp/settings";
 import { useRoute } from "./platform/navigation";
 import { SpaceManager } from "./spaces";
 
@@ -36,6 +37,7 @@ export function DesktopSettings() {
             { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
             { id: "archived", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
             { id: "dados", label: t("Dados"), content: <DataSettings importsAvailable={importsAvailable} paused={paused} /> },
+            { id: "mcp", label: "MCP", content: <McpSettings /> },
             { id: "espacos", label: t("Espaços de trabalho"), content: <SpaceManager status={status} confirm={app.confirm} /> },
           ]} />
           <SettingsVersion version={version} />

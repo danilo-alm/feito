@@ -20,6 +20,7 @@ Use **Node.js 24**, **pnpm 10**, and **stable Rust**. See [package.json](package
 | Workspace state, queue, and sync | [desktop.ts](src/data/desktop.ts), [native.ts](src/data/native.ts), [shared replica](../../packages/core/src/product/replica.ts) |
 | Window, capabilities, and Tauri configuration | [main.rs](src-tauri/src/main.rs), [desktop.json](src-tauri/capabilities/desktop.json), [tauri.conf.json](src-tauri/tauri.conf.json) |
 | SQLite database, encryption, and HTTPS transport | [workspace.rs](src-tauri/src/workspace.rs), [server.rs](src-tauri/src/server.rs) |
+| MCP access: tools, stdio process, and local endpoint | [src/mcp/](src/mcp/), [mcp.rs](src-tauri/src/mcp.rs) |
 | Tests, automation, and distribution | [local.test.ts](src/data/local.test.ts), [desktop.test.ts](src/data/desktop.test.ts), [desktop.yml](../../.github/workflows/desktop.yml) |
 
 - Before editing, trace behavior from the screen through the adapters, Rust commands, web API, and affected tests. Check the root, branch, and existing changes in the monorepo checkout.
@@ -37,6 +38,7 @@ Use **Node.js 24**, **pnpm 10**, and **stable Rust**. See [package.json](package
 
 - Save the change and its corresponding queue together, through the same persistence command. Preserve SQLite generation tracking, authenticated page integrity and the legacy document migration, and key protection in the system vault.
 - Separate data and operations by workspace, HTTPS origin, and linked account. Check remote identity before sending the queue. Session expiration, workspace switching, or server unavailability must preserve pending operations.
+- Keep the `--mcp` process as a bridge. Only the open app reads and writes workspaces, through the same client routes as the interface. The endpoint accepts only the current system user and stays off until the user turns it on. After changing a tool, run `pnpm test -u` to update `src/mcp/tools.json`, which is embedded in the executable.
 - Preserve operation IDs, authoring timestamps, and IDs of created entities when resending. Use server acknowledgments to remove operations from the queue. Apply the received baseline or changes together with the cursor and reconcile still-pending actions. Test lost responses and out-of-order revisions.
 - Preserve the latest-edit-wins rule for fields where the server applies it, revision checks for structural changes, and per-occurrence idempotency for recurring tasks. A late edit must not recreate a deleted item.
 - Use authorized IPC commands for storage and transport. Preserve window scope, TLS validation, redirect blocking, and restriction to Feito API routes. Keep only the data key in the system vault, and the session cookie encrypted with that key in SQLite, so the system asks for vault access once. Do not add vault items per origin. Avoid logging credentials, authentication headers, or task data.

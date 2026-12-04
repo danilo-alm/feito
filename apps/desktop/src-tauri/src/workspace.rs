@@ -267,7 +267,7 @@ impl WorkspaceStore {
     }
 }
 
-fn private_directory() -> fs::DirBuilder {
+pub fn private_directory() -> fs::DirBuilder {
     #[allow(unused_mut)]
     let mut directory = fs::DirBuilder::new();
     #[cfg(unix)]
