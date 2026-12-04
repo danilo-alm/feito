@@ -34,7 +34,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         unregisterCallback: () => undefined,
         async invoke(command: string, args?: {
           generation: number | null; value: Document; path?: string; body?: { email: string; name?: string }; origin?: string;
-          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string }; code?: string;
+          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string }; code?: string; id?: string;
         }) {
           switch (command) {
             case "read_workspace":
@@ -68,8 +68,19 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
               const task = working(value)?.tasks.find(({ id }) => id === edit.taskId);
               if (!task || task.revision !== edit.revision) throw new Error("Conflito ao salvar");
               task.data.title = edit.title;
-              task.revision += 1;
-              if (edit.operation) value.server?.pending.push(edit.operation);
+              if (!edit.amend) task.revision += 1;
+              const pending = value.server?.pending;
+              const amended = pending?.findIndex(({ id }) => id === edit.operation?.id) ?? -1;
+              if (edit.operation && amended >= 0) pending!.splice(amended, 1, edit.operation);
+              else if (edit.operation) pending?.push(edit.operation);
+              stored = { generation: stored.generation + 1, value };
+              return stored.generation;
+            }
+            case "mark_operation_sent": {
+              if (!stored || args?.selection?.generation !== stored.generation) throw new Error("Geração inválida");
+              const value = structuredClone(stored.value);
+              const operation = value.server?.pending.find(({ id }) => id === args.id);
+              if (operation) operation.sent = true;
               stored = { generation: stored.generation + 1, value };
               return stored.generation;
             }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleLocal, newWorkspace, type Workspace } from "@feito/core/product/local-executor";
 import {
-  canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
+  canSync, claimOperation, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
   type Operation, type Replica, type SyncReply, type SyncRequest,
 } from "@feito/core/product/replica";
 
@@ -23,6 +23,9 @@ async function queued(base: Replica, path: string, body: unknown, method = "POST
   expect(result.status).toBeLessThan(400);
   return queueOperation(base, request, result);
 }
+
+/** Entrega a fila em ordem, como uma gravação que marca cada envio. */
+const claimFrom = (base: Replica) => async (done: ReadonlySet<string>) => claimOperation(base, done)?.operation;
 
 const rejects = (promise: Promise<unknown>) => promise.then(() => { throw new Error("esperava falha"); }, (error) => error);
 
@@ -243,7 +246,7 @@ describe("synchronizeReplica", () => {
   it("envia a fila na ordem e confirma o prefixo aplicado", async () => {
     const base = await queued(await queued(replica(), "/tasks", { title: "Um" }), "/tasks", { title: "Dois" });
     const { request, reconcile, updates } = harness(() => ok({ outcome: "applied" }));
-    await synchronizeReplica(base, { request, reconcile });
+    await synchronizeReplica(base, { request, reconcile, claim: claimFrom(base) });
     const posts = request.mock.calls.filter(([method]) => method === "POST");
     expect(posts.map(([, path]) => path)).toEqual(["/api/v1/desktop-sync", "/api/v1/desktop-sync"]);
     expect(posts.map(([, , body]) => (body as { userId: string }).userId)).toEqual([user.id, user.id]);
@@ -254,17 +257,17 @@ describe("synchronizeReplica", () => {
 
   it("só lê quando a fila está vazia", async () => {
     const { request, reconcile } = harness(() => ok({ outcome: "applied" }));
-    await synchronizeReplica(replica(), { request, reconcile });
+    await synchronizeReplica(replica(), { request, reconcile, claim: async () => undefined });
     expect(request).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenCalledTimes(1);
   });
 
-  it("para na primeira operação que canPush recusar", async () => {
+  it("para quando não há mais operação a enviar", async () => {
     const base = await queued(await queued(replica(), "/tasks", { title: "Um" }), "/tasks", { title: "Dois" });
     const { request, reconcile } = harness(() => ok({ outcome: "applied" }));
-    await synchronizeReplica(base, { request, reconcile, canPush: async (operation) => operation.id !== base.pending[1].id });
+    await synchronizeReplica(base, { request, reconcile, claim: async (done) => done.size ? undefined : base.pending[0] });
     expect(request.mock.calls.filter(([method]) => method === "POST")).toHaveLength(1);
-    await synchronizeReplica(base, { request, reconcile, canPush: () => false });
+    await synchronizeReplica(base, { request, reconcile, claim: async () => undefined });
     expect(request.mock.calls.filter(([method]) => method === "POST")).toHaveLength(1);
   });
 
@@ -275,7 +278,7 @@ describe("synchronizeReplica", () => {
       [{ outcome: "applied", message: "Mesclada com outra alteração." }, "Mesclada com outra alteração."],
     ] as const) {
       const { request, reconcile, updates } = harness(() => ok(reply));
-      await synchronizeReplica(base, { request, reconcile });
+      await synchronizeReplica(base, { request, reconcile, claim: claimFrom(base) });
       expect(updates.at(-1)).toMatchObject({ notice });
     }
   });
@@ -284,12 +287,12 @@ describe("synchronizeReplica", () => {
     const base = await queued(await queued(replica(), "/tasks", { title: "Um" }), "/tasks", { title: "Dois" });
     let calls = 0;
     const partial = harness(() => (calls++ === 0 ? ok({ outcome: "applied" }) : { status: 401, body: null }));
-    expect(await rejects(synchronizeReplica(base, partial))).toMatchObject({ state: "login", identityChanged: false });
+    expect(await rejects(synchronizeReplica(base, { ...partial, claim: claimFrom(base) }))).toMatchObject({ state: "login", identityChanged: false });
     expect(partial.updates.at(-1)).toMatchObject({ removed: new Set([base.pending[0].id]) });
 
     for (const reply of [{ status: 403, body: null }, { status: 409, body: { error: { code: "DESKTOP_ACCOUNT_CHANGED" } } }]) {
       const { request, reconcile } = harness(() => reply);
-      expect(await rejects(synchronizeReplica(base, { request, reconcile }))).toMatchObject({ state: "login" });
+      expect(await rejects(synchronizeReplica(base, { request, reconcile, claim: claimFrom(base) }))).toMatchObject({ state: "login" });
     }
   });
 
@@ -307,7 +310,7 @@ describe("synchronizeReplica", () => {
     ];
     for (const [reply, blocked, message] of cases) {
       const { request, reconcile } = harness(() => reply);
-      const error = await rejects(synchronizeReplica(base, { request, reconcile }));
+      const error = await rejects(synchronizeReplica(base, { request, reconcile, claim: claimFrom(base) }));
       expect(error, String(reply.status)).toMatchObject({ state: "error", blocked, message });
     }
   });
@@ -315,18 +318,18 @@ describe("synchronizeReplica", () => {
   it("classifica falhas de rede como offline e erros após a leitura como erro", async () => {
     const base = await queued(replica(), "/tasks", { title: "Um" });
     const down = vi.fn<SyncRequest>(async () => { throw new TypeError("Falha de rede"); });
-    expect(await rejects(synchronizeReplica(base, { request: down, reconcile: async () => undefined })))
+    expect(await rejects(synchronizeReplica(base, { request: down, reconcile: async () => undefined, claim: claimFrom(base) })))
       .toMatchObject({ state: "offline", message: "Falha de rede" });
 
     const opaque = vi.fn<SyncRequest>(async () => { throw "sem detalhes"; });
-    expect((await rejects(synchronizeReplica(base, { request: opaque, reconcile: async () => undefined }))).message)
+    expect((await rejects(synchronizeReplica(base, { request: opaque, reconcile: async () => undefined, claim: claimFrom(base) }))).message)
       .toBe("Não foi possível alcançar o servidor.");
 
     const flaky = harness(() => { throw new Error("Conexão perdida"); });
-    expect(await rejects(synchronizeReplica(base, flaky))).toMatchObject({ state: "error", message: "Conexão perdida" });
+    expect(await rejects(synchronizeReplica(base, { ...flaky, claim: claimFrom(base) }))).toMatchObject({ state: "error", message: "Conexão perdida" });
 
     const failing = vi.fn(async () => { throw new Error("Disco cheio"); });
-    expect(await rejects(synchronizeReplica(base, { request: harness(() => ok({ outcome: "applied" })).request, reconcile: failing })))
+    expect(await rejects(synchronizeReplica(base, { request: harness(() => ok({ outcome: "applied" })).request, reconcile: failing, claim: claimFrom(base) })))
       .toMatchObject({ state: "error", message: "Disco cheio" });
   });
 
@@ -337,13 +340,13 @@ describe("synchronizeReplica", () => {
       if (method === "GET") return posts > 0 ? { status: 500, body: null } : ok(snapshot(null, 1));
       return posts++ === 0 ? ok({ outcome: "applied" }) : { status: 503, body: { error: { message: "Indisponível." } } };
     });
-    expect(await rejects(synchronizeReplica(base, { request, reconcile: async () => undefined })))
+    expect(await rejects(synchronizeReplica(base, { request, reconcile: async () => undefined, claim: claimFrom(base) })))
       .toMatchObject({ state: "error", message: "Indisponível." });
   });
 
   it("rejeita o instantâneo de outra conta ao sincronizar", async () => {
     const { request, reconcile } = harness(() => ok({ outcome: "applied" }), () => snapshot(null, 1, other));
-    expect(await rejects(synchronizeReplica(replica(), { request, reconcile })))
+    expect(await rejects(synchronizeReplica(replica(), { request, reconcile, claim: async () => undefined })))
       .toMatchObject({ state: "login", identityChanged: true });
   });
 });

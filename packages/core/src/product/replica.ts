@@ -1,4 +1,5 @@
 import type { User } from "../types";
+import { findMerge } from "./merge-operations";
 import { handleLocal, type LocalRequest, type LocalResult, type Workspace } from "./local-executor";
 
 export type Operation = {
@@ -8,6 +9,8 @@ export type Operation = {
   path: string;
   body?: unknown;
   generatedIds?: string[];
+  /** It may have reached the server, so its content can no longer change. Never goes in the request. */
+  sent?: true;
 };
 
 export type Replica = {
@@ -94,11 +97,44 @@ export function operationFor(request: LocalRequest & { id?: string; authoredAt: 
   };
 }
 
+/** Adds the operation to the queue, or to the unsent one that can absorb it. */
 export function queueOperation(
   replica: Replica, request: LocalRequest & { id?: string; authoredAt: string }, result: LocalResult,
 ): Replica {
   const operation = operationFor(request, result);
-  return { ...replica, working: result.workspace, pending: [...replica.pending, operation] };
+  const merge = findMerge(replica.pending, operation);
+  const pending = merge
+    ? replica.pending.flatMap((earlier, index) => index !== merge.index ? [earlier] : merge.operation ? [merge.operation] : [])
+    : [...replica.pending, operation];
+  return { ...replica, working: result.workspace, pending };
+}
+
+/** The queued operation that carries this request: its own, or the one that absorbed it. */
+export function queuedOperation(
+  pending: readonly Operation[], request: LocalRequest & { id?: string; authoredAt: string }, result: LocalResult,
+): Operation {
+  const operation = operationFor(request, result);
+  return findMerge(pending, operation)?.operation ?? operation;
+}
+
+/** Record whose revision must not advance when this request joins an operation already in the queue. */
+export function amendedRecord(pending: readonly Operation[], request: LocalRequest & { id?: string; authoredAt: string }) {
+  return findMerge(pending, { ...request, id: request.id ?? "" })?.entityId;
+}
+
+/** Runs a change on the working copy and queues it. The caller saves both in the same transaction. */
+export async function executeQueued(replica: Replica, request: LocalRequest & { id?: string; authoredAt: string }) {
+  const result = await handleLocal(replica.working, { ...request, amends: amendedRecord(replica.pending, request) });
+  return { result, replica: result.status < 400 ? queueOperation(replica, request, result) : replica };
+}
+
+/** Takes the next operation to send. From the moment the result is saved, later changes no longer join it. */
+export function claimOperation<T extends Replica>(replica: T, done: ReadonlySet<string>): { replica: T; operation: Operation } | undefined {
+  const next = replica.pending.find(({ id }) => !done.has(id));
+  if (!next) return undefined;
+  if (next.sent) return { replica, operation: next };
+  const operation: Operation = { ...next, sent: true };
+  return { replica: { ...replica, pending: replica.pending.map((item) => item === next ? operation : item) }, operation };
 }
 
 function isWorkspace(value: unknown): value is Workspace {
@@ -206,10 +242,11 @@ export async function reconcileReplica(replica: Replica, { remote, fromCursor, r
 
 export async function synchronizeReplica(
   replica: Replica,
-  { request, reconcile, canPush }: {
+  { request, reconcile, claim }: {
     request: SyncRequest;
     reconcile: (update: ReplicaUpdate) => Promise<void>;
-    canPush?: (operation: Operation) => boolean | Promise<boolean>;
+    /** Marks the next operation as sent and saves that before returning it. Without one, sending stops. */
+    claim: (done: ReadonlySet<string>) => Promise<Operation | undefined>;
   },
 ) {
   const read = (cursor: number) => readSnapshot(request, `${syncPath}?cursor=${cursor}&incremental=1`, replica.user.id);
@@ -226,8 +263,10 @@ export async function synchronizeReplica(
       await reconcile({ remote: await read(incoming.cursor), fromCursor: incoming.cursor, removed, notice });
     };
     try {
-      for (const operation of replica.pending.slice(0, 50)) {
-        if (canPush && !(await canPush(operation))) break;
+      while (removed.size < 50) {
+        const claimed = await claim(removed);
+        if (!claimed) break;
+        const { sent: _sent, ...operation } = claimed;
         const reply = await request("POST", syncPath, { ...operation, userId: replica.user.id });
         const identityChanged = errorBody(reply)?.code === "DESKTOP_ACCOUNT_CHANGED";
         if (reply.status === 401 || reply.status === 403 || identityChanged) {

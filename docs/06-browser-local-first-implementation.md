@@ -70,6 +70,22 @@ Os dados de produto ficam disponíveis ao navegador, inclusive offline. O OPFS s
 
 O navegador e o desktop executam os mesmos comandos e projeções locais e reutilizam o motor de fila em `@feito/core/product/replica`. A gravação do produto e da operação pendente acontece na mesma transação. A sincronização usa `/api/v1/desktop-sync` e preserva o ID da operação, a hora de autoria e os IDs gerados. Ela aplica a base ou o delta e retira operações confirmadas da fila na mesma gravação. O navegador usa `/api/v1/product-events` como sinal para atualizar, com retomada por foco, reconexão e verificação periódica quando o canal está indisponível.
 
+#### Junção de alterações na fila
+
+Ao entrar na fila, uma alteração se junta a outra anterior que ainda não foi enviada, na mesma transação que grava o produto. A regra fica em `@feito/core/product/merge-operations` e vale para os dois aplicativos:
+
+| Na fila | Entra | Resultado |
+| --- | --- | --- |
+| Edição | Edição da mesma entidade | Uma edição com os campos das duas. No mesmo campo, vale o último valor. |
+| Criação | Edição do que foi criado | Uma criação com os valores finais. |
+| Criação | Exclusão do que foi criado | As duas saem da fila. |
+
+A junção cobre título, descrição, prioridade, data, horário e etiquetas de tarefas; nome, descrição, cor, ícone e nome da seção padrão de projetos; nome e descrição de seções; nome de etiquetas; visualização de projetos; e preferências. Mudança de posição, conclusão, reabertura, recorrência, cópia, arquivamento e comentários seguem separados. Uma criação com recorrência não recebe edição de data ou horário. Uma alteração no meio que cite a mesma entidade, ou da qual a edição dependa, também impede a junção. A criação e a exclusão de projetos ou seções só se cancelam quando a criação não reordenou vizinhos. Os anexos têm fila própria.
+
+A alteração resultante mantém o ID, a posição na fila e os IDs gerados da primeira, que o servidor ainda não conhece. A edição usa a hora da última mudança: com a hora da primeira, o valor final perderia para uma edição feita em outro aparelho entre as duas. A criação conserva a hora da primeira, que define quando o registro foi criado. A edição juntada não avança de novo a `revision` local, porque o servidor vai avançá-la uma vez só.
+
+Antes de cada envio, o aplicativo grava que a operação foi enviada (`sent`). Uma operação enviada nunca muda, mesmo que a resposta se perca ou o aplicativo feche, porque o servidor compara o conteúdo inteiro de cada ID. A migração `014-sent-operations` acrescenta essa marca ao abrir a cópia local e considera enviadas as operações que já estavam na fila. Elas são enviadas como estão, sem junção e sem descarte.
+
 A sessão expirada conserva a cópia e a fila. Ajustes mostra os estados de conexão, as ações pendentes, a opção de tentar novamente e a reautenticação quando necessária. O servidor verifica a identidade da fila no corpo de cada envio e a identidade esperada nas ações web associadas à conta. A sessão de outra conta abre sua própria cópia. Uma rejeição que bloqueie a fila pode ser descartada com confirmação.
 
 **Sair** apaga o registro da conta deste navegador, inclusive preferências, cópias e fila. Se houver ações pendentes, a interface pede confirmação. A confirmação muda a seleção e apaga o registro em uma única transação. As abas deixam o espaço e limpam suas leituras, seus editores e suas requisições. Se a saída acontece offline, o navegador guarda apenas um marcador aleatório para tentar revogar a sessão remota quando recuperar a conexão. O login explícito aguarda a revogação antes de substituir o cookie. A descoberta automática da sessão fica desativada após sair. O espaço sem conta continua disponível.
@@ -91,6 +107,7 @@ Os formulários de importação e exportação também carregam apenas ao abrir 
 - Os testes do desktop cobrem reabertura, recorrência com resposta perdida, ordem de operações e a compatibilidade do backup.
 - Os testes do controlador do navegador cobrem commit concorrente, falha de gravação, perda de resposta, reautenticação, descarte e respostas tardias.
 - Os testes Chromium em HTTPS cobrem a instalação inicial, reabertura offline, navegação para rotas não visitadas, atualização a pedido, com rascunho aberto e mais de uma aba, e descarte da fila em mais de uma aba.
+- Os testes da junção comparam a fila junta com o envio de cada operação no servidor.
 - Os testes existentes de API exercitam os contratos de sync, autenticação, compartilhamento e importação e exportação com PostgreSQL descartável.
 
 ### Resultado da validação em 21/11/2026

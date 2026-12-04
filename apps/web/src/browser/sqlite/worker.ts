@@ -1,4 +1,6 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
+import { queueEntries } from "@feito/core/product/queue-entries";
+import { accountReplica, type BrowserClaim } from "../storage";
 import { readLegacyBrowserProfile } from "./legacy";
 import { createProfileStorage } from "./profile-storage";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "./storage";
@@ -35,7 +37,20 @@ async function open() {
     const scoped = createSqliteStorage(db, Object.fromEntries(
       Object.entries(queryFiles).map(([key, file]) => [key, sqliteQueries[file]]),
     ) as Parameters<typeof createSqliteStorage>[1]);
-    return { ...storage, product: createSqliteProduct(storage, scoped) };
+    return {
+      ...storage, product: createSqliteProduct(storage, scoped),
+      queue() {
+        const record = storage.read();
+        const replica = record && accountReplica(record);
+        return replica ? queueEntries(replica) : [];
+      },
+      claim(epoch: string, done: readonly string[]): BrowserClaim | undefined {
+        const before = storage.summary();
+        if (!before) return undefined;
+        const claim = before.spaceId ? scoped.claimOperation({ spaceId: before.spaceId, epoch }, done) : undefined;
+        return { operation: claim?.operation, advanced: !!claim?.advanced, summary: storage.summary() ?? before };
+      },
+    };
   } catch (error) {
     db.close();
     throw error;
@@ -55,6 +70,8 @@ self.addEventListener("message", async ({ data }: MessageEvent<StorageRequest>) 
       switch (action) {
         case "read": return storage.read();
         case "summary": return storage.summary();
+        case "queue": return storage.queue();
+        case "claim": return storage.claim(data.epoch, data.done);
         case "commit": return storage.commit(data.generation, data.update);
         case "product": return storage.product(data.request);
       }

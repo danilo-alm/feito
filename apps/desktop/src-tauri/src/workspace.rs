@@ -525,6 +525,24 @@ pub async fn write_workspace_title(
     .map_err(String::from)
 }
 
+#[tauri::command]
+pub async fn mark_operation_sent(
+    store: State<'_, WorkspaceStore>,
+    selection: title::Selection,
+    id: String,
+) -> Result<i64, String> {
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        title::mark_sent(&mut db, &selection, &id)
+            .map_err(|_| STORE_ERROR)?
+            .ok_or(SAVE_CONFLICT)
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

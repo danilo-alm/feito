@@ -845,6 +845,78 @@ describe("sincronização do desktop", () => {
     expect((await readTask(client, local.id)).status).toBe(200);
   });
 
+  it("junta as edições feitas sem conexão e publica cada mudança da fila", async () => {
+    const server = testBridge();
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    const task = await (await createTask(client, "Antes")).json() as TaskDetail;
+    await client.sync();
+    const edit = async (title: string) => {
+      const { revision } = await (await readTask(client, task.id)).json() as TaskDetail;
+      const reply = await client.fetch(`/api/v1/tasks/${task.id}`, { method: "PATCH", body: JSON.stringify({ revision, title }) });
+      expect(reply.status).toBe(200);
+    };
+    server.setOnline(false);
+    const seen: string[] = [];
+    const unsubscribe = client.subscribe(() => {
+      const { server: space, sending } = client.getStatus();
+      const entry = `${space?.pending}${sending?.length ? " enviando" : ""}`;
+      if (seen.at(-1) !== entry) seen.push(entry);
+    });
+    for (const title of ["Um", "Dois", "Três"]) await edit(title);
+    await client.sync();
+    expect(client.getStatus().server?.pending).toBe(1);
+    const saved = (await server.bridge.read())!.value.server!;
+    expect(saved.pending).toMatchObject([{ body: { title: "Três" } }]);
+    expect(saved.working.tasks.find(({ id }) => id === task.id)?.data.title).toBe("Três");
+    expect(await client.queue(origin)).toMatchObject([{ target: "task", action: "edit", fields: ["title"], name: "Três" }]);
+    expect(await client.queue("https://outro.example")).toEqual([]);
+
+    server.setOnline(true);
+    await client.sync();
+    expect(seen).toEqual(["1", "1 enviando", "0 enviando", "0"]);
+    expect(client.getStatus()).toMatchObject({ sync: "current", server: { pending: 0 }, sending: undefined });
+    expect(await client.queue(origin)).toEqual([]);
+    expect(server.attempts.filter(({ method }) => method === "PATCH")).toHaveLength(1);
+    expect(server.attempts.at(-1)).not.toHaveProperty("sent");
+    unsubscribe();
+  });
+
+  it("não muda a tarefa nem a fila quando a junção não pode ser gravada, e não reescreve o que já saiu", async () => {
+    const server = testBridge();
+    let failWrites = false;
+    const client = createDesktop({ ...server.bridge, write: async (generation, value) => {
+      if (failWrites) throw new Error("Disco cheio");
+      return server.bridge.write(generation, value);
+    } }, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    server.setOnline(false);
+    const task = await (await createTask(client, "Um")).json() as TaskDetail;
+    const edit = (title: string) => client.fetch(`/api/v1/tasks/${task.id}`, {
+      method: "PATCH", body: JSON.stringify({ revision: task.revision, title }),
+    });
+    const before = await server.bridge.read();
+    failWrites = true;
+    expect((await edit("Dois")).status).toBe(503);
+    expect(await server.bridge.read()).toEqual(before);
+    expect(await (await readTask(client, task.id)).json()).toMatchObject({ title: "Um" });
+    failWrites = false;
+
+    server.setOnline(true);
+    server.loseResponse();
+    await client.sync();
+    expect((await server.bridge.read())!.value.server!.pending).toMatchObject([{ sent: true, body: { title: "Um" } }]);
+    server.setOnline(false);
+    expect((await edit("Dois")).status).toBe(200);
+    expect((await server.bridge.read())!.value.server!.pending).toMatchObject([{ sent: true, body: { title: "Um" } }, { body: { title: "Dois" } }]);
+    server.setOnline(true);
+    await client.sync();
+    expect(client.getStatus()).toMatchObject({ sync: "current", server: { pending: 0 } });
+    expect(server.taskRecord(task.id)?.data.title).toBe("Dois");
+  });
+
   it("confirma o prefixo da fila e permite descartar uma operação rejeitada", async () => {
     const server = testBridge();
     const client = createDesktop(server.bridge, vi.fn());

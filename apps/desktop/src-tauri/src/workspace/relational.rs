@@ -23,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/011-more-accent-colors.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/012-custom-accent.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/013-sync-pause.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/014-sent-operations.sql"),
 ];
 const LEGACY_DATABASE: &str = "feito.sqlite3";
 const DATABASE: &str = "feito-relational.sqlite3";
@@ -301,6 +302,9 @@ impl WorkspaceStore {
                         let profile = super::legacy::profile(workspace, generation)
                             .ok_or(DECRYPTION_ERROR)?;
                         tx.execute(IMPORT_PROFILE, [profile.to_string()])
+                            .map_err(|_| STORE_ERROR)?;
+                        // The previous file did not record what had been sent.
+                        tx.execute("UPDATE pending_operations SET sent = 1", [])
                             .map_err(|_| STORE_ERROR)?;
                     }
                     if has_legacy_sessions(&legacy)? {
@@ -710,6 +714,76 @@ mod tests {
     }
 
     #[test]
+    fn merges_a_title_into_the_unsent_operation_atomically() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = WorkspaceStore::new(
+            directory.path().to_path_buf(),
+            "app.feito.sqlite.test".into(),
+        );
+        let mut db = store.open_relational(key).unwrap();
+        db.execute_batch(include_str!(
+            "../../../../../scripts/sqlite-proof/relational-fixture.sql"
+        ))
+        .unwrap();
+        let edit = |generation: i64, title: &str, revision: i64, amend: bool| {
+            serde_json::from_value::<title::TitleEdit>(json!({
+                "selection": { "spaceId": "remote", "epoch": "epoch", "generation": generation },
+                "taskId": "task", "revision": revision, "title": title, "amend": amend,
+                "operation": { "id": "op", "method": "PATCH", "path": "/tasks/task", "body": { "title": title, "revision": 1 },
+                    "authoredAt": format!("2026-11-22T00:00:{generation}Z") },
+            }))
+            .unwrap()
+        };
+        let state = |db: &Connection| -> (String, i64, String, i64, i64) {
+            db.query_row(
+                "SELECT title, revision, body ->> '$.title', sent, (SELECT count(*) FROM pending_operations)
+                 FROM tasks JOIN pending_operations USING (space_id) WHERE space_id = 'remote' AND layer = 'working'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            )
+            .unwrap()
+        };
+        title::commit_title(&mut db, edit(12, "First", 1, false)).unwrap();
+        assert_eq!(
+            title::commit_title(&mut db, edit(13, "Second", 2, true)).unwrap(),
+            title::Commit::Applied {
+                generation: 14,
+                revision: 2
+            }
+        );
+        let merged = ("Second".to_string(), 2, "Second".to_string(), 0, 1);
+        assert_eq!(state(&db), merged);
+
+        db.execute_batch(
+            "CREATE TEMP TRIGGER fail_queue BEFORE UPDATE ON pending_operations BEGIN SELECT RAISE(ABORT, 'forced'); END;",
+        )
+        .unwrap();
+        assert!(title::commit_title(&mut db, edit(14, "Lost", 2, true)).is_err());
+        assert_eq!(state(&db), merged);
+        db.execute_batch("DROP TRIGGER fail_queue").unwrap();
+
+        let selection = |generation: i64| title::Selection {
+            space_id: "remote".into(),
+            epoch: "epoch".into(),
+            generation,
+        };
+        assert_eq!(
+            title::mark_sent(&mut db, &selection(13), "op").unwrap(),
+            None
+        );
+        assert_eq!(
+            title::mark_sent(&mut db, &selection(14), "op").unwrap(),
+            Some(15)
+        );
+        // Once sent, the content no longer changes.
+        assert!(title::commit_title(&mut db, edit(15, "Late", 2, true)).is_err());
+        assert_eq!(
+            state(&db),
+            ("Second".to_string(), 2, "Second".to_string(), 1, 1)
+        );
+    }
+
+    #[test]
     fn migrates_and_updates_the_native_profile_and_session_without_reopening_the_legacy_file() {
         let directory = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new(
@@ -734,6 +808,7 @@ mod tests {
         let initial = store.read_relational(key).unwrap().unwrap();
         assert_eq!(initial.generation, 1);
         assert_eq!(initial.value["server"]["pending"][0]["id"], "operation");
+        assert_eq!(initial.value["server"]["pending"][0]["sent"], true);
         assert!(initial.value["server"].get("syncPaused").is_none());
         let db = store.open_relational(key).unwrap();
         let cookie: Vec<u8> = db

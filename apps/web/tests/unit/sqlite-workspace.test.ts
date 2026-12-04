@@ -5,6 +5,7 @@ import { createProfileStorage } from "../../src/browser/sqlite/profile-storage";
 import { createSqliteProduct } from "../../src/browser/sqlite/product";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browser/sqlite/storage";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
+import type { Replica } from "@feito/core/product/replica";
 import type { SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
 import type { SearchResult } from "@feito/core/types";
 
@@ -24,6 +25,7 @@ const migrations = [
   readSql("migrations/011-more-accent-colors.sql"),
   readSql("migrations/012-custom-accent.sql"),
   readSql("migrations/013-sync-pause.sql"),
+  readSql("migrations/014-sent-operations.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -303,6 +305,89 @@ it("uses the same task detail, validation and optimistic changes as the complete
     const expected = await handleLocal(workspace, { ...request, ...input, method: "PATCH", revision: selection.generation });
     expect(await store.editTitle(selection, taskId, input)).toEqual({ status: expected.status, body: expected.body });
     expect(store.readQueue({ ...selection, generation: 13 })).toMatchObject([{ id: input.id, body: JSON.stringify(input.body) }]);
+  } finally {
+    db.close();
+  }
+});
+
+it("merges into the unsent operation in the transaction that writes the product, and never into a sent one", async () => {
+  const sqlite = await sqlite3InitModule();
+  const db = new sqlite.oo1.DB();
+  try {
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    const store = createProfileStorage(db, Object.fromEntries(["read-profile.sql", "save-profile.sql"]
+      .map((file) => [file, readSql("queries/" + file)])), "https://synthetic.invalid");
+    store.initialize();
+    const scoped = createSqliteStorage(db, queries);
+    const execute = createSqliteProduct(store, scoped);
+    const user = { id: "account", email: "test@example.invalid" };
+    const epoch = "account";
+    const confirmed = newWorkspace();
+    const { workspace, body } = await handleLocal(confirmed, { method: "POST", path: "/tasks", body: { title: "Original" } });
+    const { id } = body as { id: string };
+    expect(store.commit(0, { selection: { epoch, discoverSession: false, space: { kind: "account", user } } })).toBe(true);
+    expect(store.commit(1, { data: { user, cursor: 1, confirmed: workspace, working: workspace, pending: [] } })).toBe(true);
+    let minute = 0;
+    const patch = async (fields: object) => {
+      const task = (store.read()!.data as Replica).working.tasks[0];
+      const reply = await execute({
+        epoch, method: "PATCH", path: "/tasks/" + id, read: false, id: crypto.randomUUID(), taskChanges: false,
+        authoredAt: `2026-11-28T12:0${minute++}:00Z`, body: { revision: task.revision, ...fields },
+      });
+      expect(reply.status).toBe(200);
+      return reply;
+    };
+    const saved = () => store.read()!.data as Replica;
+
+    // The first title goes through the narrow write, the priority through the whole document.
+    await patch({ title: "First" });
+    const [{ id: queued }] = saved().pending;
+    const revision = saved().working.tasks[0].revision;
+    await patch({ title: "Second" });
+    await patch({ priority: 1 });
+    expect(saved().pending).toEqual([{
+      id: queued, method: "PATCH", path: "/tasks/" + id, authoredAt: "2026-11-28T12:02:00Z",
+      body: { revision: 1, title: "Second", priority: 1 }, generatedIds: [],
+    }]);
+    expect(saved().working.tasks[0]).toMatchObject({ revision, data: { title: "Second", priority: 1 } });
+
+    db.exec("CREATE TEMP TRIGGER fail_queue BEFORE UPDATE ON pending_operations BEGIN SELECT RAISE(ABORT, 'forced'); END");
+    const before = store.read();
+    await expect(patch({ title: "Lost" })).rejects.toThrow(/forced/);
+    await expect(patch({ priority: 2 })).rejects.toThrow(/forced/);
+    expect(store.read()).toEqual(before);
+    db.exec("DROP TRIGGER fail_queue");
+
+    const selected = { spaceId: "account:account", epoch };
+    const generation = before!.generation;
+    expect(scoped.claimOperation({ ...selected, epoch: "other" }, [])).toBeUndefined();
+    expect(scoped.claimOperation(selected, [])).toMatchObject({ generation: generation + 1, advanced: true, operation: { id: queued } });
+    // Sending it again is a retry of the same content.
+    expect(scoped.claimOperation(selected, [])).toMatchObject({ generation: generation + 1, advanced: false, operation: { id: queued } });
+    expect(scoped.claimOperation(selected, [queued])).toBeUndefined();
+    // A merge evaluated before the send cannot be saved after it.
+    expect(store.commit(generation, { data: { ...saved(), pending: [] } })).toBe(false);
+    await patch({ title: "After" });
+    await patch({ description: "More" });
+    expect(saved().pending).toMatchObject([
+      { id: queued, sent: true, body: { title: "Second", priority: 1 } }, { body: { title: "After", description: "More" } },
+    ]);
+    expect(saved().pending).toHaveLength(2);
+  } finally {
+    db.close();
+  }
+});
+
+it("counts operations queued before the sent mark as sent", async () => {
+  const sqlite = await sqlite3InitModule();
+  const db = new sqlite.oo1.DB();
+  try {
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations.slice(0, 13));
+    db.exec(fixture);
+    db.exec(`INSERT INTO pending_operations (space_id, sequence, id, method, path, authored_at)
+      VALUES ('remote', 1, 'old', 'PATCH', '/tasks/task', '2026-11-22T00:00:00Z')`);
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    expect(db.selectObjects("SELECT id, sent FROM pending_operations")).toEqual([{ id: "old", sent: 1 }]);
   } finally {
     db.close();
   }

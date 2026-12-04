@@ -54,6 +54,8 @@ export type LocalRequest = {
   replay?: boolean;
   generatedIds?: string[];
   session?: Session;
+  /** Record whose revision stays put: the change goes into an operation that has not been sent yet. */
+  amends?: string;
 };
 
 export type LocalResult = {
@@ -365,7 +367,7 @@ export async function handleLocal(workspace: Workspace, request: LocalRequest): 
     }
     const generatedIds: string[] = [];
     const access: TaskAccess<ProductAccess> = {
-      workspace, revision: request.revision ?? 0, authoredAt: request.authoredAt,
+      workspace, revision: request.revision ?? 0, authoredAt: request.authoredAt, amends: request.amends,
       allocateId: (slot) => generatedIds[slot] ??= supplied[slot] ?? globalThis.crypto.randomUUID(),
       receiveChanges: (value) => { changes = value; },
     };

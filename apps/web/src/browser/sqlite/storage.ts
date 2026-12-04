@@ -1,7 +1,7 @@
-import type { Database } from "@sqlite.org/sqlite-wasm";
+import type { Database, SqlValue } from "@sqlite.org/sqlite-wasm";
 import { handleLocal, type Workspace } from "@feito/core/product/local-executor";
-import { operationFor } from "@feito/core/product/replica";
-import type { SQLiteCommit, SQLiteProfile, SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import { amendedRecord, queuedOperation, type Operation } from "@feito/core/product/replica";
+import type { SQLiteClaim, SQLiteCommit, SQLiteProfile, SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
 
 export const queryFiles = {
   task: "task.sql",
@@ -12,6 +12,9 @@ export const queryFiles = {
   selection: "check-selection.sql",
   updateTitle: "update-task-title.sql",
   appendOperation: "append-operation.sql",
+  amendOperation: "amend-operation.sql",
+  nextOperation: "next-operation.sql",
+  markSent: "mark-operation-sent.sql",
   advanceSequence: "advance-sequence.sql",
   advanceGeneration: "advance-generation.sql",
   pendingOperation: "pending-operation.sql",
@@ -38,8 +41,17 @@ export function migrateSqlite(db: Database, versionNumber: number, migrations: r
   });
 }
 
+function readOperation(row: Record<string, SqlValue>): Operation {
+  return {
+    id: String(row.id), method: String(row.method), path: String(row.path), authoredAt: String(row.authored_at),
+    ...(typeof row.body === "string" && { body: JSON.parse(row.body) as unknown }),
+    ...(typeof row.generated_ids === "string" && { generatedIds: JSON.parse(row.generated_ids) as string[] }),
+    ...(row.sent === 1 && { sent: true as const }),
+  };
+}
+
 export function createSqliteStorage(db: Database, sql: Queries) {
-  function generation({ spaceId, epoch }: SQLiteSelection) {
+  function generation({ spaceId, epoch }: Omit<SQLiteSelection, "generation">) {
     return db.selectValue(sql.selection, [spaceId, epoch]);
   }
 
@@ -56,7 +68,8 @@ export function createSqliteStorage(db: Database, sql: Queries) {
       const json = db.selectValue(query, [selection.spaceId, "working", id]);
       return {
         workspace: typeof json === "string" ? JSON.parse(json) as Workspace : undefined,
-        remote: db.selectValue("SELECT kind FROM spaces WHERE id = ?", [selection.spaceId]) === "remote",
+        pending: db.selectValue("SELECT kind FROM spaces WHERE id = ?", [selection.spaceId]) === "remote"
+          ? db.selectObjects(sql.queue, [selection.spaceId]).map(readOperation) : undefined,
       };
     });
   }
@@ -108,27 +121,44 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         ...input, path: "/tasks/" + taskId, method: "PATCH", revision: selection.generation,
         body: { revision: input.body.revision, title: input.body.title },
       };
-      const result = await handleLocal(scope.workspace, request);
+      const amends = scope.pending && amendedRecord(scope.pending, request);
+      const result = await handleLocal(scope.workspace, { ...request, amends });
       if (result.status < 400) {
         const task = result.workspace.tasks.find((candidate) => candidate.id === taskId);
         if (!task) return "conflict";
+        const operation = scope.pending && queuedOperation(scope.pending, request, result);
         const commit = storage.commitTitle({
-          selection, taskId, revision: input.body.revision, title: task.data.title,
-          operation: scope.remote ? operationFor(request, result) : undefined,
+          selection, taskId, revision: input.body.revision, title: task.data.title, operation, amend: amends !== undefined,
         });
         if (typeof commit === "string") return commit;
       }
       return { status: result.status, body: result.body };
     },
 
-    commitTitle({ selection, taskId, revision, title, operation }: SQLiteTitleEdit): SQLiteCommit {
+    /** Takes the next operation to send. Advancing the generation makes a change still being evaluated start over. */
+    claimOperation(selection: Omit<SQLiteSelection, "generation">, done: readonly string[]): SQLiteClaim | undefined {
+      return db.transaction("IMMEDIATE", () => {
+        const current = generation(selection);
+        if (typeof current !== "number") return undefined;
+        const row = db.selectObject(sql.nextOperation, [selection.spaceId, JSON.stringify(done)]);
+        if (!row) return undefined;
+        const operation = readOperation(row);
+        if (operation.sent) return { generation: current, operation, advanced: false };
+        db.exec({ sql: sql.markSent, bind: [selection.spaceId, operation.id] });
+        const next = db.selectValue(sql.advanceGeneration, [selection.spaceId, selection.epoch, current]);
+        if (typeof next !== "number") throw new Error("Invalid workspace generation");
+        return { generation: next, operation: { ...operation, sent: true }, advanced: true };
+      });
+    },
+
+    commitTitle({ selection, taskId, revision, title, operation, amend = false }: SQLiteTitleEdit): SQLiteCommit {
       const { spaceId, epoch } = selection;
       return db.transaction("IMMEDIATE", (): SQLiteCommit => {
         const current = generation(selection);
         if (current === undefined) return "conflict";
         const body = operation?.body === undefined ? null : JSON.stringify(operation.body);
         const generatedIds = operation?.generatedIds === undefined ? null : JSON.stringify(operation.generatedIds);
-        if (operation) {
+        if (operation && !amend) {
           const existing = db.selectObject(sql.pendingOperation, [spaceId, operation.id]);
           if (existing) {
             if (existing.path !== operation.path || existing.method !== operation.method
@@ -143,9 +173,12 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         if (current !== selection.generation) return "conflict";
         const remote = db.selectValue("SELECT kind FROM spaces WHERE id = ?", [spaceId]) === "remote";
         if (remote !== !!operation) throw new Error("Invalid operation for the selected workspace");
-        const nextRevision = db.selectValue(sql.updateTitle, [spaceId, taskId, revision, title]);
+        const nextRevision = db.selectValue(sql.updateTitle, [spaceId, taskId, revision, title, amend ? 0 : 1]);
         if (typeof nextRevision !== "number") return "conflict";
-        if (operation) {
+        if (operation && amend) {
+          db.exec({ sql: sql.amendOperation, bind: [spaceId, operation.id, operation.authoredAt, body] });
+          if (db.changes() !== 1) throw new Error("The pending operation can no longer change");
+        } else if (operation) {
           db.exec({ sql: sql.appendOperation, bind: [
             spaceId, operation.id, operation.method, operation.path, operation.authoredAt, body, generatedIds,
           ] });

@@ -39,6 +39,9 @@ pub struct TitleEdit {
     pub revision: i64,
     pub title: String,
     pub operation: Option<Operation>,
+    /// `operation` replaces the unsent one with the same ID, and the task keeps its revision.
+    #[serde(default)]
+    pub amend: bool,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -73,7 +76,7 @@ pub fn commit_title(db: &mut Connection, edit: TitleEdit) -> rusqlite::Result<Co
         });
         (operation, body, generated_ids)
     });
-    if let Some((operation, body, generated_ids)) = &operation {
+    if let Some((operation, body, generated_ids)) = operation.as_ref().filter(|_| !edit.amend) {
         let duplicate = tx
             .query_row(
                 query!("pending-operation"),
@@ -114,7 +117,13 @@ pub fn commit_title(db: &mut Connection, edit: TitleEdit) -> rusqlite::Result<Co
     let revision = tx
         .query_row(
             query!("update-task-title"),
-            params![space, edit.task_id, edit.revision, edit.title],
+            params![
+                space,
+                edit.task_id,
+                edit.revision,
+                edit.title,
+                i64::from(!edit.amend)
+            ],
             |row| row.get(0),
         )
         .optional()?;
@@ -122,22 +131,31 @@ pub fn commit_title(db: &mut Connection, edit: TitleEdit) -> rusqlite::Result<Co
         return Ok(Commit::Conflict("conflict"));
     };
     if let Some((operation, body, generated_ids)) = operation {
-        let inserted = tx.execute(
-            query!("append-operation"),
-            params![
-                space,
-                operation.id,
-                operation.method,
-                operation.path,
-                operation.authored_at,
-                body,
-                generated_ids
-            ],
-        )?;
-        if inserted != 1 {
+        let written = if edit.amend {
+            tx.execute(
+                query!("amend-operation"),
+                params![space, operation.id, operation.authored_at, body],
+            )?
+        } else {
+            tx.execute(
+                query!("append-operation"),
+                params![
+                    space,
+                    operation.id,
+                    operation.method,
+                    operation.path,
+                    operation.authored_at,
+                    body,
+                    generated_ids
+                ],
+            )?
+        };
+        if written != 1 {
             return Err(rusqlite::Error::InvalidQuery);
         }
-        tx.execute(query!("advance-sequence"), [space])?;
+        if !edit.amend {
+            tx.execute(query!("advance-sequence"), [space])?;
+        }
     }
     let generation = tx.query_row(
         query!("advance-generation"),
@@ -149,4 +167,25 @@ pub fn commit_title(db: &mut Connection, edit: TitleEdit) -> rusqlite::Result<Co
         generation,
         revision,
     })
+}
+
+/// From here on the operation keeps its content, because it may reach the server.
+pub fn mark_sent(
+    db: &mut Connection,
+    selection: &Selection,
+    id: &str,
+) -> rusqlite::Result<Option<i64>> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if generation(&tx, selection)? != Some(selection.generation)
+        || tx.execute(query!("mark-operation-sent"), [&selection.space_id, id])? != 1
+    {
+        return Ok(None);
+    }
+    let generation = tx.query_row(
+        query!("advance-generation"),
+        params![selection.space_id, selection.epoch, selection.generation],
+        |row| row.get(0),
+    )?;
+    tx.commit()?;
+    Ok(Some(generation))
 }

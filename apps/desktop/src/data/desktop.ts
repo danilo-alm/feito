@@ -16,8 +16,9 @@ import {
   type AttachmentFiles, type StoredAttachment,
 } from "./attachments";
 
+import { queueEntries } from "@feito/core/product/queue-entries";
 import {
-  canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
+  amendedRecord, canSync, claimOperation, downloadReplica, queuedOperation, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
   type Replica, type ReplicaUpdate, type SyncReply,
 } from "@feito/core/product/replica";
 
@@ -83,6 +84,8 @@ export type DesktopStatus = {
   sync: SyncState;
   error?: string;
   blocked?: string;
+  /** Operações enviadas nesta rodada e ainda não confirmadas. */
+  sending?: readonly string[];
 };
 
 export type Bridge = {
@@ -92,6 +95,8 @@ export type Bridge = {
   recoveryKey?: RecoveryKey;
   readContext?(selection: SQLiteSelection, kind: "task" | "project", id: string): Promise<Workspace | null>;
   writeTitle?(edit: SQLiteTitleEdit): Promise<number>;
+  /** Marca a operação como enviada e devolve a nova geração. */
+  markSent?(selection: SQLiteSelection, id: string): Promise<number>;
   /** Numa importação, `body` é o texto do arquivo, enviado sem alterações. */
   request(origin: string, method: string, path: string, body?: unknown, upload?: ImportUpload): Promise<SyncReply>;
   uploadAttachment?(origin: string, taskId: string, file: Blob, upload: AttachmentUpload): Promise<SyncReply>;
@@ -176,7 +181,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   let status: DesktopStatus = { ready: false, active: "none", hasLocal: false, servers: [], sync: "local" };
   const listeners = new Set<() => void>();
 
-  function publish(sync = status.sync, error?: string, blocked?: string) {
+  function publish(sync = status.sync, error?: string, blocked?: string, sending?: readonly string[]) {
     const data = saved?.value;
     const active = data?.active ?? "none";
     const server = data?.server && serverStatus(data.server);
@@ -190,6 +195,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
       sync: active === "server" ? sync : "local",
       error,
       blocked,
+      sending,
     };
     listeners.forEach((listener) => listener());
   }
@@ -234,9 +240,29 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
       if (next === server) return;
       await commit({ ...value, server: { ...next, origin: server.origin } });
       visibleChanged = value.active === "server";
-      publish(status.sync);
+      publish(status.sync, undefined, undefined, status.sending);
     });
     if (visibleChanged) onRemoteChange();
+  }
+
+  /** Marca a próxima operação como enviada antes de ela sair. Uma mudança posterior não entra mais nela. */
+  function claim(done: ReadonlySet<string>) {
+    return locked(async () => {
+      if (!saved || saved.value.active !== "server" || signingIn) return undefined;
+      const { value, generation } = saved;
+      const { server } = value;
+      const claimed = server && !server.syncPaused ? claimOperation(server, done) : undefined;
+      if (!claimed) return undefined;
+      if (claimed.replica !== server) {
+        const next = { ...value, server: claimed.replica };
+        if (bridge.markSent) {
+          const selection = { spaceId: remoteSpaceId(claimed.replica), epoch: "", generation };
+          saved = { value: next, generation: await bridge.markSent(selection, claimed.operation.id) };
+        } else await commit(next);
+      }
+      publish(status.sync, status.error, status.blocked, [...done, claimed.operation.id]);
+      return claimed.operation;
+    });
   }
 
   async function runSync() {
@@ -252,7 +278,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
           authentication = "valid";
           await reconcile(update);
         },
-        canPush: () => locked(async () => saved?.value.active === "server" && !saved.value.server?.syncPaused && !signingIn),
+        claim,
       });
       publish("current");
     } catch (error) {
@@ -299,7 +325,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
       await commit(server === value.server
         ? { ...value, server: next }
         : { ...value, previousServers: value.previousServers?.map((space) => space === server ? next : space) });
-      publish(status.sync, status.error, status.blocked);
+      publish(status.sync, status.error, status.blocked, status.sending);
       return !syncPaused && value.active === "server" && server === value.server;
     });
     if (resume) {
@@ -491,7 +517,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         onWorkspaceSwitch();
         publish();
       } else {
-        publish(status.sync, status.error, status.blocked);
+        publish(status.sync, status.error, status.blocked, status.sending);
       }
     });
   }
@@ -744,6 +770,12 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   const findServer = (value: Document, origin: string) =>
     [value.server, ...(value.previousServers ?? [])].find((space) => space?.origin === origin);
 
+  /** A fila de uma conta deste computador, aberta ou não. */
+  async function queue(origin: string) {
+    const server = findServer((await locked(init)).value, origin);
+    return server ? queueEntries(server) : [];
+  }
+
   async function unsentItems(origin: string) {
     const server = findServer((await locked(init)).value, origin);
     return server ? unsent(server) : { changes: 0, uploads: 0 };
@@ -788,7 +820,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
           onWorkspaceSwitch();
           publish();
         } else {
-          publish(status.sync, status.error, status.blocked);
+          publish(status.sync, status.error, status.blocked, status.sending);
         }
       });
       // A sessão local é apagada mesmo quando o servidor não responde.
@@ -958,7 +990,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
                   }
                 }
                 localImports.receipts = next.imports ?? {};
-                publish(status.sync, status.error, status.blocked);
+                publish(status.sync, status.error, status.blocked, status.sending);
               }
               return result;
             },
@@ -985,10 +1017,11 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
           }
         }
         const authoredAt = read ? undefined : new Date().toISOString();
-        const result = await handleLocal(workspace, { method, path, body, taskChanges, authoredAt, revision: generation });
+        const request = { id: crypto.randomUUID(), method, path, body };
+        const amends = server && authoredAt ? amendedRecord(server.pending, { ...request, authoredAt }) : undefined;
+        const result = await handleLocal(workspace, { method, path, body, taskChanges, authoredAt, revision: generation, amends });
         if (result.status < 400 && !read) {
-          const replica = server && authoredAt
-            ? queueOperation(server, { method, path, authoredAt, body }, result) : undefined;
+          const replica = server && authoredAt ? queueOperation(server, { ...request, authoredAt }, result) : undefined;
           const next = replica && server
             ? { ...value, server: { ...replica, origin: server.origin } }
             : { ...value, local: result.workspace };
@@ -1001,13 +1034,14 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
             if (!spaceId || !task) throw new Error("Espaço ou tarefa mudou durante a ação.");
             const persisted = await bridge.writeTitle({
               selection: { spaceId, epoch: "", generation }, taskId, revision: fields.revision,
-              title: task.data.title, operation: replica?.pending.at(-1),
+              title: task.data.title, amend: amends ? true : undefined,
+              operation: server && authoredAt ? queuedOperation(server.pending, { ...request, authoredAt }, result) : undefined,
             });
             saved = { value: next, generation: persisted };
           } else {
             await commit(next);
           }
-          publish(status.sync, status.error, status.blocked);
+          publish(status.sync, status.error, status.blocked, status.sending);
           if (server && authentication !== "required") void sync();
         }
         if (path === "/me" && server && result.status === 200) {
@@ -1024,7 +1058,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   }
 
   return {
-    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected,
+    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected, queue,
     initialize: () => locked(init).then(() => undefined),
     startOver,
     recoveryKey: bridge.recoveryKey,

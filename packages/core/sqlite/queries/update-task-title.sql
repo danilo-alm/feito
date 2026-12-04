@@ -1,5 +1,5 @@
 UPDATE tasks
-SET title = ?4, revision = revision + 1
+SET title = ?4, revision = revision + ?5
 WHERE space_id = ?1 AND layer = 'working' AND id = ?2 AND revision = ?3
     AND completed_at IS NULL
     AND EXISTS (

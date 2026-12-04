@@ -9,6 +9,7 @@ fn main() {
             "read_workspace_context",
             "write_workspace",
             "write_workspace_title",
+            "mark_operation_sent",
             "list_local_attachments",
             "save_local_attachment",
             "read_local_attachment",

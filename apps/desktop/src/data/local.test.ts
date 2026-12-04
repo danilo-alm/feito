@@ -214,6 +214,7 @@ describe("réplica compartilhada", () => {
     const sends: string[] = [];
     await expect(synchronizeReplica({ ...replica, user: { ...user, id: "outra-conta" } }, {
       request: async (method) => { sends.push(method); return reply; },
+      claim: async () => undefined,
       reconcile: async () => { throw new Error("A réplica de outra conta foi aceita."); },
     })).rejects.toMatchObject({ state: "login", identityChanged: true });
     expect(sends).toEqual(["GET"]);

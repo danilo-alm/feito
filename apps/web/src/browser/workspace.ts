@@ -1,9 +1,10 @@
 import { isLocalPortability, localPortability, type Preview } from "@feito/core/portability/local-request";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
+import { queueEntries } from "@feito/core/product/queue-entries";
 import {
-  canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
-  type ReplicaUpdate,
+  canSync, claimOperation, downloadReplica, executeQueued, reconcileReplica, ReplicaSyncError, synchronizeReplica,
+  type Operation, type ReplicaUpdate,
 } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
 import { ApiFailure, type ApiInit } from "@feito/ui/client/api";
@@ -188,56 +189,77 @@ export function createBrowserWorkspace({
     if (applied && status.epoch === epoch) onData();
   }
 
+  /** Marca a próxima operação como enviada antes de ela sair. Uma mudança posterior não entra mais nela. */
+  async function claim(epoch: string, done: ReadonlySet<string>) {
+    let operation: Operation | undefined;
+    if (storage.claim) {
+      const claimed = await storage.claim(epoch, [...done]);
+      operation = claimed.operation;
+      // Marcar o envio não muda os dados da tela, mas outra aba pode ter gravado antes.
+      observe(claimed.summary, claimed.summary.generation - Number(claimed.advanced) !== seenGeneration);
+    } else {
+      operation = await transact((record) => {
+        const replica = accountReplica(matches(record, epoch));
+        const claimed = replica && claimOperation(replica, done);
+        return { value: claimed?.operation, update: claimed && claimed.replica !== replica ? { data: claimed.replica } : undefined };
+      });
+    }
+    return operation;
+  }
+
   async function runSync(epoch: string, force: boolean, revision?: number) {
     await exclusive("sync", async () => {
-      const current = await readBound(epoch);
-      const space = current.selection.space;
-      if (space.kind !== "account" || status.provisional || (status.sync === "login" && !force)) return;
-      const replica = accountReplica(current);
-      if (replica && !replica.pending.length && !force &&
-        (revision === undefined ? Date.now() - lastSync < 5_000 : revision <= replica.cursor)) {
-        if (status.sync === "syncing") publish({ ...status, sync: "current" });
-        return;
-      }
-      publish({ ...status, sync: "syncing", error: undefined, blocked: undefined });
-      const transport = syncTransport(epoch);
-      try {
-        if (replica) {
-          await synchronizeReplica(replica, {
-            request: transport,
-            reconcile: (update) => reconcile(epoch, update),
-            canPush: async (operation) =>
-              accountReplica(await readBound(epoch))?.pending.some(({ id }) => id === operation.id) ?? false,
-          });
-        } else {
-          const data = await downloadReplica(transport, space.user.id);
-          await transact((record) => {
-            matches(record, epoch);
-            return { value: undefined, update: record.data ? undefined : { data } };
-          });
-        }
-        if (status.epoch !== epoch) return;
-        lastSync = Date.now();
-        publish({ ...status, sync: "current" });
-      } catch (failure) {
-        if (status.epoch !== epoch) return;
-        if (failure instanceof ApiFailure && failure.code === "WORKSPACE_CHANGED") return;
-        const sync = failure instanceof ReplicaSyncError ? failure.state
-          : failure instanceof ApiFailure && failure.code === "NETWORK_ERROR" ? "offline" : "error";
-        const error = failure instanceof Error ? failure.message : storageMessage;
-        const blocked = failure instanceof ReplicaSyncError ? failure.blocked : undefined;
-        if (sync === "login" && !status.loaded) {
-          const response = await accountRequest(epoch, sessionPath).catch(() => null);
-          const session = response?.ok ? await response.json() as Session : undefined;
-          if (status.epoch !== epoch) return;
-          if (session?.user?.id === space.user.id && session.mustChangePassword) {
-            publish({ ...status, sync, provisional: true });
-            return;
-          }
-        }
-        publish({ ...status, sync, error, blocked });
-      }
+      await synchronize(epoch, force, revision);
     });
+  }
+
+  async function synchronize(epoch: string, force: boolean, revision?: number) {
+    const current = await readBound(epoch);
+    const space = current.selection.space;
+    if (space.kind !== "account" || status.provisional || (status.sync === "login" && !force)) return;
+    const replica = accountReplica(current);
+    if (replica && !replica.pending.length && !force &&
+      (revision === undefined ? Date.now() - lastSync < 5_000 : revision <= replica.cursor)) {
+      if (status.sync === "syncing") publish({ ...status, sync: "current" });
+      return;
+    }
+    publish({ ...status, sync: "syncing", error: undefined, blocked: undefined });
+    const transport = syncTransport(epoch);
+    try {
+      if (replica) {
+        await synchronizeReplica(replica, {
+          request: transport,
+          reconcile: (update) => reconcile(epoch, update),
+          claim: (done) => claim(epoch, done),
+        });
+      } else {
+        const data = await downloadReplica(transport, space.user.id);
+        await transact((record) => {
+          matches(record, epoch);
+          return { value: undefined, update: record.data ? undefined : { data } };
+        });
+      }
+      if (status.epoch !== epoch) return;
+      lastSync = Date.now();
+      publish({ ...status, sync: "current" });
+    } catch (failure) {
+      if (status.epoch !== epoch) return;
+      if (failure instanceof ApiFailure && failure.code === "WORKSPACE_CHANGED") return;
+      const sync = failure instanceof ReplicaSyncError ? failure.state
+        : failure instanceof ApiFailure && failure.code === "NETWORK_ERROR" ? "offline" : "error";
+      const error = failure instanceof Error ? failure.message : storageMessage;
+      const blocked = failure instanceof ReplicaSyncError ? failure.blocked : undefined;
+      if (sync === "login" && !status.loaded) {
+        const response = await accountRequest(epoch, sessionPath).catch(() => null);
+        const session = response?.ok ? await response.json() as Session : undefined;
+        if (status.epoch !== epoch) return;
+        if (session?.user?.id === space.user.id && session.mustChangePassword) {
+          publish({ ...status, sync, provisional: true });
+          return;
+        }
+      }
+      publish({ ...status, sync, error, blocked });
+    }
   }
 
   function sync({ force = false, revision }: { force?: boolean; revision?: number } = {}): Promise<void> {
@@ -372,6 +394,13 @@ export function createBrowserWorkspace({
     if (status.epoch === epoch) void sync({ force: true });
   }
 
+  /** A fila da conta aberta. Um espaço sem conta não tem fila. */
+  async function queue() {
+    if (storage.queue) return storage.queue();
+    const replica = accountReplica(await storage.read());
+    return replica ? queueEntries(replica) : [];
+  }
+
   /** Um anexo só pode ser enviado depois que a tarefa dele chegou ao servidor. */
   async function syncTask(epoch: string, taskId: string) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -467,13 +496,15 @@ export function createBrowserWorkspace({
         if (!workspace) throw noWorkspace();
         if (replica && !read && !canSync(method, path)) throw unavailableAction();
         const operation = { id, method, path, body, authoredAt };
-        const result = await handleLocal(workspace, {
+        const input = {
           ...operation, taskChanges, revision: current.generation,
           session: current.selection.space.kind === "account" ? { user: current.selection.space.user, mustChangePassword: false } : undefined,
-        });
+        };
+        const queued = replica && !read ? await executeQueued(replica, input) : undefined;
+        const result = queued?.result ?? await handleLocal(workspace, input);
         const value = result.status === 204 ? new Response(null, { status: 204 }) : Response.json(result.body, { status: result.status });
         if (read || result.status >= 400) return { value };
-        const data = replica ? queueOperation(replica, operation, result) : { ...local, workspace: result.workspace };
+        const data = queued?.replica ?? { ...local, workspace: result.workspace };
         return { value, update: { data } };
       };
       const reply = read ? (await execute(record)).value : await transact(execute);
@@ -488,7 +519,7 @@ export function createBrowserWorkspace({
   }
 
   return {
-    fetch, sync, reconnect, refresh, openLocal, logout, discardRejected,
+    fetch, sync, reconnect, refresh, openLocal, logout, discardRejected, queue,
     getStatus: () => status,
     subscribe(listener: () => void) {
       listeners.add(listener);

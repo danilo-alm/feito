@@ -56,8 +56,15 @@ export type ProductAccess = {
   workspace: Workspace;
   revision: number;
   authoredAt?: string;
+  amends?: string;
   allocateId: (slot: number) => string;
 };
+
+/** The next revision counts from `original`, so stepping it back keeps the current one. */
+function holdRevision<T extends { revision: number }>(records: Map<string, T>, id: string) {
+  const record = records.get(id);
+  if (record) records.set(id, { ...record, revision: record.revision - 1 });
+}
 
 function occurrenceMatches(record: OccurrenceReference, reference: OccurrenceReference) {
   return record.taskId === reference.taskId && record.occurrenceId === reference.occurrenceId;
@@ -75,6 +82,12 @@ export async function mutateProduct<T>(
   const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
   const original = asProduct(workspace, now);
   const draft = asProduct(workspace, now);
+  if (access.amends) {
+    holdRevision(original.projects, access.amends);
+    holdRevision(original.sections, access.amends);
+    holdRevision(original.tasks, access.amends);
+    holdRevision(original.labels, access.amends);
+  }
   const previousCompletion = occurrence
     ? workspace.occurrences.find((record) => occurrenceMatches(record, occurrence)) : undefined;
   const history: MutationHistory = { recorded: previousCompletion !== undefined, previousCompletion };

@@ -16,6 +16,7 @@ const nativeBridge: Bridge = {
   },
   readContext: (selection, kind, id) => invoke("read_workspace_context", { selection, kind, id }),
   writeTitle: (edit) => invoke("write_workspace_title", { edit }),
+  markSent: (selection, id) => invoke("mark_operation_sent", { selection, id }),
   request: (origin, method, path, body, upload) => invoke("server_request", { origin, method, path, body, upload }),
   // O arquivo vai como bytes; em JSON ele ocuparia várias vezes o tamanho original.
   uploadAttachment: async (origin, taskId, file, { id, name, contentType, durationMs }) =>

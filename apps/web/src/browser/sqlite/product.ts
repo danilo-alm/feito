@@ -1,6 +1,6 @@
 import { entityId } from "@feito/core/validation/product";
 import { handleLocal } from "@feito/core/product/local-executor";
-import { canSync, queueOperation } from "@feito/core/product/replica";
+import { canSync, executeQueued } from "@feito/core/product/replica";
 import type { SearchResult } from "@feito/core/types";
 import { accountReplica, localSpace, type BrowserProductRequest, type BrowserProductResult } from "../storage";
 import type { createProfileStorage } from "./profile-storage";
@@ -72,13 +72,15 @@ export function createSqliteProduct(
       const workspace = replica?.working ?? local?.workspace;
       if (!workspace) return fail(409, "WORKSPACE_REQUIRED", "Abra um espaço para continuar.");
       const operation = { id: request.id, method, path, body, authoredAt };
-      const result = await handleLocal(workspace, {
+      const input = {
         ...operation, revision: summary.generation, taskChanges,
         session: replica ? { user: replica.user, mustChangePassword: false } : undefined,
-      });
+      };
+      const queued = replica && !read ? await executeQueued(replica, input) : undefined;
+      const result = queued?.result ?? await handleLocal(workspace, input);
       const reply = { status: result.status, body: result.body };
       if (read || result.status >= 400) return { ...reply, summary };
-      const data = replica ? queueOperation(replica, operation, result) : { ...local, workspace: result.workspace };
+      const data = queued?.replica ?? { ...local, workspace: result.workspace };
       if (storage.commit(current.generation, { data })) {
         return { ...reply, committed: true, summary: storage.summary() ?? summary };
       }

@@ -70,6 +70,7 @@ fn main() {
             workspace::read_workspace_context,
             workspace::write_workspace,
             workspace::write_workspace_title,
+            workspace::mark_operation_sent,
             workspace::attachments::list_local_attachments,
             workspace::attachments::save_local_attachment,
             workspace::attachments::read_local_attachment,
