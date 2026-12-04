@@ -33,14 +33,19 @@ export type BrowserStatus = {
   error?: string;
   storageError?: boolean;
   blocked?: string;
+  /** Operações enviadas nesta rodada e ainda não confirmadas. */
+  sending?: readonly string[];
   notice?: string;
 };
+/** O que a aba que sincroniza conta às outras, que só leem a fila. */
+export type SyncReport = Pick<BrowserStatus, "epoch" | "sync" | "error" | "blocked" | "sending">;
 
 type Options = {
   storage: BrowserStorage;
   network?: (url: string, init: ApiInit) => Promise<Response>;
   exclusive?: <T>(name: string, run: () => Promise<T>) => Promise<T>;
   changed?: () => void;
+  report?: (report: SyncReport) => void;
   onData?: () => void;
   onSwitch?: () => void;
 };
@@ -65,7 +70,7 @@ function matches(record: BrowserRecord, epoch: string) {
 
 export function createBrowserWorkspace({
   storage, network = (url, init) => globalThis.fetch(url, init),
-  exclusive = (_name, run) => run(), changed = () => {}, onData = () => {}, onSwitch = () => {},
+  exclusive = (_name, run) => run(), changed = () => {}, report = () => {}, onData = () => {}, onSwitch = () => {},
 }: Options) {
   let status = initialStatus;
   let seenGeneration = -1;
@@ -73,12 +78,25 @@ export function createBrowserWorkspace({
   let syncRequest: { epoch: string; promise: Promise<void> } | undefined;
   let connect: Promise<void> | undefined;
   let lastSync = 0;
+  let running = false;
   const listeners = new Set<() => void>();
   const previews = new Map<string, Preview>();
 
   function publish(next: BrowserStatus) {
     status = next;
     listeners.forEach((listener) => listener());
+  }
+
+  function publishSync(next: Pick<SyncReport, "sync" | "error" | "blocked" | "sending">) {
+    const { sync, error, blocked, sending } = next;
+    publish({ ...status, sync, error, blocked, sending });
+    report({ epoch: status.epoch, sync, error, blocked, sending });
+  }
+
+  /** Estado informado pela aba que tem o lock de sincronização. */
+  function adopt({ epoch, sync, error, blocked, sending }: SyncReport) {
+    if (running || status.epoch !== epoch || status.space.kind !== "account" || status.provisional) return;
+    publish({ ...status, sync, error, blocked, sending });
   }
 
   function observe(record: BrowserRecord | BrowserSummary, refresh = false) {
@@ -204,12 +222,18 @@ export function createBrowserWorkspace({
         return { value: claimed?.operation, update: claimed && claimed.replica !== replica ? { data: claimed.replica } : undefined };
       });
     }
+    if (operation && status.epoch === epoch) publishSync({ sync: "syncing", sending: [...done, operation.id] });
     return operation;
   }
 
   async function runSync(epoch: string, force: boolean, revision?: number) {
     await exclusive("sync", async () => {
-      await synchronize(epoch, force, revision);
+      running = true;
+      try {
+        await synchronize(epoch, force, revision);
+      } finally {
+        running = false;
+      }
     });
   }
 
@@ -220,10 +244,11 @@ export function createBrowserWorkspace({
     const replica = accountReplica(current);
     if (replica && !replica.pending.length && !force &&
       (revision === undefined ? Date.now() - lastSync < 5_000 : revision <= replica.cursor)) {
-      if (status.sync === "syncing") publish({ ...status, sync: "current" });
+      // A conexão voltou e outra aba pode ter esvaziado a fila. O estado anterior não vale mais.
+      if (status.sync !== "current") publishSync({ sync: "current" });
       return;
     }
-    publish({ ...status, sync: "syncing", error: undefined, blocked: undefined });
+    publishSync({ sync: "syncing" });
     const transport = syncTransport(epoch);
     try {
       if (replica) {
@@ -241,9 +266,10 @@ export function createBrowserWorkspace({
       }
       if (status.epoch !== epoch) return;
       lastSync = Date.now();
-      publish({ ...status, sync: "current" });
+      publishSync({ sync: "current" });
     } catch (failure) {
       if (status.epoch !== epoch) return;
+      lastSync = 0;
       if (failure instanceof ApiFailure && failure.code === "WORKSPACE_CHANGED") return;
       const sync = failure instanceof ReplicaSyncError ? failure.state
         : failure instanceof ApiFailure && failure.code === "NETWORK_ERROR" ? "offline" : "error";
@@ -258,7 +284,7 @@ export function createBrowserWorkspace({
           return;
         }
       }
-      publish({ ...status, sync, error, blocked });
+      publishSync({ sync, error, blocked });
     }
   }
 
@@ -519,7 +545,7 @@ export function createBrowserWorkspace({
   }
 
   return {
-    fetch, sync, reconnect, refresh, openLocal, logout, discardRejected, queue,
+    fetch, sync, reconnect, refresh, openLocal, logout, discardRejected, queue, adopt,
     getStatus: () => status,
     subscribe(listener: () => void) {
       listeners.add(listener);

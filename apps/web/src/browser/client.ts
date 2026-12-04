@@ -8,10 +8,14 @@ import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
 import { clearInlineCreateQueues } from "@feito/ui/components/task-editor";
 import { createBrowserSqliteStorage } from "./sqlite/client";
-import { createBrowserWorkspace, initialStatus } from "./workspace";
+import { createBrowserWorkspace, initialStatus, type SyncReport } from "./workspace";
 
 const channelName = "feito:browser:changed";
 let channel: BroadcastChannel | undefined;
+
+function signalSync(report: SyncReport) {
+  channel?.postMessage(report);
+}
 
 function signalChange() {
   channel?.postMessage(null);
@@ -64,6 +68,7 @@ export const workspace = createBrowserWorkspace({
   storage: createBrowserSqliteStorage(process.env.FEITO_SQLITE_WORKER!),
   exclusive: async (name, run) => await (navigator.locks ? navigator.locks.request("feito:browser:" + name, run) : run()),
   changed: signalChange,
+  report: signalSync,
   onData: () => { void invalidate(undefined, { retainInactive: true }); },
   onSwitch: clearMemory,
 });
@@ -140,7 +145,10 @@ export function startBrowserWorkspace() {
   try {
     if (typeof BroadcastChannel !== "undefined") {
       channel = new BroadcastChannel(channelName);
-      channel.onmessage = refresh;
+      channel.onmessage = ({ data }: MessageEvent<SyncReport | null>) => {
+        if (data) workspace.adopt(data);
+        else refresh();
+      };
     }
   } catch { /* Use o evento de armazenamento se o canal estiver indisponível. */ }
   const unsubscribe = workspace.subscribe(observe);

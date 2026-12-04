@@ -209,6 +209,79 @@ describe("espaços no navegador", () => {
     expect(await title(reopened, id)).toBe("Ação offline");
   });
 
+  it("junta as edições feitas sem conexão e atualiza a contagem e o estado em todas as abas", async () => {
+    const persisted = memoryStorage();
+    const remote = server();
+    const tabs: Controller[] = [];
+    const locks = new Map<string, Promise<unknown>>();
+    const open = () => {
+      const others = () => tabs.filter((tab) => tab !== client);
+      const client: Controller = createBrowserWorkspace({
+        storage: persisted.storage, network: remote.network,
+        exclusive: (name, run) => {
+          const next = (locks.get(name) ?? Promise.resolve()).then(run);
+          locks.set(name, next.catch(() => undefined));
+          return next;
+        },
+        changed: () => { for (const tab of others()) void tab.refresh(); },
+        report: (report) => { for (const tab of others()) tab.adopt(report); },
+      });
+      tabs.push(client);
+      return client;
+    };
+    const first = open();
+    const second = open();
+    await first.refresh();
+    await login(first);
+    await first.sync();
+    await second.refresh();
+
+    remote.offline();
+    const { id } = await (await add(first, "Rascunho")).json();
+    await first.sync();
+    await vi.waitFor(() => expect(second.getStatus()).toMatchObject({ pending: 1, sync: "offline" }));
+    for (const next of ["Um", "Dois", "Três"]) {
+      const { revision } = await (await first.fetch("/api/v1/tasks/" + id, init("GET"))).json();
+      expect((await first.fetch("/api/v1/tasks/" + id, init("PATCH", { revision, title: next }))).status).toBe(200);
+    }
+    await first.sync();
+    expect(first.getStatus().pending).toBe(1);
+    const entries = await second.queue();
+    expect(entries).toMatchObject([{ target: "task", action: "create", name: "Três" }]);
+
+    remote.online();
+    remote.block();
+    const synced = first.sync();
+    await remote.pushed;
+    expect(second.getStatus()).toMatchObject({ pending: 1, sync: "syncing", sending: [entries[0].id] });
+    remote.release();
+    await synced;
+    await vi.waitFor(() => expect(second.getStatus()).toMatchObject({ pending: 0, sync: "current", sending: undefined }));
+    expect(await second.queue()).toEqual([]);
+    expect(remote.pushes).toHaveLength(1);
+    expect(remote.pushes[0]).not.toHaveProperty("sent");
+    expect(await title(second, id)).toBe("Três");
+  });
+
+  it("deixa de mostrar a falha anterior quando outra aba já trouxe a revisão", async () => {
+    const persisted = memoryStorage();
+    const remote = server();
+    const options = { storage: persisted.storage, network: remote.network };
+    const first = createBrowserWorkspace(options);
+    await first.refresh();
+    await login(first);
+    await first.sync();
+    const second = createBrowserWorkspace(options);
+    await second.refresh();
+    await second.sync();
+    remote.offline();
+    await second.sync({ force: true });
+    expect(second.getStatus().sync).toBe("offline");
+    remote.online();
+    await second.sync({ revision: 0 });
+    expect(second.getStatus()).toMatchObject({ sync: "current", error: undefined });
+  });
+
   it("preserva uma fila com sessão expirada e só a envia autenticada na conta de origem", async () => {
     const persisted = memoryStorage();
     const remote = server();
