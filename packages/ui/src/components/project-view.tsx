@@ -32,6 +32,7 @@ import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, 
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
 import { usePageFilter } from "./page-filter";
+import { ProjectActivity } from "./project-activity";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot, CreateSlot, useStartCreate } from "./task-editor";
@@ -460,6 +461,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
                   {t("Voltar a Manual")}</button>
               </div>
             </Collapse>
+            {!project.isInbox && <ProjectActivity key={project.id} projectId={project.id}
+              color={project.color ? colorValue(project.color) : tagColor(project.id)} />}
           </div>
         </div>
         {calendar && <CalendarLayout page={page} actions={actions} archived={archived} mobile={mobile} />}
