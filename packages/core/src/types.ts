@@ -192,6 +192,53 @@ export type UpcomingView = {
   days: { date: string; tasks: TaskItem[] }[];
 };
 
+/** Project of a completion report. Archived projects appear here and not in the navigation. */
+export type HistoryProject = ProjectStyle & { id: string; name: string; isInbox: boolean; archived: boolean };
+/** Completions of one project on one civil day. `recurring` is the part that came from recurring tasks. */
+export type ActivityDay = { date: string; projectId: string; count: number; recurring: number };
+export type Activity = {
+  referenceDate: string;
+  timezone: string;
+  /** Monday, 52 weeks before the current week. */
+  start: string;
+  projects: HistoryProject[];
+  days: ActivityDay[];
+};
+
+export type CompletedEntry = {
+  taskId: string;
+  /** Set when the entry is one occurrence of a recurring task. */
+  occurrenceId: string | null;
+  title: string;
+  projectId: string;
+  date: string;
+  completedAt: string;
+  /** Current rule of the task. An occurrence keeps counting as recurring after the rule is removed. */
+  recurrence: { frequency: Frequency } | null;
+  postponed: number;
+};
+/** Most recent first. */
+export type CompletedPage = { referenceDate: string; timezone: string; from: string; to: string; entries: CompletedEntry[] };
+
+export type PostponedTask = { task: TaskItem; postponements: { from: string; to: string; at: string }[] };
+/** Open tasks moved to a later day at least twice, the most postponed first. */
+export type PostponedPage = { referenceDate: string; tasks: PostponedTask[] };
+
+/** `pending` is the open occurrence. A daily task has one slot per day; the others, one per occurrence. */
+export type HistorySlot = {
+  date: string;
+  state: "done" | "late" | "missed" | "pending";
+  completedAt: string | null;
+  daysLate: number;
+};
+export type TaskHistory = {
+  referenceDate: string;
+  timezone: string;
+  start: string;
+  frequency: Frequency | null;
+  slots: HistorySlot[];
+};
+
 export type SearchDate =
   | { kind: "today" | "overdue" | "none" }
   | { kind: "range"; from: string; to: string };

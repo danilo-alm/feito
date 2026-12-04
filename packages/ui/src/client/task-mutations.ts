@@ -297,6 +297,8 @@ function perform<T>(
       ticket.latest = taskOf?.(response.result) ?? latest;
       const { result, changes } = response;
       layer.confirm({ revision: changes.revision, apply: (data) => applyTaskChanges(data, changes) });
+      // Reports aggregate the whole account, so they are read again instead of predicted.
+      void invalidate((key) => key.startsWith("history:"));
       if (!changes.rows.length && ticket.latest && latest && ticket.latest.revision !== latest.revision) void reread();
       return result;
     } catch (error) {

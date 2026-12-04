@@ -1,4 +1,5 @@
 import { childrenOf, groupTasks, isActive, sameGroup, taskDescendants, type Product, type Task, type TaskGroup } from "../domain/product";
+import { trackPostponement } from "../domain/history";
 import { nextOccurrenceDate } from "../domain/recurrence";
 import { taskAncestors } from "../domain/task-tree";
 import { ApiError } from "./errors";
@@ -196,7 +197,10 @@ export function createTasksService<Access>({
         if (labels.length) product.taskLabels.set(id, labels);
         else product.taskLabels.delete(id);
       }
-      const saved = saveTask(product, original, scheduled);
+      // A new rule sets the date of the series, so only a plain date change counts.
+      const saved = saveTask(product, original, recurrence ? scheduled : {
+        ...scheduled, data: trackPostponement(current.data, scheduled.data, product.now),
+      });
       if (destination && (saved.parentId || !sameGroup(saved, { ...destination, parentId: null }))) {
         applyTaskMove(product, original, saved, { type: "root", ...destination });
       }
@@ -261,18 +265,20 @@ export function createTasksService<Access>({
 
       const completedAt = product.now.toString();
       if (occurrence) {
-        const { recurrenceRule, dueDate, dueTime } = task.data;
+        const { postponements, ...data } = task.data;
+        const { recurrenceRule, dueDate, dueTime } = data;
         if (!recurrenceRule || !dueDate) throw new Error("Ocorrência sem agendamento.");
         const date = nextOccurrenceDate(recurrenceRule, dueDate, product.referenceDate);
         if (!civilDate.safeParse(date).success) throw validation("dueDate", "A próxima data excede o intervalo disponível.");
         history.completion = { ...occurrence, data: {
           nominalDate: recurrenceRule.nominalDate, dueDate, dueTime, completedAt, nextOccurrenceId: nextId,
+          ...postponements && { postponements },
         } };
         const updated = saveTask(product, original, {
           ...task,
           occurrenceId: nextId,
           data: {
-            ...task.data, dueDate: date, dueTime: recurrenceRule.time,
+            ...data, dueDate: date, dueTime: recurrenceRule.time,
             recurrenceRule: { ...recurrenceRule, nominalDate: date },
           },
         });
@@ -320,11 +326,13 @@ export function createTasksService<Access>({
           || previous.data.nextOccurrenceId !== task.occurrenceId || task.data.dueDate === null) {
           throw new ApiError(409, "UNDO_UNAVAILABLE", "Esta conclusão recorrente não pode mais ser desfeita.");
         }
+        const { postponements: _current, ...data } = task.data;
+        const { postponements } = previous.data;
         const restored = saveTask(product, original, {
           ...task,
           occurrenceId: previous.occurrenceId,
           data: {
-            ...task.data,
+            ...data, ...postponements && { postponements },
             dueDate: previous.data.dueDate,
             dueTime: previous.data.dueTime,
             recurrenceRule: { ...task.data.recurrenceRule, nominalDate: previous.data.nominalDate },

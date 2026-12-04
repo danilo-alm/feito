@@ -241,7 +241,7 @@ O formato publicado usa `type: "feito-data"`, `schemaVersion: 2` e referências 
 | `preferences` | `timezone` e `theme`. |
 | `projects` | `id`, `isInbox`, `name`, `archived`, `view` e `createdAt`. |
 | `sections` | `id`, `projectId`, `name` e `position`. |
-| `tasks` | `id`, `projectId`, `sectionId`, `parentId`, `occurrenceId`, `title`, `description`, `priority`, `position`, `createdAt`, `status`, `completedAt`, `dueDate`, `dueTime` e `recurrenceRule`. As relações opcionais e a regra ausente são `null`. |
+| `tasks` | `id`, `projectId`, `sectionId`, `parentId`, `occurrenceId`, `title`, `description`, `priority`, `position`, `createdAt`, `status`, `completedAt`, `dueDate`, `dueTime` e `recurrenceRule`. As relações opcionais e a regra ausente são `null`. `postponements`, opcional, traz os adiamentos com `from`, `to` e `at`. |
 | `labels` | `id` e `name`. |
 | `taskLabels` | `taskId` e `labelId`. |
 | `occurrences` | `occurrenceId`, `taskId`, `nominalDate`, `dueDate`, `dueTime` e `completedAt`. |

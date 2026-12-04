@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { preferences } from "../validation/preferences";
 import {
-  civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, priority, projectColor, projectIcon, projectView, recurrenceRule, title,
+  civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, postponements, priority, projectColor, projectIcon, projectView, recurrenceRule, title,
 } from "../validation/product";
 
 export const documentType = "feito-data";
@@ -26,12 +26,13 @@ export const portableDocument = z.strictObject({
     occurrenceId: ref.nullable(), title, description, priority, position, createdAt: instant,
     status: z.enum(["active", "completed"]), completedAt: instant.nullable(), dueDate: civilDate.nullable(),
     dueTime: localTime.nullable(), recurrenceRule: recurrenceRule.nullable(),
+    postponements: postponements.optional(),
   })),
   labels: z.array(z.strictObject({ id: ref, name, position: position.optional() })),
   taskLabels: z.array(z.strictObject({ taskId: ref, labelId: ref })),
   occurrences: z.array(z.strictObject({
     occurrenceId: ref, taskId: ref, nominalDate: civilDate, dueDate: civilDate,
-    dueTime: localTime.nullable(), completedAt: instant,
+    dueTime: localTime.nullable(), completedAt: instant, postponements: postponements.optional(),
   })),
   comments: z.array(z.strictObject({
     taskId: ref, body: commentBody, createdAt: instant, editedAt: instant.nullable(),

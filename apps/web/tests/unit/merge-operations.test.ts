@@ -92,8 +92,26 @@ describe("junção de alterações pendentes", () => {
   it("mantém o horário apagado junto com a data", async () => {
     const { client, id } = await withSyncedTask({ dueDate: "2026-03-20", dueTime: "09:00" });
     await client.edit("tasks", id, { dueDate: null });
-    await client.edit("tasks", id, { dueDate: "2026-03-21" });
+    await client.edit("tasks", id, { title: "Pão" });
     expect(client.pending).toHaveLength(1);
+    expect(client.replica.working.tasks[0].data).toMatchObject({ dueDate: null, dueTime: null });
+    await matchesServer(client.replica);
+  });
+
+  it("envia cada mudança de data, para o servidor contar os mesmos adiamentos", async () => {
+    const { client, id } = await withSyncedTask({ dueDate: "2026-03-20" });
+    await client.edit("tasks", id, { dueDate: "2026-03-21" });
+    await client.edit("tasks", id, { dueDate: "2026-03-25" });
+    expect(client.pending).toHaveLength(2);
+    expect(client.replica.working.tasks[0].data.postponements).toHaveLength(2);
+    await matchesServer(client.replica);
+  });
+
+  it("não conta um adiamento quando a data foi tirada antes de escolher a nova", async () => {
+    const { client, id } = await withSyncedTask({ dueDate: "2026-03-20", dueTime: "09:00" });
+    await client.edit("tasks", id, { dueDate: null });
+    await client.edit("tasks", id, { dueDate: "2026-03-21" });
+    expect(client.replica.working.tasks[0].data.postponements).toBeUndefined();
     expect(client.replica.working.tasks[0].data).toMatchObject({ dueDate: "2026-03-21", dueTime: null });
     await matchesServer(client.replica);
   });

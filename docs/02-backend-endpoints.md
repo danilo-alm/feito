@@ -486,6 +486,13 @@ Unicidade: comparar o nome depois de `trim`, normalização Unicode e caixa baix
 | --- | --- | --- | --- |
 | `GET /api/v1/views/today` | 3 | `?includeCompleted=true\|false`, padrão `false`. | `200 { referenceDate, timezone, overdue: TaskItem[], today: TaskItem[], completedToday?: TaskItem[] }`, todos com `origin`. |
 | `GET /api/v1/views/upcoming` | 3 | `?start=YYYY-MM-DD`, padrão amanhã. | `200 { referenceDate, start, days: { date, tasks: TaskItem[] }[] }` com sete dias consecutivos, inclusive os vazios. `start` antes de amanhã: `422`. |
+| `GET /api/v1/views/activity` | 3 | Vazio. | `200 { referenceDate, timezone, start, projects, days: { date, projectId, count, recurring }[] }`. Conclusões por dia e projeto nas últimas 53 semanas, a partir da segunda-feira `start`. |
+| `GET /api/v1/views/completed` | 3 | `?from=YYYY-MM-DD&to=YYYY-MM-DD`, de 1 a 31 dias. | `200 { referenceDate, timezone, from, to, entries }`, da conclusão mais recente para a mais antiga. Período inválido: `422`. |
+| `GET /api/v1/views/postponed` | 3 | Vazio. | `200 { referenceDate, tasks: { task: TaskItem, postponements: { from, to, at }[] }[] }`. Tarefas ativas adiadas duas vezes ou mais, da mais adiada para a menos. |
+| `GET /api/v1/tasks/{id}/history` | 3 | Vazio. | `200 { referenceDate, timezone, start, frequency, slots: { date, state, completedAt, daysLate }[] }`. Situação de cada ocorrência: `done`, `late`, `missed` ou `pending`. |
+
+- O histórico soma tarefas avulsas, subtarefas e cada ocorrência concluída, com a data no fuso da conta. Projetos arquivados continuam nele. Excluir uma tarefa remove as conclusões dela.
+- Um adiamento é a mudança de `dueDate` para um dia posterior. Definir a primeira data, antecipar, trocar a regra ou avançar uma recorrente ao concluir não conta. Voltar para a data anterior desfaz o último. Ficam guardados os 100 mais recentes.
 
 - Entram só tarefas ativas de projetos ativos e da Caixa de entrada, incluindo subtarefas com data própria. Cada tarefa aparece uma vez; subtarefa traz `origin.parentTitle`.
 - Atrasada: data efetiva anterior a `referenceDate`. Horário já passado no mesmo dia continua em Hoje.

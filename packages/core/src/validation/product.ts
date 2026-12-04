@@ -44,11 +44,16 @@ const recurrenceChange = z.strictObject({
 });
 export const setRecurrenceInput = recurrenceChange.extend({ revision });
 
+/** One move of the due date to a later day. `at` is when the person moved it. */
+export const postponement = z.strictObject({ from: civilDate, to: civilDate, at: instant });
+export const postponements = z.array(postponement).max(100);
+
 export const completedOccurrencePayload = z.strictObject({
   nominalDate: civilDate,
   dueDate: civilDate,
   dueTime: localTime.nullable(),
   completedAt: instant,
+  postponements: postponements.optional(),
   nextOccurrenceId: entityId.optional(),
 });
 
@@ -86,6 +91,8 @@ export const taskPayload = z.strictObject({
   dueDate: civilDate.nullable().default(null),
   dueTime: localTime.nullable().default(null),
   recurrenceRule: recurrenceRule.nullable().default(null),
+  /** Absent while the date was never moved to a later day. */
+  postponements: postponements.optional(),
 }).refine((task) => task.dueTime === null || task.dueDate !== null);
 
 /** Comment text: trimmed and non-empty, with the same limit as task descriptions. */
@@ -210,6 +217,7 @@ export const labelTasksQuery = z.strictObject({
 
 export const todayQuery = z.strictObject({ includeCompleted: queryBool.optional() });
 export const upcomingQuery = z.strictObject({ start: civilDate.optional() });
+export const completedQuery = z.strictObject({ from: civilDate, to: civilDate });
 export const searchDate = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.enum(["today", "overdue", "none"]) }),
   z.strictObject({ kind: z.literal("range"), from: civilDate, to: civilDate })
@@ -241,5 +249,6 @@ export type UndoTaskCompletionInput = z.infer<typeof undoTaskCompletionInput>;
 export type ProjectView = z.infer<typeof projectView>;
 export type RecurrenceRule = z.infer<typeof recurrenceRule>;
 export type SetRecurrenceInput = z.infer<typeof setRecurrenceInput>;
+export type Postponement = z.infer<typeof postponement>;
 export type CompletedOccurrencePayload = z.infer<typeof completedOccurrencePayload>;
 export type SearchInput = z.infer<typeof searchInput>;

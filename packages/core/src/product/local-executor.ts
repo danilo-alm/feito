@@ -7,28 +7,30 @@ import { inboxProject, taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
 import { preferencesPatch } from "../validation/preferences";
 import {
-  completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
+  completedQuery, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, labelTasksQuery, nameInput, projectListQuery,
   orderMoveInput, projectMoveInput, projectPageQuery, projectViewPatch, revisionInput, searchInput, sectionMoveInput, setRecurrenceInput,
   taskDeleteQuery, taskMoveInput, todayQuery, undoTaskCompletionInput, upcomingQuery,
 } from "../validation/product";
 import { createAgendaService } from "./agenda";
 import { createCommentsService } from "./comments";
+import { createHistoryService } from "./history";
 import { createLabelsService } from "./labels";
 import type { ProductPort, TaskAccess } from "./port";
 import { createProjectsService } from "./projects";
 import { createTasksService } from "./tasks";
 import {
-  asProduct, mutateComments, mutateProduct, readComments, readProductSummary, readProjectView, readTaskDetail, readTaskView,
+  asProduct, mutateComments, mutateProduct, readComments, readHistory, readProductSummary, readProjectView, readTaskDetail, readTaskView,
   type ProductAccess, type Workspace,
 } from "./local-workspace";
 
 const product: ProductPort<ProductAccess> = {
   requiresTaskRevision: () => true,
   allocateId: (access, slot) => access.allocateId(slot),
-  mutateProduct, readProductSummary, readProjectView, readTaskDetail, readTaskView,
+  mutateProduct, readProductSummary, readProjectView, readTaskDetail, readTaskView, readHistory,
 };
 const { getToday, getUpcoming } = createAgendaService(product);
+const { getActivity, getCompleted, getPostponed, getTaskHistory } = createHistoryService(product);
 const { createLabel, deleteLabel, listLabels, moveLabel, renameLabel } = createLabelsService(product);
 const {
   createProject, createSection, deleteProject, deleteSection, editProject, editSection,
@@ -180,6 +182,7 @@ async function taskRoute({ access, method, url, body }: RouteRequest, idText?: s
     if (method === "GET") return json(await listComments(access, id));
     if (method === "POST") return json(await createComment(access, id, parse(createCommentInput, body)), 201);
   }
+  if (action === "history" && method === "GET") return json(await getTaskHistory(access, id));
   if (action === "recurrence") {
     if (method === "PUT") return json(await setRecurrence(access, id, parse(setRecurrenceInput, body)));
     if (method === "DELETE") {
@@ -319,6 +322,14 @@ async function handleRoute(request: RouteRequest) {
       const { start } = parse(upcomingQuery, Object.fromEntries(url.searchParams));
       return json(await getUpcoming(access, start));
     }
+    case "GET /views/activity":
+      return json(await getActivity(access));
+    case "GET /views/completed": {
+      const { from, to } = parse(completedQuery, Object.fromEntries(url.searchParams));
+      return json(await getCompleted(access, from, to));
+    }
+    case "GET /views/postponed":
+      return json(await getPostponed(access));
     case "POST /search":
       return json(await getSearch(access, parse(searchInput, body)));
     default:

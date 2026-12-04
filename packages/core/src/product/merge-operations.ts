@@ -57,6 +57,13 @@ function foldIntoCreation(created: Operation, edit: Edit): Operation | undefined
   return { ...created, body: { ...body, ...explicit(edit.fields) } };
 }
 
+/** Each move to a later day is a postponement in the history, so two dates in a row stay as two changes. */
+function changesDateAgain(earlier: Operation, edit: Edit, creates: boolean) {
+  const { dueDate } = asFields(earlier.body);
+  return edit.collection === "tasks" && "dueDate" in edit.fields
+    && (creates ? !!dueDate && edit.fields.dueDate !== null : dueDate !== undefined);
+}
+
 function mentions(operation: Operation, ids: readonly string[]) {
   if (!ids.length) return false;
   const text = JSON.stringify([operation.path, operation.body, operation.generatedIds]);
@@ -83,7 +90,7 @@ function mergeEdit(pending: readonly Operation[], operation: Operation, edit: Ed
     const creates = created !== undefined && created.id === edit.id && created.collection === edit.collection
       && segments(operation).length === 2;
     if (previous || creates) {
-      if (earlier.sent) return undefined;
+      if (earlier.sent || changesDateAgain(earlier, edit, creates)) return undefined;
       const merged = previous
         // The last value was written now. With the first time it would lose to a change made elsewhere in between.
         ? { ...earlier, authoredAt: operation.authoredAt, body: { ...asFields(earlier.body), ...explicit(previous.fields), ...explicit(edit.fields) } }

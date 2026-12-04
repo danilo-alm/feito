@@ -34,7 +34,7 @@ type SuccessNotice = string | { message: string; action?: ToastAction };
 type RunOptions<T> = { success?: string | ((value: T) => SuccessNotice); silent?: boolean };
 
 type Revalidate = (key: string) => boolean;
-const taskLists = /^(project|task|today|upcoming|label|search):/;
+const taskLists = /^(project|task|today|upcoming|label|search|history):/;
 export const refreshProjects: Revalidate = (key) => key === "nav" || key === "archived" || key === "labels" || taskLists.test(key);
 export const refreshLabels: Revalidate = (key) => key === "nav" || key === "labels" || taskLists.test(key);
 

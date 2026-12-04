@@ -1,5 +1,5 @@
 import "server-only";
-import type { TaskView, TaskViewScope } from "@feito/core/product/port";
+import type { HistoryView, TaskView, TaskViewScope } from "@feito/core/product/port";
 import { and, asc, eq, exists, gt, inArray } from "drizzle-orm";
 import { isActive, type Product, type Project, type Task } from "@feito/core/domain/product";
 import { notFound } from "@/server/errors";
@@ -7,11 +7,11 @@ import { logger } from "@/server/logger";
 import type { Transaction } from "./client";
 import { readLocalTaskList } from "./product-cache";
 import {
-  mapRows, mapTaskLabels, readCalendar, readLabelRecord, readProjectRecord,
+  mapRows, mapTaskLabels, readCalendar, readLabelRecord, readOccurrenceRecord, readProjectRecord,
   readSectionRecord, readTaskRecord, type ProductAccess,
 } from "./product";
 import { withProductReader, type ProductReader } from "./product-crypto";
-import { labels, preferences, projects, sections, taskLabels, tasks } from "./schema";
+import { completedOccurrences, labels, preferences, projects, sections, taskLabels, tasks } from "./schema";
 import { withTenant } from "./tenant";
 import { ensureWorkspace } from "./workspace";
 
@@ -162,4 +162,32 @@ async function loadTaskView<T>(access: ProductAccess, scope: TaskViewScope, run:
     taskDecodeMs: Math.round(metrics.taskDecodeMs), durationMs: Math.round(performance.now() - start),
   });
   return response;
+}
+
+/** Completion dates are encrypted, so a report decrypts the tasks and occurrences it covers and filters them in memory. */
+export async function readHistory({ db, keys, tenantId }: ProductAccess, taskId?: string): Promise<HistoryView> {
+  const start = performance.now();
+  await ensureWorkspace(db, keys, tenantId);
+  const view = await withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
+    const [preference] = await tx.select().from(preferences);
+    if (!preference) throw new Error("Preferências indisponíveis.");
+    const taskRows = await tx.select().from(tasks).where(taskId ? eq(tasks.id, taskId) : undefined);
+    if (taskId && !taskRows.length) throw notFound();
+    const occurrences = [];
+    for (const row of await tx.select().from(completedOccurrences).where(taskId ? eq(completedOccurrences.taskId, taskId) : undefined)) {
+      occurrences.push(await readOccurrenceRecord(reader, row));
+    }
+    const { timezone, referenceDate } = await readCalendar(reader, preference);
+    return {
+      timezone, referenceDate, occurrences,
+      tasks: await mapRows(taskRows, (row) => readTaskRecord(reader, row)),
+      projects: taskId ? new Map<string, Project>()
+        : await mapRows(await tx.select().from(projects), (row) => readProjectRecord(reader, row)),
+    };
+  }), { isolationLevel: "repeatable read", accessMode: "read only" });
+  logger.info({
+    operation: "history_read", view: taskId ? "task" : "account", tasksDecoded: view.tasks.size,
+    occurrencesDecoded: view.occurrences.length, durationMs: Math.round(performance.now() - start),
+  });
+  return view;
 }

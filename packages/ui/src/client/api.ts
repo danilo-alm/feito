@@ -1,12 +1,12 @@
 import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
-  CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
+  Activity, CompletedPage, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
   McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
-  PublicProjectPage, ReopenResponse,
+  PostponedPage, PublicProjectPage, ReopenResponse,
   SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
   TaskComment, TaskComments,
-  TaskDetail, TaskMutation,
+  TaskDetail, TaskHistory, TaskMutation,
   TodayView, UndoCompletionInput, UndoCompletionResponse, UpcomingView,
 } from "@feito/core/types";
 
@@ -193,6 +193,7 @@ export const api = {
   tasks: {
     create: (input: CreateTask) => request<TaskDetail>("POST", "/tasks", input),
     get: (id: string) => request<TaskDetail>("GET", `/tasks/${enc(id)}`),
+    history: (id: string) => request<TaskHistory>("GET", `/tasks/${enc(id)}/history`),
     edit: (id: string, input: EditTask) => request<TaskDetail>("PATCH", `/tasks/${enc(id)}`, input),
     complete: (id: string, input: { revision: number; occurrenceId?: string; includeChildren?: boolean }) =>
       request<CompleteResponse>("POST", `/tasks/${enc(id)}/complete`, input),
@@ -256,6 +257,9 @@ export const api = {
     today: (includeCompleted = false) =>
       request<TodayView>("GET", `/views/today${query({ includeCompleted: includeCompleted || undefined })}`),
     upcoming: (start?: string) => request<UpcomingView>("GET", `/views/upcoming${query({ start })}`),
+    activity: () => request<Activity>("GET", "/views/activity"),
+    completed: (from: string, to: string) => request<CompletedPage>("GET", `/views/completed${query({ from, to })}`),
+    postponed: () => request<PostponedPage>("GET", "/views/postponed"),
   },
 
   search: (input: SearchInput) => request<SearchResult>("POST", "/search", input),

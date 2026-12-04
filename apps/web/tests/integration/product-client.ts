@@ -41,6 +41,10 @@ import * as taskComments from "@/app/api/v1/tasks/[id]/comments/route";
 import * as comment from "@/app/api/v1/comments/[id]/route";
 import * as today from "@/app/api/v1/views/today/route";
 import * as upcoming from "@/app/api/v1/views/upcoming/route";
+import * as activity from "@/app/api/v1/views/activity/route";
+import * as completed from "@/app/api/v1/views/completed/route";
+import * as postponed from "@/app/api/v1/views/postponed/route";
+import * as taskHistory from "@/app/api/v1/tasks/[id]/history/route";
 import * as search from "@/app/api/v1/search/route";
 import * as preferences from "@/app/api/v1/preferences/route";
 import * as me from "@/app/api/v1/me/route";
@@ -105,6 +109,10 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/attachments/:id/thumbnail": attachmentThumbnail,
   "/views/today": today,
   "/views/upcoming": upcoming,
+  "/views/activity": activity,
+  "/views/completed": completed,
+  "/views/postponed": postponed,
+  "/tasks/:id/history": taskHistory,
   "/search": search,
   "/preferences": preferences,
   "/me": me,

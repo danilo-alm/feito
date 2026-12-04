@@ -71,10 +71,10 @@ export function exportDocument(
     taskLabels: tasks.flatMap((task) => (product.taskLabels.get(task.id) ?? []).map((labelId) => ({
       taskId: taskIds.get(task.id)!, labelId: labelIds.get(labelId)!,
     })).sort((a, b) => a.labelId.localeCompare(b.labelId))),
-    occurrences: history.map(({ taskId, occurrenceId, data: { nominalDate, dueDate, dueTime, completedAt } }) => ({
+    occurrences: history.map(({ taskId, occurrenceId, data: { nominalDate, dueDate, dueTime, completedAt, postponements } }) => ({
       taskId: taskIds.get(taskId)!,
       occurrenceId: occurrenceIds.get(occurrenceKey(taskId, occurrenceId))!,
-      nominalDate, dueDate, dueTime, completedAt,
+      nominalDate, dueDate, dueTime, completedAt, ...postponements && { postponements },
     })),
     comments: comments.filter((comment) => taskIds.has(comment.taskId))
       .sort((a, b) => taskOrder.get(a.taskId)! - taskOrder.get(b.taskId)! || compareComments(a, b))

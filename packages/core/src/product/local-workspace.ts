@@ -6,7 +6,7 @@ import {
   type Product, type Project, type Section, type Task, type TaskComment,
 } from "../domain/product";
 import type {
-  CommentTarget, CommentWrite, CommentContext, MutationHistory, ProductCalendar, ProductProjection, ProductSummary,
+  CommentTarget, CommentWrite, CommentContext, HistoryView, MutationHistory, ProductCalendar, ProductProjection, ProductSummary,
   TaskView, TaskViewScope,
 } from "./port";
 import { notFound } from "./errors";
@@ -184,4 +184,15 @@ export async function readTaskView<T>(access: ProductAccess, scope: TaskViewScop
     referenceDate: product.referenceDate, timezone: product.timezone,
     candidates: records(selected), contextFor: async () => product,
   });
+}
+
+export async function readHistory({ workspace }: ProductAccess, taskId?: string): Promise<HistoryView> {
+  const { projects, tasks, timezone, referenceDate } = asProduct(workspace);
+  if (!taskId) return { projects, tasks, timezone, referenceDate, occurrences: workspace.occurrences };
+  const task = tasks.get(taskId);
+  if (!task) throw notFound();
+  return {
+    projects, timezone, referenceDate, tasks: new Map([[taskId, task]]),
+    occurrences: workspace.occurrences.filter((record) => record.taskId === taskId),
+  };
 }

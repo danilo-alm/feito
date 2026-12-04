@@ -36,6 +36,9 @@ export type TaskView = ProductCalendar & {
   contextFor: (results: Task[]) => Promise<Product>;
 };
 
+/** Everything a completion report needs. Archived projects are included: their work was done all the same. */
+export type HistoryView = ProductCalendar & Pick<Product, "projects" | "tasks"> & { occurrences: CompletedOccurrence[] };
+
 export type ProductPort<Access> = {
   requiresTaskRevision: (access: Access) => boolean;
   allocateId: (access: Access, slot: number) => string;
@@ -51,6 +54,8 @@ export type ProductPort<Access> = {
     access: Access, projection: ProductProjection, select: (summary: ProductSummary, calendar: ProductCalendar | undefined) => T,
   ): Promise<T>;
   readTaskView<T>(access: Access, scope: TaskViewScope, run: (view: TaskView) => Promise<T>): Promise<T>;
+  /** With `taskId`, only that task and its occurrences. A missing task raises NOT_FOUND. */
+  readHistory(access: Access, taskId?: string): Promise<HistoryView>;
 };
 
 export type CommentTarget = { taskId: string } | { commentId: string };
