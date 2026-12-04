@@ -9,6 +9,11 @@ const nativeBridge: Bridge = {
   read: () => invoke("read_workspace"),
   write: (generation, value) => invoke("write_workspace", { generation, value }),
   reset: () => invoke("reset_workspace"),
+  recoveryKey: {
+    exists: () => invoke("has_recovery_key"),
+    create: () => invoke("create_recovery_key"),
+    open: (code) => invoke("open_with_recovery_key", { code }),
+  },
   readContext: (selection, kind, id) => invoke("read_workspace_context", { selection, kind, id }),
   writeTitle: (edit) => invoke("write_workspace_title", { edit }),
   request: (origin, method, path, body, upload) => invoke("server_request", { origin, method, path, body, upload }),
@@ -44,11 +49,18 @@ const nativeBridge: Bridge = {
 /** Só em desenvolvimento e fora do Tauri: guarda o espaço local e os anexos na memória para conferir a interface no navegador. */
 function previewBridge(): Bridge {
   let stored: Awaited<ReturnType<Bridge["read"]>> = null;
+  const previewCode = "7K3M9QXT2WHB5RNZ8CDV4YEP6JFA";
+  let hasRecoveryKey = false;
   return {
     read: async () => structuredClone(stored),
     write: async (generation, value) => {
       stored = { generation: (generation ?? 0) + 1, value: structuredClone(value) };
       return structuredClone(stored);
+    },
+    recoveryKey: {
+      exists: async () => hasRecoveryKey,
+      create: async () => { hasRecoveryKey = true; return previewCode; },
+      open: async (code) => { if (code !== previewCode) throw { code: "wrong-code" }; },
     },
     files: memoryFiles((_space, taskId) => !!stored?.value.local?.tasks.some((task) => task.id === taskId)),
     copies: memoryCopies(),

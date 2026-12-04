@@ -13,8 +13,12 @@ export const test = base.extend({
 });
 
 /** Simula a fronteira nativa, mantendo a detecção do Tauri e a barra de título reais. */
-export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge["read"]>>, simulateServer = false) {
-  await page.addInitScript(({ initial, simulateServer }) => {
+export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge["read"]>>, simulateServer = false,
+  /** O cofre perdeu a chave; este código abre os dados. Sem código, não há chave de recuperação. */
+  lostKey?: { code?: string }) {
+  await page.addInitScript(({ initial, simulateServer, lostKey }) => {
+    let locked = !!lostKey;
+    let recoveryCode = lostKey?.code;
     let stored = initial;
     type Document = NonNullable<typeof initial>["value"];
     const working = (value: Document) => value.server?.working ?? (value.active === "local" ? value.local : undefined);
@@ -30,10 +34,23 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         unregisterCallback: () => undefined,
         async invoke(command: string, args?: {
           generation: number | null; value: Document; path?: string; body?: { email: string; name?: string }; origin?: string;
-          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string };
+          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string }; code?: string;
         }) {
           switch (command) {
-            case "read_workspace": return structuredClone(stored);
+            case "read_workspace":
+              if (locked) throw { code: "key-missing", message: "A chave do Feito não foi encontrada no cofre do sistema." };
+              return structuredClone(stored);
+            case "reset_workspace":
+              locked = false;
+              recoveryCode = undefined;
+              stored = null;
+              return;
+            case "has_recovery_key": return recoveryCode !== undefined;
+            case "create_recovery_key": return recoveryCode = "7K3M9QXT2WHB5RNZ8CDV4YEP6JFA";
+            case "open_with_recovery_key":
+              if (args?.code !== recoveryCode) throw { code: "wrong-code", message: "Este código não abre estes dados." };
+              locked = false;
+              return;
             case "write_workspace": {
               if (!args || args.generation !== (stored?.generation ?? null)) throw new Error("Geração inválida");
               stored = { generation: (args.generation ?? 0) + 1, value: structuredClone(args.value) };
@@ -113,7 +130,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
     });
-  }, { initial, simulateServer });
+  }, { initial, simulateServer, lostKey });
 }
 
 /** Existing interaction scenarios explicitly exercise the Portuguese interface. */

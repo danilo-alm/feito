@@ -64,6 +64,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace,
             workspace::reset_workspace,
+            workspace::recovery::has_recovery_key,
+            workspace::recovery::create_recovery_key,
+            workspace::recovery::open_with_recovery_key,
             workspace::read_workspace_context,
             workspace::write_workspace,
             workspace::write_workspace_title,

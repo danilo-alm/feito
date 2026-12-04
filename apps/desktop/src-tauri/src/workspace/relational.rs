@@ -118,7 +118,7 @@ fn document(profile: Value) -> Option<VersionedWorkspace> {
 
 impl WorkspaceStore {
     /// Serializes key creation, conversion and recovery across app processes.
-    fn lock_initialization(&self) -> StoreResult<fs::File> {
+    pub(super) fn lock_initialization(&self) -> StoreResult<fs::File> {
         self.create_directory()?;
         let initialization = fs::OpenOptions::new()
             .read(true)
@@ -185,7 +185,11 @@ impl WorkspaceStore {
                 ["-journal", "-wal", "-shm", ""].map(|suffix| format!("{database}{suffix}"))
             });
         let mut moved = Vec::new();
-        for name in std::iter::once(attachments::DIRECTORY.to_owned()).chain(names) {
+        // The recovery code keeps opening the old files, so its file goes along.
+        for name in std::iter::once(attachments::DIRECTORY.to_owned())
+            .chain(names)
+            .chain([recovery::FILE.to_owned()])
+        {
             let source = self.directory.join(&name);
             let result = source.try_exists().and_then(|exists| {
                 if exists {
@@ -205,7 +209,7 @@ impl WorkspaceStore {
         Ok(())
     }
 
-    fn open_locked(
+    pub(super) fn open_locked(
         &self,
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<Connection> {
@@ -625,6 +629,8 @@ mod tests {
             (KEY_ERROR, "vault-unavailable"),
             (DECRYPTION_ERROR, "unreadable"),
             (NEWER_VERSION_ERROR, "newer-version"),
+            (WRONG_CODE_ERROR, "wrong-code"),
+            (DAMAGED_ERROR, "damaged"),
             (STORE_ERROR, "storage"),
         ] {
             assert_eq!(

@@ -143,7 +143,7 @@ O espaço local do desktop guarda os arquivos na pasta `attachments` dos dados d
 
 - **Formato.** Cada arquivo é cifrado inteiro com XChaCha20-Poly1305 e nonce aleatório. A chave vem da chave do cofre do sistema por HKDF, com o ID do espaço, e o AAD é o ID do anexo. Cada espaço tem a própria pasta, com um nome que não revela endereço nem conta.
 - **Consistência.** O arquivo recebe o nome definitivo dentro da transação que grava o registro. Salvar o espaço sem uma tarefa remove os registros dela na mesma transação, e os arquivos logo depois.
-- **Limpeza.** Ao abrir, o app remove arquivos sem registro, deixados por uma gravação ou exclusão interrompida. “Começar do zero” move os anexos para `recovery` com o banco.
+- **Limpeza.** Ao abrir, o app remove arquivos sem registro, deixados por uma gravação ou exclusão interrompida. “Abrir o Feito vazio” move os anexos para `recovery` com o banco.
 
 #### Cópias dos anexos do servidor no desktop
 
@@ -160,6 +160,14 @@ Sem anexos, o backup do espaço local é o JSON descrito em [Exportação e impo
 
 - **Exportar.** O processo nativo decifra e grava um arquivo por vez em Downloads, sem compressão e sem cifra. Se um anexo não puder ser lido, o backup não é salvo e o erro diz qual foi.
 - **Restaurar.** A prévia confere o índice, as tarefas e os tamanhos. A confirmação grava as tarefas, confere o CRC de cada arquivo e o guarda com um ID novo. Se um deles falhar, o espaço volta ao estado anterior. Fechar o app no meio deixa a restauração incompleta. Nesse caso, exclua o espaço local e restaure de novo.
+
+### Chave de recuperação do desktop
+
+A chave dos dados locais fica só no cofre do sistema. Se o cofre a perder, o código de recuperação, opcional, abre os dados. Um código vale para o espaço local, as contas e os anexos deste computador.
+
+- **Código.** São 28 caracteres aleatórios em base32 de Crockford, com 140 bits. Por isso a derivação usa HKDF-SHA256, sem função lenta. O app mostra o código uma vez e não o grava.
+- **Arquivo.** `recovery.key`, ao lado do banco, tem a chave dos dados cifrada com XChaCha20-Poly1305 pela chave derivada do código, e um identificador da chave dos dados, usado também no AAD. Criar outro código substitui o arquivo, sem recifrar os dados. O código anterior ainda abre cópias antigas da pasta.
+- **Uso.** O app decifra a chave, confere se ela abre o banco e só então a grava no cofre, no lugar de uma chave errada se houver. Um código errado não muda nada. “Abrir o Feito vazio” move o arquivo para `recovery` com o banco.
 
 ### Segredos do servidor
 

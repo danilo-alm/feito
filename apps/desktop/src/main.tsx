@@ -17,7 +17,7 @@ import Link from "./platform/link";
 import { restoreMcp } from "./mcp/native";
 import { SyncStatus } from "@feito/ui/components/sync-status";
 import { SpaceManager } from "./spaces";
-import { StorageError } from "./storage-error";
+import { StorageError, type StorageFailure } from "./storage-error";
 import { detectTitlebar, Titlebar } from "./titlebar";
 import "@feito/ui/globals.css";
 import "@fontsource-variable/inter/wght.css";
@@ -52,10 +52,15 @@ function WorkspaceScreen() {
   const syncState = status.server?.syncPaused ? "paused"
     : status.sync === "current" ? (status.server?.pending ? "syncing" : "current")
     : status.sync === "syncing" ? "syncing" : "disconnected";
-  const [storageError, setStorageError] = useState<OpenFailure>();
+  const [storageError, setStorageError] = useState<StorageFailure>();
   const openStorage = (open: () => Promise<void>) => {
     setStorageError(undefined);
-    void open().then(() => desktop.sync(), (error: unknown) => setStorageError(openFailure(error)));
+    void open().then(() => desktop.sync(), async (error: unknown) => {
+      const reason = openFailure(error);
+      const lostKey = reason === "key-missing" || reason === "unreadable";
+      const hasCode = lostKey && await desktop.recoveryKey?.exists().catch(() => false) === true;
+      setStorageError({ reason, hasCode });
+    });
   };
   const initializeWorkspace = () => openStorage(desktop.initialize);
   const id = /^\/(projects|labels)\/([0-9a-f-]+)$/i.exec(route.pathname);
@@ -102,7 +107,7 @@ function WorkspaceScreen() {
 
   if (!status.ready) {
     return storageError
-      ? <StorageError failure={storageError} onRetry={initializeWorkspace} onStartOver={() => openStorage(desktop.startOver)} />
+      ? <StorageError failure={storageError} onOpen={initializeWorkspace} onStartOver={() => openStorage(desktop.startOver)} />
       : <Spinner label={t("Carregando o Feito")} />;
   }
   if (status.active === "none") return (

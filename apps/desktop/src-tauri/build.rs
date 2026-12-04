@@ -3,6 +3,9 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "read_workspace",
             "reset_workspace",
+            "has_recovery_key",
+            "create_recovery_key",
+            "open_with_recovery_key",
             "read_workspace_context",
             "write_workspace",
             "write_workspace_title",

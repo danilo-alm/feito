@@ -25,6 +25,7 @@ pub mod attachments;
 pub mod backup;
 pub mod copies;
 mod legacy;
+pub mod recovery;
 mod relational;
 mod title;
 
@@ -34,10 +35,14 @@ const KEY_MISSING_ERROR: &str = "A chave do Feito não foi encontrada no cofre d
 const DEV_KEY_MISSING_ERROR: &str = "O arquivo da chave do Feito Dev não foi encontrado.";
 const DECRYPTION_ERROR: &str = "Não foi possível desbloquear os dados locais do Feito.";
 const NEWER_VERSION_ERROR: &str = "Os dados locais foram gravados por outra versão do Feito.";
+const WRONG_CODE_ERROR: &str = "Este código não abre estes dados.";
+const DAMAGED_ERROR: &str = "Os arquivos dos dados locais estão danificados.";
 const SAVE_CONFLICT: &str = "Os dados locais mudaram em outra janela. Recarregue e tente de novo.";
 const MAX_DOCUMENT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_GENERATION: i64 = 9_007_199_254_740_991;
 const NONCE_BYTES: usize = 24;
+const KEY_ENTRY: &str = "workspace-v1";
+const DEV_KEY_FILE: &str = "workspace.key";
 
 type StoreKey = Zeroizing<[u8; 32]>;
 type StoreResult<T> = Result<T, &'static str>;
@@ -56,6 +61,8 @@ impl From<&'static str> for OpenFailure {
             KEY_ERROR => "vault-unavailable",
             DECRYPTION_ERROR => "unreadable",
             NEWER_VERSION_ERROR => "newer-version",
+            WRONG_CODE_ERROR => "wrong-code",
+            DAMAGED_ERROR => "damaged",
             _ => "storage",
         };
         Self { code, message }
@@ -285,7 +292,6 @@ fn session_aad(origin: &str) -> Vec<u8> {
     format!("session-v1:{origin}").into_bytes()
 }
 
-#[cfg(test)]
 fn seal(key: &StoreKey, aad: &[u8], plaintext: &[u8]) -> StoreResult<Vec<u8>> {
     let mut nonce = [0; NONCE_BYTES];
     OsRng.try_fill_bytes(&mut nonce).map_err(|_| STORE_ERROR)?;
@@ -340,8 +346,23 @@ fn cipher(key: &StoreKey) -> StoreResult<XChaCha20Poly1305> {
     XChaCha20Poly1305::new_from_slice(&key[..]).map_err(|_| KEY_ERROR)
 }
 
+/// A complete file that only this user can read, still under a temporary name.
+fn private_file(directory: &Path, contents: &[u8]) -> StoreResult<tempfile::NamedTempFile> {
+    let mut file = tempfile::NamedTempFile::new_in(directory).map_err(|_| STORE_ERROR)?;
+    file.write_all(contents).map_err(|_| STORE_ERROR)?;
+    file.as_file().sync_all().map_err(|_| STORE_ERROR)?;
+    Ok(file)
+}
+
+fn write_private_file(directory: &Path, name: &str, contents: &[u8]) -> StoreResult<()> {
+    private_file(directory, contents)?
+        .persist(directory.join(name))
+        .map(drop)
+        .map_err(|_| STORE_ERROR)
+}
+
 fn system_key(service: &str, can_create: bool) -> StoreResult<StoreKey> {
-    let entry = keyring::Entry::new(service, "workspace-v1").map_err(|_| KEY_ERROR)?;
+    let entry = keyring::Entry::new(service, KEY_ENTRY).map_err(|_| KEY_ERROR)?;
     let mut key = Zeroizing::new([0; 32]);
     match entry.get_secret() {
         Ok(secret) => {
@@ -362,7 +383,7 @@ fn system_key(service: &str, can_create: bool) -> StoreResult<StoreKey> {
 }
 
 fn dev_key(directory: &Path, can_create: bool) -> StoreResult<StoreKey> {
-    let path = directory.join("workspace.key");
+    let path = directory.join(DEV_KEY_FILE);
     match fs::read(&path) {
         Ok(bytes) => {
             let bytes = Zeroizing::new(bytes);
@@ -382,10 +403,9 @@ fn dev_key(directory: &Path, can_create: bool) -> StoreResult<StoreKey> {
                 .try_fill_bytes(&mut key[..])
                 .map_err(|_| STORE_ERROR)?;
             // The initialization lock serializes creation. Publish only a complete key file.
-            let mut file = tempfile::NamedTempFile::new_in(directory).map_err(|_| STORE_ERROR)?;
-            file.write_all(&key[..]).map_err(|_| STORE_ERROR)?;
-            file.as_file().sync_all().map_err(|_| STORE_ERROR)?;
-            file.persist_noclobber(path).map_err(|_| STORE_ERROR)?;
+            private_file(directory, &key[..])?
+                .persist_noclobber(path)
+                .map_err(|_| STORE_ERROR)?;
             Ok(key)
         }
         Err(_) => Err(STORE_ERROR),

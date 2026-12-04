@@ -6,6 +6,7 @@ import type { DesktopStatus } from "./data/desktop";
 import { IconChevronRight, IconGlobe, IconMonitor, IconPlus } from "@feito/ui/components/icons";
 import { SettingsGroup, SettingsLinkRow } from "@feito/ui/components/settings";
 import { Dialog } from "@feito/ui/components/ui";
+import { RecoveryKeyRow } from "./recovery-key";
 import { LocalSpace, ServerSpace } from "./space-details";
 import { AttachmentStorage, serverName, useAttachmentUsage, type Confirm } from "./space-storage";
 
@@ -233,6 +234,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
         {failure}
       </SettingsGroup>
       {usage && confirm && <AttachmentStorage status={status} usage={usage} busy={busy} perform={run} confirm={confirm} />}
+      {confirm && desktop.recoveryKey && <RecoveryKeyRow recoveryKey={desktop.recoveryKey} busy={busy} perform={run} confirm={confirm} />}
       {form}
     </>
   );

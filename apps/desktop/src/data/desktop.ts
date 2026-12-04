@@ -40,10 +40,27 @@ const openFailures = ["key-missing", "vault-unavailable", "unreadable", "newer-v
 /** Motivo pelo qual os dados locais não abriram; o código vem do armazenamento nativo. */
 export type OpenFailure = (typeof openFailures)[number];
 
+const failureCode = (error: unknown) => (error as { code?: unknown } | null | undefined)?.code;
+
 export function openFailure(error: unknown): OpenFailure {
-  const code = (error as { code?: unknown } | null | undefined)?.code;
+  const code = failureCode(error);
   return openFailures.find((failure) => failure === code) ?? "storage";
 }
+
+/** Motivo pelo qual a chave de recuperação não abriu os dados. */
+export function recoveryFailure(error: unknown): OpenFailure | "wrong-code" | "damaged" {
+  const code = failureCode(error);
+  return code === "wrong-code" || code === "damaged" ? code : openFailure(error);
+}
+
+/** Código que abre os dados deste computador quando o cofre do sistema perde a chave. */
+export type RecoveryKey = {
+  exists(): Promise<boolean>;
+  /** Devolve o código, que não fica guardado. O anterior deixa de funcionar. */
+  create(): Promise<string>;
+  /** Confere o código com os dados e devolve a chave ao cofre. Um código errado não muda nada. */
+  open(code: string): Promise<void>;
+};
 
 type SyncState = "local" | "login" | "offline" | "syncing" | "current" | "error";
 
@@ -71,6 +88,7 @@ export type Bridge = {
   read(): Promise<Record | null>;
   write(generation: number | null, value: Document): Promise<Record>;
   reset?(): Promise<void>;
+  recoveryKey?: RecoveryKey;
   readContext?(selection: SQLiteSelection, kind: "task" | "project", id: string): Promise<Workspace | null>;
   writeTitle?(edit: SQLiteTitleEdit): Promise<number>;
   /** Numa importação, `body` é o texto do arquivo, enviado sem alterações. */
@@ -979,6 +997,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected,
     initialize: () => locked(init).then(() => undefined),
     startOver,
+    recoveryKey: bridge.recoveryKey,
     getStatus: () => status,
     subscribe(listener: () => void) {
       listeners.add(listener);

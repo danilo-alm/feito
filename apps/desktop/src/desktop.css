@@ -428,6 +428,67 @@ html:has(.dialog-wrap) .tb-app {
   color: var(--text-2);
 }
 
+.storage-error {
+  align-content: center;
+  gap: 20px;
+  max-width: 492px;
+  min-height: calc(100dvh - 64px);
+}
+
+.desktop-overlay .storage-error {
+  min-height: calc(100dvh - var(--desktop-titlebar-height) - 56px);
+}
+
+.recovery-lost {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recovery-form,
+.recovery-new {
+  display: grid;
+  gap: 16px;
+}
+
+.recovery-input {
+  height: 44px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.recovery-input[aria-invalid="true"] {
+  border-color: var(--late);
+}
+
+.recovery-note {
+  min-height: 20px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.recovery-actions {
+  justify-content: space-between;
+}
+
+.recovery-tip {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+}
+
+.recovery-code {
+  text-wrap: balance;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 16px;
+  line-height: 1.7;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 /* Espaços de trabalho: lista com um botão por linha e a página de cada espaço. */
 .space-row {
   gap: 10px;

@@ -3,7 +3,7 @@ import type { Me, TaskAttachment, TaskAttachments, TaskComment, TaskComments, Ta
 import type { Task } from "@feito/core/domain/product";
 import { memoryCopies } from "./attachment-copies";
 import { memoryFiles } from "./attachments";
-import { createDesktop, openFailure, type Bridge } from "./desktop";
+import { createDesktop, openFailure, recoveryFailure, type Bridge } from "./desktop";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
 
 const origin = "https://feito.example";
@@ -1035,7 +1035,9 @@ describe("dados locais que não abrem", () => {
     }
     for (const unknown of [new Error("falha"), "falha", { code: "outro" }, null, undefined]) {
       expect(openFailure(unknown)).toBe("storage");
+      expect(recoveryFailure(unknown)).toBe("storage");
     }
+    for (const code of ["wrong-code", "damaged", "vault-unavailable"]) expect(recoveryFailure({ code })).toBe(code);
     const bridge: Bridge = {
       ...testBridge().bridge,
       read: async () => ({ generation: 1, value: { version: 2 as 1, active: "none" } }),

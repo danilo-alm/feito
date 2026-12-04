@@ -19,7 +19,7 @@ Use **Node.js 24**, **pnpm 10**, and **stable Rust**. See [package.json](package
 | Local-mode commands and projections | [Shared executor](../../packages/core/src/product/local-executor.ts), [local projections](../../packages/core/src/product/local-workspace.ts) |
 | Workspace state, queue, and sync | [desktop.ts](src/data/desktop.ts), [native.ts](src/data/native.ts), [shared replica](../../packages/core/src/product/replica.ts) |
 | Window, capabilities, and Tauri configuration | [main.rs](src-tauri/src/main.rs), [desktop.json](src-tauri/capabilities/desktop.json), [tauri.conf.json](src-tauri/tauri.conf.json) |
-| SQLite database, local attachment files and copies of server ones, encryption, and HTTPS transport | [workspace.rs](src-tauri/src/workspace.rs), [attachments.rs](src-tauri/src/workspace/attachments.rs), [copies.rs](src-tauri/src/workspace/copies.rs), [backup.rs](src-tauri/src/workspace/backup.rs), [server.rs](src-tauri/src/server.rs) |
+| SQLite database, local attachment files and copies of server ones, encryption, and HTTPS transport | [workspace.rs](src-tauri/src/workspace.rs), [attachments.rs](src-tauri/src/workspace/attachments.rs), [copies.rs](src-tauri/src/workspace/copies.rs), [backup.rs](src-tauri/src/workspace/backup.rs), [recovery.rs](src-tauri/src/workspace/recovery.rs), [server.rs](src-tauri/src/server.rs) |
 | MCP access: tools, stdio process, and local endpoint | [tools.ts](../../packages/core/src/mcp/tools.ts), [src/mcp/](src/mcp/), [mcp.rs](src-tauri/src/mcp.rs), [mcp_clients.rs](src-tauri/src/mcp_clients.rs) |
 | Tests, automation, and distribution | [local.test.ts](src/data/local.test.ts), [desktop.test.ts](src/data/desktop.test.ts), [desktop.yml](../../.github/workflows/desktop.yml) |
 
@@ -42,7 +42,7 @@ Use **Node.js 24**, **pnpm 10**, and **stable Rust**. See [package.json](package
 - Change the settings of an assistant only when the user chooses to connect or disconnect it. Touch only the `feito` entry, and leave a file that cannot be read unchanged.
 - Preserve operation IDs, authoring timestamps, and IDs of created entities when resending. Use server acknowledgments to remove operations from the queue. Apply the received baseline or changes together with the cursor and reconcile still-pending actions. Test lost responses and out-of-order revisions.
 - Preserve the latest-edit-wins rule for fields where the server applies it, revision checks for structural changes, and per-occurrence idempotency for recurring tasks. A late edit must not recreate a deleted item.
-- Use authorized IPC commands for storage and transport. Preserve window scope, TLS validation, redirect blocking, and restriction to Feito API routes. Keep only the data key in the system vault, and the session cookie encrypted with that key in SQLite, so the system asks for vault access once. Do not add vault items per origin. Avoid logging credentials, authentication headers, or task data.
+- Use authorized IPC commands for storage and transport. Preserve window scope, TLS validation, redirect blocking, and restriction to Feito API routes. Keep only the data key in the system vault, and the session cookie encrypted with that key in SQLite, so the system asks for vault access once. Do not add vault items per origin. The optional recovery code seals a copy of the data key beside the database: never store or log the code, and change the vault only after the recovered key opens the data. Avoid logging credentials, authentication headers, or task data.
 
 ## Development and operations
 
