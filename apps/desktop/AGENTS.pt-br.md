@@ -20,7 +20,7 @@ Use **Node.js 24**, **pnpm 10** e **Rust estável**. Consulte [package.json](pac
 | Estado dos espaços, fila e sincronização | [desktop.ts](src/data/desktop.ts), [native.ts](src/data/native.ts), [réplica compartilhada](../../packages/core/src/product/replica.ts) |
 | Janela, capacidades e configuração Tauri | [main.rs](src-tauri/src/main.rs), [desktop.json](src-tauri/capabilities/desktop.json), [tauri.conf.json](src-tauri/tauri.conf.json) |
 | Banco SQLite, criptografia e transporte HTTPS | [workspace.rs](src-tauri/src/workspace.rs), [server.rs](src-tauri/src/server.rs) |
-| Acesso MCP: ferramentas, processo stdio e endereço local | [src/mcp/](src/mcp/), [mcp.rs](src-tauri/src/mcp.rs) |
+| Acesso MCP: ferramentas, processo stdio e endereço local | [src/mcp/](src/mcp/), [mcp.rs](src-tauri/src/mcp.rs), [mcp_clients.rs](src-tauri/src/mcp_clients.rs) |
 | Testes, automação e distribuição | [local.test.ts](src/data/local.test.ts), [desktop.test.ts](src/data/desktop.test.ts), [desktop.yml](../../.github/workflows/desktop.yml) |
 
 - Antes de editar, rastreie o comportamento desde a tela até os adaptadores, os comandos Rust, a API web e os testes que forem afetados. Confira a raiz, a branch e as alterações que já existem no checkout do monorepo.
@@ -39,6 +39,7 @@ Use **Node.js 24**, **pnpm 10** e **Rust estável**. Consulte [package.json](pac
 - Grave a alteração e a fila correspondente juntas, pelo mesmo comando de persistência. Preserve o controle de geração do SQLite, a autenticação das páginas e a migração do documento legado e a proteção da chave no cofre do sistema.
 - Separe os dados e as operações por espaço, origem HTTPS e conta vinculada. Confira a identidade remota antes de enviar a fila. Expiração de sessão, troca de espaço ou indisponibilidade do servidor preservam as operações pendentes.
 - Mantenha o processo `--mcp` como uma ponte. Só o app aberto lê e grava os espaços, pelas mesmas rotas de cliente que a interface usa. O endereço aceita apenas o usuário atual do sistema e fica desativado até o usuário ligar. Ao mudar uma ferramenta, rode `pnpm test -u` para atualizar `src/mcp/tools.json`, que é embutido no executável.
+- Altere a configuração de um assistente só quando o usuário escolher conectar ou desconectar. Mexa apenas na entrada `feito` e não altere um arquivo que não pôde ser lido.
 - Preserve os IDs das operações, a hora da autoria e os IDs das entidades criadas ao reenviar. Use a confirmação do servidor para retirar operações da fila. Aplique a base ou as mudanças recebidas junto com o cursor e reconcilie as ações ainda pendentes. Teste respostas perdidas e revisões fora de ordem.
 - Preserve a regra da edição mais recente nos campos em que o servidor a aplica, o controle de revisões nas mudanças estruturais e a idempotência por ocorrência nas tarefas recorrentes. Uma edição atrasada não pode recriar um item excluído.
 - Use os comandos IPC autorizados para armazenamento e transporte. Preserve o escopo da janela, a validação TLS, o bloqueio de redirecionamentos e a restrição às rotas da API Feito. Mantenha só a chave de dados no cofre do sistema e o cookie de sessão cifrado com essa chave no SQLite, para que o sistema peça acesso ao cofre uma vez. Não crie itens do cofre por origem. Evite registrar credenciais, cabeçalhos de autenticação ou dados de tarefas.

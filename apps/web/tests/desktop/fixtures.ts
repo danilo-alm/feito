@@ -19,6 +19,8 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
     type Document = NonNullable<typeof initial>["value"];
     const working = (value: Document) => value.server?.working ?? (value.active === "local" ? value.local : undefined);
     let callbackId = 0;
+    let claudeConnected = false;
+    let failNextClient = true;
     Object.assign(window, {
       isTauri: true,
       __TAURI_INTERNALS__: {
@@ -27,7 +29,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         unregisterCallback: () => undefined,
         async invoke(command: string, args?: {
           generation: number | null; value: Document; path?: string; body?: { email: string }; origin?: string;
-          selection?: SQLiteSelection; edit?: SQLiteTitleEdit;
+          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; connected?: boolean;
         }) {
           switch (command) {
             case "read_workspace": return structuredClone(stored);
@@ -65,6 +67,14 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
             case "stop_product_events": return;
             case "start_mcp":
             case "stop_mcp": return;
+            case "mcp_clients": return { claudeDesktop: claudeConnected ? "connected" : "disconnected", claudeCode: "missing" };
+            case "set_mcp_client":
+              if (failNextClient) {
+                failNextClient = false;
+                throw "O arquivo de configuração do Claude tem um erro e não foi alterado. Corrija-o e tente de novo.";
+              }
+              claudeConnected = args?.connected === true;
+              return;
             case "mcp_command": return "/Applications/Feito.app/Contents/MacOS/feito-desktop";
             case "plugin:window|is_maximized":
             case "plugin:window|is_fullscreen": return false;

@@ -6,6 +6,10 @@ import { createToolHandler, type ToolCall } from "./handler";
 const STORAGE_KEY = "feito:mcp";
 const handle = createToolHandler(desktop, () => { void invalidate(); });
 
+export type McpClient = "claude-desktop" | "claude-code";
+export type McpClientState = "missing" | "disconnected" | "connected";
+export type McpClients = { claudeDesktop: McpClientState; claudeCode: McpClientState };
+
 type McpState = { enabled: boolean; error?: string };
 let state: McpState = { enabled: false };
 const listeners = new Set<() => void>();
@@ -22,6 +26,8 @@ export const mcp = {
     return () => { listeners.delete(listener); };
   },
   command: () => invoke<string>("mcp_command"),
+  clients: () => invoke<McpClients>("mcp_clients"),
+  setClient: (client: McpClient, connected: boolean) => invoke<void>("set_mcp_client", { client, connected }),
 };
 
 export async function setMcpEnabled(enabled: boolean) {

@@ -2,6 +2,7 @@
 
 mod download;
 mod mcp;
+mod mcp_clients;
 mod server;
 mod workspace;
 
@@ -67,6 +68,8 @@ fn main() {
             mcp::stop_mcp,
             mcp::answer_mcp,
             mcp::mcp_command,
+            mcp_clients::mcp_clients,
+            mcp_clients::set_mcp_client,
             server::start_product_events,
             server::stop_product_events,
             server::open_public_project,
