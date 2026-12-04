@@ -33,6 +33,8 @@ type Config = {
   onAuthFailure?: (code: "UNAUTHENTICATED" | "PASSWORD_CHANGE_REQUIRED") => void;
   /** Grava um download fora do navegador e informa o nome usado. Sem ele, o navegador baixa o arquivo. */
   saveFile?: (name: string, file: Blob) => Promise<string>;
+  /** Grava o backup do espaço aberto com os anexos dele. Devolve `undefined` quando não há um para gravar. */
+  saveBackup?: () => Promise<string | undefined>;
   /** O espaço sem conta também guarda anexos, em arquivos deste computador. */
   localAttachments?: boolean;
 };
@@ -255,7 +257,7 @@ export const api = {
     /** Download de um projeto num modelo de `exportFormats`. */
     projectExportUrl: (projectId: string, format: string, options: Record<string, boolean>) =>
       config.base + projectExportPath(projectId, format, options),
-    downloadBackup: () => download("/export", "feito-dados.json"),
+    downloadBackup: async () => await config.saveBackup?.() ?? download("/export", "feito-dados.json"),
     downloadProject: (projectId: string, format: string, options: Record<string, boolean>, fallback: string) =>
       download(projectExportPath(projectId, format, options), fallback),
     preview: async (file: Blob, operationId: string) => {

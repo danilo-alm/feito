@@ -1,4 +1,5 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import { ApiFailure } from "@feito/ui/client/api";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { memoryFiles } from "./attachments";
 import { memoryCopies } from "./attachment-copies";
@@ -29,6 +30,7 @@ const nativeBridge: Bridge = {
     read: (spaceId, id) => invoke("read_local_attachment", { spaceId, id }),
     remove: (spaceId, id) => invoke("delete_local_attachment", { spaceId, id }),
   },
+  saveBackup: (backup) => invoke("save_local_backup", { backup }),
   copies: {
     run: (action, input) => invoke("attachment_copies", { request: { action, ...input } }),
     save: async (spaceId, attachment, file, pending) => invoke("save_attachment_copy", new Uint8Array(await file.arrayBuffer()), { headers: {
@@ -62,6 +64,18 @@ export const desktop = createDesktop(bridge, () => { void invalidate(); }, clear
 export const saveDownload = isTauri() ? async (name: string, file: Blob) =>
   await invoke<string>("save_download", new Uint8Array(await file.arrayBuffer()), { headers: { "x-file-name": encodeURIComponent(name) } })
   : undefined;
+
+/** Grava em Downloads o backup do espaço local, com os anexos. */
+export async function saveLocalBackup() {
+  try {
+    return await desktop.saveBackup();
+  } catch (error) {
+    throw new ApiFailure(0, "DOWNLOAD_FAILED", typeof error === "string" ? error : "Não foi possível salvar o arquivo em Downloads.");
+  }
+}
+
+/** Os anexos de uma conta ficam no servidor, e o backup dela é só o JSON. */
+export const saveOpenBackup = async () => desktop.getStatus().active === "local" ? saveLocalBackup() : undefined;
 
 export const openPublicProject = (origin: string, token: string) =>
   invoke<void>("open_public_project", { origin, token });

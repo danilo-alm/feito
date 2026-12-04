@@ -140,7 +140,6 @@
   "Não foi possível salvar o arquivo em Downloads.": "Impossible d’enregistrer le fichier dans Téléchargements.",
   "Entre novamente no servidor para importar nesta conta.": "Reconnectez-vous au serveur pour importer dans ce compte.",
   "Exportar backup": "Exporter une sauvegarde",
-  "Tudo em um arquivo JSON versionado e legível. Guarde em local privado.": "Tout dans un fichier JSON versionné et lisible. Conservez-le en lieu sûr.",
   "Exportar": "Exporter",
   "Restaurar backup": "Restaurer une sauvegarde",
   "Conecte-se para restaurar nesta conta.": "Connectez-vous pour restaurer dans ce compte.",
@@ -1194,5 +1193,16 @@
   "Só neste computador": "Uniquement sur cet ordinateur",
   "{0} usados de {1}": "{0} utilisés sur {1}",
   "{0} em uso": "{0} utilisés",
-  "{0} na fila": "{0} en attente"
+  "{0} na fila": "{0} en attente",
+  "As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.": "Les tâches en JSON et, s’il y a des pièces jointes, un ZIP avec tout. Conservez-le dans un endroit privé.",
+  "As tarefas em um arquivo JSON legível, sem os anexos. Guarde em local privado.": "Les tâches dans un fichier JSON lisible, sans les pièces jointes. Conservez-le dans un endroit privé.",
+  "Exportando…": "Exportation…",
+  "{0} com {1}": "{0}, soit {1}",
+  "O arquivo ZIP está incompleto ou corrompido.": "Le fichier ZIP est incomplet ou corrompu.",
+  "O arquivo ZIP não é um backup do Feito.": "Le fichier ZIP n’est pas une sauvegarde Feito.",
+  "O arquivo “{0}” do backup está corrompido.": "Le fichier « {0} » de la sauvegarde est corrompu.",
+  "A lista de anexos do backup é inválida.": "La liste des pièces jointes de la sauvegarde n’est pas valide.",
+  "O arquivo do anexo “{0}” não está no backup ou tem outro tamanho.": "Le fichier de la pièce jointe « {0} » est absent de la sauvegarde ou a une autre taille.",
+  "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.": "Les pièces jointes de la sauvegarde n’ont pas pu être enregistrées. Rien n’a été restauré. Vérifiez l’espace disque libre et réessayez.",
+  "Não foi possível ler o anexo “{0}”. O backup não foi salvo.": "Impossible de lire la pièce jointe « {0} ». La sauvegarde n’a pas été enregistrée."
 }

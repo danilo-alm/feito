@@ -39,17 +39,17 @@ pub(super) const READ_ERROR: &str = "Não foi possível abrir o anexo guardado n
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LocalAttachment {
-    id: String,
-    task_id: String,
-    name: String,
-    content_type: String,
-    size: u64,
-    duration_ms: Option<u64>,
-    created_at: String,
+    pub(super) id: String,
+    pub(super) task_id: String,
+    pub(super) name: String,
+    pub(super) content_type: String,
+    pub(super) size: u64,
+    pub(super) duration_ms: Option<u64>,
+    pub(super) created_at: String,
 }
 
 #[derive(Debug, PartialEq)]
-enum Saved {
+pub(super) enum Saved {
     Stored,
     TaskMissing,
     IdInUse,
@@ -175,22 +175,24 @@ impl WorkspaceStore {
         }
     }
 
-    fn list_attachments(
+    /// Attachments of a task, or of the whole space.
+    pub(super) fn list_attachments(
         &self,
         space_id: &str,
-        task_id: &str,
+        task_id: Option<&str>,
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<Vec<LocalAttachment>> {
         let db = self.open_relational(load_key)?;
         let mut query = db
             .prepare(
                 "SELECT id, task_id, name, content_type, size, duration_ms, created_at
-                 FROM native_attachments WHERE space_id = ?1 AND task_id = ?2
+                 FROM native_attachments
+                 WHERE space_id = ?1 AND (?2 IS NULL OR task_id = ?2)
                  ORDER BY created_at, id",
             )
             .map_err(|_| STORE_ERROR)?;
         let rows = query
-            .query_map([space_id, task_id], |row| {
+            .query_map(params![space_id, task_id], |row| {
                 Ok(LocalAttachment {
                     id: row.get(0)?,
                     task_id: row.get(1)?,
@@ -256,7 +258,7 @@ impl WorkspaceStore {
         Ok(Saved::Stored)
     }
 
-    fn open_attachment(
+    pub(super) fn open_attachment(
         &self,
         space_id: &str,
         id: &str,
@@ -372,7 +374,7 @@ pub async fn list_local_attachments(
     task_id: String,
 ) -> Result<Vec<LocalAttachment>, String> {
     blocking(&store, move |store| {
-        store.list_attachments(&space_id, &task_id, |can_create| {
+        store.list_attachments(&space_id, Some(&task_id), |can_create| {
             store.storage_key(can_create)
         })
     })
@@ -494,14 +496,19 @@ pub(super) mod tests {
         }
     }
 
-    fn store_with(tasks: &[&str]) -> (tempfile::TempDir, WorkspaceStore) {
+    pub(in crate::workspace) fn store_with(tasks: &[&str]) -> (tempfile::TempDir, WorkspaceStore) {
         let directory = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new(directory.path().into(), "app.feito.files.test".into());
         store.write_relational(None, document(tasks), key).unwrap();
         (directory, store)
     }
 
-    fn save(store: &WorkspaceStore, id: &str, task_id: &str, contents: &[u8]) -> Saved {
+    pub(in crate::workspace) fn save(
+        store: &WorkspaceStore,
+        id: &str,
+        task_id: &str,
+        contents: &[u8],
+    ) -> Saved {
         let metadata = attachment(id, task_id, contents.len());
         store
             .save_attachment("inbox", &metadata, contents.to_vec(), key)
@@ -540,7 +547,9 @@ pub(super) mod tests {
             Some(vec![])
         );
         assert_eq!(
-            reopened.list_attachments("inbox", "task", key).unwrap(),
+            reopened
+                .list_attachments("inbox", Some("task"), key)
+                .unwrap(),
             [attachment(FIRST, "task", 16), attachment(SECOND, "task", 0)]
         );
         assert_eq!(reopened.open_attachment("outro", FIRST, key).unwrap(), None);

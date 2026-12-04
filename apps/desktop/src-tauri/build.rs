@@ -20,6 +20,7 @@ fn main() {
             "stop_product_events",
             "open_public_project",
             "save_download",
+            "save_local_backup",
             "start_mcp",
             "stop_mcp",
             "answer_mcp",

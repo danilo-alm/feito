@@ -287,6 +287,8 @@ export type ImportPreview = {
   destinationEmpty: boolean;
   previewToken: string | null;
   expiresAt: string | null;
+  /** Only in the desktop app, for a backup with attachments. */
+  attachments?: { count: number; size: number };
 };
 
 export type ImportResult = { operationId: string; summary: ImportCounts };

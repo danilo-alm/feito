@@ -36,7 +36,7 @@ export function DesktopSettings() {
             { id: "aparencia", label: t("Aparência"), content: <AppearanceSettings /> },
             { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
             { id: "archived", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
-            { id: "dados", label: t("Dados"), content: <DataSettings importsAvailable={importsAvailable} paused={paused} /> },
+            { id: "dados", label: t("Dados"), content: <DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} /> },
             { id: "mcp", label: "MCP", content: <McpSettings /> },
             { id: "espacos", label: t("Espaços de trabalho"), content: <SpaceManager status={status} confirm={app.confirm} /> },
           ]} />

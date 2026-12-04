@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { ImportPreview, ImportResult } from "@feito/core/types";
 import { importSources } from "@feito/core/domain/import-sources";
 import { api, ApiFailure, errorMessage } from "../client/api";
+import { formatBytes } from "../client/attachments";
 import { translateMessage, translate as t } from "../client/locale";
 import { useApp } from "./app";
 import { IconAlert, IconDownload, IconUpload } from "./icons";
@@ -19,10 +20,21 @@ function countsText(counts: NonNullable<ImportPreview["counts"]>) {
 }
 
 /** Importação de outros apps, backup e restauração. Sem `importsAvailable`, só a exportação da cópia local funciona. */
-export function DataSettings({ importsAvailable, paused = false }: { importsAvailable: boolean; paused?: boolean }) {
+export function DataSettings({ importsAvailable, paused = false, attachments = false }: {
+  importsAvailable: boolean; paused?: boolean;
+  /** O backup do espaço aberto leva os anexos. */
+  attachments?: boolean;
+}) {
   const t = useT();
   const app = useApp();
   const [importDialog, openImport] = useImportDialog();
+  const [exporting, setExporting] = useState(false);
+  const exportBackup = async () => {
+    if (exporting) return;
+    setExporting(true);
+    await app.run(api.portability.downloadBackup, { success: (saved) => saved ? t("“{0}” salvo em Downloads", [saved]) : "" });
+    setExporting(false);
+  };
   const names = importSources.map((source) => source.name).join(", ");
   return (
     <SettingsGroup id="dados" title={t("Dados")}>
@@ -32,18 +44,18 @@ export function DataSettings({ importsAvailable, paused = false }: { importsAvai
             label={t("Importar do {0}", [names])} hint={t("Os projetos do arquivo entram como projetos novos.")} />
           : <SettingsRow icon={<IconUpload />} label={t("Importar do {0}", [names])} hint={paused ? t("Retome a sincronização para importar nesta conta.") : t("Conecte-se para importar nesta conta.")} />}
         <SettingsRow icon={<IconDownload />} label={t("Exportar backup")}
-          hint={t("Tudo em um arquivo JSON versionado e legível. Guarde em local privado.")}
-          control={<button type="button" className="btn" onClick={() => void app.run(api.portability.downloadBackup, {
-            success: (saved) => saved ? t("“{0}” salvo em Downloads", [saved]) : "",
-          })}>{t("Exportar")}</button>} />
-        {importsAvailable ? <RestoreRow /> : <SettingsRow icon={<IconUpload />} label={t("Restaurar backup")} hint={paused ? t("Retome a sincronização para restaurar nesta conta.") : t("Conecte-se para restaurar nesta conta.")} />}
+          hint={attachments ? t("As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.")
+            : t("As tarefas em um arquivo JSON legível, sem os anexos. Guarde em local privado.")}
+          control={<button type="button" className="btn" aria-disabled={exporting} onClick={() => void exportBackup()}>
+            {exporting ? t("Exportando…") : t("Exportar")}</button>} />
+        {importsAvailable ? <RestoreRow attachments={attachments} /> : <SettingsRow icon={<IconUpload />} label={t("Restaurar backup")} hint={paused ? t("Retome a sincronização para restaurar nesta conta.") : t("Conecte-se para restaurar nesta conta.")} />}
       </div>
       {importDialog}
     </SettingsGroup>
   );
 }
 
-function RestoreRow() {
+function RestoreRow({ attachments }: { attachments: boolean }) {
   const t = useT();
   const app = useApp();
   const toast = useToast();
@@ -120,7 +132,8 @@ function RestoreRow() {
         <div style={{ color: "var(--accent-text)", fontWeight: 600 }}>{t("Restaurado:")}{" "}{countsText(result.summary)}</div>
       ) : preview && (
         <>
-          {preview.counts && <div className="sub">{t("Versão")}{" "}{preview.schemaVersion} · {countsText(preview.counts)} · {preview.errors.length} {" "}{t("erros")}</div>}
+          {preview.counts && <div className="sub">{t("Versão")}{" "}{preview.schemaVersion} · {countsText(preview.counts)}
+            {preview.attachments && <> · {t("{0} com {1}", [preview.attachments.count === 1 ? t("1 anexo") : t("{0} anexos", [preview.attachments.count]), formatBytes(preview.attachments.size)])}</>} · {preview.errors.length} {" "}{t("erros")}</div>}
           {preview.errors.slice(0, 6).map((item) => (
             <div key={item.path + item.message} className="field-error"><code>{item.path || t("arquivo")}</code>: {translateMessage(item.message)}</div>
           ))}
@@ -146,7 +159,7 @@ function RestoreRow() {
     <SettingsRow icon={<IconUpload />} label={t("Restaurar backup")}
       hint={t("Restaura um arquivo do Feito num espaço vazio, com apenas a Entrada inicial.")}
       control={<>
-        <input ref={fileInput} type="file" accept="application/json,.json" className="sr-only" id="import-file" tabIndex={-1}
+        <input ref={fileInput} type="file" accept={`application/json,.json${attachments ? ",application/zip,.zip" : ""}`} className="sr-only" id="import-file" tabIndex={-1}
           aria-hidden="true" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
         <button type="button" className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>
           {busy && !preview ? t("Lendo arquivo…") : file ? t("Escolher outro arquivo") : t("Escolher arquivo")}

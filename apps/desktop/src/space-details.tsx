@@ -4,7 +4,8 @@ import { translateMessage } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
 import { IconChevronLeft, IconChevronRight } from "@feito/ui/components/icons";
 import { Dialog } from "@feito/ui/components/ui";
-import { desktop } from "./data/native";
+import { useApp } from "@feito/ui/components/app";
+import { desktop, saveLocalBackup } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
 import { serverName, type Usage } from "./space-storage";
 
@@ -63,6 +64,13 @@ export function LocalSpace({ active, usage, busy, onBack, onOpen, onDelete }: {
   active: boolean; usage?: Usage; busy: boolean; onBack: () => void; onOpen: () => void; onDelete: () => void;
 }) {
   const t = useT();
+  const app = useApp();
+  const [exporting, setExporting] = useState(false);
+  const exportBackup = async () => {
+    setExporting(true);
+    await app.run(saveLocalBackup, { success: (saved) => saved ? t("“{0}” salvo em Downloads", [saved]) : "" });
+    setExporting(false);
+  };
   return (
     <Page title={t("Espaço local")} line={t("Só neste computador")} active={active} busy={busy} onBack={onBack} onOpen={onOpen}>
       {usage && (
@@ -70,6 +78,10 @@ export function LocalSpace({ active, usage, busy, onBack, onOpen, onDelete }: {
           <Row label={t("Anexos")} hint={t("São os originais, cifrados neste computador. Só saem quando você exclui.")}>{formatBytes(usage.local)}</Row>
         </div>
       )}
+      <div className="set-card">
+        <ActionRow label={exporting ? t("Exportando…") : t("Exportar backup")} disabled={busy || exporting} onClick={() => void exportBackup()}
+          hint={t("As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.")} />
+      </div>
       <div className="set-card">
         <ActionRow danger label={t("Excluir espaço local…")} hint={t("Apaga para sempre as tarefas e os anexos. Os servidores não mudam.")}
           disabled={busy} onClick={onDelete} />

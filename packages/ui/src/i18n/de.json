@@ -140,7 +140,6 @@
   "Não foi possível salvar o arquivo em Downloads.": "Die Datei konnte nicht unter Downloads gespeichert werden.",
   "Entre novamente no servidor para importar nesta conta.": "Melde dich erneut beim Server an, um in dieses Konto zu importieren.",
   "Exportar backup": "Backup exportieren",
-  "Tudo em um arquivo JSON versionado e legível. Guarde em local privado.": "Alles in einer lesbaren, versionierten JSON-Datei. Bewahre sie an einem privaten Ort auf.",
   "Exportar": "Exportieren",
   "Restaurar backup": "Backup wiederherstellen",
   "Conecte-se para restaurar nesta conta.": "Verbinde dich, um in diesem Konto wiederherzustellen.",
@@ -1194,5 +1193,16 @@
   "Só neste computador": "Nur auf diesem Computer",
   "{0} usados de {1}": "{0} von {1} belegt",
   "{0} em uso": "{0} belegt",
-  "{0} na fila": "{0} in der Warteschlange"
+  "{0} na fila": "{0} in der Warteschlange",
+  "As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.": "Aufgaben als JSON und bei Anhängen ein ZIP mit allem. Bewahre es an einem privaten Ort auf.",
+  "As tarefas em um arquivo JSON legível, sem os anexos. Guarde em local privado.": "Aufgaben in einer lesbaren JSON-Datei, ohne Anhänge. Bewahre sie an einem privaten Ort auf.",
+  "Exportando…": "Wird exportiert…",
+  "{0} com {1}": "{0} mit {1}",
+  "O arquivo ZIP está incompleto ou corrompido.": "Die ZIP-Datei ist unvollständig oder beschädigt.",
+  "O arquivo ZIP não é um backup do Feito.": "Die ZIP-Datei ist keine Feito-Sicherung.",
+  "O arquivo “{0}” do backup está corrompido.": "Die Datei „{0}“ der Sicherung ist beschädigt.",
+  "A lista de anexos do backup é inválida.": "Die Anhangsliste der Sicherung ist ungültig.",
+  "O arquivo do anexo “{0}” não está no backup ou tem outro tamanho.": "Die Datei des Anhangs „{0}“ fehlt in der Sicherung oder hat eine andere Größe.",
+  "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.": "Die Anhänge der Sicherung konnten nicht gespeichert werden. Nichts wurde wiederhergestellt. Prüfe den freien Speicherplatz und versuche es erneut.",
+  "Não foi possível ler o anexo “{0}”. O backup não foi salvo.": "Der Anhang „{0}“ konnte nicht gelesen werden. Die Sicherung wurde nicht gespeichert."
 }

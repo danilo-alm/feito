@@ -154,6 +154,13 @@ O desktop guarda cópias dos anexos de cada conta no mesmo formato e na mesma pa
 - **Lista.** Com conexão, a resposta do servidor decide quais anexos existem, e as cópias dos excluídos saem.
 - **Separação.** Remover uma conta ou uma tarefa apaga as cópias dela na mesma transação. Trocar o endereço ou a conta é bloqueado enquanto houver arquivos a enviar.
 
+#### Backup com anexos no desktop
+
+Sem anexos, o backup do espaço local é o JSON descrito em [Exportação e importação](#7-exportação-e-importação). Com eles, é um ZIP com esse mesmo documento em `dados.json`, os arquivos em `anexos/` e o índice `anexos.json`, que liga cada arquivo à referência da tarefa no documento.
+
+- **Exportar.** O processo nativo decifra e grava um arquivo por vez em Downloads, sem compressão e sem cifra. Se um anexo não puder ser lido, o backup não é salvo e o erro diz qual foi.
+- **Restaurar.** A prévia confere o índice, as tarefas e os tamanhos. A confirmação grava as tarefas, confere o CRC de cada arquivo e o guarda com um ID novo. Se um deles falhar, o espaço volta ao estado anterior. Fechar o app no meio deixa a restauração incompleta. Nesse caso, exclua o espaço local e restaure de novo.
+
 ### Segredos do servidor
 
 - **Padrão inicial.** Um `.env` privado no servidor, fora do checkout, lido apenas em tempo de execução. Exemplos de nomes, sem valores, incluem `DATA_KEK_ACTIVE_VERSION`, `DATA_KEK_V1`, `BETTER_AUTH_SECRET`, `IMPORT_PREVIEW_SECRET` e as credenciais PostgreSQL de domínio e autenticação. Usar valores aleatórios separados para criptografia, sessões e assinatura da prévia de importação. Em Compose, carregar o arquivo privado no serviço da aplicação com `env_file` de runtime e limitar cada serviço aos valores necessários. [Variáveis no Next.js](https://nextjs.org/docs/app/guides/environment-variables), [env_file no Docker Compose](https://docs.docker.com/reference/compose-file/services/#env_file).

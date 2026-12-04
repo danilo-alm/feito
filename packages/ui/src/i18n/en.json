@@ -140,7 +140,6 @@
   "Não foi possível salvar o arquivo em Downloads.": "Could not save the file to Downloads.",
   "Entre novamente no servidor para importar nesta conta.": "Sign in to the server again to import into this account.",
   "Exportar backup": "Export backup",
-  "Tudo em um arquivo JSON versionado e legível. Guarde em local privado.": "Everything in a readable, versioned JSON file. Store it somewhere private.",
   "Exportar": "Export",
   "Restaurar backup": "Restore backup",
   "Conecte-se para restaurar nesta conta.": "Connect to restore into this account.",
@@ -1194,5 +1193,16 @@
   "Só neste computador": "Only on this computer",
   "{0} usados de {1}": "{0} of {1} used",
   "{0} em uso": "{0} in use",
-  "{0} na fila": "{0} queued"
+  "{0} na fila": "{0} queued",
+  "As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.": "Tasks as JSON and, when there are attachments, a ZIP with everything. Store it somewhere private.",
+  "As tarefas em um arquivo JSON legível, sem os anexos. Guarde em local privado.": "Tasks in a readable JSON file, without attachments. Store it somewhere private.",
+  "Exportando…": "Exporting…",
+  "{0} com {1}": "{0} totaling {1}",
+  "O arquivo ZIP está incompleto ou corrompido.": "The ZIP file is incomplete or corrupted.",
+  "O arquivo ZIP não é um backup do Feito.": "The ZIP file is not a Feito backup.",
+  "O arquivo “{0}” do backup está corrompido.": "The backup file “{0}” is corrupted.",
+  "A lista de anexos do backup é inválida.": "The backup’s attachment list is invalid.",
+  "O arquivo do anexo “{0}” não está no backup ou tem outro tamanho.": "The file of the attachment “{0}” is missing from the backup or has a different size.",
+  "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.": "The backup’s attachments could not be saved. Nothing was restored. Check the free disk space and try again.",
+  "Não foi possível ler o anexo “{0}”. O backup não foi salvo.": "The attachment “{0}” could not be read. The backup was not saved."
 }

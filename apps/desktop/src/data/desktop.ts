@@ -1,10 +1,12 @@
 import { handleLocal, newWorkspace, type Workspace } from "./local";
 import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
-import type { Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
+import type { ImportPreview, Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
 import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
+import { openBackup, type Backup } from "@feito/core/portability/backup";
+import { exportLocalWorkspace } from "@feito/core/portability/local";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import { maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { withCopy, type AttachmentCopies } from "./attachment-copies";
@@ -79,11 +81,22 @@ export type Bridge = {
   files?: AttachmentFiles;
   /** Cópias dos anexos dos servidores. */
   copies?: AttachmentCopies;
+  /** Grava o documento em Downloads, com os anexos das tarefas dele, e devolve o nome usado. */
+  saveBackup?(backup: LocalBackup): Promise<string>;
 };
 
 /** Corpo em JSON, ou os bytes de um anexo. */
 type ServerReply = SyncReply | { status: number; body: ArrayBuffer };
 export type AttachmentUpload = { id: string; name: string; contentType: string; durationMs: string | null };
+
+export type LocalBackup = {
+  spaceId: string;
+  /** Sem extensão. */
+  name: string;
+  document: string;
+  /** A referência usada no documento para cada tarefa. */
+  tasks: { [id: string]: string };
+};
 
 export type ImportUpload = { operationId: string; previewToken: string | null };
 
@@ -102,6 +115,7 @@ const sessionPath = apiPrefix + "/auth/session";
 const shareRoute = /^\/projects\/([^/]+)\/share$/;
 const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content))?(?:\?download=1)?$/;
 const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
+const backupRoute = /^\/import\/(preview|confirm)$/;
 
 function desktopOrigin(input: string) {
   const url = new URL(input.trim());
@@ -765,6 +779,25 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     clear: (origin: string) => withServerCopies(origin, (copies, spaceId) => copies.run("clear", { spaceId })),
   };
 
+  async function saveBackup() {
+    const { value } = await locked(init);
+    const spaceId = value.local?.projects.find((project) => project.isInbox)?.id;
+    if (!bridge.saveBackup || !value.local || !spaceId) return undefined;
+    const { document, referenceDate, taskIds } = exportLocalWorkspace(value.local);
+    return bridge.saveBackup({
+      spaceId, name: `feito-dados-${referenceDate}`, document: JSON.stringify(document), tasks: Object.fromEntries(taskIds),
+    });
+  }
+
+  /** Guarda os anexos nas tarefas recém-restauradas, um por vez. */
+  async function restoreAttachments({ tasks, attachments }: Backup, spaceId: string, restored: Workspace) {
+    const ids = new Map(tasks.map(({ id }, index) => [id, restored.tasks[index].id]));
+    for (const { file, taskId, ...attachment } of attachments) {
+      const saved = await bridge.files?.save(spaceId, { ...attachment, id: crypto.randomUUID(), taskId: ids.get(taskId)! }, await file());
+      if (saved !== "stored") throw new Error("O anexo não foi guardado.");
+    }
+  }
+
   async function fetch(input: string, initRequest: RequestInit) {
     const method = initRequest.method ?? "GET";
     if (!input.startsWith(apiPrefix + "/")) return apiError(404, "Rota do Feito indisponível.");
@@ -842,20 +875,37 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         if (isLocalPortability(path.split("?")[0], !server)) {
           const space = workspaceIdentity(value);
           if (localImports.space !== space) localImports = { space, previews: new Map(), receipts: {} };
-          return await localPortability({
-            method, path, init: initRequest, workspace,
+          const backup = !server && backupRoute.test(path) && initRequest.body instanceof Blob
+            ? await openBackup(initRequest.body, maxFileBytes) : null;
+          const reply = await localPortability({
+            method, path, init: backup ? { ...initRequest, body: backup.document } : initRequest, workspace,
             imports: server ? undefined : localImports.receipts,
             previews: localImports.previews,
             commit: async (run) => {
               const { value: result, next } = await run({ workspace, imports: localImports.receipts, revision: generation + 1 });
               if (next) {
                 await commit({ ...value, local: next.workspace });
+                if (backup?.attachments.length) {
+                  try {
+                    await restoreAttachments(backup, space!, next.workspace);
+                  } catch (error) {
+                    // Sem todos os anexos, o espaço volta a ficar vazio. Os já guardados saem com as tarefas.
+                    await commit(value);
+                    if (error instanceof ApiError) throw error;
+                    throw new ApiError(507, "ATTACHMENTS_NOT_RESTORED", "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.");
+                  }
+                }
                 localImports.receipts = next.imports ?? {};
                 publish(status.sync, status.error, status.blocked);
               }
               return result;
             },
           });
+          if (!backup?.attachments.length || !path.endsWith("/preview")) return reply;
+          return Response.json({
+            ...await reply.json() as ImportPreview,
+            attachments: { count: backup.attachments.length, size: backup.attachments.reduce((total, { size }) => total + size, 0) },
+          } satisfies ImportPreview);
         }
         if (server && !read && !canSync(method, path)) {
           return apiError(422, "Esta ação ainda não está disponível no espaço sincronizado.");
@@ -912,7 +962,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   }
 
   return {
-    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, switchSpace, openServer, createLocal, deleteLocal, discardRejected,
+    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected,
     initialize: () => locked(init).then(() => undefined),
     startOver,
     getStatus: () => status,

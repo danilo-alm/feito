@@ -80,5 +80,5 @@ export function exportDocument(
       .sort((a, b) => taskOrder.get(a.taskId)! - taskOrder.get(b.taskId)! || compareComments(a, b))
       .map(({ taskId, data: { body, createdAt, editedAt } }) => ({ taskId: taskIds.get(taskId)!, body, createdAt, editedAt })),
   };
-  return { document, referenceDate: product.referenceDate };
+  return { document, referenceDate: product.referenceDate, taskIds };
 }

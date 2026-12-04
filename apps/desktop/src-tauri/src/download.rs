@@ -9,10 +9,10 @@ use tauri::{ipc::Request, AppHandle, Manager};
 
 use crate::server::raw_body;
 
-const DOWNLOAD_ERROR: &str = "Não foi possível salvar o arquivo em Downloads.";
+pub const DOWNLOAD_ERROR: &str = "Não foi possível salvar o arquivo em Downloads.";
 
 /// Project names reach this point, so the result must be one valid file name on every platform.
-fn file_name(input: &str) -> String {
+pub fn file_name(input: &str) -> String {
     let cleaned: String = input
         .chars()
         .map(|c| {
@@ -48,7 +48,11 @@ fn file_name(input: &str) -> String {
 }
 
 /// Writes next to existing files, never over them, and returns the name used.
-fn save(directory: &Path, name: &str, contents: &[u8]) -> Result<String, &'static str> {
+pub fn save<E: From<&'static str>>(
+    directory: &Path,
+    name: &str,
+    write: impl FnOnce(&mut fs::File) -> Result<(), E>,
+) -> Result<String, E> {
     let name = file_name(name);
     let (stem, extension) = name.rsplit_once('.').ok_or(DOWNLOAD_ERROR)?;
     for copy in 0..1000 {
@@ -68,21 +72,19 @@ fn save(directory: &Path, name: &str, contents: &[u8]) -> Result<String, &'stati
         let mut file = match options.open(&path) {
             Ok(file) => file,
             Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
-            Err(_) => return Err(DOWNLOAD_ERROR),
+            Err(_) => return Err(DOWNLOAD_ERROR.into()),
         };
-        if file
-            .write_all(contents)
-            .and_then(|()| file.sync_all())
-            .is_err()
-        {
+        let written =
+            write(&mut file).and_then(|()| file.sync_all().map_err(|_| DOWNLOAD_ERROR.into()));
+        if let Err(error) = written {
             drop(file);
             // A partial backup must not look like a complete one.
             let _ = fs::remove_file(&path);
-            return Err(DOWNLOAD_ERROR);
+            return Err(error);
         }
         return Ok(candidate);
     }
-    Err(DOWNLOAD_ERROR)
+    Err(DOWNLOAD_ERROR.into())
 }
 
 #[tauri::command]
@@ -98,7 +100,9 @@ pub async fn save_download(app: AppHandle, request: Request<'_>) -> Result<Strin
     let directory = app.path().download_dir().map_err(|_| DOWNLOAD_ERROR)?;
     tauri::async_runtime::spawn_blocking(move || {
         fs::create_dir_all(&directory).map_err(|_| DOWNLOAD_ERROR)?;
-        save(&directory, &name, &contents)
+        save(&directory, &name, |file| {
+            file.write_all(&contents).map_err(|_| DOWNLOAD_ERROR)
+        })
     })
     .await
     .map_err(|_| DOWNLOAD_ERROR)?
@@ -128,13 +132,26 @@ mod tests {
     #[test]
     fn saves_a_numbered_copy_without_replacing_an_existing_file() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(save(dir.path(), "dados.json", b"1").unwrap(), "dados.json");
-        assert_eq!(
-            save(dir.path(), "dados.json", b"2").unwrap(),
-            "dados (1).json"
-        );
+        let save = |directory: &Path, contents: &[u8]| {
+            save(directory, "dados.json", |file| {
+                file.write_all(contents).map_err(|_| DOWNLOAD_ERROR)
+            })
+        };
+        assert_eq!(save(dir.path(), b"1").unwrap(), "dados.json");
+        assert_eq!(save(dir.path(), b"2").unwrap(), "dados (1).json");
         assert_eq!(fs::read(dir.path().join("dados.json")).unwrap(), b"1");
         assert_eq!(fs::read(dir.path().join("dados (1).json")).unwrap(), b"2");
-        assert!(save(&dir.path().join("ausente"), "dados.json", b"3").is_err());
+        assert!(save(&dir.path().join("ausente"), b"3").is_err());
+    }
+
+    #[test]
+    fn leaves_nothing_behind_when_the_contents_fail() {
+        let dir = tempfile::tempdir().unwrap();
+        let failed = save(dir.path(), "dados.zip", |file| {
+            file.write_all(b"parte").unwrap();
+            Err("falhou")
+        });
+        assert_eq!(failed, Err("falhou"));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 }

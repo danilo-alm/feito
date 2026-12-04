@@ -140,7 +140,6 @@
   "Não foi possível salvar o arquivo em Downloads.": "No se pudo guardar el archivo en Descargas.",
   "Entre novamente no servidor para importar nesta conta.": "Vuelve a iniciar sesión en el servidor para importar en esta cuenta.",
   "Exportar backup": "Exportar copia de seguridad",
-  "Tudo em um arquivo JSON versionado e legível. Guarde em local privado.": "Todo en un archivo JSON versionado y legible. Guárdalo en un lugar privado.",
   "Exportar": "Exportar",
   "Restaurar backup": "Restaurar copia de seguridad",
   "Conecte-se para restaurar nesta conta.": "Conéctate para restaurar en esta cuenta.",
@@ -1194,5 +1193,16 @@
   "Só neste computador": "Solo en este equipo",
   "{0} usados de {1}": "{0} de {1} en uso",
   "{0} em uso": "{0} en uso",
-  "{0} na fila": "{0} en cola"
+  "{0} na fila": "{0} en cola",
+  "As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.": "Las tareas en JSON y, cuando hay adjuntos, un ZIP con todo. Guárdalo en un lugar privado.",
+  "As tarefas em um arquivo JSON legível, sem os anexos. Guarde em local privado.": "Las tareas en un archivo JSON legible, sin los adjuntos. Guárdalo en un lugar privado.",
+  "Exportando…": "Exportando…",
+  "{0} com {1}": "{0} con {1}",
+  "O arquivo ZIP está incompleto ou corrompido.": "El archivo ZIP está incompleto o dañado.",
+  "O arquivo ZIP não é um backup do Feito.": "El archivo ZIP no es una copia de seguridad de Feito.",
+  "O arquivo “{0}” do backup está corrompido.": "El archivo “{0}” de la copia de seguridad está dañado.",
+  "A lista de anexos do backup é inválida.": "La lista de adjuntos de la copia de seguridad no es válida.",
+  "O arquivo do anexo “{0}” não está no backup ou tem outro tamanho.": "El archivo del adjunto “{0}” no está en la copia de seguridad o tiene otro tamaño.",
+  "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.": "No se pudieron guardar los adjuntos de la copia de seguridad. No se restauró nada. Revisa el espacio libre en el disco e inténtalo de nuevo.",
+  "Não foi possível ler o anexo “{0}”. O backup não foi salvo.": "No se pudo leer el adjunto “{0}”. La copia de seguridad no se guardó."
 }

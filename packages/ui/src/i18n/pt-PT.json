@@ -140,7 +140,6 @@
   "Não foi possível salvar o arquivo em Downloads.": "Não foi possível guardar o ficheiro em Transferências.",
   "Entre novamente no servidor para importar nesta conta.": "Inicie sessão novamente no servidor para importar nesta conta.",
   "Exportar backup": "Exportar cópia de segurança",
-  "Tudo em um arquivo JSON versionado e legível. Guarde em local privado.": "Tudo num ficheiro JSON versionado e legível. Guarde-o num local privado.",
   "Exportar": "Exportar",
   "Restaurar backup": "Restaurar cópia de segurança",
   "Conecte-se para restaurar nesta conta.": "Ligue-se para restaurar nesta conta.",
@@ -1194,5 +1193,16 @@
   "Só neste computador": "Só neste computador",
   "{0} usados de {1}": "{0} usados de {1}",
   "{0} em uso": "{0} em uso",
-  "{0} na fila": "{0} na fila"
+  "{0} na fila": "{0} na fila",
+  "As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.": "As tarefas em JSON e, quando há anexos, um ZIP com tudo. Guarde em local privado.",
+  "As tarefas em um arquivo JSON legível, sem os anexos. Guarde em local privado.": "As tarefas num ficheiro JSON legível, sem os anexos. Guarde em local privado.",
+  "Exportando…": "A exportar…",
+  "{0} com {1}": "{0} com {1}",
+  "O arquivo ZIP está incompleto ou corrompido.": "O ficheiro ZIP está incompleto ou corrompido.",
+  "O arquivo ZIP não é um backup do Feito.": "O ficheiro ZIP não é uma cópia de segurança do Feito.",
+  "O arquivo “{0}” do backup está corrompido.": "O ficheiro “{0}” da cópia de segurança está corrompido.",
+  "A lista de anexos do backup é inválida.": "A lista de anexos da cópia de segurança é inválida.",
+  "O arquivo do anexo “{0}” não está no backup ou tem outro tamanho.": "O ficheiro do anexo “{0}” não está na cópia de segurança ou tem outro tamanho.",
+  "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.": "Não foi possível guardar os anexos da cópia de segurança. Nada foi restaurado. Verifique o espaço livre no disco e tente novamente.",
+  "Não foi possível ler o anexo “{0}”. O backup não foi salvo.": "Não foi possível ler o anexo “{0}”. A cópia de segurança não foi guardada."
 }
