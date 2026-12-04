@@ -7,11 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const composeFile = fileURLToPath(new URL("../../../../compose.prod.tunnel.yaml", import.meta.url));
 const origin = "https://feito.example.org";
-const caTarget = "/run/config/feito-postgres-ca.crt";
-const tls = `sslmode=verify-full&sslrootcert=${caTarget}`;
-const database = `db.abcdefghijklmnopqrst.supabase.co:5432/postgres?${tls}`;
 
-type Volume = { type: string; source: string; target: string; read_only?: boolean; bind?: { create_host_path?: boolean } };
+type Volume = { type: string; source: string; target: string };
 type Service = {
   image: string;
   platform?: string;
@@ -25,14 +22,11 @@ type Service = {
 
 describe("compose.prod.tunnel.yaml", () => {
   let directory: string;
-  let certificate: string;
   let envFile: string;
 
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), "feito-compose-"));
-    certificate = join(directory, "prod-ca.crt");
     envFile = join(directory, "prod.env");
-    writeFileSync(certificate, "certificado de teste\n");
   });
 
   afterEach(() => rmSync(directory, { recursive: true, force: true }));
@@ -45,11 +39,13 @@ describe("compose.prod.tunnel.yaml", () => {
       DATA_KEK_ACTIVE_VERSION: "1",
       DATA_KEK_V1: "c".repeat(44),
       CLOUDFLARE_TUNNEL_TOKEN: "token-de-teste",
-      FEITO_POSTGRES_CA_FILE: certificate,
-      DOMAIN_DATABASE_URL: `postgresql://feito_app:x@${database}`,
-      AUTH_DATABASE_URL: `postgresql://feito_auth:x@${database}`,
-      MIGRATION_DATABASE_URL: `postgresql://feito_migrator:x@${database}`,
-      IDENTITY_ADMIN_DATABASE_URL: `postgresql://feito_identity_admin:x@${database}`,
+      POSTGRES_BOOTSTRAP_PASSWORD: "senha-bootstrap",
+      POSTGRES_MIGRATOR_PASSWORD: "senha-migrator",
+      POSTGRES_APP_PASSWORD: "senha-app",
+      POSTGRES_AUTH_PASSWORD: "senha-auth",
+      POSTGRES_IDENTITY_ADMIN_PASSWORD: "senha-admin",
+      // O new-env.sh também grava URLs para execução no host; o Compose não deve usá-las.
+      DOMAIN_DATABASE_URL: "postgresql://feito_app:x@127.0.0.1:5432/feito",
       ...overrides,
     };
     const lines = Object.entries(values)
@@ -67,19 +63,21 @@ describe("compose.prod.tunnel.yaml", () => {
     );
   }
 
-  function services() {
+  function project() {
     const result = config();
     expect(result.stderr).not.toMatch(/error/i);
     expect(result.status).toBe(0);
-    return (JSON.parse(result.stdout) as { services: Record<string, Service> }).services;
+    return JSON.parse(result.stdout) as { name: string; services: Record<string, Service> };
   }
+
+  const services = () => project().services;
 
   it("coloca o cloudflared na mesma rede do app e não publica portas no host", () => {
     writeEnv();
-    const { app, cloudflared, migrate, cli } = services();
+    const { postgres, app, cloudflared, migrate, cli } = services();
 
     // O 502 vinha de uma Service URL em 127.0.0.1, que dentro de um contêiner aponta para ele mesmo.
-    for (const service of [app, cloudflared, migrate, cli]) {
+    for (const service of [postgres, app, cloudflared, migrate, cli]) {
       expect(service.ports ?? []).toEqual([]);
       expect(service.network_mode).toBeUndefined();
     }
@@ -99,30 +97,31 @@ describe("compose.prod.tunnel.yaml", () => {
     expect(app.platform).toBe("linux/amd64");
   });
 
-  it("monta a CA do banco e preserva a validação TLS nas URLs", () => {
+  it("usa o PostgreSQL interno e o mesmo volume do compose.prod.yaml", () => {
     writeEnv();
-    const { app, migrate, cli } = services();
+    const { name, services: { postgres, app, migrate, cli, caddy } } = project();
 
-    for (const service of [app, migrate, cli]) {
-      expect(service.volumes).toContainEqual(
-        expect.objectContaining({
-          type: "bind",
-          source: certificate,
-          target: caTarget,
-          read_only: true,
-          bind: expect.objectContaining({ create_host_path: false }),
-        }),
-      );
-    }
+    expect(name).toBe("feito");
+    expect(caddy).toBeUndefined();
+    expect(postgres.image).toBe("postgres:18");
+    expect(postgres.volumes).toContainEqual(
+      expect.objectContaining({ type: "volume", source: "pgdata", target: "/var/lib/postgresql" }),
+    );
+    expect(migrate.depends_on).toEqual({ postgres: expect.objectContaining({ condition: "service_healthy" }) });
+    expect(app.depends_on).toEqual({
+      migrate: expect.objectContaining({ condition: "service_completed_successfully" }),
+    });
     expect(migrate.image).toBe("ghcr.io/danilo-alm/feito-tools:latest");
     expect(cli.image).toBe(migrate.image);
-    expect(migrate.environment.MIGRATION_DATABASE_URL).toContain(tls);
-    expect(app.environment.DOMAIN_DATABASE_URL).toContain(tls);
-    expect(app.environment.AUTH_DATABASE_URL).toContain(tls);
-    expect(cli.environment.IDENTITY_ADMIN_DATABASE_URL).toContain(tls);
+    expect(migrate.environment.MIGRATION_DATABASE_URL).toBe("postgresql://feito_migrator:senha-migrator@postgres:5432/feito");
+    expect(app.environment.DOMAIN_DATABASE_URL).toBe("postgresql://feito_app:senha-app@postgres:5432/feito");
+    expect(app.environment.AUTH_DATABASE_URL).toBe("postgresql://feito_auth:senha-auth@postgres:5432/feito");
+    expect(cli.environment.IDENTITY_ADMIN_DATABASE_URL).toBe(
+      "postgresql://feito_identity_admin:senha-admin@postgres:5432/feito",
+    );
   });
 
-  it.each(["CLOUDFLARE_TUNNEL_TOKEN", "FEITO_POSTGRES_CA_FILE", "FEITO_ORIGIN", "DOMAIN_DATABASE_URL"])(
+  it.each(["CLOUDFLARE_TUNNEL_TOKEN", "FEITO_ORIGIN", "POSTGRES_APP_PASSWORD"])(
     "recusa subir sem %s",
     (name) => {
       writeEnv({ [name]: undefined });

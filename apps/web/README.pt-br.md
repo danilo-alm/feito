@@ -2,12 +2,12 @@
 
 [English](README.md) | **Português (Brasil)**
 
-O Feito web roda com Docker Compose a partir das imagens públicas no GitHub Container Registry. Escolha um dos dois caminhos:
+O Feito web roda com Docker Compose a partir das imagens públicas no GitHub Container Registry. Os dois caminhos incluem o PostgreSQL. Escolha um:
 
 | Caminho | Quando usar | O que você precisa |
 | --- | --- | --- |
-| [A. Banco no Docker](#a-banco-no-docker) | Testar no seu computador ou publicar num servidor com IP público | Portas 80 e 443 abertas, se for publicar |
-| [B. Supabase com Cloudflare Tunnel](#b-supabase-com-cloudflare-tunnel) | Servidor sem portas abertas e banco gerenciado | Projeto Supabase e domínio na Cloudflare |
+| [A. Caddy](#a-caddy) | Testar no seu computador ou publicar num servidor com IP público | Portas 80 e 443 abertas, se for publicar |
+| [B. Cloudflare Tunnel](#b-cloudflare-tunnel) | Servidor sem portas abertas | Domínio na Cloudflare |
 
 Os comandos abaixo funcionam em Bash, Zsh e Fish e devem ser executados na raiz do repositório.
 
@@ -43,7 +43,7 @@ O arquivo gerado vem com `FEITO_PRODUCT_CACHE_MODE=single-process`, que ativa o 
 > [!IMPORTANT]
 > Guarde uma cópia segura de `~/.config/feito/feito.env`. Sem as chaves desse arquivo, um backup do banco não pode ser decifrado. Reutilize o mesmo arquivo em todas as atualizações.
 
-## A. Banco no Docker
+## A. Caddy
 
 ```sh
 scripts/new-env.sh ~/.config/feito/feito.env --origin https://localhost:3000
@@ -61,23 +61,14 @@ O Compose sobe o PostgreSQL 18, aplica as migrações e coloca o Caddy na frente
 
 Siga para [Criar a primeira conta](#criar-a-primeira-conta).
 
-## B. Supabase com Cloudflare Tunnel
+## B. Cloudflare Tunnel
 
-Neste caminho, o `cloudflared` leva o tráfego da Cloudflare até o app e nenhum contêiner publica portas. O banco é um projeto Supabase, com o certificado verificado.
+Este caminho sobe os mesmos serviços do caminho A, incluindo o PostgreSQL 18 no Docker, com o `cloudflared` no lugar do Caddy. Ele leva o tráfego da Cloudflare até o app, e nenhum contêiner publica portas.
 
-**Gerar a configuração.** No painel do Supabase, abra **Connect → Session pooler → View parameters** e anote o host. A referência do projeto é o trecho após `postgres.` no usuário do pooler.
-
-```sh
-scripts/new-env.sh ~/.config/feito/feito.env --origin https://feito.example.org --supabase --project-ref SUA_REFERENCIA --pooler-host HOST_DO_POOLER
-```
-
-O Session pooler funciona em redes só com IPv4. Para usar a conexão direta, troque `--supabase` por `--supabase-direct` e omita `--pooler-host`. [Conexões do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres)
-
-**Certificado do banco.** Em **Database Settings → SSL Configuration**, baixe o certificado, salve-o em `~/.config/feito/` e registre o caminho:
+**Gerar a configuração** com o domínio público:
 
 ```sh
-chmod 644 ~/.config/feito/prod-ca-2021.crt
-echo "FEITO_POSTGRES_CA_FILE=$HOME/.config/feito/prod-ca-2021.crt" >> ~/.config/feito/feito.env
+scripts/new-env.sh ~/.config/feito/feito.env --origin https://feito.example.org
 ```
 
 **Token do túnel.** No painel Zero Trust da Cloudflare, abra **Networks → Tunnels**, escolha o túnel e copie o valor após `--token` no comando de instalação do conector.
@@ -88,14 +79,13 @@ printf 'CLOUDFLARE_TUNNEL_TOKEN=%s\n' 'COLE_O_TOKEN' >> ~/.config/feito/feito.en
 
 Em **Public Hostname**, aponte o domínio para o serviço `HTTP` com URL `app:3000`. Mantenha só este conector no túnel e ative **Always Use HTTPS** na zona.
 
-**Criar os usuários do banco e subir.** O primeiro comando roda uma vez por banco e pede a senha do banco do Supabase.
+**Subir o app.**
 
 ```sh
-scripts/init-external-db.sh ~/.config/feito/feito.env
-docker compose -f compose.prod.tunnel.yaml --env-file ~/.config/feito/feito.env up -d --wait
+docker compose -f compose.prod.tunnel.yaml --env-file ~/.config/feito/feito.env up -d --wait --remove-orphans
 ```
 
-Para confirmar o acesso público, `curl -sS https://feito.example.org/api/health` deve retornar `{"status":"ok"}`. Outros provedores de PostgreSQL e o diagnóstico de erros `502` estão em [Operação](../../docs/03-operations.md#produção-com-postgresql-externo-e-cloudflare-tunnel).
+Para confirmar o acesso público, `curl -sS https://feito.example.org/api/health` deve retornar `{"status":"ok"}`. O diagnóstico de erros `502` está em [Operação](../../docs/03-operations.md#produção-com-cloudflare-tunnel).
 
 ## Criar a primeira conta
 
@@ -105,7 +95,7 @@ O cadastro é fechado: cada conta é criada pela linha de comando. Use o mesmo a
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email voce@example.org
 ```
 
-No caminho B, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml`. Depois, abra o endereço configurado no navegador.
+No caminho B, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml` neste e nos próximos comandos. Depois, abra o endereço configurado no navegador.
 
 ## Atualizar e parar
 

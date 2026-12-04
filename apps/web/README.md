@@ -2,12 +2,12 @@
 
 **English** | [Português (Brasil)](README.pt-br.md)
 
-Feito web runs with Docker Compose using public images from the GitHub Container Registry. Choose one of these two setups:
+Feito web runs with Docker Compose using public images from the GitHub Container Registry. Both setups include PostgreSQL. Choose one:
 
 | Setup | When to use it | What you need |
 | --- | --- | --- |
-| [A. Database in Docker](#a-database-in-docker) | Try it on your computer or deploy to a server with a public IP | Ports 80 and 443 open for public deployments |
-| [B. Supabase with Cloudflare Tunnel](#b-supabase-with-cloudflare-tunnel) | A server with no open ports and a managed database | A Supabase project and a domain on Cloudflare |
+| [A. Caddy](#a-caddy) | Try it on your computer or deploy to a server with a public IP | Ports 80 and 443 open for public deployments |
+| [B. Cloudflare Tunnel](#b-cloudflare-tunnel) | A server with no open ports | A domain on Cloudflare |
 
 The commands below work in Bash, Zsh, and Fish and must be run from the repository root.
 
@@ -43,7 +43,7 @@ The generated file includes `FEITO_PRODUCT_CACHE_MODE=single-process`, which ena
 > [!IMPORTANT]
 > Keep a secure copy of `~/.config/feito/feito.env`. Without the keys in this file, a database backup cannot be decrypted. Reuse the same file for every update.
 
-## A. Database in Docker
+## A. Caddy
 
 ```sh
 scripts/new-env.sh ~/.config/feito/feito.env --origin https://localhost:3000
@@ -61,23 +61,14 @@ Compose starts PostgreSQL 18, applies migrations, and places Caddy in front of t
 
 Continue to [Create the first account](#create-the-first-account).
 
-## B. Supabase with Cloudflare Tunnel
+## B. Cloudflare Tunnel
 
-In this setup, `cloudflared` carries traffic from Cloudflare to the app, and no container exposes ports. The database is a Supabase project with certificate verification enabled.
+This setup runs the same services as setup A, including PostgreSQL 18 in Docker, with `cloudflared` in place of Caddy. It carries traffic from Cloudflare to the app, and no container exposes ports.
 
-**Generate the configuration.** In the Supabase dashboard, open **Connect → Session pooler → View parameters** and note the host. The project reference is the part after `postgres.` in the pooler username.
-
-```sh
-scripts/new-env.sh ~/.config/feito/feito.env --origin https://feito.example.org --supabase --project-ref YOUR_PROJECT_REF --pooler-host POOLER_HOST
-```
-
-The Session pooler works on IPv4-only networks. To use a direct connection, replace `--supabase` with `--supabase-direct` and omit `--pooler-host`. [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres)
-
-**Database certificate.** Under **Database Settings → SSL Configuration**, download the certificate, save it in `~/.config/feito/`, and record the path:
+**Generate the configuration** with your public domain:
 
 ```sh
-chmod 644 ~/.config/feito/prod-ca-2021.crt
-echo "FEITO_POSTGRES_CA_FILE=$HOME/.config/feito/prod-ca-2021.crt" >> ~/.config/feito/feito.env
+scripts/new-env.sh ~/.config/feito/feito.env --origin https://feito.example.org
 ```
 
 **Tunnel token.** In the Cloudflare Zero Trust dashboard, open **Networks → Tunnels**, select the tunnel, and copy the value after `--token` in the connector installation command.
@@ -88,14 +79,13 @@ printf 'CLOUDFLARE_TUNNEL_TOKEN=%s\n' 'PASTE_TOKEN_HERE' >> ~/.config/feito/feit
 
 Under **Public Hostname**, point the domain to the `HTTP` service with URL `app:3000`. Keep only this connector in the tunnel and enable **Always Use HTTPS** for the zone.
 
-**Create the database users and start the app.** Run the first command once per database; it prompts for the Supabase database password.
+**Start the app.**
 
 ```sh
-scripts/init-external-db.sh ~/.config/feito/feito.env
-docker compose -f compose.prod.tunnel.yaml --env-file ~/.config/feito/feito.env up -d --wait
+docker compose -f compose.prod.tunnel.yaml --env-file ~/.config/feito/feito.env up -d --wait --remove-orphans
 ```
 
-To confirm public access, `curl -sS https://feito.example.org/api/health` should return `{"status":"ok"}`. See [Operations](../../docs/03-operations.md#produção-com-postgresql-externo-e-cloudflare-tunnel) for other PostgreSQL providers and troubleshooting `502` errors.
+To confirm public access, `curl -sS https://feito.example.org/api/health` should return `{"status":"ok"}`. See [Operations](../../docs/03-operations.md#produção-com-cloudflare-tunnel) for troubleshooting `502` errors.
 
 ## Create the first account
 
@@ -105,7 +95,7 @@ Registration is closed: each account is created from the command line. Use the s
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email you@example.org
 ```
 
-For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml`. Then open the configured address in your browser.
+For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml` in this and the following commands. Then open the configured address in your browser.
 
 ## Update and stop
 

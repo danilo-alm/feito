@@ -85,7 +85,7 @@ O valor fica vinculado ao banco e permite abrir os registros existentes. A aplic
 
 O [`Dockerfile`](../Dockerfile) é multi-stage. `dev` roda `next dev` com o código montado do host, `tools` contém apenas os CLIs de migração, administração e chaves empacotados por `apps/web/scripts/build-tools.mjs`, as migrações e o módulo nativo do argon2, sem Next.js nem devDependencies, e `prod` leva só a saída standalone do Next.js, sem devDependencies, executando como usuário `node`. Os Compose de produção usam as imagens públicas `ghcr.io/danilo-alm/feito:latest` para o app e `ghcr.io/danilo-alm/feito-tools:latest` para migrações e CLIs. No `compose.prod.yaml`, o [Caddy](../docker/Caddyfile) termina o TLS na frente do Next.js e sobrescreve `X-Real-IP`, lido via `AUTH_CLIENT_IP_HEADER`. No `compose.prod.tunnel.yaml`, o `cloudflared` encaminha direto ao Next.js e o app lê `Cf-Connecting-Ip`, que a Cloudflare sobrescreve na borda. Um serviço `migrate` aplica `pnpm db:migrate` antes de a aplicação subir.
 
-O [`scripts/new-env.sh`](../scripts/new-env.sh) gera o arquivo privado de ambiente. No desenvolvimento e na produção com banco interno, o Compose monta as URLs a partir das senhas `POSTGRES_*_PASSWORD`. Na produção com banco externo, o Compose lê as URLs do arquivo. Cada processo recebe apenas as credenciais que usa. As KEKs aceitas são `DATA_KEK_V1` a `DATA_KEK_V3`.
+O [`scripts/new-env.sh`](../scripts/new-env.sh) gera o arquivo privado de ambiente. No desenvolvimento e na produção, o Compose monta as URLs a partir das senhas `POSTGRES_*_PASSWORD`. As URLs `*_DATABASE_URL` do arquivo servem à execução sem Docker. Cada processo recebe apenas as credenciais que usa. As KEKs aceitas são `DATA_KEK_V1` a `DATA_KEK_V3`.
 
 ### Desenvolvimento
 
@@ -103,7 +103,7 @@ docker compose -f compose.dev.yaml cp caddy:/data/caddy/pki/authorities/local/ro
 
 O projeto Compose se chama `feito-dev`. O PostgreSQL continua publicado em `127.0.0.1:${POSTGRES_PORT:-5432}` para ferramentas no host.
 
-### Produção com PostgreSQL interno
+### Produção com Caddy
 
 ```sh
 docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" up -d --wait
@@ -111,41 +111,29 @@ docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" up -d --wait
 
 `FEITO_ORIGIN` é o endereço HTTPS usado pelo navegador. `FEITO_HTTPS_PORT` define a porta HTTPS publicada pelo Compose. Inclua a porta em `FEITO_ORIGIN` quando o navegador acessá-la diretamente, como em `https://localhost:3000`.
 
-Com um domínio público e as portas 80 e 443 acessíveis, o Caddy obtém o certificado via ACME. Com `localhost` ou um IP, o certificado vem da CA interna. O Next.js e o PostgreSQL não publicam portas no host. O contêiner da aplicação roda com sistema de arquivos somente leitura, sem capabilities, e tem healthcheck em `/api/health/live` a cada 30 segundos. Essa checagem verifica apenas se o servidor HTTP responde, sem consultar o banco, tanto com PostgreSQL interno quanto externo. O Docker pode considerar o app saudável mesmo com o banco indisponível. Para diagnóstico e validação da instalação, `/api/health` continua verificando os dois acessos ao banco e retorna `503` se algum falhar.
+Com um domínio público e as portas 80 e 443 acessíveis, o Caddy obtém o certificado via ACME. Com `localhost` ou um IP, o certificado vem da CA interna. O Next.js e o PostgreSQL não publicam portas no host. O contêiner da aplicação roda com sistema de arquivos somente leitura, sem capabilities, e tem healthcheck em `/api/health/live` a cada 30 segundos. Essa checagem verifica apenas se o servidor HTTP responde, sem consultar o banco. O Docker pode considerar o app saudável mesmo com o banco indisponível. Para diagnóstico e validação da instalação, `/api/health` continua verificando os dois acessos ao banco e retorna `503` se algum falhar.
 
-### Produção com PostgreSQL externo e Cloudflare Tunnel
+### Produção com Cloudflare Tunnel
 
-O [`compose.prod.tunnel.yaml`](../compose.prod.tunnel.yaml) é um arquivo único, sem overlays. Ele sobe o migrador, o app e o `cloudflared`, monta a CA do banco e não publica portas no host. O PostgreSQL já deve estar acessível a partir do host e dos contêineres.
+O [`compose.prod.tunnel.yaml`](../compose.prod.tunnel.yaml) estende os serviços do `compose.prod.yaml`, incluindo o PostgreSQL interno, e troca o Caddy pelo `cloudflared`. Nenhum serviço publica portas no host. Os dois arquivos usam o projeto `feito` e o mesmo volume `pgdata`: para passar de um para o outro, suba o novo com `--remove-orphans`, e os dados são mantidos.
 
-O arquivo de ambiente precisa, além das chaves do app e das quatro URLs:
-
-- `FEITO_ORIGIN` com o domínio público, por exemplo `https://feito.example.org`.
-- `FEITO_POSTGRES_CA_FILE` com o caminho absoluto da CA do banco no host. O Compose recusa subir sem o arquivo.
-- `CLOUDFLARE_TUNNEL_TOKEN` com o token do conector do túnel.
+O arquivo de ambiente precisa, além do que o `new-env.sh` gera, de `CLOUDFLARE_TUNNEL_TOKEN` com o token do conector do túnel. `FEITO_ORIGIN` é o domínio público, por exemplo `https://feito.example.org`.
 
 Na rota do túnel (**Public Hostname**), use a Service URL `http://app:3000`. O HTTPS público termina na Cloudflare, e o `cloudflared` fala HTTP com o app pela rede do Compose. Não use `127.0.0.1` ou `localhost`: dentro do contêiner do `cloudflared`, esses endereços apontam para o próprio contêiner e a Cloudflare responde `502`. Mantenha só este conector no túnel. Outro conector no host ou em outro contêiner recebe parte das requisições e não alcança `app:3000`.
 
-Para uma instalação nova, gere o arquivo privado. Para o Supabase, use as [flags de geração do guia de instalação](../apps/web/README.md#b-supabase-with-cloudflare-tunnel) no comando `new-env.sh`.
+Para uma instalação nova, gere o arquivo privado, acrescente o token e suba os serviços:
 
 ```sh
 FEITO_ENV="$HOME/.config/feito/prod.env"
 scripts/new-env.sh "$FEITO_ENV" --origin https://feito.example.org
-```
-
-As flags `--supabase` e `--supabase-direct` já configuram as quatro URLs com o banco `postgres`, `sslmode=verify-full` e o caminho do certificado dentro do contêiner. Siga os passos do [guia de instalação para baixar e montar a CA](../apps/web/README.md#b-supabase-with-cloudflare-tunnel) antes de inicializar o banco. Num arquivo de ambiente antigo, gerado com `sslmode=require`, troque esse trecho por `sslmode=verify-full&sslrootcert=/run/config/feito-postgres-ca.crt` nas quatro URLs e coloque cada URL entre aspas simples, preservando as senhas e as chaves. Para outro provedor, ajuste o host, a porta, o banco e as opções de TLS, preservando a senha correspondente a cada role. A senha `POSTGRES_BOOTSTRAP_PASSWORD` gerada serve ao banco interno.
-
-Em uma instalação nova, inicialize o banco uma vez. O script usa o destino de `MIGRATION_DATABASE_URL` e pede a senha administrativa no `psql` da imagem `postgres:18`. O usuário padrão é `postgres`, ou `postgres.<project-ref>` no Session pooler. Use `--admin-user USUÁRIO` para outro login. O script cria as quatro roles com as senhas do arquivo e concede ao migrador permissão para criar schemas no banco selecionado.
-
-```sh
-scripts/init-external-db.sh "$FEITO_ENV"
-```
-
-```sh
+printf 'CLOUDFLARE_TUNNEL_TOKEN=%s\n' 'COLE_O_TOKEN' >> "$FEITO_ENV"
 FEITO_COMPOSE=(-f compose.prod.tunnel.yaml)
 docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait --remove-orphans
 ```
 
-O serviço `migrate` aplica as migrações no banco externo antes de iniciar o app, e o `cloudflared` só sobe depois que o healthcheck do app passa. Para criar contas e operar as chaves, use os comandos da seção a seguir com o mesmo arquivo Compose usado para subir o app.
+Versões anteriores deste arquivo usavam um banco externo e o projeto `feito-external`. O arquivo atual ignora as `*_DATABASE_URL` e inicia um banco interno vazio: transfira os dados com [backup e restauração](#backup-e-restauração-isolada) antes de trocar. Encerre também o projeto antigo com `docker compose -p feito-external down`, para que o conector dele não continue recebendo requisições do túnel.
+
+O serviço `migrate` aplica as migrações antes de iniciar o app, e o `cloudflared` só sobe depois que o healthcheck do app passa. Para criar contas e operar as chaves, use os comandos da seção a seguir com o mesmo arquivo Compose usado para subir o app.
 
 Se o app não subir ou a Cloudflare responder `502`, confira o estado, os logs e o health a partir da rede do `cloudflared`:
 
@@ -166,7 +154,7 @@ Mensagens arbitrárias, SQL, parâmetros e detalhes do banco são omitidos para
 preservar credenciais e dados pessoais. Esses diagnósticos ficam nos logs do
 servidor; a resposta HTTP continua usando a mensagem pública genérica.
 
-O migrador informa se a falha ocorreu na conexão ou na aplicação das migrações e registra o código do erro quando disponível. A conexão inicial tem limite de 10 segundos. No Supabase, as tabelas do Feito ficam nos schemas `domain`, `identity` e `crypto_ops`.
+O migrador informa se a falha ocorreu na conexão ou na aplicação das migrações e registra o código do erro quando disponível. A conexão inicial tem limite de 10 segundos. As tabelas do Feito ficam nos schemas `domain`, `identity` e `crypto_ops`.
 
 ### CLIs
 

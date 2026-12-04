@@ -55,7 +55,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 ## Desenvolvimento e operação
 
 - Na raiz, instale dependências com `pnpm install --frozen-lockfile`. Use `pnpm dev:desktop` para o desktop. Para desenvolvimento local, use `compose.dev.yaml` ou `pnpm dev` com HTTPS e `FEITO_ORIGIN` igual à origem acessada pelo navegador. `scripts/new-env.sh` gera um arquivo privado de ambiente.
-- A produção usa a saída standalone do Next.js. `compose.prod.yaml` usa Caddy e PostgreSQL interno. `compose.prod.tunnel.yaml` usa PostgreSQL externo com TLS verificado, e o `cloudflared` encaminha para `http://app:3000` na rede do Compose. As migrações rodam antes do app. Use `GET /api/health` para verificar a saúde da instalação.
+- A produção usa a saída standalone do Next.js. `compose.prod.yaml` usa Caddy e PostgreSQL interno. `compose.prod.tunnel.yaml` estende os mesmos serviços, incluindo o PostgreSQL interno, e troca o Caddy pelo `cloudflared`, que encaminha para `http://app:3000` na rede do Compose. As migrações rodam antes do app. Use `GET /api/health` para verificar a saúde da instalação.
 - Use um banco descartável e credenciais próprias para desenvolvimento e testes. O `compose.yaml` sobe apenas o PostgreSQL. Consulte a documentação de backup, restauração e rotação antes de alterações que afetem instalações existentes. [Instalação](apps/web/README.pt-br.md) · [Operação e manutenção](docs/03-operations.md)
 
 ## CI e distribuição

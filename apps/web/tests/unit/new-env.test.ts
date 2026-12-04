@@ -59,7 +59,7 @@ describe("new-env.sh", () => {
         "POSTGRES_IDENTITY_ADMIN_PASSWORD",
       ].join("\n"),
       [
-        "# URLs do PostgreSQL para execução sem Docker ou com compose.prod.tunnel.yaml",
+        "# URLs do PostgreSQL para execução sem Docker",
         ...databaseAccounts.map(([key]) => key),
       ].join("\n"),
     ]);

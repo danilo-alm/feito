@@ -5,8 +5,7 @@
 # FEITO_ORIGIN define o site do Caddy: um domínio público (https://feito.example.org)
 # obtém certificado via ACME nas portas 80/443; localhost ou IP usa a CA interna.
 # O Next.js e o PostgreSQL não publicam portas no host.
-# O serviço postgres exige as senhas. Os defaults vazios permitem que o Compose
-# externo reutilize os outros serviços e substitua suas URLs sem avisos.
+# O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
 name: feito
 
 x-runtime-env: &runtime-env
