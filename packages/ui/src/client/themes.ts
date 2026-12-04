@@ -20,6 +20,17 @@ const NAMES: Record<ThemeName, string> = {
   "rose-pine": "Rosé Pine",
   "solarized-light": "Solarized Light",
   "solarized-dark": "Solarized Dark",
+  "github-light": "GitHub Light",
+  "github-dark": "GitHub Dark",
+  "ayu-light": "Ayu Light",
+  "ayu-mirage": "Ayu Mirage",
+  "everforest-light": "Everforest Light",
+  "everforest-dark": "Everforest Dark",
+  "gruvbox-light": "Gruvbox Light",
+  "one-light": "One Light",
+  "rose-pine-dawn": "Rosé Pine Dawn",
+  "kanagawa-wave": "Kanagawa Wave",
+  "night-owl": "Night Owl",
 };
 
 export const lightThemes: readonly LightTheme[] = LIGHT_THEMES;

@@ -7,7 +7,7 @@ import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browse
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
 import type { Replica } from "@feito/core/product/replica";
 import type { SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
-import type { SearchResult } from "@feito/core/types";
+import { DARK_THEMES, LIGHT_THEMES, type SearchResult } from "@feito/core/types";
 
 const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const readSql = (file: string) => readFileSync(new URL(file, common), "utf8");
@@ -26,6 +26,7 @@ const migrations = [
   readSql("migrations/012-custom-accent.sql"),
   readSql("migrations/013-sync-pause.sql"),
   readSql("migrations/014-sent-operations.sql"),
+  readSql("migrations/015-theme-names.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -469,6 +470,35 @@ it("keeps the workspace readable after SQLite reports a full database", async ()
     })).toThrow(/SQLITE_FULL|database or disk is full/i);
     expect(store.readTask(edit.selection, "task")).toMatchObject({ title: "Original task", revision: 1 });
     expect(store.readQueue(edit.selection)).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+it("keeps the saved themes in the upgrade from version 14 and stores every theme of the contract", async () => {
+  const sqlite = await sqlite3InitModule();
+  const db = new sqlite.oo1.DB();
+  try {
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations.slice(0, 14));
+    const files = Object.fromEntries(["read-profile.sql", "save-profile.sql"].map((file) => [file, readSql("queries/" + file)]));
+    const store = createProfileStorage(db, files, "https://synthetic.invalid");
+    store.initialize();
+    const workspace = newWorkspace();
+    workspace.preferences = { ...workspace.preferences, lightTheme: "solarized-light", darkTheme: "nord" };
+    expect(store.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
+      localIfMissing: { workspace } })).toBe(true);
+
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    const read = () => (store.read()?.data as { workspace: typeof workspace }).workspace;
+    expect(read().preferences).toEqual(workspace.preferences);
+
+    const choices = [...LIGHT_THEMES.map((lightTheme) => ({ lightTheme })), ...DARK_THEMES.map((darkTheme) => ({ darkTheme }))];
+    for (const body of choices) {
+      const changed = await handleLocal(read(), { method: "PATCH", path: "/preferences", body });
+      expect(changed.status).toBe(200);
+      expect(store.commit(store.read()!.generation, { data: { workspace: changed.workspace } })).toBe(true);
+      expect(read().preferences).toMatchObject(body);
+    }
   } finally {
     db.close();
   }

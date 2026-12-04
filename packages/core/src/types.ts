@@ -5,10 +5,14 @@ export type Priority = 1 | 2 | 3 | 4;
 export type Frequency = "daily" | "weekly" | "monthly";
 export type Theme = "light" | "dark" | "system";
 // Temas com nome: o modo (Theme) escolhe entre o tema claro e o escuro das preferências.
-export const LIGHT_THEMES = ["feito-light", "catppuccin-latte", "solarized-light"] as const;
+export const LIGHT_THEMES = [
+  "feito-light", "github-light", "catppuccin-latte", "one-light", "ayu-light", "everforest-light", "gruvbox-light",
+  "rose-pine-dawn", "solarized-light",
+] as const;
 export const DARK_THEMES = [
-  "feito-dark", "feito-black", "catppuccin-mocha", "catppuccin-macchiato", "monokai-pro-spectrum", "dracula",
-  "nord", "tokyo-night", "gruvbox-dark", "one-dark", "rose-pine", "solarized-dark",
+  "feito-dark", "feito-black", "github-dark", "catppuccin-mocha", "catppuccin-macchiato", "monokai-pro-spectrum", "dracula",
+  "nord", "tokyo-night", "night-owl", "ayu-mirage", "kanagawa-wave", "everforest-dark", "gruvbox-dark", "one-dark",
+  "rose-pine", "solarized-dark",
 ] as const;
 export type LightTheme = typeof LIGHT_THEMES[number];
 export type DarkTheme = typeof DARK_THEMES[number];
