@@ -2,7 +2,8 @@
 #
 # Stages:
 #   dev    → compose.dev.yaml  (next dev, código montado do host, live reload)
-#   tools  → migração e CLIs (pnpm db:migrate, pnpm admin, pnpm keys) nos dois ambientes, empacotados (sem next nem devDependencies)
+#   tools  → migração e CLIs (pnpm db:migrate, pnpm admin, pnpm keys, pnpm attachments) nos dois
+#            ambientes, empacotados (sem next nem devDependencies)
 #   prod   → imagem de produção no GHCR (saída standalone do Next.js, sem devDependencies, usuário sem privilégios)
 
 ARG NODE_VERSION=24
@@ -34,7 +35,7 @@ COPY apps/web/ apps/web/
 COPY packages/ packages/
 
 # ---------------------------------------------------------------------------
-# Empacota migrate, admin e keys em ESM autocontido (apps/web/scripts/build-tools.mjs).
+# Empacota migrate, admin, keys e attachments em ESM autocontido (apps/web/scripts/build-tools.mjs).
 # Só o argon2 nativo fica fora do bundle e é copiado da instalação desta mesma plataforma.
 FROM source AS tools-bundle
 RUN pnpm --filter @feito/web build:tools \
@@ -44,7 +45,7 @@ RUN pnpm --filter @feito/web build:tools \
  && test -f /out/node_modules/@node-rs/argon2/package.json
 
 # ---------------------------------------------------------------------------
-# Ferramentas operacionais (pnpm db:migrate, pnpm admin, pnpm keys): node, pnpm,
+# Ferramentas operacionais (pnpm db:migrate, pnpm admin, pnpm keys, pnpm attachments): node, pnpm,
 # o bundle dos CLIs, as migrações e o argon2 nativo. Sem next, react nem devDependencies.
 FROM base AS tools
 ENV NODE_ENV=production

@@ -22,11 +22,24 @@ x-tools-image: &tools-image
   image: ghcr.io/danilo-alm/feito-tools:latest
   platform: *image-platform
 
+x-attachment-env: &attachment-env
+  # Sem a chave de acesso, o endereço fica vazio e a instalação roda sem anexos.
+  ATTACHMENT_STORAGE_URL: ${ATTACHMENT_ACCESS_KEY:+http://garage:3900/feito-attachments}
+  ATTACHMENT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:-}
+  ATTACHMENT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:-}
+
 services:
   postgres:
     extends:
       file: compose.yaml
       service: postgres
+    ports: !reset []
+    restart: unless-stopped
+
+  garage:
+    extends:
+      file: compose.yaml
+      service: garage
     ports: !reset []
     restart: unless-stopped
 
@@ -44,7 +57,8 @@ services:
     image: ghcr.io/danilo-alm/feito:latest
     platform: *image-platform
     environment:
-      <<: *runtime-env
+      <<: [*runtime-env, *attachment-env]
+      ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}
       IMPORT_PREVIEW_SECRET: ${IMPORT_PREVIEW_SECRET:?Defina IMPORT_PREVIEW_SECRET}
       IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-}
       FEITO_PRODUCT_CACHE_MODE: ${FEITO_PRODUCT_CACHE_MODE:-revision}
@@ -93,7 +107,22 @@ services:
       postgres:
         condition: service_healthy
 
+  # Limpeza do storage de anexos, separada do `cli` para não receber as chaves de cifragem:
+  #   docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" run --rm attachments-cli
+  attachments-cli:
+    <<: *tools-image
+    profiles: ["tools"]
+    command: ["pnpm", "attachments", "cleanup"]
+    environment:
+      <<: *attachment-env
+      DOMAIN_DATABASE_URL: postgresql://feito_app:${POSTGRES_APP_PASSWORD:-}@postgres:5432/feito
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  garage-meta:
+  garage-data:
   caddy-data:
   caddy-config:

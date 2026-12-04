@@ -31,13 +31,19 @@ Crie um arquivo privado **fora do checkout**. O [`scripts/new-env.sh`](../script
 | `MIGRATION_DATABASE_URL` | `feito_migrator` | `POSTGRES_MIGRATOR_PASSWORD` |
 | `IDENTITY_ADMIN_DATABASE_URL` | `feito_identity_admin` | `POSTGRES_IDENTITY_ADMIN_PASSWORD` |
 
+Os anexos são opcionais. Para usá-los, configure o Garage do `compose.yaml` e o app com as mesmas credenciais:
+
+- `ATTACHMENT_ACCESS_KEY` com `GK` seguido de `openssl rand -hex 16`, e `ATTACHMENT_SECRET_KEY` e `GARAGE_RPC_SECRET` com `openssl rand -hex 32` cada.
+- `ATTACHMENT_STORAGE_URL` como `http://127.0.0.1:3900/feito-attachments`, usando a porta de `GARAGE_PORT` se configurada.
+- `ATTACHMENT_MAX_BYTES`, opcional, com o tamanho máximo em bytes. O padrão é 50 MiB e o máximo é 200 MiB.
+
 Execute a partir da raiz do projeto. Substitua os caminhos pelo arquivo e pelo diretório privados que você criou.
 
 ```sh
 FEITO_ENV=/caminho/privado/feito.env
 FEITO_LOCAL=/caminho/privado/feito-local
 
-docker compose --env-file "$FEITO_ENV" up -d --wait postgres
+docker compose --env-file "$FEITO_ENV" up -d --wait postgres garage
 set -a
 . "$FEITO_ENV"
 set +a
@@ -83,7 +89,7 @@ O valor fica vinculado ao banco e permite abrir os registros existentes. A aplic
 
 ## Docker em detalhe
 
-O [`Dockerfile`](../Dockerfile) é multi-stage. `dev` roda `next dev` com o código montado do host, `tools` contém apenas os CLIs de migração, administração e chaves empacotados por `apps/web/scripts/build-tools.mjs`, as migrações e o módulo nativo do argon2, sem Next.js nem devDependencies, e `prod` leva só a saída standalone do Next.js, sem devDependencies, executando como usuário `node`. Os Compose de produção usam as imagens públicas `ghcr.io/danilo-alm/feito:latest` para o app e `ghcr.io/danilo-alm/feito-tools:latest` para migrações e CLIs. No `compose.prod.yaml`, o [Caddy](../docker/Caddyfile) termina o TLS na frente do Next.js e sobrescreve `X-Real-IP`, lido via `AUTH_CLIENT_IP_HEADER`. No `compose.prod.tunnel.yaml`, o `cloudflared` encaminha direto ao Next.js e o app lê `Cf-Connecting-Ip`, que a Cloudflare sobrescreve na borda. Um serviço `migrate` aplica `pnpm db:migrate` antes de a aplicação subir.
+O [`Dockerfile`](../Dockerfile) é multi-stage. `dev` roda `next dev` com o código montado do host, `tools` contém apenas os CLIs de migração, administração, chaves e anexos empacotados por `apps/web/scripts/build-tools.mjs`, as migrações e o módulo nativo do argon2, sem Next.js nem devDependencies, e `prod` leva só a saída standalone do Next.js, sem devDependencies, executando como usuário `node`. Os Compose de produção usam as imagens públicas `ghcr.io/danilo-alm/feito:latest` para o app e `ghcr.io/danilo-alm/feito-tools:latest` para migrações e CLIs. No `compose.prod.yaml`, o [Caddy](../docker/Caddyfile) termina o TLS na frente do Next.js e sobrescreve `X-Real-IP`, lido via `AUTH_CLIENT_IP_HEADER`. No `compose.prod.tunnel.yaml`, o `cloudflared` encaminha direto ao Next.js e o app lê `Cf-Connecting-Ip`, que a Cloudflare sobrescreve na borda. Um serviço `migrate` aplica `pnpm db:migrate` antes de a aplicação subir.
 
 O [`scripts/new-env.sh`](../scripts/new-env.sh) gera o arquivo privado de ambiente. No desenvolvimento e na produção, o Compose monta as URLs a partir das senhas `POSTGRES_*_PASSWORD`. As URLs `*_DATABASE_URL` do arquivo servem à execução sem Docker. Cada processo recebe apenas as credenciais que usa. As KEKs aceitas são `DATA_KEK_V1` a `DATA_KEK_V3`.
 
@@ -156,6 +162,30 @@ servidor; a resposta HTTP continua usando a mensagem pública genérica.
 
 O migrador informa se a falha ocorreu na conexão ou na aplicação das migrações e registra o código do erro quando disponível. A conexão inicial tem limite de 10 segundos. As tabelas do Feito ficam nos schemas `domain`, `identity` e `crypto_ops`.
 
+### Anexos no Garage
+
+O serviço `garage` guarda os anexos, já cifrados pelo app, nos volumes `garage-meta` e `garage-data`. Ele roda com um nó e sem réplica, então o backup é a única segunda cópia. Em produção, só a rede interna do Compose o alcança. A configuração está em [`docker/garage.toml`](../docker/garage.toml).
+
+O serviço pertence ao perfil `attachments`, ligado por `COMPOSE_PROFILES=attachments` no arquivo de ambiente. O `new-env.sh` grava essa variável e as credenciais. Sem elas, o Feito sobe normalmente e as rotas de anexos respondem `503 ATTACHMENTS_UNAVAILABLE`. A opção `--profile` na linha de comando substitui `COMPOSE_PROFILES`: ao usá-la, acrescente `--profile attachments`.
+
+Para ligar os anexos em uma instalação existente, acrescente as variáveis uma única vez e repita o `up` do seu arquivo Compose:
+
+```sh
+{
+  echo 'COMPOSE_PROFILES=attachments'
+  echo "ATTACHMENT_ACCESS_KEY=GK$(openssl rand -hex 16)"
+  echo "ATTACHMENT_SECRET_KEY=$(openssl rand -hex 32)"
+  echo "GARAGE_RPC_SECRET=$(openssl rand -hex 32)"
+} >> "$FEITO_ENV"
+docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" up -d --wait --remove-orphans
+```
+
+Se você usa `feito_backup` ou `feito_keys`, execute `scripts/postgres-maintenance.sql` de novo depois da migração para incluir as tabelas novas.
+
+- **Tamanho.** `ATTACHMENT_MAX_BYTES` aceita até 200 MiB. O envio também precisa caber em 4min45s, o que exige cerca de 1,5 Mbit/s para 50 MiB e 6 Mbit/s para 200 MiB. Com o Tunnel vale ainda o limite de corpo da Cloudflare, de 100 MB nos planos Free e Pro. [Limites da Cloudflare](https://developers.cloudflare.com/workers/platform/limits/#request-and-response-limits)
+- **Limpeza.** O app remove os objetos de anexos excluídos a cada 5 minutos. Para executar na hora, use `docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" run --rm attachments-cli`. Falhas aparecem no log como `ATTACHMENT_CLEANUP_FAILED` e são repetidas.
+- **Versão.** A imagem tem versão fixa. Leia as notas do Garage e faça backup antes de trocá-la: algumas versões migram os metadados sem volta.
+
 ### CLIs
 
 O serviço `cli` pertence ao perfil `tools` e não sobe com `up`. Ele recebe as credenciais de administração de identidade e, se configurada, `KEY_MAINTENANCE_DATABASE_URL`:
@@ -177,11 +207,11 @@ pnpm build
 
 Os testes ponta a ponta usam Playwright com Chromium headless em HTTPS, nos perfis desktop e celular. O passo a passo está em [`tests/e2e/README.md`](../apps/web/tests/e2e/README.md).
 
-Para a integração, use um arquivo privado de teste com chaves novas, outra porta de PostgreSQL e URLs atualizadas. O banco precisa ser PostgreSQL 18. A suíte cria contas e dados sintéticos nesse banco, usando `feito_auth`, `feito_app` e a role da CLI para as operações administrativas.
+Para a integração, use um arquivo privado de teste com chaves novas, outras portas em `POSTGRES_PORT` e `GARAGE_PORT` e URLs atualizadas. O banco precisa ser PostgreSQL 18. A suíte cria contas e dados sintéticos nesse banco, usando `feito_auth`, `feito_app` e a role da CLI para as operações administrativas.
 
 ```sh
 FEITO_TEST_ENV=/caminho/privado/feito-test.env
-docker compose -p feito-test --env-file "$FEITO_TEST_ENV" up -d --wait postgres
+docker compose -p feito-test --env-file "$FEITO_TEST_ENV" up -d --wait postgres garage
 (
   set -a
   . "$FEITO_TEST_ENV"
@@ -190,13 +220,13 @@ docker compose -p feito-test --env-file "$FEITO_TEST_ENV" up -d --wait postgres
 )
 ```
 
-A suíte verifica isolamento entre contas pelo HTTP e pelas políticas do PostgreSQL. Também cobre revisões concorrentes, arquivamento, ordenação, seções, movimentação de tarefas, vínculos com etiquetas, conclusão idempotente de ocorrências, virada de dia no fuso da conta, busca paginada e portabilidade entre contas com chaves de dados distintas.
+A suíte verifica isolamento entre contas pelo HTTP e pelas políticas do PostgreSQL. Também cobre revisões concorrentes, arquivamento, ordenação, seções, movimentação de tarefas, vínculos com etiquetas, conclusão idempotente de ocorrências, virada de dia no fuso da conta, busca paginada, anexos no Garage e portabilidade entre contas com chaves de dados distintas.
 
 Com o mesmo ambiente de integração carregado, `pnpm test:coverage` executa Vitest com cobertura V8 para as suítes unitária e de integração. O relatório no terminal e o HTML em `coverage/index.html` incluem as rotas da API, o domínio, as validações, os módulos de servidor e a lógica em `src/client`. O back-end tem limites agregados de 90% de linhas e 80% de ramificações. Os fluxos das telas e dos componentes React são exercitados pelo Playwright.
 
 ### CI e imagens
 
-O workflow roda em pull requests e em pushes na `main` e na `dev`. Ele executa typecheck, build, testes unitários e de integração com cobertura e Playwright headless. O workflow migra um PostgreSQL 18 descartável e gera os segredos e o certificado HTTPS a cada execução. [Workflow do GitHub Actions](../.github/workflows/web.yml)
+O workflow roda em pull requests e em pushes na `main` e na `dev`. Ele executa typecheck, build, testes unitários e de integração com cobertura e Playwright headless. O workflow usa PostgreSQL 18 e Garage descartáveis e gera os segredos e o certificado HTTPS a cada execução. [Workflow do GitHub Actions](../.github/workflows/web.yml)
 
 Em push na `main` ou na `dev`, com os testes aprovados, o workflow publica no GitHub Container Registry as imagens `ghcr.io/danilo-alm/feito` (alvo `prod`) e `ghcr.io/danilo-alm/feito-tools` (alvo `tools`), com as tags `sha-<commit>` e, conforme a branch, `latest` (`main`) ou `dev` (`dev`).
 
@@ -213,7 +243,7 @@ O workflow web publica `feito:0.2.0` e `feito-tools:0.2.0` no GHCR. O workflow d
 
 ## Backup e chaves
 
-A portabilidade exporta um JSON legível com os dados de uma conta. O backup PostgreSQL contém também identidades, hashes de senha e chaves de dados encapsuladas. Mantenha o backup cifrado e as versões da KEK em armazenamento recuperável separado.
+A portabilidade exporta um JSON legível com os dados de uma conta. Os anexos não entram nesse JSON. O backup PostgreSQL contém também identidades, hashes de senha e chaves de dados encapsuladas. Mantenha o backup cifrado e as versões da KEK em armazenamento recuperável separado.
 
 Após a migração, execute [`scripts/postgres-maintenance.sql`](../scripts/postgres-maintenance.sql) com `psql` como DBA no banco do Feito. O script concede leitura global a `feito_backup` e operações de manutenção cifrada a `feito_keys`. Crie logins separados como membros dessas roles, com senha definida pelo prompt `\password` do `psql`. Use o login de manutenção somente na configuração privada de `KEY_MAINTENANCE_DATABASE_URL`.
 
@@ -234,6 +264,31 @@ restic dump "$SNAPSHOT_ID" feito.dump | pg_restore --exit-on-error --single-tran
 ```
 
 Invalide as sessões recuperadas com `DELETE FROM identity.session;` no banco isolado e verifique leitura com as KEKs originais. Se o snapshot reverteu contadores de cifragem, abra uma versão nova de KEK e ative uma nova DEK **para cada tenant antes de retomar escritas**. Confirme login e leitura e gravação de produto antes de abrir o acesso.
+
+#### Backup dos anexos
+
+O dump tem os metadados e as chaves dos arquivos. Os arquivos cifrados ficam nos volumes do Garage e precisam de uma cópia junto do dump: um não serve sem o outro. Pare o app entre as duas cópias para que correspondam ao mesmo momento. Com o `compose.prod.yaml`, cujo projeto se chama `feito`:
+
+```sh
+FEITO_COMPOSE=(-f compose.prod.yaml)
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" stop app
+# Faça aqui o pg_dump da seção anterior.
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" stop garage
+docker run --rm -v feito_garage-meta:/garage/meta:ro -v feito_garage-data:/garage/data:ro \
+  postgres:18 tar -cf - -C /garage meta data > garage.tar
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait
+```
+
+Guarde `garage.tar` com o dump. Para restaurar, use o mesmo arquivo de ambiente e volumes vazios, e preencha-os antes de iniciar o Garage:
+
+```sh
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" create garage
+docker run --rm -i -v feito_garage-meta:/garage/meta -v feito_garage-data:/garage/data \
+  postgres:18 tar -xf - -C /garage < garage.tar
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait
+```
+
+Se o banco restaurado for mais antigo que o Garage, os objetos enviados depois do dump ficam no storage sem uso, e a limpeza não os conhece. Se for mais novo, os anexos sem objeto aparecem na lista e respondem `503` ao abrir.
 
 ### Rotação local
 

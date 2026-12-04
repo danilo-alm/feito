@@ -88,6 +88,27 @@ export type TaskComment = {
 /** Comments of one task, oldest first. */
 export type TaskComments = { comments: TaskComment[] };
 
+/** How the interface can present an attachment. The server derives it from the content type. */
+export type AttachmentKind = "image" | "audio" | "video" | "file";
+
+/** File attached to a task. Read the bytes from `GET /attachments/{id}/content`. */
+export type TaskAttachment = {
+  id: string;
+  taskId: string;
+  name: string;
+  contentType: string;
+  kind: AttachmentKind;
+  /** Size of the original file in bytes. */
+  size: number;
+  /** Duration informed by the client for audio and video, or null. */
+  durationMs: number | null;
+  createdAt: string;
+  revision: number;
+};
+
+/** Attachments of one task, oldest first, with the limits of this installation. */
+export type TaskAttachments = { attachments: TaskAttachment[]; maxBytes: number; maxPerTask: number };
+
 export type NamedDetails = { name: string; description: string };
 export type Section = NamedDetails & { id: string; revision: number; taskCount: number };
 export type ProjectView = { layout: Layout; sortMode: SortMode; showCompleted: boolean };

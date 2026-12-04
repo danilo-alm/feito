@@ -1,0 +1,23 @@
+# Object storage dos anexos, um único nó sem réplica.
+# O segredo de RPC chega por GARAGE_RPC_SECRET. A chave de acesso e o bucket são criados
+# por `--default-bucket` a partir das variáveis GARAGE_DEFAULT_*.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+
+# Grava em disco antes de confirmar: com um nó só, não há outra cópia para recuperar.
+metadata_fsync = true
+data_fsync = true
+metadata_auto_snapshot_interval = "6h"
+
+# Os anexos já chegam cifrados e não comprimem.
+compression_level = "none"
+
+# O RPC atende só a própria CLI, dentro do contêiner.
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"

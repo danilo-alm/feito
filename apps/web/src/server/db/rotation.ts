@@ -4,12 +4,13 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { wrapDek } from "@/server/crypto/envelope";
 import type { Transaction } from "./client";
 import {
-  productEncoder, readCommentRecord, readLabelRecord, readOccurrenceRecord, readPreferenceRecord, readProjectRecord,
+  productEncoder, readAttachmentRecord, readCommentRecord, readLabelRecord, readOccurrenceRecord, readPreferenceRecord, readProjectRecord,
   readSectionRecord, readTaskRecord, type ProductAccess,
 } from "./product";
 import { reserveKek, useDek, withDekWrite, withProductReader, type ProductReader } from "./product-crypto";
 import {
-  completedOccurrences, dekUsage, labels, preferences, projects, sections, taskComments, tasks, tenantKeys, tenants,
+  completedOccurrences, dekUsage, labels, preferences, projects, sections, taskAttachments, taskComments, tasks, tenantKeys,
+  tenants,
 } from "./schema";
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 import { writePreferences } from "./workspace";
@@ -76,6 +77,7 @@ async function loadOlderRecords(tx: Transaction, version: number) {
     tasks: await tx.select().from(tasks).where(ne(tasks.dekVersion, version)).limit(rekeyBatchSize),
     occurrences: await tx.select().from(completedOccurrences).where(ne(completedOccurrences.dekVersion, version)).limit(rekeyBatchSize),
     comments: await tx.select().from(taskComments).where(ne(taskComments.dekVersion, version)).limit(rekeyBatchSize),
+    attachments: await tx.select().from(taskAttachments).where(ne(taskAttachments.dekVersion, version)).limit(rekeyBatchSize),
   };
 }
 
@@ -109,6 +111,11 @@ async function rewriteRecords(tx: Transaction, tenantId: string, version: number
   for (const row of batch.comments) {
     const { id, taskId: _taskId, ...encrypted } = encode.comment(await readCommentRecord(reader, row));
     await tx.update(taskComments).set(encrypted).where(eq(taskComments.id, id));
+  }
+  // The file key is inside the payload, so the objects in the storage stay as they are.
+  for (const row of batch.attachments) {
+    const { id, taskId: _taskId, objectKey: _objectKey, ...encrypted } = encode.attachment(await readAttachmentRecord(reader, row));
+    await tx.update(taskAttachments).set(encrypted).where(eq(taskAttachments.id, id));
   }
 }
 

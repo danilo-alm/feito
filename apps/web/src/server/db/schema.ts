@@ -235,6 +235,40 @@ export const taskComments = domain.table("task_comments", {
   tenantPolicy(row.tenantId),
 ]).enableRLS();
 
+export const taskAttachments = domain.table("task_attachments", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull(),
+  taskId: uuid("task_id").notNull(),
+  objectKey: uuid("object_key").notNull(),
+  ...payloadColumns(),
+}, (row) => [
+  primaryKey({ columns: [row.tenantId, row.id] }),
+  index("task_attachment_task_idx").on(row.tenantId, row.taskId),
+  foreignKey({ name: "task_attachment_task", columns: [row.tenantId, row.taskId], foreignColumns: [tasks.tenantId, tasks.id] })
+    .onDelete("cascade"),
+  foreignKey({ name: "task_attachment_dek", columns: [row.tenantId, row.dekVersion],
+    foreignColumns: [tenantKeys.tenantId, tenantKeys.version] }),
+  tenantPolicy(row.tenantId),
+]).enableRLS();
+
+/**
+ * Storage objects without an attachment: uploads in progress, which the insert of the attachment
+ * takes off this list, and objects whose attachment was deleted, added by a trigger. The cleanup
+ * removes them from the storage after `notBefore`.
+ */
+export const attachmentObjects = domain.table("attachment_objects", {
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  objectKey: uuid("object_key").notNull(),
+  notBefore: timestampUtc("not_before").notNull().defaultNow(),
+  attempts: integer("attempts").notNull().default(0),
+}, (row) => [
+  primaryKey({ columns: [row.tenantId, row.objectKey] }),
+  index("attachment_object_due_idx").on(row.notBefore),
+  tenantPolicy(row.tenantId),
+  // The table owner runs the trigger and the function that lists accounts with due objects.
+  pgPolicy("cleanup_owner", { to: "feito_migrator", using: sql`true`, withCheck: sql`true` }),
+]).enableRLS();
+
 export const taskLabels = domain.table("task_labels", {
   tenantId: uuid("tenant_id").notNull(),
   taskId: uuid("task_id").notNull(),

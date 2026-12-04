@@ -7,14 +7,14 @@ const web = fileURLToPath(new URL("../", import.meta.url));
 const root = join(web, "../..");
 const output = join(web, "dist-tools");
 
-// Empacota migrate, admin e keys em ESM autocontido para a imagem `tools`.
+// Empacota migrate, admin, keys e attachments em ESM autocontido para a imagem `tools`.
 // A condição react-server resolve `server-only` para o módulo vazio, como em
 // `node --conditions=react-server`. Só o argon2 nativo (.node) fica fora do
 // bundle e é copiado para a imagem junto com o resultado.
 await rm(output, { recursive: true, force: true });
 await build({
   absWorkingDir: web,
-  entryPoints: ["scripts/migrate.ts", "scripts/admin.ts", "scripts/keys.ts"],
+  entryPoints: ["scripts/migrate.ts", "scripts/admin.ts", "scripts/keys.ts", "scripts/attachments.ts"],
   outdir: join(output, "dist"),
   outExtension: { ".js": ".mjs" },
   bundle: true,
@@ -49,6 +49,7 @@ await writeFile(
         "db:migrate": "node dist/migrate.mjs",
         admin: "node dist/admin.mjs",
         keys: "node dist/keys.mjs",
+        attachments: "node dist/attachments.mjs",
       },
     },
     null,

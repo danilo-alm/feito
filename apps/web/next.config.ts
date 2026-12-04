@@ -34,6 +34,8 @@ export default function config(phase: string): NextConfig {
         headers: [
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+          // Gravação de áudio nos anexos.
+          { key: "Permissions-Policy", value: "microphone=(self)" },
         ],
       }];
     },

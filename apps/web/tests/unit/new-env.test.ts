@@ -54,15 +54,30 @@ describe("new-env.sh", () => {
       ["# Segredos da aplicação", "BETTER_AUTH_SECRET", "IMPORT_PREVIEW_SECRET"].join("\n"),
       ["# Criptografia dos dados", "DATA_KEK_ACTIVE_VERSION", "DATA_KEK_V1"].join("\n"),
       [
+        "# Anexos no Garage. O perfil liga o serviço no Compose", "COMPOSE_PROFILES", "ATTACHMENT_ACCESS_KEY",
+        "ATTACHMENT_SECRET_KEY", "GARAGE_RPC_SECRET",
+      ].join("\n"),
+      [
         "# PostgreSQL e credenciais das roles", "POSTGRES_PORT", "POSTGRES_BOOTSTRAP_PASSWORD",
         "POSTGRES_MIGRATOR_PASSWORD", "POSTGRES_APP_PASSWORD", "POSTGRES_AUTH_PASSWORD",
         "POSTGRES_IDENTITY_ADMIN_PASSWORD",
       ].join("\n"),
+      ["# Endereço do Garage para execução sem Docker", "GARAGE_PORT", "ATTACHMENT_STORAGE_URL"].join("\n"),
       [
         "# URLs do PostgreSQL para execução sem Docker",
         ...databaseAccounts.map(([key]) => key),
       ].join("\n"),
     ]);
+  });
+
+  it("generates independent Garage credentials in the format it accepts", () => {
+    execFileSync("sh", [script, file, origin]);
+    const env = parseEnv(readFileSync(file, "utf8"));
+    expect(env.COMPOSE_PROFILES).toBe("attachments");
+    expect(env.ATTACHMENT_ACCESS_KEY).toMatch(/^GK[0-9a-f]{32}$/);
+    expect(env.ATTACHMENT_SECRET_KEY).toMatch(/^[0-9a-f]{64}$/);
+    expect(env.GARAGE_RPC_SECRET).toMatch(/^[0-9a-f]{64}$/);
+    expect(env.GARAGE_RPC_SECRET).not.toBe(env.ATTACHMENT_SECRET_KEY);
   });
 
   it("generates the four direct URLs from a project reference", () => {

@@ -31,6 +31,9 @@ import * as undoCompletion from "@/app/api/v1/tasks/[id]/undo-completion/route";
 import * as reopen from "@/app/api/v1/tasks/[id]/reopen/route";
 import * as move from "@/app/api/v1/tasks/[id]/move/route";
 import * as recurrence from "@/app/api/v1/tasks/[id]/recurrence/route";
+import * as attachment from "@/app/api/v1/attachments/[id]/route";
+import * as attachmentContent from "@/app/api/v1/attachments/[id]/content/route";
+import * as taskAttachments from "@/app/api/v1/tasks/[id]/attachments/route";
 import * as taskComments from "@/app/api/v1/tasks/[id]/comments/route";
 import * as comment from "@/app/api/v1/comments/[id]/route";
 import * as today from "@/app/api/v1/views/today/route";
@@ -90,6 +93,9 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/tasks/:id/recurrence": recurrence,
   "/tasks/:id/comments": taskComments,
   "/comments/:id": comment,
+  "/tasks/:id/attachments": taskAttachments,
+  "/attachments/:id": attachment,
+  "/attachments/:id/content": attachmentContent,
   "/views/today": today,
   "/views/upcoming": upcoming,
   "/search": search,
@@ -116,7 +122,7 @@ afterAll(async () => {
   await Promise.all([runtime?.close(), admin?.close()]);
 });
 
-type RequestOptions = { raw?: string | Uint8Array<ArrayBuffer>; headers?: HeadersInit; signal?: AbortSignal };
+type RequestOptions = { raw?: string | Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array>; headers?: HeadersInit; signal?: AbortSignal };
 
 export function send(
   method: Method, path: string, cookie?: string, body?: unknown, originAllowed = true, options: RequestOptions = {},
@@ -130,12 +136,13 @@ export function send(
   new Headers(options.headers).forEach((value, name) => headers.set(name, value));
   const request = new Request(origin + "/api/v1" + path, {
     method, headers, signal: options.signal, body: options.raw ?? (body === undefined ? undefined : JSON.stringify(body)),
-  });
+    ...(options.raw instanceof ReadableStream && { duplex: "half" }),
+  } as RequestInit);
   const [pathname] = path.split("?");
   const shared = /^\/public\/projects\/([^/]+)$/.exec(pathname);
   if (shared && method === "GET") return publicProject.GET(request, { params: Promise.resolve({ token: shared[1] }) });
   const id = pathname.startsWith("/import/operations/") ? pathname.split("/").at(-1)! : pathname.split("/")[2] ?? "";
-  const pattern = ["/projects/", "/sections/", "/tasks/", "/labels/", "/comments/", "/import/operations/"].some((prefix) => pathname.startsWith(prefix))
+  const pattern = ["/projects/", "/sections/", "/tasks/", "/labels/", "/comments/", "/attachments/", "/import/operations/"].some((prefix) => pathname.startsWith(prefix))
     ? pathname.replace(`/${id}`, "/:id") : pathname;
   const source = /^\/import\/sources\/([^/]+)\/(preview|confirm)$/.exec(pathname);
   if (source) {

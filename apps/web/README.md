@@ -97,6 +97,12 @@ docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --r
 
 For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml` in this and the following commands. Then open the configured address in your browser.
 
+## Attachments
+
+Task attachments are stored, encrypted, in a [Garage](https://garagehq.deuxfleurs.fr/) container that only the internal network can reach. `new-env.sh` already writes its credentials and turns it on. An installation created before attachments keeps working without them; see [how to turn them on](../../docs/03-operations.md#anexos-no-garage). Files can have up to 50 MiB each by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
+
+Attachments are not part of the JSON backup, offline copies, desktop sync, public links, or duplicated tasks. Back up the Garage volumes [together with the database](../../docs/03-operations.md#backup-dos-anexos).
+
 ## Update and stop
 
 Before updating, create a [backup](../../docs/03-operations.md#backup-e-restauração-isolada). To download new images and restart, update the repository and run `up` again:

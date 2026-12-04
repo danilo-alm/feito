@@ -57,6 +57,28 @@ export function readPortabilityConfig(env: Environment = process.env) {
   return { previewSecret, maxBytes };
 }
 
+const MiB = 1024 * 1024;
+
+/** Attachments are optional: without ATTACHMENT_STORAGE_URL the installation runs without them. */
+export function readAttachmentConfig(env: Environment = process.env) {
+  if (!env.ATTACHMENT_STORAGE_URL) return undefined;
+  // http://host:port/bucket
+  const url = z.url({ protocol: /^https?$/ }).safeParse(env.ATTACHMENT_STORAGE_URL);
+  if (!url.success || !/^https?:\/\/[^/?#@]+\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(url.data)) {
+    throw new ConfigurationError("ATTACHMENT_STORAGE_URL");
+  }
+  const size = env.ATTACHMENT_MAX_BYTES || String(50 * MiB);
+  const maxBytes = Number(size);
+  if (!/^[1-9]\d*$/.test(size) || maxBytes > 200 * MiB) throw new ConfigurationError("ATTACHMENT_MAX_BYTES");
+  return {
+    storageUrl: url.data,
+    region: env.ATTACHMENT_STORAGE_REGION || "garage",
+    accessKey: secret("ATTACHMENT_ACCESS_KEY", env),
+    secretKey: secret("ATTACHMENT_SECRET_KEY", env),
+    maxBytes,
+  };
+}
+
 const keyName = /^DATA_KEK_V([1-9]\d*)$/;
 
 export function readKeyConfig(env: Environment = process.env) {
@@ -93,5 +115,6 @@ export function readKeyConfig(env: Environment = process.env) {
   return { activeVersion, keys };
 }
 
+export type AttachmentConfig = NonNullable<ReturnType<typeof readAttachmentConfig>>;
 export type AuthConfig = ReturnType<typeof readAuthConfig>;
 export type KeyConfig = ReturnType<typeof readKeyConfig>;

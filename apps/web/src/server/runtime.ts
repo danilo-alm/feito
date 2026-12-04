@@ -1,5 +1,8 @@
 import "server-only";
-import { ConfigurationError, readAuthConfig, readKeyConfig, readPortabilityConfig } from "@/server/crypto/config";
+import { createAttachments } from "@/server/attachments/runtime";
+import {
+  ConfigurationError, readAttachmentConfig, readAuthConfig, readKeyConfig, readPortabilityConfig,
+} from "@/server/crypto/config";
 import { connectDatabase } from "@/server/db/client";
 import { createProductEvents } from "@/server/db/product-events";
 
@@ -11,16 +14,19 @@ function startRuntime() {
     || [...keys.keys.values()].some((key) => key.toString("base64") === portability.previewSecret)) {
     throw new ConfigurationError("IMPORT_PREVIEW_SECRET");
   }
+  const attachmentConfig = readAttachmentConfig();
   const identity = connectDatabase("AUTH_DATABASE_URL", 8);
   const domain = connectDatabase("DOMAIN_DATABASE_URL", 8);
   const productEvents = createProductEvents();
+  const attachments = attachmentConfig && createAttachments(domain.db, attachmentConfig);
   return {
     productEvents,
     identity: { db: identity.db, config },
     db: domain.db,
     keys,
     portability,
-    close: () => Promise.all([identity.close(), domain.close(), productEvents.close()]),
+    attachments,
+    close: () => Promise.all([attachments?.close(), identity.close(), domain.close(), productEvents.close()]),
   };
 }
 

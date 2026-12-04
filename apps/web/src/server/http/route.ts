@@ -75,7 +75,7 @@ export async function readJson<T>(request: Request, schema: z.ZodType<T>, maxByt
   return validate(value, schema);
 }
 
-function validate<T>(value: unknown, schema: z.ZodType<T>) {
+export function validate<T>(value: unknown, schema: z.ZodType<T>) {
   const result = schema.safeParse(value);
   if (!result.success) {
     const fieldErrors = Object.fromEntries(result.error.issues.map(({ path }) => [

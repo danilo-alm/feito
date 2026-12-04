@@ -28,11 +28,22 @@ x-runtime-env: &runtime-env
   DATA_KEK_V2: ${DATA_KEK_V2:-}
   DATA_KEK_V3: ${DATA_KEK_V3:-}
 
+x-attachment-env: &attachment-env
+  # Sem a chave de acesso, o endereço fica vazio e a instalação roda sem anexos.
+  ATTACHMENT_STORAGE_URL: ${ATTACHMENT_ACCESS_KEY:+http://garage:3900/feito-attachments}
+  ATTACHMENT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:-}
+  ATTACHMENT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:-}
+
 services:
   postgres:
     extends:
       file: compose.yaml
       service: postgres
+
+  garage:
+    extends:
+      file: compose.yaml
+      service: garage
 
   migrate:
     <<: *app-image
@@ -47,7 +58,8 @@ services:
   app:
     <<: *app-image
     environment:
-      <<: *runtime-env
+      <<: [*runtime-env, *attachment-env]
+      ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}
       IMPORT_PREVIEW_SECRET: ${IMPORT_PREVIEW_SECRET:?Defina IMPORT_PREVIEW_SECRET}
       IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-}
       AUTH_CLIENT_IP_HEADER: x-real-ip
@@ -85,8 +97,23 @@ services:
       postgres:
         condition: service_healthy
 
+  # Limpeza do storage de anexos, separada do `cli` para não receber as chaves de cifragem:
+  #   docker compose -f compose.dev.yaml --env-file "$FEITO_ENV" run --rm attachments-cli
+  attachments-cli:
+    <<: *app-image
+    profiles: ["tools"]
+    command: ["pnpm", "attachments", "cleanup"]
+    environment:
+      <<: *attachment-env
+      DOMAIN_DATABASE_URL: postgresql://feito_app:${POSTGRES_APP_PASSWORD}@postgres:5432/feito
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  garage-meta:
+  garage-data:
   next-dev:
   caddy-data:
   caddy-config:

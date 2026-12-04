@@ -54,17 +54,17 @@ describe("compose.prod.tunnel.yaml", () => {
     writeFileSync(envFile, `${lines.join("\n")}\n`);
   }
 
-  function config() {
+  function config(profiles = ["tools"]) {
     // Sem herdar variáveis do shell, o resultado depende só do arquivo de ambiente.
     return spawnSync(
       "docker",
-      ["compose", "-f", composeFile, "--env-file", envFile, "--profile", "tools", "config", "--format", "json"],
+      ["compose", "-f", composeFile, "--env-file", envFile, ...profiles.flatMap((name) => ["--profile", name]), "config", "--format", "json"],
       { encoding: "utf8", env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? directory } },
     );
   }
 
-  function project() {
-    const result = config();
+  function project(profiles?: string[]) {
+    const result = config(profiles);
     expect(result.stderr).not.toMatch(/error/i);
     expect(result.status).toBe(0);
     return JSON.parse(result.stdout) as { name: string; services: Record<string, Service> };
@@ -119,6 +119,37 @@ describe("compose.prod.tunnel.yaml", () => {
     expect(cli.environment.IDENTITY_ADMIN_DATABASE_URL).toBe(
       "postgresql://feito_identity_admin:senha-admin@postgres:5432/feito",
     );
+  });
+
+  it("liga o Garage pelo perfil do arquivo de ambiente, só na rede interna", () => {
+    writeEnv({
+      COMPOSE_PROFILES: "attachments", GARAGE_RPC_SECRET: "segredo-rpc",
+      ATTACHMENT_ACCESS_KEY: "GK1", ATTACHMENT_SECRET_KEY: "segredo-s3",
+      // Também vem do new-env.sh, para execução no host.
+      ATTACHMENT_STORAGE_URL: "http://127.0.0.1:3900/feito-attachments",
+    });
+    const { garage, app, migrate } = project([]).services;
+
+    expect(garage.image).toMatch(/^dxflrs\/garage:v\d+\.\d+\.\d+$/);
+    expect(garage.ports ?? []).toEqual([]);
+    expect(Object.keys(garage.networks ?? {})).toEqual(Object.keys(app.networks ?? {}));
+    expect(garage.volumes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "volume", source: "garage-meta", target: "/var/lib/garage/meta" }),
+      expect.objectContaining({ type: "volume", source: "garage-data", target: "/var/lib/garage/data" }),
+    ]));
+    expect(app.environment).toMatchObject({
+      ATTACHMENT_STORAGE_URL: "http://garage:3900/feito-attachments", ATTACHMENT_ACCESS_KEY: "GK1", ATTACHMENT_SECRET_KEY: "segredo-s3",
+    });
+    expect(garage.environment.GARAGE_DEFAULT_SECRET_KEY).toBe("segredo-s3");
+    expect(migrate.environment.ATTACHMENT_SECRET_KEY).toBeUndefined();
+  });
+
+  it("sobe sem anexos quando o arquivo de ambiente é anterior a eles", () => {
+    writeEnv();
+    const { garage, app } = project([]).services;
+
+    expect(garage).toBeUndefined();
+    expect(app.environment.ATTACHMENT_STORAGE_URL).toBe("");
   });
 
   it.each(["CLOUDFLARE_TUNNEL_TOKEN", "FEITO_ORIGIN", "POSTGRES_APP_PASSWORD"])(

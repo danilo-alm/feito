@@ -13,6 +13,7 @@
     "db:migrate": "pnpm --filter @feito/web db:migrate",
     "admin": "pnpm --filter @feito/web admin",
     "keys": "pnpm --filter @feito/web keys",
+    "attachments": "pnpm --filter @feito/web attachments",
     "test:integration": "pnpm --filter @feito/web test:integration",
     "test:coverage": "pnpm --filter @feito/web test:coverage",
     "test:e2e": "pnpm --filter @feito/web test:e2e"

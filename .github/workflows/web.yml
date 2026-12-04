@@ -39,11 +39,11 @@ jobs:
 
       - run: pnpm --filter @feito/web build
 
-      # PostgreSQL 18 descartável, com segredos gerados nesta execução.
-      - name: Subir PostgreSQL e migrar
+      # PostgreSQL 18 e Garage descartáveis, com segredos gerados nesta execução.
+      - name: Subir PostgreSQL e Garage e migrar
         run: |
           scripts/new-env.sh "$RUNNER_TEMP/test.env" https://127.0.0.1:3100
-          docker compose -p feito-test --env-file "$RUNNER_TEMP/test.env" up -d --wait postgres
+          docker compose -p feito-test --env-file "$RUNNER_TEMP/test.env" up -d --wait postgres garage
           set -a; . "$RUNNER_TEMP/test.env"; set +a
           pnpm db:migrate
 
@@ -55,16 +55,23 @@ jobs:
           url=$(printf '%s' "$MIGRATION_DATABASE_URL" | sed -E 's#@127\.0\.0\.1:[0-9]+/#@postgres:5432/#')
           docker run --rm --network feito-test_default -e MIGRATION_DATABASE_URL="$url" feito-tools:ci pnpm db:migrate
           docker run --rm feito-tools:ci node -e "import('@node-rs/argon2').then((m) => m.hash('x'))"
+          docker run --rm --network feito-test_default -e ATTACHMENT_ACCESS_KEY -e ATTACHMENT_SECRET_KEY \
+            -e ATTACHMENT_STORAGE_URL=http://garage:3900/feito-attachments \
+            -e DOMAIN_DATABASE_URL="postgresql://feito_app:$POSTGRES_APP_PASSWORD@postgres:5432/feito" \
+            feito-tools:ci pnpm attachments cleanup
 
       - name: Verificar imagens dos Compose de produção
         run: |
           for file in compose.prod.yaml; do
             echo "Validando $file"
-            docker compose -f "$file" --env-file "$RUNNER_TEMP/test.env" --profile tools config --format json |
+            docker compose -f "$file" --env-file "$RUNNER_TEMP/test.env" --profile tools --profile attachments config --format json |
               jq -e '.services |
                 .app.image == "ghcr.io/danilo-alm/feito:latest" and
                 .migrate.image == "ghcr.io/danilo-alm/feito-tools:latest" and
                 .cli.image == .migrate.image and
+                ."attachments-cli".image == .migrate.image and
+                (.garage.image | test("^dxflrs/garage:v[0-9.]+$")) and
+                (.garage.ports // [] | length == 0) and
                 ([.app, .migrate, .cli] | all(.[]; .platform == "linux/amd64")) and
                 all(.[]; has("build") | not)'
           done
@@ -112,11 +119,11 @@ jobs:
             FEITO_E2E_CERT="$RUNNER_TEMP/feito-test.crt" NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/feito-test.crt" \
             pnpm test:e2e
 
-      - name: Logs do PostgreSQL em caso de falha
+      - name: Logs do PostgreSQL e do Garage em caso de falha
         if: failure()
         run: |
           if [ -f "$RUNNER_TEMP/test.env" ]; then
-            docker compose -p feito-test --env-file "$RUNNER_TEMP/test.env" logs postgres
+            docker compose -p feito-test --env-file "$RUNNER_TEMP/test.env" logs postgres garage
           fi
 
       - name: Guardar diagnóstico do Playwright em caso de falha

@@ -44,6 +44,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 - Preserve a validação de `Origin` nas rotas privadas que usam métodos de escrita, as restrições de senha provisória, os cookies seguros e `Cache-Control: private, no-store` nas respostas da API. Use DTOs explícitos e mantenha texto de busca e outros dados pessoais fora da URL e dos logs.
 - Faça mudanças relacionadas na mesma transação. Verifique a `revision` das entidades quando o contrato exigir e avance `productRevision` na transação de qualquer gravação que altere as projeções do produto. Considere concorrência, rollback e repetição de requisições. Preserve a idempotência dos fluxos que já a oferecem, como conclusão recorrente e importação.
 - Preserve criptografia de envelope, isolamento das chaves por conta, verificação de integridade dos payloads e orçamento de uso das chaves. Use as funções existentes de leitura, escrita e rotação. Em mudanças de esquema ou privilégios, use `pnpm db:generate` para acrescentar uma migração em `apps/web/drizzle/`. Valide tanto a instalação nova quanto a atualização quando aplicável, com as roles reais de execução e permissões mínimas.
+- Os anexos ficam no Garage em blocos cifrados, e os metadados e a chave de cada arquivo ficam no payload cifrado. Registre o objeto em `attachment_objects` antes de gravá-lo, remova objetos somente por essa fila e nunca mantenha uma transação aberta durante uma transferência. O storage é opcional: sem `ATTACHMENT_STORAGE_URL`, o app deve iniciar e responder `503 ATTACHMENTS_UNAVAILABLE`. [Anexos](docs/01-architecture-and-stack.md#anexos)
 - Mantenha segredos e dados pessoais fora do Git, do bundle, dos logs e das métricas. Guarde arquivos de ambiente e chaves em diretórios privados fora do checkout. Separe as credenciais de domínio, autenticação, migração e administração. [Arquitetura e isolamento](docs/01-architecture-and-stack.md) · [Contrato HTTP](docs/02-backend-endpoints.md)
 
 ## Leituras e desempenho
@@ -56,7 +57,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 
 - Na raiz, instale dependências com `pnpm install --frozen-lockfile`. Use `pnpm dev:desktop` para o desktop. Para desenvolvimento local, use `compose.dev.yaml` ou `pnpm dev` com HTTPS e `FEITO_ORIGIN` igual à origem acessada pelo navegador. `scripts/new-env.sh` gera um arquivo privado de ambiente.
 - A produção usa a saída standalone do Next.js. `compose.prod.yaml` usa Caddy e PostgreSQL interno. `compose.prod.tunnel.yaml` estende os mesmos serviços, incluindo o PostgreSQL interno, e troca o Caddy pelo `cloudflared`, que encaminha para `http://app:3000` na rede do Compose. As migrações rodam antes do app. Use `GET /api/health` para verificar a saúde da instalação.
-- Use um banco descartável e credenciais próprias para desenvolvimento e testes. O `compose.yaml` sobe apenas o PostgreSQL. Consulte a documentação de backup, restauração e rotação antes de alterações que afetem instalações existentes. [Instalação](apps/web/README.pt-br.md) · [Operação e manutenção](docs/03-operations.md)
+- Use um banco descartável e credenciais próprias para desenvolvimento e testes. O `compose.yaml` sobe apenas o PostgreSQL e, com o perfil `attachments`, o Garage. Consulte a documentação de backup, restauração e rotação antes de alterações que afetem instalações existentes. [Instalação](apps/web/README.pt-br.md) · [Operação e manutenção](docs/03-operations.md)
 
 ## CI e distribuição
 
@@ -88,7 +89,7 @@ Quando o usuário pedir uma release nova, siga este fluxo e pare para relatar se
 | Comando | Quando usar |
 | --- | --- |
 | `pnpm test` | Testes TypeScript dos dois apps. Use `pnpm --filter @feito/web test` ou `pnpm --filter @feito/desktop test` para rodar apenas um. |
-| `pnpm test:integration` | Contratos HTTP, isolamento, persistência, concorrência e migrações. Use PostgreSQL 18 descartável e aplique `pnpm db:migrate` antes. |
+| `pnpm test:integration` | Contratos HTTP, isolamento, persistência, concorrência e migrações. Use PostgreSQL 18 e Garage descartáveis e aplique `pnpm db:migrate` antes. |
 | `pnpm test:e2e` | Fluxos do web em Chromium, nos perfis de navegador desktop e celular, com build e servidor HTTPS de teste. [Configuração do Playwright](apps/web/tests/e2e/README.pt-br.md) |
 | `pnpm test:coverage` | Testes unitários e de integração com cobertura, como no CI. |
 | `pnpm typecheck` e `pnpm build` | Tipos e builds dos dois frontends, incluindo rotas geradas e limites entre cliente e servidor. |

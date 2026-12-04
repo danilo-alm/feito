@@ -66,7 +66,14 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 422 | `WEAK_PASSWORD` | Senha fora da política de 5 a 128 caracteres. |
 | 422 | `IMPORT_INVALID` | Arquivo com erros de validação. `details.errors` lista os caminhos. |
 | 429 | `RATE_LIMITED` | Excesso de tentativas ou de logins simultâneos. Enviar `Retry-After`. |
+| 400 / 408 | `UPLOAD_INTERRUPTED` / `UPLOAD_TIMEOUT` | O envio de um anexo não chegou completo ou demorou demais. |
+| 409 | `ATTACHMENT_ID_CONFLICT` | `X-Attachment-Id` já usado em outra tarefa. |
+| 411 | `LENGTH_REQUIRED` | Envio de anexo sem `Content-Length`. |
+| 413 | `ATTACHMENT_TOO_LARGE` | Anexo acima do limite. `details.maxBytes` traz o limite. |
+| 416 | `RANGE_NOT_SATISFIABLE` | Intervalo fora do anexo. |
+| 422 | `ATTACHMENT_LIMIT` | A tarefa já tem 50 anexos. |
 | 500 | `INTERNAL_ERROR` | Falha inesperada. Mensagem genérica, sem detalhes internos. |
+| 503 | `ATTACHMENTS_UNAVAILABLE` | O storage de anexos não está configurado ou não responde. |
 | 503 | `SERVICE_UNAVAILABLE` | O banco de identidade ou de domínio está indisponível na checagem de saúde. |
 
 ## 2. Objetos de resposta
@@ -337,7 +344,7 @@ type CreateTask = {
 
 **Regras de reabertura.** Aplicam-se a tarefas avulsas concluídas. A tarefa volta à mesma seção e posição. Com data passada, aparece como atrasada. Reabrir uma subtarefa reabre seus ancestrais concluídos e informa o ID do pai direto reaberto em `reopenedParentId`. Para desfazer uma conclusão em cascata, envie `completedChildIds` retornado pela conclusão para reabrir só as subtarefas afetadas.
 
-**Regras de exclusão.** Com `withChildren=true`, a exclusão permanente apaga todos os descendentes, vínculos de etiqueta, histórico de ocorrências e comentários. `childCount` conta todos os descendentes.
+**Regras de exclusão.** Com `withChildren=true`, a exclusão permanente apaga todos os descendentes, vínculos de etiqueta, histórico de ocorrências, comentários e anexos. `childCount` conta todos os descendentes.
 
 #### Comentários
 
@@ -352,6 +359,44 @@ type CreateTask = {
 - Comentar, editar ou excluir avança a revisão do produto. A revisão do comentário protege a edição e a exclusão: `409 REVISION_CONFLICT` traz o comentário atual em `details.current`.
 - Tarefa concluída aceita comentários. Projeto arquivado devolve `409 PROJECT_ARCHIVED` nas escritas. Cada tarefa guarda até 1.000 comentários; acima disso, `422 COMMENT_LIMIT`.
 - Tarefa ou comentário de outra conta, ou já excluído, devolve `404 NOT_FOUND`.
+
+#### Anexos
+
+```ts
+type TaskAttachment = {
+  id: string; taskId: string; name: string; contentType: string;
+  kind: "image" | "audio" | "video" | "file";  // decidido no servidor pelo tipo
+  size: number;                                // bytes do arquivo original
+  durationMs: number | null;                   // só áudio e vídeo, informado no envio
+  createdAt: string; revision: number;
+};
+```
+
+| Método e rota | Entrada | Resposta |
+| --- | --- | --- |
+| `GET /api/v1/tasks/{id}/attachments` | Vazio. | `200 { attachments: TaskAttachment[], maxBytes, maxPerTask }`, do mais antigo ao mais novo. |
+| `POST /api/v1/tasks/{id}/attachments` | O arquivo cru no corpo e os cabeçalhos abaixo. | `201 TaskAttachment`. |
+| `PATCH /api/v1/attachments/{id}` | `{ name, revision }` | `200 TaskAttachment`. Um nome igual ao atual não muda a revisão. |
+| `DELETE /api/v1/attachments/{id}` | Vazio. | `204`. |
+| `GET /api/v1/attachments/{id}/content` | `Range` opcional com um intervalo. `?download=1` força o download. | `200` ou `206` com o arquivo. |
+
+Cabeçalhos do envio:
+
+- `Content-Length` é obrigatório. O navegador o envia sozinho quando o corpo é um `Blob` ou `File`. Sem ele, `411 LENGTH_REQUIRED`.
+- `Content-Type` é o tipo do arquivo. Parâmetros como `codecs` são descartados. Sem tipo, o servidor usa a extensão de formatos comuns de imagem, áudio e vídeo.
+- `X-Attachment-Id` é um UUID gerado no cliente. Repetir o envio para a mesma tarefa devolve o anexo já criado, também com `201`. Em outra tarefa, `409 ATTACHMENT_ID_CONFLICT`.
+- `X-File-Name` é o nome com `encodeURIComponent`, de 1 a 255 caracteres, sem barras nem caracteres de controle. O nome nunca vai na URL nem nos logs.
+- `X-Attachment-Duration-Ms` é um inteiro opcional.
+
+Regras:
+
+- O tamanho máximo vem de `ATTACHMENT_MAX_BYTES` (50 MiB por padrão, até 200 MiB), com `413 ATTACHMENT_TOO_LARGE`. Cada tarefa guarda até 50 anexos, com `422 ATTACHMENT_LIMIT`.
+- O envio precisa terminar em até 4min45s e não pode ficar 30 segundos sem receber dados: `408 UPLOAD_TIMEOUT`. Um corpo incompleto ou diferente do tamanho declarado devolve `400 UPLOAD_INTERRUPTED`. Em todos os casos nenhum anexo é criado.
+- Sem storage configurado, todas as rotas de anexos devolvem `503 ATTACHMENTS_UNAVAILABLE`. Com ele fora do ar, o mesmo erro vale para envio e conteúdo; listar, renomear e excluir continuam funcionando.
+- JPEG, PNG, GIF, WebP, AVIF e os formatos comuns de áudio e vídeo saem `inline`, com o próprio tipo. O resto, inclusive SVG, HTML e PDF, tem `kind: "file"` e sai como `application/octet-stream` com `Content-Disposition: attachment`. Todas as respostas têm `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` e `Cache-Control: private, no-store`.
+- Um intervalo fora do arquivo devolve `416 RANGE_NOT_SATISFIABLE` com `Content-Range: bytes */tamanho`. Vários intervalos ou um valor inválido são ignorados e a resposta é o arquivo inteiro. O Next.js remove `Content-Length` das respostas: use `size` para mostrar progresso.
+- Enviar, renomear ou excluir avança a revisão do produto. Tarefa concluída aceita anexos. Projeto arquivado devolve `409 PROJECT_ARCHIVED` nas escritas. Recurso de outra conta, ou já excluído, devolve `404 NOT_FOUND`.
+- Anexos ficam fora da exportação e restauração em JSON, do espaço local, da sincronização do desktop e do navegador, dos links públicos e de “Duplicar tarefa”. O arquivo só abre com conexão.
 
 ### 3.6 Mover, reordenar e criar subtarefa
 
@@ -584,6 +629,8 @@ A administração de contas não tem rota HTTP no MVP. Implementar como comandos
 | `account:revoke-sessions --email` | Revoga todas as sessões. |
 | `account:disable --email` e `account:enable --email` | Bloqueia ou libera o login e revoga as sessões ao desativar. |
 
+`pnpm attachments cleanup` remove do storage os objetos sem anexo que já venceram, de todas as contas. O app faz o mesmo a cada 5 minutos.
+
 Senhas nunca entram em argumentos, histórico de shell, logs ou arquivos.
 
 ## 5. Telas e endpoints usados
@@ -617,4 +664,4 @@ Entregar por fase, com testes de integração em PostgreSQL real e a role de exe
 
 ## 7. Fora do MVP
 
-Não criar rotas para: prazo final, filtros salvos, lixeira ou restauração de excluídas, desfazer conclusão recorrente, adiamento em lote, arraste entre dias de Em breve, calendário, tabela, agrupamento por etiqueta ou prioridade, reordenação de projetos, cor e favoritos, anexos, lembretes, colaboração, painel administrativo web e fusão de importações. Quando entrarem, acrescentar ao contrato `v1` sem quebrar campos existentes ou abrir `/api/v2`.
+Não criar rotas para: prazo final, filtros salvos, lixeira ou restauração de excluídas, desfazer conclusão recorrente, adiamento em lote, arraste entre dias de Em breve, calendário, tabela, agrupamento por etiqueta ou prioridade, reordenação de projetos, cor e favoritos, lembretes, colaboração, painel administrativo web e fusão de importações. Quando entrarem, acrescentar ao contrato `v1` sem quebrar campos existentes ou abrir `/api/v2`.

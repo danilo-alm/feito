@@ -15,6 +15,7 @@ import { preferences as preferenceSchema } from "@feito/core/validation/preferen
 import {
   completedOccurrencePayload, labelPayload, projectPayload, sectionPayload, taskCommentPayload, taskPayload,
 } from "@feito/core/validation/product";
+import { attachmentPayload, type Attachment } from "@/validation/attachment";
 import type { Database, Transaction } from "./client";
 import { readDesktopRevisions, writeDesktopRevision, type DesktopJournalReferences } from "./desktop-journal";
 import {
@@ -23,7 +24,8 @@ import {
 } from "./desktop-sync";
 import { withDekWrite, withProductReader, type OpenDek, type ProductReader } from "./product-crypto";
 import {
-  completedOccurrences, labels, preferences, projects, projectShares, sections, taskComments, taskLabels, tasks, tenants,
+  completedOccurrences, labels, preferences, projects, projectShares, sections, taskAttachments, taskComments, taskLabels, tasks,
+  tenants,
 } from "./schema";
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 import { ensureWorkspace, preferenceContext } from "./workspace";
@@ -121,6 +123,17 @@ export async function readCommentRecord(reader: ProductReader, row: typeof taskC
   return {
     id: row.id, revision: row.revision, taskId: row.taskId,
     data: await reader(row, commentContext(row), taskCommentPayload),
+  };
+}
+
+function attachmentContext(row: Metadata & Pick<Attachment, "id" | "taskId" | "objectKey">) {
+  return context(row, "task_attachment", [row.taskId, row.objectKey]);
+}
+
+export async function readAttachmentRecord(reader: ProductReader, row: typeof taskAttachments.$inferSelect): Promise<Attachment> {
+  return {
+    id: row.id, revision: row.revision, taskId: row.taskId, objectKey: row.objectKey,
+    data: await reader(row, attachmentContext(row), attachmentPayload),
   };
 }
 
@@ -378,6 +391,12 @@ export function productEncoder(tenantId: string, version: number, key: Buffer) {
       const metadata = fields(comment.revision);
       const { id, taskId, data } = comment;
       return { ...metadata, id, taskId, ...sealPayload(key, commentContext({ tenantId, ...metadata, id, taskId }), data) };
+    },
+    attachment(attachment: Attachment) {
+      const metadata = fields(attachment.revision);
+      const { id, taskId, objectKey, data } = attachment;
+      const aad = attachmentContext({ tenantId, ...metadata, id, taskId, objectKey });
+      return { ...metadata, id, taskId, objectKey, ...sealPayload(key, aad, data) };
     },
   };
 }

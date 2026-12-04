@@ -131,6 +131,12 @@ IMPORT_PREVIEW_SECRET=$(hex)
 DATA_KEK_ACTIVE_VERSION=1
 DATA_KEK_V1=$(openssl rand -base64 32)
 
+# Anexos no Garage. O perfil liga o serviço no Compose
+COMPOSE_PROFILES=attachments
+ATTACHMENT_ACCESS_KEY=GK$(openssl rand -hex 16)
+ATTACHMENT_SECRET_KEY=$(hex)
+GARAGE_RPC_SECRET=$(hex)
+
 # PostgreSQL e credenciais das roles
 POSTGRES_PORT=$db_port
 POSTGRES_BOOTSTRAP_PASSWORD=$(hex)
@@ -138,6 +144,10 @@ POSTGRES_MIGRATOR_PASSWORD=$migrator
 POSTGRES_APP_PASSWORD=$app
 POSTGRES_AUTH_PASSWORD=$auth
 POSTGRES_IDENTITY_ADMIN_PASSWORD=$identity_admin
+
+# Endereço do Garage para execução sem Docker
+GARAGE_PORT=3900
+ATTACHMENT_STORAGE_URL=http://127.0.0.1:3900/feito-attachments
 
 # URLs do PostgreSQL para execução sem Docker
 DOMAIN_DATABASE_URL='postgresql://feito_app$db_user_suffix:$app@$db_endpoint'

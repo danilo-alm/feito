@@ -18,6 +18,11 @@ services:
       file: compose.prod.yaml
       service: postgres
 
+  garage:
+    extends:
+      file: compose.prod.yaml
+      service: garage
+
   migrate:
     extends:
       file: compose.prod.yaml
@@ -52,5 +57,12 @@ services:
       file: compose.prod.yaml
       service: cli
 
+  attachments-cli:
+    extends:
+      file: compose.prod.yaml
+      service: attachments-cli
+
 volumes:
   pgdata:
+  garage-meta:
+  garage-data:

@@ -98,6 +98,14 @@ export const taskCommentPayload = z.strictObject({
 export const createCommentInput = z.strictObject({ body: commentBody });
 export const editCommentInput = z.strictObject({ revision, body: commentBody });
 
+/** File name without path separators or control characters. */
+export const attachmentName = boundedText(z.string().trim().min(1).regex(/^[^/\\\p{Cc}]+$/u), 255);
+export const attachmentDuration = z.number().int().min(0).max(7 * 24 * 60 * 60 * 1000);
+export const attachmentUpload = z.strictObject({
+  id: entityId, name: attachmentName, durationMs: attachmentDuration.nullable().default(null),
+});
+export const renameAttachmentInput = z.strictObject({ name: attachmentName, revision });
+
 export const nameInput = z.strictObject({ name });
 export const editNameInput = z.strictObject({ name, revision });
 export const createNamedDetailsInput = z.strictObject({ name, description: description.default("") });
