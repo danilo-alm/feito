@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { dayOfMonth, monthShort, weekday, weekHead } from "../client/dates";
 import { IconChevronLeft, IconChevronRight } from "./icons";
 import { useT } from "./language";
@@ -34,8 +34,10 @@ export function WeekMonthBar({ date, min, reference, onPick, onPrevious, onNext 
 }
 
 /** Faixa de dias no celular: sete colunas com a inicial e o número; o dia escolhido fica num círculo. */
-export function WeekStrip({ dates, selected, label, onPick }: {
+export function WeekStrip({ dates, selected, label, extra, onPick }: {
   dates: string[]; selected: string; label: (date: string) => string; onPick: (date: string) => void;
+  /** Conteúdo abaixo do número, já descrito em `label`. */
+  extra?: (date: string) => ReactNode;
 }) {
   const t = useT();
   const heads = weekHead();
@@ -49,6 +51,7 @@ export function WeekStrip({ dates, selected, label, onPick }: {
             aria-label={label(date)} onClick={() => onPick(date)}>
             <span className="w">{heads[weekday(date)]}</span>
             <span className="n">{day === 1 && <span className="m">{monthShort(date, false)}</span>}{day}</span>
+            {extra?.(date)}
           </button>
         );
       })}

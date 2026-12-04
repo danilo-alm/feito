@@ -81,7 +81,8 @@ export type Pace = {
 };
 
 /**
- * Usual completions per weekday over the last eight full weeks, today excluded. `null` while there are
+ * Usual completions per weekday over the last eight full weeks, today excluded. Daily tasks stay out: the
+ * agenda lists only their next occurrence, so they could not be compared with what is planned. `null` while there are
  * fewer than three weeks of history, when an average would say little.
  */
 export function weekdayPace({ days, referenceDate }: { days: readonly ActivityDay[]; referenceDate: Activity["referenceDate"] }): Pace | null {
@@ -91,8 +92,8 @@ export function weekdayPace({ days, referenceDate }: { days: readonly ActivityDa
   if (weeks < MIN_PACE_WEEKS) return null;
   const from = today.subtract({ weeks }).toString();
   const totals = Array.from({ length: 7 }, () => 0);
-  for (const { date, count } of days) {
-    if (date >= from && date < referenceDate) totals[new Date(`${date}T00:00:00Z`).getUTCDay()] += count;
+  for (const { date, count, daily } of days) {
+    if (date >= from && date < referenceDate) totals[new Date(`${date}T00:00:00Z`).getUTCDay()] += count - daily;
   }
   return {
     byWeekday: totals.map((total) => Math.round(total / weeks)),

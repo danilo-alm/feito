@@ -199,7 +199,7 @@ export type UpcomingView = {
 /** Project of a completion report. Archived projects appear here and not in the navigation. */
 export type HistoryProject = ProjectStyle & { id: string; name: string; isInbox: boolean; archived: boolean };
 /** Completions of one project on one civil day. `recurring` is the part that came from recurring tasks. */
-export type ActivityDay = { date: string; projectId: string; count: number; recurring: number };
+export type ActivityDay = { date: string; projectId: string; count: number; recurring: number; daily: number };
 export type Activity = {
   referenceDate: string;
   timezone: string;

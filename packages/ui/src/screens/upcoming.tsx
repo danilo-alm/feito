@@ -16,6 +16,7 @@ import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { AgendaLayout, AgendaViewMenu, isWideAgenda, useAgendaLayout } from "../components/agenda-view";
+import { DayLoadBar, useWeekLoad, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
 
 export default function UpcomingPage() {
@@ -30,6 +31,9 @@ export default function UpcomingPage() {
   const filter = usePageFilter();
   const data = query.data?.start === first
     ? { ...query.data, days: query.data.days.map((day) => ({ ...day, tasks: filter.filter(day.tasks) })) } : undefined;
+  // O filtro esconde tarefas da tela, mas elas continuam planejadas.
+  const load = useWeekLoad(query.data?.start === first ? query.data.days : undefined);
+  const loadOf = (date: string) => load?.days.find((day) => day.date === date);
   const last = addDays(first, 6);
   const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
   const [picked, setPicked] = useState<string | null>(null);
@@ -49,9 +53,16 @@ export default function UpcomingPage() {
   const previousWeek = () => goTo(addDays(first, -7));
   const nextWeek = () => goTo(addDays(first, 7));
   const dayLabel = (date: string) => {
-    const count = data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
-    return `${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`;
+    const planned = loadOf(date);
+    const count = planned?.count ?? data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
+    const label = `${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`;
+    return planned ? `${label}, ${t("ritmo de {0}", [planned.usual])}` : label;
   };
+  const dayBar = (date: string) => {
+    const planned = loadOf(date);
+    return load && planned && <DayLoadBar day={planned} scale={load.scale} />;
+  };
+  const summary = load && <WeekLoadSummary load={load} upcoming={first === tomorrow} />;
   // Rola sem mudar o endereço: no desktop, a âncora é a rota, e um `#day-…` levaria para outra tela.
   const showDay = (date: string) => document.getElementById(`day-${date}`)?.scrollIntoView();
   const nav = (
@@ -74,33 +85,39 @@ export default function UpcomingPage() {
           {phone ? <>
             <WeekMonthBar date={wide ? first : selected} min={tomorrow} reference={app.reference} onPick={goTo}
               onPrevious={first > tomorrow ? previousWeek : undefined} onNext={nextWeek} />
-            {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel}
+            {summary}
+            {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel} extra={dayBar}
               onPick={(date) => { setPicked(date); showDay(date); }} />}
           </> : <>
-            <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1>{data && <PageTaskCount count={data.days.reduce((sum, day) => sum + day.tasks.length, 0)} />}</div>
-            {!wide && <div className="week" role="list" aria-label={t("Dias da semana")}>
+            <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1>{data && !load && <PageTaskCount count={data.days.reduce((sum, day) => sum + day.tasks.length, 0)} />}</div>
+            {summary}
+            {!wide && <div className={`week${load ? " with-load" : ""}`} role="list" aria-label={t("Dias da semana")}>
               {dates.map((date) => {
                 const { weekday, day } = dayParts(date);
                 return (
                   <a key={date} role="listitem" href={`#day-${date}`} className={`day-btn${date === first ? " on" : ""}`}
                     aria-label={dayLabel(date)} onClick={(event) => { event.preventDefault(); showDay(date); }}>
-                    <span className="w">{weekday}</span><span className="n">{day}</span>
+                    {dayBar(date)}
+                    <span className="d"><span className="w">{weekday}</span><span className="n">{day}</span></span>
                   </a>
                 );
               })}
             </div>}
           </>}
+          {load && !wide && <WeekLoadLegend />}
           {!data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : !wide && data.days.map((day) => {
             const title = dayTitle(day.date);
+            const over = loadOf(day.date)?.over;
             return (
               <div key={day.date} id={`day-${day.date}`} hidden={filter.active && !day.tasks.length} style={{ scrollMarginTop: 80 }}>
                 <FlatGroup title={title} count={day.tasks.length || undefined} tasks={day.tasks} actions={actions} timeOnly
-                  aside={(
-                    <button type="button" className="icon-btn" style={{ marginLeft: "auto", width: 28, height: 28, minHeight: 0 }}
+                  aside={<>
+                    {!!over && <span className="day-over">{t("{0} acima do seu ritmo", [over])}</span>}
+                    <button type="button" className="icon-btn" style={{ marginLeft: over ? 0 : "auto", width: 28, height: 28, minHeight: 0 }}
                       aria-label={t("Adicionar tarefa em {0}", [shortDate(day.date)])} onClick={() => startCreate(`add:day:${day.date}`, { dueDate: day.date })}>
                       <IconPlus className="sm" />
                     </button>
-                  )}
+                  </>}
                   empty={<div className="sub" style={{ padding: "12px 4px", borderBottom: "1px solid var(--line)" }}>{t("Nada planejado.")}</div>} />
                 <CreateSlot slot={`add:day:${day.date}`} defaults={{ dueDate: day.date }} />
               </div>

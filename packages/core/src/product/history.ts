@@ -49,11 +49,12 @@ export function createHistoryService<Access>({ readHistory, readTaskView }: Pick
     const { referenceDate, timezone } = view;
     const start = historyStart(referenceDate);
     const days = new Map<string, ActivityDay>();
-    for (const { date, projectId, occurrenceId } of completedBetween(view, start, referenceDate)) {
+    for (const { date, projectId, occurrenceId, recurrence } of completedBetween(view, start, referenceDate)) {
       const key = `${date}:${projectId}`;
-      const day = days.get(key) ?? { date, projectId, count: 0, recurring: 0 };
+      const day = days.get(key) ?? { date, projectId, count: 0, recurring: 0, daily: 0 };
       day.count++;
       if (occurrenceId) day.recurring++;
+      if (recurrence?.frequency === "daily") day.daily++;
       days.set(key, day);
     }
     const projects = [...view.projects.values()]
