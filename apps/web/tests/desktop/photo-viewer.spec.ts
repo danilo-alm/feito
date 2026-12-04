@@ -40,6 +40,21 @@ for (const viewport of [{ width: 1000, height: 700 }, { width: 390, height: 700 
     const open = page.getByRole("button", { name: "Abrir frente.png" });
     await expect(open).toBeVisible();
     await fits(page.getByRole("dialog"));
+    // Os controles do app na barra ficam sob o mesmo véu da página.
+    const veil = () => page.locator(".tb").evaluate((bar) => {
+      const { opacity, backdropFilter, backgroundColor } = getComputedStyle(bar, "::after");
+      return { opacity, backdropFilter, backgroundColor };
+    });
+    const scrim = await page.locator(".dialog-wrap .scrim").evaluate((node) => {
+      const { backdropFilter, backgroundColor } = getComputedStyle(node);
+      return { opacity: "1", backdropFilter, backgroundColor };
+    });
+    await expect.poll(veil).toEqual(scrim);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({ path: info.outputPath(`tarefa-${colorScheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
 
     await open.click();
     const viewer = page.locator(".photo-viewer");
@@ -49,5 +64,8 @@ for (const viewport of [{ width: 1000, height: 700 }, { width: 390, height: 700 
     // Um clique real falha se a barra cobrir o botão.
     await viewer.getByRole("button", { name: "Fechar (Esc)" }).click();
     await expect(viewer).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".dialog-wrap")).toHaveCount(0);
+    await expect.poll(async () => (await veil()).opacity).toBe("0");
   });
 }
