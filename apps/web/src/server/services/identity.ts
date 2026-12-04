@@ -6,7 +6,7 @@ import { createAuth } from "@/server/auth/better-auth";
 import { withLoginAttempt } from "@/server/auth/login-limit";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import type { Database, Transaction } from "@/server/db/client";
-import { account, session, user } from "@/server/db/schema";
+import { account, mcpKey, session, user } from "@/server/db/schema";
 import { ApiError, invalidCredentials, unauthenticated, weakPassword } from "@/server/errors";
 import { validNewPassword } from "@/validation/account";
 
@@ -59,6 +59,12 @@ export async function login(
   }));
 }
 
+/** The account under the lock shared by credential changes and revocations, or nothing when disabled. */
+export async function lockedIdentity(tx: Transaction, userId: string, lock: "share" | "update") {
+  const [current] = await tx.select().from(user).where(eq(user.id, userId)).for(lock);
+  return current?.enabled ? current : undefined;
+}
+
 export async function withSession<T>(
   { db, config }: IdentityStore,
   headers: Headers,
@@ -72,9 +78,8 @@ export async function withSession<T>(
   if (!active) throw unauthenticated();
 
   return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(user)
-      .where(eq(user.id, active.user.id)).for(options.lock ?? "share");
-    if (!current?.enabled) throw unauthenticated();
+    const current = await lockedIdentity(tx, active.user.id, options.lock ?? "share");
+    if (!current) throw unauthenticated();
     // Recheck the already authenticated session under the same lock used
     // by credential changes, administrative revocation and logout.
     const [valid] = await tx.select({ id: session.id }).from(session).where(and(
@@ -119,6 +124,7 @@ export async function replacePassword(
   }).where(eq(user.id, userId));
   await tx.delete(session).where(and(eq(session.userId, userId),
     keepSessionId ? ne(session.id, keepSessionId) : undefined));
+  await tx.delete(mcpKey).where(eq(mcpKey.userId, userId));
 }
 
 export async function changePassword(

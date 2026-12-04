@@ -34,6 +34,8 @@ import * as recurrence from "@/app/api/v1/tasks/[id]/recurrence/route";
 import * as attachment from "@/app/api/v1/attachments/[id]/route";
 import * as attachmentContent from "@/app/api/v1/attachments/[id]/content/route";
 import * as taskAttachments from "@/app/api/v1/tasks/[id]/attachments/route";
+import * as mcpKeys from "@/app/api/v1/mcp-keys/route";
+import * as mcpKey from "@/app/api/v1/mcp-keys/[id]/route";
 import * as taskComments from "@/app/api/v1/tasks/[id]/comments/route";
 import * as comment from "@/app/api/v1/comments/[id]/route";
 import * as today from "@/app/api/v1/views/today/route";
@@ -50,7 +52,7 @@ import * as sourceConfirm from "@/app/api/v1/import/sources/[source]/confirm/rou
 import { connectDatabase } from "@/server/db/client";
 import { user } from "@/server/db/schema";
 import { getRuntime } from "@/server/runtime";
-import { createAccount } from "@/server/services/admin";
+import { administerAccount, createAccount, type AccountAction } from "@/server/services/admin";
 import type { getNavigation, getProject } from "@/server/services/projects";
 import type { completeTask, getTask, moveTask } from "@/server/services/tasks";
 
@@ -93,6 +95,8 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/tasks/:id/recurrence": recurrence,
   "/tasks/:id/comments": taskComments,
   "/comments/:id": comment,
+  "/mcp-keys": mcpKeys,
+  "/mcp-keys/:id": mcpKey,
   "/tasks/:id/attachments": taskAttachments,
   "/attachments/:id": attachment,
   "/attachments/:id/content": attachmentContent,
@@ -142,7 +146,7 @@ export function send(
   const shared = /^\/public\/projects\/([^/]+)$/.exec(pathname);
   if (shared && method === "GET") return publicProject.GET(request, { params: Promise.resolve({ token: shared[1] }) });
   const id = pathname.startsWith("/import/operations/") ? pathname.split("/").at(-1)! : pathname.split("/")[2] ?? "";
-  const pattern = ["/projects/", "/sections/", "/tasks/", "/labels/", "/comments/", "/attachments/", "/import/operations/"].some((prefix) => pathname.startsWith(prefix))
+  const pattern = ["/projects/", "/sections/", "/tasks/", "/labels/", "/comments/", "/attachments/", "/mcp-keys/", "/import/operations/"].some((prefix) => pathname.startsWith(prefix))
     ? pathname.replace(`/${id}`, "/:id") : pathname;
   const source = /^\/import\/sources\/([^/]+)\/(preview|confirm)$/.exec(pathname);
   if (source) {
@@ -185,7 +189,10 @@ export async function accountFixture(provisional = false) {
     });
     expect(updated.status).toBe(204);
   }
-  return Object.assign(call, { tenantId: identity.tenantId });
+  return Object.assign(call, {
+    tenantId: identity.tenantId,
+    administer: (action: AccountAction, newPassword?: string) => administerAccount(store, action, email, newPassword),
+  });
 }
 
 export type Client = Awaited<ReturnType<typeof accountFixture>>;

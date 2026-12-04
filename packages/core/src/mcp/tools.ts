@@ -1,25 +1,41 @@
 import { z } from "zod";
+import { ApiError } from "../product/errors";
 import type {
   CompleteResponse, Navigation, ProjectPage, SearchResult, TaskDetail, TodayView, UpcomingView,
-} from "@feito/core/types";
+} from "../types";
 import {
   civilDate, completeTaskInput, createTaskInput, editTaskInput, entityId, searchInput,
-} from "@feito/core/validation/product";
+  type CompleteTaskInput, type CreateTaskInput, type EditTaskInput, type SearchInput,
+} from "../validation/product";
 
-export type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
+/** Ações das ferramentas. O desktop usa as rotas da interface, e o servidor usa os serviços. */
+export type ToolPort = {
+  getToday(includeCompleted?: boolean): Promise<TodayView>;
+  getUpcoming(start?: string): Promise<UpcomingView>;
+  getNavigation(): Promise<Navigation>;
+  getProject(id: string, includeCompleted?: boolean): Promise<ProjectPage>;
+  searchTasks(input: SearchInput): Promise<SearchResult>;
+  getTask(id: string): Promise<TaskDetail>;
+  createTask(input: CreateTaskInput): Promise<TaskDetail>;
+  editTask(id: string, input: EditTaskInput): Promise<TaskDetail>;
+  completeTask(id: string, input: CompleteTaskInput): Promise<CompleteResponse>;
+};
+
+export type ToolCall = { name: string; arguments?: unknown };
+export type ToolResult = { content: { type: "text"; text: string }[]; isError?: true };
 
 type Tool = {
   title: string;
   description: string;
   input: z.ZodObject;
   readOnly: boolean;
-  run: (api: Api, input: unknown) => Promise<object>;
+  run: (port: ToolPort, input: unknown) => Promise<object>;
 };
 
 function tool<Input extends z.ZodObject>(definition: Omit<Tool, "input" | "run"> & {
-  input: Input; run: (api: Api, input: z.output<Input>) => Promise<object>;
+  input: Input; run: (port: ToolPort, input: z.output<Input>) => Promise<object>;
 }): Tool {
-  return { ...definition, run: (api, input) => definition.run(api, input as z.output<Input>) };
+  return { ...definition, run: (port, input) => definition.run(port, input as z.output<Input>) };
 }
 
 const taskId = entityId.describe("Task id returned by another tool.");
@@ -34,40 +50,35 @@ const taskFields = {
   labelIds: labelIds.describe("Ids of existing labels, from list_projects. Replaces the current labels when editing."),
 };
 
-const query = (values: Record<string, string | boolean | undefined>) => {
-  const set = Object.entries(values).flatMap(([key, value]) => value === undefined ? [] : [[key, String(value)]]);
-  return set.length ? `?${new URLSearchParams(set)}` : "";
-};
-
-/** Ferramentas oferecidas aos clientes MCP. Ao mudar esta lista, atualize tools.json com `pnpm test -u`. */
+/** Ferramentas oferecidas aos clientes MCP. Ao mudar esta lista, atualize o tools.json do desktop com `pnpm test -u`. */
 export const tools: Record<string, Tool> = {
   get_today: tool({
     title: "Get today's tasks",
     description: "Lists overdue tasks and tasks due today. Also returns referenceDate, the current date in the workspace time zone.",
     input: z.strictObject({ includeCompleted }),
     readOnly: true,
-    run: (api, input) => api<TodayView>("GET", `/views/today${query(input)}`),
+    run: (port, input) => port.getToday(input.includeCompleted),
   }),
   get_upcoming: tool({
     title: "Get upcoming tasks",
     description: "Lists tasks by day for the period starting at the given date.",
     input: z.strictObject({ start: civilDate.optional().describe("First day as YYYY-MM-DD. Defaults to the current period.") }),
     readOnly: true,
-    run: (api, input) => api<UpcomingView>("GET", `/views/upcoming${query(input)}`),
+    run: (port, input) => port.getUpcoming(input.start),
   }),
   list_projects: tool({
     title: "List projects and labels",
     description: "Lists the Inbox, the active projects and the labels, with their ids and task counts.",
     input: z.strictObject({}),
     readOnly: true,
-    run: (api) => api<Navigation>("GET", "/navigation"),
+    run: (port) => port.getNavigation(),
   }),
   get_project: tool({
     title: "Get a project",
     description: "Returns a project with its sections and tasks. The Inbox is also a project.",
     input: z.strictObject({ projectId: entityId.describe("Project id from list_projects."), includeCompleted }),
     readOnly: true,
-    run: (api, { projectId: id, ...options }) => api<ProjectPage>("GET", `/projects/${id}${query(options)}`),
+    run: (port, input) => port.getProject(input.projectId, input.includeCompleted),
   }),
   search_tasks: tool({
     title: "Search tasks",
@@ -75,18 +86,18 @@ export const tools: Record<string, Tool> = {
       + "Send nextCursor back as cursor, with the same criteria, to read the next page.",
     input: z.strictObject(searchInput.shape),
     readOnly: true,
-    run: (api, input) => api<SearchResult>("POST", "/search", input),
+    run: (port, input) => port.searchTasks(input),
   }),
   get_task: tool({
     title: "Get a task",
     description: "Returns a task with its full description and subtasks. Lists only carry an excerpt of the description.",
     input: z.strictObject({ taskId }),
     readOnly: true,
-    run: (api, { taskId: id }) => api<TaskDetail>("GET", `/tasks/${id}`),
+    run: (port, input) => port.getTask(input.taskId),
   }),
   create_task: tool({
     title: "Create a task",
-    description: "Creates a task in the open workspace. Without projectId it goes to the Inbox.",
+    description: "Creates a task. Without projectId it goes to the Inbox.",
     input: z.strictObject({
       title, ...taskFields,
       projectId: projectId.describe("Project id from list_projects. Defaults to the Inbox."),
@@ -95,7 +106,7 @@ export const tools: Record<string, Tool> = {
       recurrence: recurrence.describe("Repeats the task. anchorDate is the first date, as YYYY-MM-DD."),
     }),
     readOnly: false,
-    run: (api, input) => api<TaskDetail>("POST", "/tasks", input),
+    run: (port, input) => port.createTask(input),
   }),
   edit_task: tool({
     title: "Edit a task",
@@ -107,9 +118,9 @@ export const tools: Record<string, Tool> = {
       destination: editTaskInput.shape.destination.describe("Moves the task to a project, and to one of its sections or null."),
     }),
     readOnly: false,
-    run: async (api, { taskId: id, ...changes }) => {
-      const { revision } = await api<TaskDetail>("GET", `/tasks/${id}`);
-      return api<TaskDetail>("PATCH", `/tasks/${id}`, { revision, ...changes });
+    run: async (port, { taskId: id, ...changes }) => {
+      const { revision } = await port.getTask(id);
+      return port.editTask(id, { revision, ...changes });
     },
   }),
   complete_task: tool({
@@ -123,14 +134,39 @@ export const tools: Record<string, Tool> = {
         .describe("Also complete open subtasks. Required when there are any; ask the user first."),
     }),
     readOnly: false,
-    run: async (api, { taskId: id, ...options }) => {
-      const { revision } = await api<TaskDetail>("GET", `/tasks/${id}`);
-      return api<CompleteResponse>("POST", `/tasks/${id}/complete`, { revision, ...options });
+    run: async (port, { taskId: id, ...options }) => {
+      const { revision } = await port.getTask(id);
+      return port.completeTask(id, { revision, ...options });
     },
   }),
 };
 
-/** Definições no formato de `tools/list`, embutidas no executável para responder com o app fechado. */
+const text = (value: unknown): ToolResult["content"] => [{ type: "text", text: JSON.stringify(value) }];
+
+export function toolFailure(error: object): ToolResult {
+  return { content: text({ error }), isError: true };
+}
+
+/** Executa a chamada e informa se ela gravou algo. Falhas inesperadas ficam para quem chama. */
+export async function callTool(port: ToolPort, workspace: string, call: ToolCall): Promise<{ result: ToolResult; wrote: boolean }> {
+  const failed = (error: object) => ({ result: toolFailure(error), wrote: false });
+  const tool = Object.hasOwn(tools, call.name) ? tools[call.name] : undefined;
+  if (!tool) return failed({ message: `Unknown tool: ${call.name}` });
+  const input = tool.input.safeParse(call.arguments ?? {});
+  if (!input.success) {
+    return failed({ message: "Invalid arguments.", issues: input.error.issues.map(({ path, message }) => ({ path: path.join("."), message })) });
+  }
+  try {
+    const result = await tool.run(port, input.data);
+    return { result: { content: text({ workspace, ...result }) }, wrote: !tool.readOnly };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    const { code, message, details } = error;
+    return failed({ code, message, details });
+  }
+}
+
+/** Definições no formato de `tools/list`, também embutidas no executável do desktop. */
 export function toolList() {
   return Object.entries(tools).map(([name, { title, description, input, readOnly }]) => ({
     name, title, description,

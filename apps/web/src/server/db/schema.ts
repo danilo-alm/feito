@@ -56,6 +56,19 @@ export const session = identity.table("session", {
   updatedAt: timestampUtc("updated_at").notNull(),
 }, (row) => [index("session_user_idx").on(row.userId)]);
 
+/** Keys that let an assistant use the account over MCP. Only the hash of the secret is stored. */
+export const mcpKey = identity.table("mcp_key", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  secretHash: bytea("secret_hash").notNull().unique(),
+  createdAt: timestampUtc("created_at").notNull().defaultNow(),
+  lastUsedAt: timestampUtc("last_used_at"),
+}, (row) => [
+  index("mcp_key_user_idx").on(row.userId),
+  check("mcp_key_hash_size", sql`octet_length(${row.secretHash}) = 32`),
+]);
+
 export const verification = identity.table("verification", {
   id: uuid("id").primaryKey(),
   identifier: text("identifier").notNull(),

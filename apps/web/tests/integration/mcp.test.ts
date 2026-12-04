@@ -1,0 +1,127 @@
+import { randomBytes } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import type { CreatedMcpKey, McpKey } from "@feito/core/types";
+import { POST as mcpRoute } from "@/app/api/mcp/route";
+import { DELETE as revokeCurrent } from "@/app/api/v1/mcp-keys/current/route";
+import { getRuntime } from "@/server/runtime";
+import { accountFixture, failure, getTaskById, newProject, newTask, payload, send, type Client } from "./product-client";
+
+type Reply<T> = { id: number; result: T; error?: { code: number } };
+type ToolReply = Reply<{ content: { text: string }[]; isError?: true }>;
+
+const origin = () => getRuntime().identity.config.origin;
+
+function post(secret: string | undefined, body: unknown, headers: Record<string, string> = {}) {
+  return mcpRoute(new Request(`${origin()}/api/mcp`, {
+    method: "POST", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", ...(secret && { Authorization: `Bearer ${secret}` }), ...headers },
+  }));
+}
+
+const rpc = (secret: string | undefined, method: string, params?: object, headers?: Record<string, string>) =>
+  post(secret, { jsonrpc: "2.0", id: 1, method, params }, headers);
+
+async function tool(secret: string, name: string, args: object = {}) {
+  const { result } = await payload<ToolReply>(await rpc(secret, "tools/call", { name, arguments: args }));
+  return { failed: result.isError === true, value: JSON.parse(result.content[0].text) };
+}
+
+const newKey = (call: Client, name = "Claude") =>
+  call("POST", "/mcp-keys", { name }).then((response) => payload<CreatedMcpKey>(response, 201));
+const keys = (call: Client) => call("GET", "/mcp-keys").then((response) => payload<{ keys: McpKey[] }>(response));
+
+describe("MCP no servidor", () => {
+  it("apresenta as ferramentas e responde ao protocolo sem sessão", async () => {
+    const { secret } = await newKey(await accountFixture());
+    const started = await payload<Reply<{ protocolVersion: string; serverInfo: { name: string } }>>(
+      await rpc(secret, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }));
+    expect(started.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "feito" } });
+    const notified = await post(secret, { jsonrpc: "2.0", method: "notifications/initialized" });
+    expect(notified.status).toBe(202);
+    expect(await notified.text()).toBe("");
+    const { result } = await payload<Reply<{ tools: { name: string }[] }>>(await rpc(secret, "tools/list"));
+    expect(result.tools.map(({ name }) => name)).toContain("create_task");
+    expect((await payload<Reply<never>>(await rpc(secret, "resources/list"))).error?.code).toBe(-32601);
+  });
+
+  it("usa as tarefas da conta dona da chave e de mais nenhuma", async () => {
+    const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
+    const [{ secret }, foreign] = await Promise.all([newKey(owner), newKey(other)]);
+    const project = await newProject(owner, "Casa");
+    const created = await tool(secret, "create_task", { title: "Regar plantas", projectId: project.id });
+    expect(created).toMatchObject({ failed: false, value: { workspace: origin(), title: "Regar plantas" } });
+    const taskId = created.value.id as string;
+    expect(await getTaskById(owner, taskId)).toMatchObject({ title: "Regar plantas" });
+
+    await tool(secret, "edit_task", { taskId, priority: 1 });
+    expect(await getTaskById(owner, taskId)).toMatchObject({ priority: 1 });
+    expect(JSON.stringify((await tool(secret, "search_tasks", { text: "plantas" })).value)).toContain(taskId);
+    for (const [name, args] of [["get_today", {}], ["get_upcoming", {}], ["list_projects", {}], ["get_project", { projectId: project.id }]] as const) {
+      expect(await tool(secret, name, args)).toMatchObject({ failed: false });
+    }
+
+    expect(await tool(foreign.secret, "get_task", { taskId })).toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
+    await tool(secret, "complete_task", { taskId });
+    expect((await getTaskById(owner, taskId)).completedAt).not.toBeNull();
+  });
+
+  it("mostra o segredo uma vez, registra o uso e separa as contas", async () => {
+    const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
+    const key = await newKey(owner, "  Claude Code  ");
+    expect(key).toMatchObject({ name: "Claude Code", lastUsedAt: null, secret: expect.stringMatching(/^feito_mcp_[\w-]{43}$/) });
+    expect(JSON.stringify(await keys(owner))).not.toContain(key.secret);
+    await payload(await rpc(key.secret, "ping"));
+    expect((await keys(owner)).keys).toEqual([expect.objectContaining({ id: key.id, lastUsedAt: expect.any(String) })]);
+    expect((await keys(other)).keys).toEqual([]);
+    await failure(await other("DELETE", `/mcp-keys/${key.id}`), 404, "NOT_FOUND");
+    expect((await owner("DELETE", `/mcp-keys/${key.id}`)).status).toBe(204);
+    await failure(await rpc(key.secret, "ping"), 401, "INVALID_MCP_KEY");
+  });
+
+  it("deixa quem tem a chave revogá-la", async () => {
+    const owner = await accountFixture();
+    const { secret } = await newKey(owner);
+    const revoke = () => revokeCurrent(new Request(`${origin()}/api/v1/mcp-keys/current`, {
+      method: "DELETE", headers: { Authorization: `Bearer ${secret}` },
+    }));
+    expect((await revoke()).status).toBe(204);
+    expect((await keys(owner)).keys).toEqual([]);
+    await failure(await revoke(), 401, "INVALID_MCP_KEY");
+  });
+
+  it("recusa chaves ausentes, outra origem e a sessão do navegador", async () => {
+    const owner = await accountFixture();
+    const { secret } = await newKey(owner);
+    const missing = await rpc(undefined, "ping");
+    expect(missing.headers.get("WWW-Authenticate")).toBe("Bearer");
+    await failure(missing, 401, "INVALID_MCP_KEY");
+    await failure(await rpc(`feito_mcp_${randomBytes(32).toString("base64url")}`, "ping"), 401, "INVALID_MCP_KEY");
+    expect((await rpc(secret, "ping", undefined, { Origin: "https://outro.example" })).status).toBe(403);
+    expect((await send("GET", "/mcp-keys")).status).toBe(401);
+    expect((await send("GET", "/mcp-keys", undefined, undefined, true, { headers: { Authorization: `Bearer ${secret}` } })).status).toBe(401);
+  });
+
+  it("encerra as chaves quando a senha ou o acesso da conta muda", async () => {
+    const newPassword = () => randomBytes(24).toString("base64url");
+    for (const change of [
+      (call: Client) => call.administer("account:revoke-sessions"),
+      (call: Client) => call.administer("account:disable"),
+      (call: Client) => call.administer("account:reset-password", newPassword()),
+    ]) {
+      const owner = await accountFixture();
+      const { secret } = await newKey(owner);
+      await change(owner);
+      await failure(await rpc(secret, "ping"), 401, "INVALID_MCP_KEY");
+    }
+    const provisional = await accountFixture(true);
+    await failure(await provisional("POST", "/mcp-keys", { name: "Claude" }), 403, "PASSWORD_CHANGE_REQUIRED");
+  });
+
+  it("limita as chaves por conta, mesmo com criações simultâneas", async () => {
+    const owner = await accountFixture();
+    const responses = await Promise.all(Array.from({ length: 22 }, () => owner("POST", "/mcp-keys", { name: "Claude" })));
+    expect(responses.filter(({ status }) => status === 201)).toHaveLength(20);
+    expect(responses.filter(({ status }) => status === 409)).toHaveLength(2);
+    await newTask(owner, "A conta segue funcionando");
+  });
+});

@@ -222,7 +222,7 @@
   {
     "name": "create_task",
     "title": "Create a task",
-    "description": "Creates a task in the open workspace. Without projectId it goes to the Inbox.",
+    "description": "Creates a task. Without projectId it goes to the Inbox.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

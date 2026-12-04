@@ -160,6 +160,10 @@ export type Preferences = {
 };
 export type User = { id: string; email: string };
 
+/** Key for assistants that use the account over MCP. The secret is only returned on creation. */
+export type McpKey = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+export type CreatedMcpKey = McpKey & { secret: string };
+
 export type Session = { user: User; mustChangePassword: boolean };
 export type Me = Session & { preferences: Preferences; inboxProjectId: string; referenceDate: string };
 

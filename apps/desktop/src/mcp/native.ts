@@ -1,7 +1,8 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import type { ToolCall } from "@feito/core/mcp/tools";
 import { invalidate } from "@feito/ui/client/store";
 import { desktop } from "../data/native";
-import { createToolHandler, type ToolCall } from "./handler";
+import { createToolHandler } from "./handler";
 
 const STORAGE_KEY = "feito:mcp";
 const handle = createToolHandler(desktop, () => { void invalidate(); });

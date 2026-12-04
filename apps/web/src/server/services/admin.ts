@@ -2,7 +2,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { createAuth } from "@/server/auth/better-auth";
 import { hashPassword } from "@/server/auth/password";
-import { session, user } from "@/server/db/schema";
+import { mcpKey, session, user } from "@/server/db/schema";
 import { ApiError, weakPassword } from "@/server/errors";
 import { validNewPassword } from "@/validation/account";
 import { replacePassword, type IdentityStore } from "./identity";
@@ -46,7 +46,10 @@ export async function administerAccount(
         credentialRevision: sql`${user.credentialRevision} + 1`,
         updatedAt: new Date(),
       }).where(eq(user.id, target.id));
-      if (action !== "account:enable") await tx.delete(session).where(eq(session.userId, target.id));
+      if (action !== "account:enable") {
+        await tx.delete(session).where(eq(session.userId, target.id));
+        await tx.delete(mcpKey).where(eq(mcpKey.userId, target.id));
+      }
     }
     return target.id;
   });

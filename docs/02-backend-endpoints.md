@@ -617,6 +617,20 @@ Edições de tarefa e preferências recebem ordenação por campo ou grupo de ca
 
 A resposta envia comentários de keepalive a cada 15 segundos e é renovada após cinco minutos. Ao reconectar, o cliente recebe a revisão atual para recuperar mudanças feitas durante a interrupção. Se o canal estiver indisponível, as consultas periódicas continuam funcionando.
 
+### 3.14 Acesso de assistentes por MCP
+
+Um assistente usa a conta com uma chave de acesso, enviada em `Authorization: Bearer`. A chave tem 256 bits aleatórios e o prefixo `feito_mcp_`. O banco guarda só o hash SHA-256 dela em `identity.mcp_key`. Trocar ou redefinir a senha, revogar as sessões pela administração e desativar a conta apagam todas as chaves da conta.
+
+| Rota | Entrada | Resposta |
+| --- | --- | --- |
+| `GET /api/v1/mcp-keys` | Sessão da conta. | `200 { keys: [{ id, name, createdAt, lastUsedAt }] }`, da mais nova para a mais antiga. `lastUsedAt` é atualizado no máximo a cada 5 minutos. |
+| `POST /api/v1/mcp-keys` | Sessão, `Origin` da instalação e `{ name }`, de 1 a 120 caracteres. | `201` com a chave e o campo `secret`, que só aparece nessa resposta. Acima de 20 chaves, `409 MCP_KEY_LIMIT`. |
+| `DELETE /api/v1/mcp-keys/{id}` | Sessão e `Origin` da instalação. | `204`. Chave de outra conta ou inexistente devolve `404 NOT_FOUND`. |
+| `DELETE /api/v1/mcp-keys/current` | A própria chave em `Authorization`. | `204`. O desktop usa essa rota ao desconectar um assistente. |
+| `POST /api/mcp` | A chave em `Authorization` e uma mensagem JSON-RPC 2.0 do MCP, de até 256 KB. | `200` com a resposta em JSON, ou `202` sem corpo para notificações. |
+
+`/api/mcp` segue o transporte Streamable HTTP sem sessão nem fluxo de eventos. Atende `initialize`, `ping`, `tools/list` e `tools/call`. As ferramentas ficam em `packages/core/src/mcp/tools.ts`, são as mesmas do desktop e usam os serviços das rotas de produto. Não há ferramenta para excluir tarefas. Erros de uma ferramenta voltam em `result` com `isError: true`. Chave ausente, inválida ou revogada devolve `401 INVALID_MCP_KEY` com `WWW-Authenticate: Bearer`. A chave não vale nas rotas de `/api/v1`, exceto para revogar a si mesma, e a sessão do navegador não vale em `/api/mcp`. Um `Origin` diferente do da instalação é recusado.
+
 ## 4. Comandos administrativos
 
 A administração de contas não tem rota HTTP no MVP. Implementar como comandos locais (por exemplo, `pnpm admin <comando>`) que usam o mesmo serviço de identidade e registram quem executou, a conta, o momento e o resultado.
@@ -625,9 +639,9 @@ A administração de contas não tem rota HTTP no MVP. Implementar como comandos
 | --- | --- |
 | `account:create --email` | Pede a senha provisória por prompt protegido, cria a conta com `mustChangePassword` e não inicia sessão. |
 | `account:list` | Lista e-mail, estado e criação, sem conteúdo de produto. |
-| `account:reset-password --email` | Define senha provisória por prompt, marca `mustChangePassword` e revoga todas as sessões na mesma transação. |
-| `account:revoke-sessions --email` | Revoga todas as sessões. |
-| `account:disable --email` e `account:enable --email` | Bloqueia ou libera o login e revoga as sessões ao desativar. |
+| `account:reset-password --email` | Define senha provisória por prompt, marca `mustChangePassword` e revoga todas as sessões e chaves de acesso na mesma transação. |
+| `account:revoke-sessions --email` | Revoga todas as sessões e chaves de acesso. |
+| `account:disable --email` e `account:enable --email` | Bloqueia ou libera o login e revoga as sessões e as chaves de acesso ao desativar. |
 
 `pnpm attachments cleanup` remove do storage os objetos sem anexo que já venceram, de todas as contas. O app faz o mesmo a cada 5 minutos.
 

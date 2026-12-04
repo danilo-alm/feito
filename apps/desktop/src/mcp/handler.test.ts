@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CompleteResponse, Navigation, TaskDetail, TodayView } from "@feito/core/types";
+import { toolList } from "@feito/core/mcp/tools";
 import { createDesktop, type Bridge } from "../data/desktop";
 import { createToolHandler } from "./handler";
-import { toolList } from "./tools";
 
 function memoryBridge(): Bridge {
   let stored: Awaited<ReturnType<Bridge["read"]>> = null;
@@ -77,8 +77,8 @@ describe("ferramentas MCP", () => {
     const { call } = await setup();
     const { body: parent } = await call<TaskDetail>("create_task", { title: "Viagem" });
     await call("create_task", { title: "Passagens", parentId: parent.id });
-    expect((await call<{ code: string }>("complete_task", { taskId: parent.id }))).toMatchObject({
-      isError: true, body: { code: "HAS_ACTIVE_CHILDREN" },
+    expect((await call("complete_task", { taskId: parent.id }))).toMatchObject({
+      isError: true, body: { error: { code: "HAS_ACTIVE_CHILDREN" } },
     });
     expect((await call("complete_task", { taskId: parent.id, includeChildren: true })).isError).toBeUndefined();
   });
