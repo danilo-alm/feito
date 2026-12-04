@@ -14,7 +14,9 @@ import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/cl
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
 import { UpdateNotice } from "./offline-status";
-import { syncLabels, pendingLabel } from "./sync-labels";
+import { syncLabels } from "./sync-labels";
+import { AccountQueue } from "./account-queue";
+import { pendingLabel } from "@feito/ui/components/sync-queue";
 import { SyncStatus } from "@feito/ui/components/sync-status";
 
 const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }));
@@ -51,6 +53,7 @@ function BrowserContent() {
   const t = useT();
   const route = useBrowserRoute();
   const status = useBrowserStatus();
+  const [queueOpen, setQueueOpen] = useState(false);
   const { pathname } = route;
   useEffect(startBrowserWorkspace, []);
   const login = pathname === "/sign-in";
@@ -123,8 +126,11 @@ function BrowserContent() {
               }
               close("task");
             }} />
-          {status.space.kind === "account" && <SyncStatus state={status.sync}
-            label={t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : "")} href="/settings#sync" />}
+          {status.space.kind === "account" && <>
+            <SyncStatus state={status.sync} onOpen={() => setQueueOpen(true)}
+              label={t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : "")} />
+            <AccountQueue open={queueOpen} onClose={() => setQueueOpen(false)} />
+          </>}
         </>
       )}
     >{screen}</AppShell>;

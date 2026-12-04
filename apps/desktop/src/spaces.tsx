@@ -167,7 +167,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   const server = status.servers.find(({ origin }) => origin === details);
   if (server) return (
     <>
-      <ServerSpace server={server} status={status} summary={summary(server) || t("Conectado")} issue={issue(server)} usage={usage} busy={busy} perform={run}
+      <ServerSpace server={server} status={status} summary={summary(server) || t("Conectado")} issue={issue(server)} usage={usage} busy={busy} perform={run} confirm={confirm}
         onBack={() => setDetails(undefined)} onEdit={() => openForm(server)} />
       {form}
       {failure}

@@ -4,19 +4,21 @@ import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
 import { applyAppearance } from "@feito/ui/client/appearance";
-import { AppProviders, AppShell } from "@feito/ui/components/app";
+import { AppProviders, AppShell, useApp } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { Spinner } from "@feito/ui/components/ui";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { Browse, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
-import { openFailure, type OpenFailure } from "./data/desktop";
+import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import Link from "./platform/link";
 import { restoreMcp } from "./mcp/native";
 import { SyncStatus } from "@feito/ui/components/sync-status";
+import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { openSpaceLabel, openSpaceState, SpaceQueue } from "./space-queue";
 import { SpaceManager } from "./spaces";
 import { StorageError, type StorageFailure } from "./storage-error";
 import { detectTitlebar, Titlebar } from "./titlebar";
@@ -28,13 +30,6 @@ import "./desktop.css";
 const DesktopSettings = lazyScreen(async () => ({ default: (await import("./settings")).DesktopSettings }));
 
 const labels = new Map<string, Promise<{ id: string }>>();
-const syncLabels = {
-  paused: "Sincronização pausada",
-  current: "Sincronizado",
-  syncing: "Sincronizando",
-  disconnected: "Desconectado",
-};
-
 const routes: Record<string, ReactNode> = {
   "/today": <Today />,
   "/inbox": <Inbox />,
@@ -44,15 +39,26 @@ const routes: Record<string, ReactNode> = {
   "/settings": <DesktopSettings />,
 };
 
+function OpenSpaceQueue({ status }: { status: DesktopStatus }) {
+  const { confirm } = useApp();
+  const [open, setOpen] = useState(false);
+  if (!status.server) return null;
+  const { origin, pending } = status.server;
+  const label = openSpaceLabel(status);
+  return (
+    <>
+      <SyncStatus state={openSpaceState(status)} label={pending ? `${label} · ${pendingLabel(pending)}` : label} onOpen={() => setOpen(true)} />
+      <SpaceQueue origin={origin} status={status} confirm={confirm} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 function WorkspaceScreen() {
   const t = useT();
   const route = useRoute();
   const router = useRouter();
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
   const remoteOrigin = status.active === "server" && status.sync !== "login" ? status.server?.origin : undefined;
-  const syncState = status.server?.syncPaused ? "paused"
-    : status.sync === "current" ? (status.server?.pending ? "syncing" : "current")
-    : status.sync === "syncing" ? "syncing" : "disconnected";
   const [storageError, setStorageError] = useState<StorageFailure>();
   const openStorage = (open: () => Promise<void>) => {
     setStorageError(undefined);
@@ -134,7 +140,7 @@ function WorkspaceScreen() {
             close("task");
           }} />
           {status.active === "server" && (
-            <SyncStatus state={syncState} label={t(syncLabels[syncState])} href="/settings" />
+            <OpenSpaceQueue status={status} />
           )}
         </>
       )}

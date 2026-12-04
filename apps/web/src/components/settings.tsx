@@ -5,7 +5,7 @@ import { useT } from "@feito/ui/components/language";
 
 import { useState } from "react";
 import { useApp } from "@feito/ui/components/app";
-import { IconClock, IconLock, IconLogout, IconMail, IconMonitor, IconRepeat } from "@feito/ui/components/icons";
+import { IconClock, IconLock, IconLogout, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { McpKeys } from "@feito/ui/components/mcp-keys";
 import { AgendaSettings, AppearanceSettings, ArchivedSettings, SettingsGroup, SettingsLinkRow, SettingsRow, SettingsTabs, SettingsVersion } from "@feito/ui/components/settings";
@@ -17,7 +17,9 @@ import { persistBrowserData, useBrowserStatus, workspace } from "@/browser/clien
 import { browserRouter, useBrowserRoute } from "@/browser/navigation";
 import { OfflineStatus } from "./offline-status";
 import { ConnectionSettings } from "./connection-settings";
-import { syncLabels, pendingLabel, discardMessage } from "./sync-labels";
+import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { AccountQueue, useDiscardRejected } from "./account-queue";
+import { syncLabels, discardMessage } from "./sync-labels";
 
 export function BrowserSettings() {
   const t = useT();
@@ -66,6 +68,7 @@ export function AccountSettings() {
   const status = useBrowserStatus();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
   const local = status.space.kind === "local";
   const logout = async () => {
     setBusy(true);
@@ -97,16 +100,7 @@ export function AccountSettings() {
     }
   };
 
-  const discard = async (id: string) => {
-    const confirmed = await app.confirm({
-      title: t("Descartar a alteração rejeitada?"), body: t("A sincronização vai continuar com as outras alterações da fila."),
-      confirmLabel: t("Descartar alteração"), danger: true,
-    });
-    if (confirmed) await workspace.discardRejected(id).catch(() => {
-      toast(t("Não foi possível descartar a alteração. Tente de novo."), { bad: true });
-    });
-  };
-
+  const discard = useDiscardRejected();
   if (local) return (
     <SettingsGroup id="conta" title={t("Espaço neste navegador")}>
       <div className="set-card">
@@ -136,7 +130,6 @@ export function AccountSettings() {
       <SettingsGroup id="sync" title={t("Sincronização")}>
         <div className="set-card">
           <SettingsRow icon={<IconClock />} label={<span role="status">{t(syncLabels[status.sync])}</span>}
-            hint={status.pending ? pendingLabel(status.pending) : t("Nenhuma alteração pendente.")}
             control={<><ConnectionSettings email={app.me.user.email} />{status.sync === "login"
               ? <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Fsettings">{t("Entrar novamente")}</Link>
               : <button type="button" className="icon-btn" aria-label={t("Sincronizar agora")} data-tooltip={t("Sincronizar agora")} disabled={status.sync === "syncing"}
@@ -147,7 +140,10 @@ export function AccountSettings() {
               {status.blocked && <button type="button" className="btn ghost danger"
                 onClick={() => void discard(status.blocked!)}>{t("Descartar alteração rejeitada")}</button>}
             </div>} />
+          <SettingsLinkRow onClick={() => setQueueOpen(true)} icon={<IconUpload />} label={t("Alterações pendentes")}
+            hint={<span role="status">{status.pending ? pendingLabel(status.pending) : t("Nenhuma alteração pendente.")}</span>} />
         </div>
+        <AccountQueue open={queueOpen} onClose={() => setQueueOpen(false)} />
       </SettingsGroup>
     </>
   );

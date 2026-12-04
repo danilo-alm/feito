@@ -86,6 +86,12 @@ A alteração resultante mantém o ID, a posição na fila e os IDs gerados da p
 
 Antes de cada envio, o aplicativo grava que a operação foi enviada (`sent`). Uma operação enviada nunca muda, mesmo que a resposta se perca ou o aplicativo feche, porque o servidor compara o conteúdo inteiro de cada ID. A migração `014-sent-operations` acrescenta essa marca ao abrir a cópia local e considera enviadas as operações que já estavam na fila. Elas são enviadas como estão, sem junção e sem descarte.
 
+#### Tela da fila
+
+O indicador de sincronização abre **Alterações pendentes**, que também está em **Ajustes → Conta** no navegador e na página de cada servidor em **Ajustes → Espaços de trabalho** no desktop. A tela lista as operações daquele espaço na ordem de envio, com o tipo de mudança, o nome da tarefa, do projeto, da seção ou da etiqueta, a hora e o estado: pendente, enviando ou com erro. Descrições e textos de comentários não aparecem. A operação recusada mostra o motivo, a nova tentativa e o descarte com confirmação. No desktop, a fila de um espaço que não está aberto pode ser vista, mas só é enviada depois de abri-lo.
+
+A contagem e a lista acompanham a mesma publicação de estado, a cada entrada, junção, confirmação, falha ou descarte. No navegador, as abas da conta também compartilham o estado do envio. As operações saem da fila quando o lote, de até 50, é confirmado.
+
 A sessão expirada conserva a cópia e a fila. Ajustes mostra os estados de conexão, as ações pendentes, a opção de tentar novamente e a reautenticação quando necessária. O servidor verifica a identidade da fila no corpo de cada envio e a identidade esperada nas ações web associadas à conta. A sessão de outra conta abre sua própria cópia. Uma rejeição que bloqueie a fila pode ser descartada com confirmação.
 
 **Sair** apaga o registro da conta deste navegador, inclusive preferências, cópias e fila. Se houver ações pendentes, a interface pede confirmação. A confirmação muda a seleção e apaga o registro em uma única transação. As abas deixam o espaço e limpam suas leituras, seus editores e suas requisições. Se a saída acontece offline, o navegador guarda apenas um marcador aleatório para tentar revogar a sessão remota quando recuperar a conexão. O login explícito aguarda a revogação antes de substituir o cookie. A descoberta automática da sessão fica desativada após sair. O espaço sem conta continua disponível.
@@ -107,7 +113,7 @@ Os formulários de importação e exportação também carregam apenas ao abrir 
 - Os testes do desktop cobrem reabertura, recorrência com resposta perdida, ordem de operações e a compatibilidade do backup.
 - Os testes do controlador do navegador cobrem commit concorrente, falha de gravação, perda de resposta, reautenticação, descarte e respostas tardias.
 - Os testes Chromium em HTTPS cobrem a instalação inicial, reabertura offline, navegação para rotas não visitadas, atualização a pedido, com rascunho aberto e mais de uma aba, e descarte da fila em mais de uma aba.
-- Os testes da junção comparam a fila junta com o envio de cada operação no servidor.
+- Os testes da junção comparam a fila junta com o envio de cada operação no servidor, e `sync-queue.spec.ts` confere a tela nos dois aplicativos.
 - Os testes existentes de API exercitam os contratos de sync, autenticação, compartilhamento e importação e exportação com PostgreSQL descartável.
 
 ### Resultado da validação em 21/11/2026

@@ -1,16 +1,16 @@
 "use client";
 
 import { useT } from "./language";
-import { Link } from "../navigation";
 import { useSyncIndicatorHidden } from "../client/device-preferences";
 
-export function SyncStatus({ state, label, href }: { state: string; label: string; href: string }) {
+export function SyncStatus({ state, label, onOpen }: { state: string; label: string; onOpen: () => void }) {
   const t = useT();
   const hidden = useSyncIndicatorHidden();
   if (hidden) return null;
   return (
-    <Link className="sync-status" data-sync={state} href={href} aria-label={t("{0}. Abrir ajustes", [label])}>
+    <button type="button" className="sync-status" data-sync={state} aria-haspopup="dialog" onClick={onOpen}
+      aria-label={t("{0}. Ver alterações pendentes", [label])}>
       <span className="sync-status-label" aria-hidden="true">{label}</span>
-    </Link>
+    </button>
   );
 }

@@ -21,7 +21,7 @@ test("permite esconder o indicador e mantém a escolha ao recarregar", async ({ 
 
 test("indicador mostra só a bolinha e revela o estado ao receber foco", async ({ page, isMobile }) => {
   await page.goto("/today");
-  const indicator = page.getByRole("link", { name: "Sincronizado. Abrir ajustes", exact: true });
+  const indicator = page.getByRole("button", { name: "Sincronizado. Ver alterações pendentes", exact: true });
   const label = indicator.locator("span");
   const matchesTheme = (locator: Locator) => expect.poll(() => locator.evaluate((element) =>
     getComputedStyle(element).backgroundColor === getComputedStyle(document.documentElement).backgroundColor,
@@ -49,13 +49,17 @@ test("indicador mostra só a bolinha e revela o estado ao receber foco", async (
   await expect(label).toHaveCSS("padding", "4px 10px");
   await expect(label).toHaveCSS("border-radius", "999px");
   await indicator.press("Enter");
-  await expect(page).toHaveURL(/\/settings#sync$/);
+  const queue = page.getByRole("dialog", { name: "Alterações pendentes", exact: true });
+  await expect(queue).toContainText("Nenhuma alteração pendente.");
+  await page.keyboard.press("Escape");
+  await expect(queue).toHaveCount(0);
+  await expect(indicator).toBeFocused();
 });
 
 test("indicador revela o estado no hover", async ({ page, isMobile }) => {
   test.skip(isMobile, "O celular usa toque e foco em vez de hover.");
   await page.goto("/today");
-  const indicator = page.getByRole("link", { name: "Sincronizado. Abrir ajustes", exact: true });
+  const indicator = page.getByRole("button", { name: "Sincronizado. Ver alterações pendentes", exact: true });
   await indicator.hover();
   await expect(indicator.locator("span")).toHaveCSS("opacity", "1");
   await page.mouse.move(0, 0);

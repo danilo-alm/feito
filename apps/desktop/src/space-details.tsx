@@ -7,7 +7,9 @@ import { Dialog } from "@feito/ui/components/ui";
 import { useApp } from "@feito/ui/components/app";
 import { desktop, saveLocalBackup } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
-import { serverName, type Usage } from "./space-storage";
+import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { SpaceQueue } from "./space-queue";
+import { serverName, type Confirm, type Usage } from "./space-storage";
 
 type Server = DesktopStatus["servers"][number];
 type Perform = (action: () => Promise<unknown>) => void;
@@ -90,12 +92,13 @@ export function LocalSpace({ active, usage, busy, onBack, onOpen, onDelete }: {
   );
 }
 
-export function ServerSpace({ server, status, summary, issue, usage, busy, perform, onBack, onEdit }: {
-  server: Server; status: DesktopStatus; summary: string; issue?: ReactNode; usage?: Usage; busy: boolean; perform: Perform;
+export function ServerSpace({ server, status, summary, issue, usage, busy, perform, confirm, onBack, onEdit }: {
+  server: Server; status: DesktopStatus; summary: string; confirm?: Confirm; issue?: ReactNode; usage?: Usage; busy: boolean; perform: Perform;
   onBack: () => void; onEdit: () => void;
 }) {
   const t = useT();
   const [removing, setRemoving] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
   const { origin } = server;
   const active = status.active === "server" && status.server?.origin === origin;
   const copies = usage?.servers.get(origin);
@@ -114,6 +117,8 @@ export function ServerSpace({ server, status, summary, issue, usage, busy, perfo
           <button id="space-sync" type="button" role="switch" aria-checked={syncing} className={`switch${syncing ? " on" : ""}`}
             onClick={() => { if (!busy) perform(() => desktop.setSyncPaused(origin, syncing)); }} />
         </Row>
+        <ActionRow chevron label={t("Alterações pendentes")} hint={server.pending ? pendingLabel(server.pending) : t("Nenhuma alteração pendente.")}
+          disabled={false} onClick={() => setQueueOpen(true)} />
         <ActionRow chevron label={t("Conexão")} hint={t("Endereço, e-mail e senha")} disabled={busy} onClick={onEdit} />
       </div>
       {copies && (
@@ -136,6 +141,7 @@ export function ServerSpace({ server, status, summary, issue, usage, busy, perfo
         <ActionRow danger label={t("Remover deste computador…")} hint={t("Apaga daqui as tarefas e as cópias desta conta. Nada muda no servidor.")}
           disabled={busy} onClick={() => setRemoving(true)} />
       </div>
+      <SpaceQueue origin={origin} status={status} confirm={confirm} open={queueOpen} onClose={() => setQueueOpen(false)} />
       <RemoveServerDialog open={removing} server={server} active={active} bytes={copies?.bytes ?? 0}
         onClose={() => setRemoving(false)} onRemoved={onBack} />
     </Page>

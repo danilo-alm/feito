@@ -306,10 +306,10 @@ test("a subtarefa da fila continua visível após falha de rede e reabertura", a
   await page.reload();
   await parentButton.click();
   await expect(child).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Sincronização interrompida.*1 alteração pendente/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sincronização interrompida.*1 alteração pendente/ })).toBeVisible();
   await page.unroute(matchSync, abort);
   await context.setOffline(true);
-  await expect(page.getByRole("link", { name: /^Sem conexão.*1 alteração pendente/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sem conexão.*1 alteração pendente/ })).toBeVisible();
   await context.setOffline(false);
   await expect.poll(() => api<TaskDetail>("GET", `/tasks/${parent.id}`).then(({ childIds }) => childIds.length)).toBe(1);
   await expect(child).toBeVisible();
