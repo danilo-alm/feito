@@ -4,23 +4,33 @@ import { translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
 
 import Link from "next/link";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiFailure } from "@feito/ui/client/api";
 import { tagColor } from "@feito/ui/client/colors";
 import { completedLabel, dayOfMonth, dueLabel, dueTone, FREQUENCY_LABEL } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { maxOverviewDepth, taskBranch, unnamedColumnTitle } from "@feito/ui/client/tree";
-import type { PublicProjectPage, PublicTask } from "@feito/core/types";
+import type { Layout, PublicProjectPage, PublicTask, TaskItem } from "@feito/core/types";
+import { TaskViewProvider, type TaskView } from "@feito/ui/components/app";
 import { PageTaskCount } from "@feito/ui/components/chrome";
-import { DueIcon, IconCheck, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "@feito/ui/components/icons";
+import { DueIcon, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "@feito/ui/components/icons";
 import { TaskDescriptionExcerpt, TaskMarkdown } from "@feito/ui/components/task-markdown";
-import { Dialog, Spinner } from "@feito/ui/components/ui";
+import { lazyScreen } from "@feito/ui/components/lazy-screen";
+import { TaskRing } from "@feito/ui/components/task-row";
+import { Dialog, Spinner, useIsMobile } from "@feito/ui/components/ui";
+import { LayoutPicker, visibleLayout } from "@feito/ui/components/view-menu";
+
+const CalendarLayout = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-calendar")).CalendarLayout }));
+const TaskTable = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-table")).TaskTable }));
 
 /** Página de leitura de um projeto compartilhado por link: sem sessão e sem controles de edição. */
 export function PublicProjectView({ token }: { token: string }) {
   const t = useT();
   // undefined: o servidor usa project.view.showCompleted; depois vale a escolha do visitante (não é salva).
   const [includeCompleted, setIncludeCompleted] = useState<boolean | undefined>(undefined);
+  // undefined: o layout salvo no projeto; depois vale a escolha do visitante (não é salva nem muda o projeto).
+  const [pickedLayout, setPickedLayout] = useState<Layout | undefined>(undefined);
+  const mobile = useIsMobile();
   const [openId, setOpenId] = useState<string | null>(null);
   const query = useQuery<PublicProjectPage>(`public:${token}:${includeCompleted ?? "default"}`,
     () => api.publicProject(token, includeCompleted));
@@ -28,6 +38,9 @@ export function PublicProjectView({ token }: { token: string }) {
   const [last, setLast] = useState<PublicProjectPage | undefined>(undefined);
   if (query.data && query.data !== last) setLast(query.data);
   const page = query.data ?? last;
+
+  const reference = page?.referenceDate ?? "";
+  const taskView = useMemo<TaskView>(() => ({ reference, openTask: setOpenId, openQuickAdd: () => {} }), [reference]);
 
   const missing = query.error instanceof ApiFailure && query.error.code === "NOT_FOUND";
   if (missing || (query.error && !page)) {
@@ -47,19 +60,22 @@ export function PublicProjectView({ token }: { token: string }) {
 
   const tasks = new Map(page.tasks.map((task) => [task.id, task]));
   const showCompleted = includeCompleted ?? page.project.view.showCompleted;
-  const board = page.project.view.layout === "board";
+  const layout = visibleLayout(pickedLayout ?? page.project.view.layout, mobile);
   const open = openId ? tasks.get(openId) ?? null : null;
   const props: LayoutProps = { page, tasks, onOpen: setOpenId };
 
   return (
     <PublicFrame>
       <div className="project-head" style={{ padding: "4px 32px 0" }}>
-        <div className={board ? "" : "col"}>
+        <div className={layout === "list" ? "col" : ""}>
           <div className="page-h">
             <h1 className="title">{page.project.name}</h1>
             <div className="page-meta">
               <PageTaskCount count={page.project.activeCount} />
-              <div className="public-tools">
+            </div>
+            <div className="public-tools">
+              <LayoutPicker value={layout} onPick={setPickedLayout} label={t("Layout do projeto")} />
+              <div className="public-completed">
                 <span id="public-completed">{t("Mostrar concluídas")}</span>
                 <button type="button" className={`switch${showCompleted ? " on" : ""}`} role="switch" aria-checked={showCompleted}
                   aria-labelledby="public-completed" onClick={() => setIncludeCompleted(!showCompleted)} />
@@ -68,7 +84,12 @@ export function PublicProjectView({ token }: { token: string }) {
           </div>
         </div>
       </div>
-      {board ? <PublicBoard {...props} /> : <PublicList {...props} />}
+      <TaskViewProvider value={taskView}>
+        {layout === "list" && <PublicList {...props} />}
+        {layout === "board" && <PublicBoard {...props} />}
+        {layout === "calendar" && <PublicCalendar {...props} mobile={mobile} />}
+        {layout === "table" && <PublicTable {...props} />}
+      </TaskViewProvider>
       <Dialog open={!!open} onClose={() => setOpenId(null)} title={open?.title ?? ""}>
         {open && <PublicTaskDetail task={open} tasks={tasks} reference={page.referenceDate} onOpen={setOpenId} />}
       </Dialog>
@@ -126,9 +147,7 @@ function PublicList({ page, tasks, onOpen }: LayoutProps) {
             </section>
           );
         })}
-        {page.tasks.length === 0 && (
-          <div className="empty"><strong>{t("Nenhuma tarefa por aqui")}</strong>{t("Este projeto ainda não tem tarefas visíveis.")}</div>
-        )}
+        {page.tasks.length === 0 && <PublicEmpty />}
       </div>
     </div>
   );
@@ -164,17 +183,36 @@ function PublicBoard({ page, tasks, onOpen }: LayoutProps) {
   );
 }
 
-function Ring({ task }: { task: PublicTask }) {
-  const t = useT();
-  const done = task.status === "completed";
-  // A cor é o único sinal visível da prioridade na lista; leitores de tela recebem o nome.
-  const priority = task.priority < 4 ? t("Prioridade {0}", [task.priority]) : undefined;
+/** Completa o DTO público com os campos que só a edição usa, para os layouts compartilhados com o app. */
+function readOnlyTasks(page: PublicProjectPage): TaskItem[] {
+  return page.tasks.map((task) => ({ ...task, revision: 0, occurrenceId: null, projectId: page.project.id }));
+}
+
+function PublicCalendar({ page, tasks, onOpen, mobile }: LayoutProps & { mobile: boolean }) {
+  const items = useMemo(() => readOnlyTasks(page), [page]);
   return (
-    <span className={`chk p${task.priority}${done ? " done" : ""}`} role={priority ? "img" : undefined}
-      aria-label={priority} aria-hidden={priority ? undefined : true}>
-      <span className="ring"><IconCheck /></span>
-    </span>
+    <CalendarLayout page={{ project: page.project, tasks: items }} archived mobile={mobile}
+      renderRow={({ id }) => <PublicTaskRow key={id} task={tasks.get(id)!} depth={0} reference={page.referenceDate} onOpen={onOpen} />} />
   );
+}
+
+function PublicTable({ page }: LayoutProps) {
+  const t = useT();
+  const items = useMemo(() => readOnlyTasks(page), [page]);
+  const byId = new Map(items.map((task) => [task.id, task]));
+  const titled = page.sections.length > 0 || !!page.project.defaultSectionName;
+  const groups = page.groups.flatMap((group) => {
+    const roots = group.rootIds.map((id) => byId.get(id)).filter((task): task is TaskItem => !!task);
+    const name = sectionTitle(page, group.sectionId);
+    if (!name && !roots.length) return [];
+    return [{ key: group.sectionId ?? "none", title: titled ? name ?? t(unnamedColumnTitle) : undefined, roots }];
+  });
+  return <TaskTable groups={groups} tasks={items} archived label={t("Tarefas do projeto")} empty={!items.length && <PublicEmpty />} />;
+}
+
+function PublicEmpty() {
+  const t = useT();
+  return <div className="empty"><strong>{t("Nenhuma tarefa por aqui")}</strong>{t("Este projeto ainda não tem tarefas visíveis.")}</div>;
 }
 
 function PublicMeta({ task, reference, showMoreSubtasks, showPriority }: {
@@ -210,7 +248,7 @@ function PublicTaskRow({ task, depth, reference, onOpen, card }: {
     .filter(Boolean).join(" ");
   return (
     <div className={classes} style={{ "--task-depth": depth } as CSSProperties}>
-      <Ring task={task} />
+      <TaskRing task={task} />
       <div className="t-body">
         <button type="button" className="t-click" onClick={() => onOpen(task.id)}>
           <span className="t-title">{task.title}</span>
@@ -246,7 +284,7 @@ function PublicTaskDetail({ task, tasks, reference, onOpen }: {
           <ul className="public-sub">
             {children.map((child) => (
               <li key={child.id} className={child.status === "completed" ? "done" : undefined}>
-                <Ring task={child} />
+                <TaskRing task={child} />
                 <button type="button" className="t-click" onClick={() => onOpen(child.id)}>
                   {child.status === "completed" && <span className="sr-only">{t("Concluída:")}{" "}</span>}
                   <span>{child.title}</span>

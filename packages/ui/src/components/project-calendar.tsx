@@ -10,7 +10,7 @@ import {
   addDays, daysBetween, daysInMonth, longDate, monthStart, monthTitle, rangeLabel, weekday, weekdayShort, weekHead,
 } from "../client/dates";
 import { isTemporaryTask } from "../client/task-mutations";
-import { useApp } from "./app";
+import { useTaskView } from "./app";
 import { exitingProps, flipFrom, usePresence } from "./motion";
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconRepeat, IconX } from "./icons";
 import { useT } from "./language";
@@ -120,11 +120,24 @@ function nowIn(timezone: string) {
   return { hour: value("hour"), minute: value("minute") };
 }
 
-export function CalendarLayout({ page, actions, archived, mobile }: {
-  page: ProjectPage; actions: Actions; archived: boolean; mobile: boolean;
-}) {
+/** Linha da tarefa na agenda do dia, no celular. */
+type CalendarRow = (task: TaskItem, timeOnly: boolean) => ReactNode;
+
+const editableRow = (actions: Actions): CalendarRow => (task, timeOnly) => (
+  <TaskRow key={task.id} task={task} actions={actions} timeOnly={timeOnly} />
+);
+
+type CalendarLayoutProps = {
+  page: { project: Pick<ProjectPage["project"], "id">; tasks: TaskItem[] };
+  mobile: boolean;
+} & ({ actions: Actions; archived: boolean; renderRow?: undefined } | {
+  /** Página pública: sem ações, a tela desenha a própria linha do celular. */
+  actions?: undefined; archived: true; renderRow: CalendarRow;
+});
+
+export function CalendarLayout({ page, actions, archived, mobile, renderRow }: CalendarLayoutProps) {
   const t = useT();
-  const app = useApp();
+  const app = useTaskView();
   const reference = app.reference;
   const [period, setPeriodState] = useState<CalendarPeriod>("month");
   const [anchor, setAnchor] = useState(reference);
@@ -179,7 +192,7 @@ export function CalendarLayout({ page, actions, archived, mobile }: {
     const drop = event.over ? parseDrop(String(event.over.id)) : null;
     if (!task || !drop) return;
     const change = calendarDrop(task, drop);
-    if (change) void actions.reschedule(task, change.dueDate, change.dueTime);
+    if (change) void actions?.reschedule(task, change.dueDate, change.dueTime);
   };
 
   const toolbar = (
@@ -215,7 +228,7 @@ export function CalendarLayout({ page, actions, archived, mobile }: {
         {toolbar}
         <div key={view} className="pcal-view" data-dir={direction}>
           <MobileCalendar dates={dates} period={period} anchor={anchor} byDate={byDate} undated={undated}
-            actions={actions} archived={archived} onAdd={addOn} />
+            renderRow={renderRow ?? editableRow(actions)} archived={archived} onAdd={addOn} />
         </div>
       </div>
     );
@@ -266,14 +279,14 @@ function ChipBody({ task }: { task: TaskItem }) {
 }
 
 function CalendarChip({ task, disabled, flip }: { task: TaskItem; disabled: boolean; flip: string }) {
-  const app = useApp();
+  const app = useTaskView();
   const locked = disabled || task.status !== "active" || isTemporaryTask(task.id);
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: task.id, disabled: locked });
   const classes = ["pcal-chip", `p${task.priority}`, task.status === "completed" ? "done" : "", task.overdue ? "late" : "",
     isDragging ? "drag-src" : ""].filter(Boolean).join(" ");
   return (
     <button ref={setNodeRef} type="button" className={classes} data-task-id={task.id} data-flip={flip} onClick={() => app.openTask(task.id)}
-      {...listeners} aria-describedby={attributes["aria-describedby"]}>
+      {...listeners} aria-describedby={locked ? undefined : attributes["aria-describedby"]}>
       <ChipBody task={task} />
     </button>
   );
@@ -328,13 +341,14 @@ function MonthGrid({ dates, anchor, reference, byDate, chip, onAdd }: {
 }
 
 function WeekGrid({ dates, reference, timezone, byDate, chip, onAdd }: {
-  dates: string[]; reference: string; timezone: string; byDate: Map<string, TaskItem[]>;
+  dates: string[]; reference: string; timezone?: string; byDate: Map<string, TaskItem[]>;
   chip: (task: TaskItem) => ReactNode; onAdd?: (date: string) => void;
 }) {
   const t = useT();
   const week = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<{ hour: number; minute: number } | null>(null);
   useEffect(() => {
+    if (!timezone) return;
     const tick = () => setNow(nowIn(timezone));
     tick();
     const timer = window.setInterval(tick, 60_000);
@@ -491,7 +505,7 @@ function NoDatePanel({ open, tasks, chip, onClose, onAdd, text, droppable = true
         <h3>{labels.title}</h3>
         <button type="button" className="icon-btn" aria-label={labels.close} onClick={onClose}><IconX /></button>
       </div>
-      <p className="hint">{labels.hint}</p>
+      {(text || onAdd) && <p className="hint">{labels.hint}</p>}
       <div className="pcal-nodate-list">
         {tasks.length ? tasks.map(chip) : <p className="hint">{labels.empty}</p>}
       </div>
@@ -502,14 +516,14 @@ function NoDatePanel({ open, tasks, chip, onClose, onAdd, text, droppable = true
   );
 }
 
-function MobileCalendar({ dates, period, anchor, byDate, undated, actions, archived, onAdd, undatedLabel, heads }: {
+function MobileCalendar({ dates, period, anchor, byDate, undated, renderRow, archived, onAdd, undatedLabel, heads }: {
   dates: string[]; period: CalendarPeriod; anchor: string; byDate: Map<string, TaskItem[]>; undated: TaskItem[];
-  actions: Actions; archived: boolean; onAdd: (date: string | null) => void;
+  renderRow: CalendarRow; archived: boolean; onAdd: (date: string | null) => void;
   /** Agendas: a lista extra são as atrasadas, e os dias não começam no domingo. */
   undatedLabel?: string; heads?: string[];
 }) {
   const t = useT();
-  const app = useApp();
+  const app = useTaskView();
   const reference = app.reference;
   const inRange = (date: string) => dates.includes(date) && (period === "week" || monthStart(date) === monthStart(anchor));
   const [picked, setPicked] = useState<string | null>(null);
@@ -537,7 +551,7 @@ function MobileCalendar({ dates, period, anchor, byDate, undated, actions, archi
       <section key={selected} className="pcal-agenda" aria-label={longDate(selected)}>
         <div className="sec-h">{selected === reference ? `${t("Hoje")} · ${longDate(selected)}` : longDate(selected)}
           <span className="count">{tasks.length}</span></div>
-        {tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} timeOnly />)}
+        {tasks.map((task) => renderRow(task, true))}
         {!tasks.length && <p className="hint pcal-empty">{t("Nenhuma tarefa neste dia.")}</p>}
         {!archived && (
           <button type="button" className="add-task" onClick={() => onAdd(selected)}>
@@ -548,7 +562,7 @@ function MobileCalendar({ dates, period, anchor, byDate, undated, actions, archi
             {undatedLabel ?? t("Sem data")}<span className="count">{undated.length}</span>
           </button>
         )}
-        {showUndated && undated.map((task) => <TaskRow key={task.id} task={task} actions={actions} />)}
+        {showUndated && undated.map((task) => renderRow(task, false))}
       </section>
     </>
   );
@@ -563,7 +577,7 @@ export function AgendaCalendar({ dates, tasks, side, actions, mobile, onAdd }: {
   actions: Actions; mobile: boolean; onAdd: (date: string) => void;
 }) {
   const t = useT();
-  const app = useApp();
+  const app = useTaskView();
   const [sideOpen, setSideOpen] = useState(true);
   const [dragging, setDragging] = useState<TaskItem | null>(null);
   const all = useMemo(() => [...tasks, ...side?.tasks ?? []], [tasks, side?.tasks]);
@@ -584,7 +598,7 @@ export function AgendaCalendar({ dates, tasks, side, actions, mobile, onAdd }: {
     return (
       <div className="content pcal">
         <MobileCalendar dates={dates} period="week" anchor={dates[0]} byDate={byDate} undated={side?.tasks ?? []}
-          actions={actions} archived={false} onAdd={(date) => onAdd(date ?? dates[0])}
+          renderRow={editableRow(actions)} archived={false} onAdd={(date) => onAdd(date ?? dates[0])}
           undatedLabel={side?.title ?? ""} heads={dates.map((date) => weekdayShort(date).slice(0, 1).toUpperCase())} />
       </div>
     );

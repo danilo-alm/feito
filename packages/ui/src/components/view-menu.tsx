@@ -16,6 +16,43 @@ const INBOX_LAYOUT_HELP = "A Entrada não tem seções para virar colunas.";
 /** Onde o menu aparece: um projeto, a Entrada ou uma agenda (Hoje e Em breve, agrupadas por dia e só com o layout). */
 export type ViewScope = "project" | "inbox" | "agenda";
 
+/** No celular não há Tabela: uma visão salva assim aparece como Lista, sem alterar o que está gravado. */
+export const visibleLayout = (layout: Layout, phone: boolean): Layout => phone && layout === "table" ? "list" : layout;
+
+/** Opções de layout lado a lado: no menu de visualização e na página pública do projeto. */
+export function LayoutPicker({ value, onPick, label, timeline, boardHelp, hideCalendar = false }: {
+  /** Nulo quando a Agenda está ligada. */
+  value: Layout | null;
+  onPick: (layout: Layout) => void;
+  label: string;
+  timeline?: { on: boolean; onPick: () => void };
+  /** Desliga o Painel e explica o motivo. */
+  boardHelp?: string;
+  hideCalendar?: boolean;
+}) {
+  const t = useT();
+  const phone = useIsPhone();
+  const layouts = (Object.keys(LAYOUT_LABEL) as Layout[])
+    .filter((layout) => !(layout === "calendar" && hideCalendar) && !(layout === "table" && phone));
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}
+      style={{ gridTemplateColumns: `repeat(${layouts.length + Number(!!timeline)},minmax(0,1fr))` }}>
+      {timeline && <button type="button" className={`seg-o${timeline.on ? " on" : ""}`} role="radio" aria-checked={timeline.on}
+        onClick={() => !timeline.on && timeline.onPick()}><IconClock />{t("Agenda")}</button>}
+      {layouts.map((layout) => {
+        const Icon = LAYOUT_ICON[layout];
+        const on = value === layout;
+        const help = layout === "board" ? boardHelp : undefined;
+        return (
+          <button key={layout} type="button" className={`seg-o${on ? " on" : ""}`} role="radio" aria-checked={on}
+            disabled={!!help} data-tooltip={help} aria-description={help}
+            onClick={() => !on && onPick(layout)}><Icon />{t(LAYOUT_LABEL[layout])}</button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false }: {
   view: ProjectView;
   scope: ViewScope;
@@ -33,13 +70,10 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
   const phone = useIsPhone();
   const isInbox = scope === "inbox";
   const agenda = scope === "agenda";
-  // No celular não há Tabela: uma visão salva assim aparece como Lista, sem alterar o que está gravado.
-  const layout: Layout = phone && view.layout === "table" ? "list" : view.layout;
+  const layout = visibleLayout(view.layout, phone);
   const timelineOn = !!timeline?.on;
-  const layoutCount = (phone ? 3 : 4) - Number(hideCalendar) + Number(!!timeline);
   const label = t("Mostrar: {0}", [timelineOn ? t("Agenda") : t(LAYOUT_LABEL[layout])]);
   const LayoutIcon = timelineOn ? IconClock : LAYOUT_ICON[layout];
-  const on = (value: Layout) => !timelineOn && layout === value;
   const close = () => { setOpen(false); setSortOpen(false); };
   const closeSort = () => setSortOpen(false);
 
@@ -55,21 +89,9 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
         </div>
       )}
       <div className="lbl" style={{ color: "var(--text-2)", fontSize: 12 }}>Layout</div>
-      <div className="seg" role="radiogroup" aria-label={agenda ? t("Layout") : t("Layout do projeto")}
-        style={{ gridTemplateColumns: `repeat(${layoutCount},minmax(0,1fr))` }}>
-        {timeline && <button type="button" className={`seg-o${timelineOn ? " on" : ""}`} role="radio" aria-checked={timelineOn}
-          onClick={() => !timelineOn && timeline.onPick()}><IconClock />{t("Agenda")}</button>}
-        <button type="button" className={`seg-o${on("list") ? " on" : ""}`} role="radio" aria-checked={on("list")}
-          onClick={() => !on("list") && onChange({ layout: "list" })}><IconList />{t("Lista")}</button>
-        <button type="button" className={`seg-o${on("board") ? " on" : ""}`} role="radio" aria-checked={on("board")}
-          disabled={isInbox} data-tooltip={isInbox ? t(INBOX_LAYOUT_HELP) : undefined} aria-description={isInbox ? t(INBOX_LAYOUT_HELP) : undefined}
-          onClick={() => !on("board") && onChange({ layout: "board" })}><IconBoard />{t("Painel")}</button>
-        {!hideCalendar && <button type="button" className={`seg-o${on("calendar") ? " on" : ""}`} role="radio" aria-checked={on("calendar")}
-          onClick={() => !on("calendar") && onChange({ layout: "calendar" })}><IconCalendar />{t("Calendário")}</button>
-        }
-        {!phone && <button type="button" className={`seg-o${on("table") ? " on" : ""}`} role="radio" aria-checked={on("table")}
-          onClick={() => !on("table") && onChange({ layout: "table" })}><IconTable />{t("Tabela")}</button>}
-      </div>
+      <LayoutPicker value={timelineOn ? null : layout} onPick={(next) => onChange({ layout: next })}
+        label={agenda ? t("Layout") : t("Layout do projeto")} timeline={timeline} hideCalendar={hideCalendar}
+        boardHelp={isInbox ? t(INBOX_LAYOUT_HELP) : undefined} />
       {!agenda && <div className="row">
         <span id="show-completed-label">{t("Mostrar concluídas")}</span>
         <button type="button" className={`switch${view.showCompleted ? " on" : ""}`} role="switch" aria-checked={view.showCompleted}

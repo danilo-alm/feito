@@ -9,14 +9,14 @@ import type { InsertDefaults } from "../client/editor-store";
 import { isTemporaryTask } from "../client/task-mutations";
 import { getLocale } from "../client/locale";
 import { maxOverviewDepth, sectionName, unnamedColumnTitle, type KeyAction } from "../client/tree";
-import { useApp } from "./app";
+import { useTaskView } from "./app";
 import { groupKey, isDragActive, useTaskGroupDrop } from "./drag-pointer";
 import { IconArrowUp, IconCalendar, IconCheck, IconFlag, IconMore, IconPlus, IconRepeat, IconSub, IconTable, IconTag } from "./icons";
 import { useT } from "./language";
 import { DatePicker, PriorityMenu } from "./pickers";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
-import { Checkbox, clearTaskSelection, taskMenu, type ArrangeItem } from "./task-row";
+import { Checkbox, clearTaskSelection, taskMenu, TaskRing, type ArrangeItem } from "./task-row";
 import { MenuButton, Popover, useContextMenu, useMediaQuery } from "./ui";
 import { ViewTools } from "./view-tools";
 
@@ -166,13 +166,16 @@ export function TableLayout({ page, actions, archived, arrangement }: {
 
 /** Tabela de tarefas em grupos, com colunas configuráveis e edição de data e prioridade na própria célula. */
 export function TaskTable({ groups, tasks: list, actions, archived, label, empty, flat = false, arrangement }: {
-  groups: TableGroup[]; tasks: TaskItem[]; actions: Actions; archived: boolean; label: string; empty?: ReactNode;
+  groups: TableGroup[]; tasks: TaskItem[];
+  /** Ausente na página pública: a tabela só mostra as tarefas. */
+  actions?: Actions;
+  archived: boolean; label: string; empty?: ReactNode;
   /** Agendas: cada tarefa é uma linha, sem repetir subtarefas que também aparecem no grupo. */
   flat?: boolean;
   arrangement?: TableArrangement;
 }) {
   const t = useT();
-  const app = useApp();
+  const app = useTaskView();
   const [columns, setColumnsState] = useState<TableColumn[]>(DEFAULT_COLUMNS);
   const [sort, setSort] = useState<TableSort>(null);
   const [editing, setEditing] = useState<Editing>(null);
@@ -351,7 +354,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
       {empty}
       <Popover anchor={editing?.anchor ?? null} open={!!editing && !!editingTask} onClose={() => setEditing(null)}
         label={editing?.field === "priority" ? t("Prioridade") : t("Agendar")}>
-        {editing && editingTask && (editing.field === "date"
+        {actions && editing && editingTask && (editing.field === "date"
           ? <DatePicker value={editingTask.dueDate} reference={app.reference} onClose={() => setEditing(null)} allowClear={!editingTask.recurrence}
             onPick={(date) => void actions.reschedule(editingTask, date)} />
           : <PriorityMenu value={editingTask.priority} onPick={(priority) => {
@@ -377,13 +380,13 @@ function isDragTarget(row: HTMLElement, target: EventTarget) {
 }
 
 function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arrangement }: {
-  task: TaskItem; depth: number; actions: Actions; archived: boolean; columns: TableColumn[];
+  task: TaskItem; depth: number; actions?: Actions; archived: boolean; columns: TableColumn[];
   setEditing: (editing: NonNullable<Editing>) => void;
   arrangement?: TableArrangement;
 }) {
   const t = useT();
-  const app = useApp();
-  const menuEnabled = !archived && !isTemporaryTask(task.id);
+  const app = useTaskView();
+  const menuEnabled = !!actions && !archived && !isTemporaryTask(task.id);
   const contextMenu = useContextMenu(menuEnabled);
   const tone = task.dueDate ? dueTone(task.dueDate, app.reference, task.overdue) : null;
   const done = task.status === "completed";
@@ -392,6 +395,15 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
   const { setNodeRef, listeners } = useDraggable({ id: task.id, disabled: !canArrange });
   const dragClass = arrangement?.moving.has(task.id) ? " drag-hidden" : arrangement?.sourceId === task.id ? " drag-src" : "";
   const open = () => app.openTask(task.id);
+  // A chave troca com o valor: o novo entra com a transição de `.ptable-val`.
+  const dateValue = (
+    <span key={`${task.dueDate}:${task.dueTime}`} className="ptable-val">
+      {task.dueDate ? <><IconCalendar />{dueLabel(task.dueDate, task.dueTime, app.reference)}</> : <span className="ptable-empty">{t("Sem data")}</span>}
+    </span>
+  );
+  const priorityValue = (
+    <span key={task.priority} className="ptable-val"><IconFlag style={{ color: "var(--pc)" }} />{PRIORITY_LABEL[task.priority]}</span>
+  );
   return (
     <tr ref={setNodeRef} className={`ptable-row${done ? " done-t" : ""}${dragClass}`} data-task-id={task.id}
       data-draggable={canArrange || undefined}
@@ -412,14 +424,14 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
       }}>
       <td>
         <div className="ptable-task" style={{ "--task-depth": depth } as CSSProperties}>
-          <Checkbox task={task} disabled={archived} onToggle={() => actions.toggle(task)} />
+          {actions ? <Checkbox task={task} disabled={archived} onToggle={() => actions.toggle(task)} /> : <TaskRing task={task} />}
           <button type="button" className="ptable-title t-click" onKeyDown={canArrange ? arrangement.onKeyArrange(task) : undefined}
             onClick={(event) => {
               clearTaskSelection(event.currentTarget);
               open();
             }}><span>{task.title}</span></button>
           {task.recurrence && <IconRepeat className="sm" label={t("Recorrente")} style={{ color: "var(--text-2)" }} />}
-          {menuEnabled && (
+          {actions && menuEnabled && (
             <div className="t-acts">
               <MenuButton className="icon-btn t-menu" label={t("Ações de “{0}”", [task.title])} title={task.title} contextMenu={contextMenu}
                 items={() => taskMenu({
@@ -439,23 +451,24 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
       </td>
       {columns.includes("date") && (
         <td>
-          <button type="button" className={`ptable-cell m-date${tone ? ` tone-${tone}` : ""}`} disabled={locked}
-            aria-haspopup="dialog" aria-label={t("Data de “{0}”: {1}", [task.title, dueLabel(task.dueDate, task.dueTime, app.reference) ?? t("Sem data")])}
-            onClick={(event) => setEditing({ taskId: task.id, field: "date", anchor: event.currentTarget })}>
-            {/* A chave troca com o valor: o novo entra com a transição de `.ptable-val`. */}
-            <span key={`${task.dueDate}:${task.dueTime}`} className="ptable-val">
-              {task.dueDate ? <><IconCalendar />{dueLabel(task.dueDate, task.dueTime, app.reference)}</> : <span className="ptable-empty">{t("Sem data")}</span>}
-            </span>
-          </button>
+          {actions ? (
+            <button type="button" className={`ptable-cell m-date${tone ? ` tone-${tone}` : ""}`} disabled={locked}
+              aria-haspopup="dialog" aria-label={t("Data de “{0}”: {1}", [task.title, dueLabel(task.dueDate, task.dueTime, app.reference) ?? t("Sem data")])}
+              onClick={(event) => setEditing({ taskId: task.id, field: "date", anchor: event.currentTarget })}>
+              {dateValue}
+            </button>
+          ) : <span className={`ptable-cell m-date${tone ? ` tone-${tone}` : ""}`}>{dateValue}</span>}
         </td>
       )}
       {columns.includes("priority") && (
         <td>
-          <button type="button" className={`ptable-cell p${task.priority}`} disabled={locked} aria-haspopup="listbox"
-            aria-label={t("Prioridade de “{0}”: {1}", [task.title, PRIORITY_LABEL[task.priority]])}
-            onClick={(event) => setEditing({ taskId: task.id, field: "priority", anchor: event.currentTarget })}>
-            <span key={task.priority} className="ptable-val"><IconFlag style={{ color: "var(--pc)" }} />{PRIORITY_LABEL[task.priority]}</span>
-          </button>
+          {actions ? (
+            <button type="button" className={`ptable-cell p${task.priority}`} disabled={locked} aria-haspopup="listbox"
+              aria-label={t("Prioridade de “{0}”: {1}", [task.title, PRIORITY_LABEL[task.priority]])}
+              onClick={(event) => setEditing({ taskId: task.id, field: "priority", anchor: event.currentTarget })}>
+              {priorityValue}
+            </button>
+          ) : <span className={`ptable-cell p${task.priority}`}>{priorityValue}</span>}
         </td>
       )}
       {columns.includes("labels") && (

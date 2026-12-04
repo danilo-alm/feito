@@ -65,6 +65,22 @@ export function useApp() {
   return value;
 }
 
+/** O que Calendário e Tabela leem do app. A página pública fornece o seu, sem sessão nem edição. */
+export type TaskView = Pick<AppContextValue, "reference" | "openTask" | "openQuickAdd"> & {
+  /** Ausente na página pública: o fuso do dono não é exposto, e o Calendário não marca a hora atual. */
+  timezone?: string;
+};
+
+const TaskViewContext = createContext<TaskView | null>(null);
+export const TaskViewProvider = TaskViewContext.Provider;
+
+export function useTaskView(): TaskView {
+  const app = useContext(AppContext);
+  const value = useContext(TaskViewContext) ?? app;
+  if (!value) throw new Error("useTaskView fora do AppShell ou do TaskViewProvider");
+  return value;
+}
+
 export const isDragging = () => !!document.querySelector(".drag-overlay");
 
 export type TaskSelection = { id: string; order: readonly string[] };

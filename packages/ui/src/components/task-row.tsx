@@ -61,6 +61,19 @@ export function Checkbox({ task, onToggle, disabled }: { task: TaskItem; onToggl
   );
 }
 
+/** Bolinha das visões só leitura: mostra prioridade e conclusão, sem ação. */
+export function TaskRing({ task }: { task: Pick<TaskItem, "priority" | "status"> }) {
+  const t = useT();
+  // A cor é o único sinal visível da prioridade na lista; leitores de tela recebem o nome.
+  const priority = task.priority < 4 ? t("Prioridade {0}", [task.priority]) : undefined;
+  return (
+    <span className={`chk p${task.priority}${task.status === "completed" ? " done" : ""}`} role={priority ? "img" : undefined}
+      aria-label={priority} aria-hidden={priority ? undefined : true}>
+      <span className="ring"><IconCheck /></span>
+    </span>
+  );
+}
+
 /** Seta à esquerda da bolinha das tarefas com subtarefas à vista: aponta para baixo aberta e para cima recolhida. */
 export type SubtaskToggle = { collapsed: boolean; toggle: () => void };
 

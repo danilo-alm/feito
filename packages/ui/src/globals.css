@@ -1690,10 +1690,11 @@ html.tl-dragging,html.tl-dragging *{cursor:grabbing!important;user-select:none}
 .public .content{overflow:visible;flex:none}
 .public .board{overflow-x:auto;padding:12px 32px 32px}
 .public .column{max-height:none;overflow:visible}
-.public .task .chk,.public .card .chk{cursor:default}
+.public :is(.task,.card,.ptable-task) .chk{cursor:default}
 .public .t-click{cursor:pointer}
-.public-tools{display:flex;align-items:center;gap:10px;margin-top:2px}
-.public-tools label{font-size:13px;color:var(--text-2)}
+.public-tools{width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin-top:12px}
+.public-tools .seg{flex:0 1 460px}
+.public-completed{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--text-2)}
 .public-desc{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 .public-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--text-2)}
 .public-meta span{display:inline-flex;align-items:center;gap:5px}
@@ -1709,6 +1710,8 @@ html.tl-dragging,html.tl-dragging *{cursor:grabbing!important;user-select:none}
   .public .project-head{padding:0 16px!important}
   .public .content{padding:0 16px 48px}
   .public .board{padding:12px 16px 32px}
+  .public-tools .seg{flex-basis:100%}
+  .public-completed{flex:1;justify-content:space-between}
 }
 
 /* Pitadas de cor nos ícones de navegação e metadados (depois de .nav svg / .d-val svg para vencer na cascata). */
