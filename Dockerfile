@@ -41,6 +41,7 @@ FROM source AS tools-bundle
 RUN pnpm --filter @feito/web build:tools \
  && mkdir -p /out/node_modules/@node-rs \
  && cp -r apps/web/dist-tools/. /out/ \
+ && cp apps/web/public/third-party-licenses.txt /out/THIRD_PARTY_LICENSES.txt \
  && cp -rL node_modules/.pnpm/node_modules/@node-rs/. /out/node_modules/@node-rs/ \
  && test -f /out/node_modules/@node-rs/argon2/package.json
 

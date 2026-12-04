@@ -1,7 +1,22 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+
+// O mesmo arquivo que o web serve de public/, gerado por scripts/generate-licenses.mjs.
+const licenses = () => readFileSync(new URL("../web/public/third-party-licenses.txt", import.meta.url), "utf8");
 
 export default defineConfig({
   base: "./",
+  plugins: [{
+    name: "third-party-licenses",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "third-party-licenses.txt", source: licenses() });
+    },
+    configureServer(server) {
+      server.middlewares.use("/third-party-licenses.txt", (_request, response) => {
+        response.setHeader("Content-Type", "text/plain; charset=utf-8").end(licenses());
+      });
+    },
+  }],
   resolve: {
     dedupe: ["react", "react-dom", "@dnd-kit/core", "@js-temporal/polyfill", "zod"],
   },

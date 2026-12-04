@@ -232,6 +232,8 @@ Em push na `main` ou na `dev`, com os testes aprovados, o workflow publica no Gi
 
 ### Releases
 
+Se as dependências mudaram desde a última release, rode `node scripts/generate-licenses.mjs` e inclua o `apps/web/public/third-party-licenses.txt` atualizado. Ele vai nos instaladores e nas imagens e aparece em **Ajustes → Licenças**.
+
 Uma tag `vX.Y.Z` ou `vX.Y.Z-beta` dispara os workflows de web e desktop a partir do mesmo commit. Antes de criar a tag, alinhe a versão nos dois `package.json`, no manifesto e lockfile do Cargo e em [tauri.conf.json](../apps/desktop/src-tauri/tauri.conf.json). Para uma beta, configure `bundle.windows.wix.version` com a versão numérica `X.Y.Z`. Por exemplo, para a versão estável `0.2.0`:
 
 ```sh

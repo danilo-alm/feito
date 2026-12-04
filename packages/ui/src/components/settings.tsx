@@ -16,6 +16,7 @@ import { AccentColorEditor } from "./accent-color-editor";
 import {
   IconCheck, IconChevronDown, IconChevronRight, IconClock, IconHash, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
+import { LicensesButton } from "./licenses";
 import { PickerGrid } from "./project-style";
 import { TimezonePicker } from "./timezone-picker";
 import { Dialog, Popover, ReadFallback } from "./ui";
@@ -78,7 +79,7 @@ export function SettingsTabs({ tabs, route }: { tabs: SettingsTab[]; route: URL 
 
 export function SettingsVersion({ version }: { version: string }) {
   const t = useT();
-  return <p className="set-foot">Feito · {t("Versão")} {version}</p>;
+  return <p className="set-foot">Feito · {t("Versão")} {version} · <LicensesButton /></p>;
 }
 
 export function SettingsGroup({ id, title, children, footer }: { id: string; title: string; children: ReactNode; footer?: ReactNode }) {

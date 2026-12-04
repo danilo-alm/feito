@@ -893,6 +893,9 @@ button.t-origin:hover{background:var(--hover)}
 .set-panel{display:flex;flex-direction:column;gap:28px}
 .set-panel>.set-group:first-child>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .set-foot{padding:0 4px;font-size:13px;color:var(--text-2)}
+.licenses-btn{padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.licenses-btn:hover{color:var(--text)}
+.licenses-text{margin:0;max-height:min(60vh,560px);overflow:auto;overscroll-behavior:contain;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 /* Seletor de temas: cada miniatura usa os tokens do próprio tema (data-theme no elemento). */
 .theme-groups{display:flex;flex-direction:column;gap:10px;padding-top:4px}
 .theme-group-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text-2)}
