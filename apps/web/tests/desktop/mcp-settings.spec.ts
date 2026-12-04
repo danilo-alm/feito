@@ -38,3 +38,52 @@ test("conecta e desconecta o Claude e mostra quando a configuração não pode s
   await page.getByRole("button", { name: "Desconectar Claude Desktop" }).click();
   await expect(connect).toBeEnabled();
 });
+
+test("conecta o Claude ao servidor da conta e gerencia as chaves", async ({ page }) => {
+  const workspace = newPortugueseWorkspace();
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "server", server: {
+    origin: "https://feito.example", user: { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" },
+    confirmed: workspace, working: workspace, pending: [], cursor: 0,
+  } } }, true);
+  await page.goto("/#/settings");
+  await page.getByRole("tab", { name: "MCP" }).click();
+  await page.getByRole("radio", { name: "Servidor" }).click();
+  await expect(page.getByText("https://feito.example/api/mcp")).toBeVisible();
+
+  const connect = page.getByRole("button", { name: "Conectar Claude Desktop", exact: true });
+  const keys = page.getByRole("button", { name: "Revogar Claude Desktop" });
+  await connect.click();
+  // A primeira alteração falha na configuração do Claude, e a chave criada para ela sai junto.
+  await expect(page.getByRole("alert")).toContainText("não foi alterado");
+  await expect(keys).toHaveCount(0);
+  await connect.click();
+  await expect(page.getByText("Conectado. Se o Claude já estava aberto, reinicie-o.")).toBeVisible();
+  await expect(keys).toHaveCount(1);
+  await expect(page.getByText("feito_mcp_")).toHaveCount(0);
+
+  await page.getByRole("radio", { name: "Este computador" }).click();
+  await page.getByRole("switch", { name: "Permitir acesso por MCP" }).click();
+  await expect(page.getByText("Conectado ao servidor feito.example. Conectar aqui substitui essa conexão.")).toBeVisible();
+  await connect.click();
+  await expect(page.getByRole("button", { name: "Desconectar Claude Desktop" })).toBeVisible();
+  await page.getByRole("radio", { name: "Servidor" }).click();
+  await expect(page.getByText("Conectado a este computador.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  await page.getByLabel("Nome do assistente").fill("Notebook");
+  await page.getByRole("dialog").getByRole("button", { name: "Criar chave" }).click();
+  await expect(page.getByText("claude mcp add")).toContainText("https://feito.example/api/mcp");
+  await page.getByRole("button", { name: "Revogar Notebook" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Revogar" }).click();
+  await expect(page.getByRole("button", { name: "Revogar Notebook" })).toHaveCount(0);
+  await expect(page.getByText("claude mcp add")).toHaveCount(0);
+});
+
+test("explica que o acesso pelo servidor precisa de um espaço conectado", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/settings");
+  await page.getByRole("tab", { name: "MCP" }).click();
+  await page.getByRole("radio", { name: "Servidor" }).click();
+  await expect(page.getByText("Abra um espaço conectado a um servidor Feito para usar esta opção.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Conectar Claude Desktop" })).toHaveCount(0);
+});

@@ -114,6 +114,7 @@ const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const shareRoute = /^\/projects\/([^/]+)\/share$/;
 const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content))?(?:\?download=1)?$/;
+const mcpKeysRoute = /^\/mcp-keys(?:\/([^/?]+))?$/;
 const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
 const backupRoute = /^\/import\/(preview|confirm)$/;
 
@@ -855,6 +856,19 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         });
         return saved && workspaceIdentity(saved.value) === space ? reply
           : apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
+      }
+      const mcpKeys = mcpKeysRoute.exec(path);
+      if (mcpKeys) {
+        if (mcpKeys[1] && !entityId.safeParse(mcpKeys[1]).success) return apiError(404, "Recurso não encontrado.", "NOT_FOUND");
+        const initialized = await locked(init);
+        const { value } = saved ?? initialized;
+        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+          return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
+        }
+        const server = value.active === "server" ? value.server : undefined;
+        if (!server) return apiError(422, "Conecte-se a um servidor para usar esta opção.");
+        return await trackRemote(requestRemote(server, "Entre novamente no servidor para usar esta opção.",
+          () => bridge.request(server.origin, method, input, body)));
       }
       if (importRoute.test(path)) {
         const initialized = await locked(init);

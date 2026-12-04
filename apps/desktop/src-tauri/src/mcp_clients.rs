@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tokio::{process::Command, time::timeout};
 
-use crate::mcp::mcp_command;
+use crate::{
+    mcp::{mcp_command, revoke_key, KEY_VARIABLE},
+    server::server_origin,
+};
 
 const SERVER: &str = "feito";
 const CONNECT_ERROR: &str = "Não foi possível alterar a configuração do Claude.";
@@ -27,12 +30,22 @@ pub enum Client {
     ClaudeCode,
 }
 
+/// The open app, or a Feito server with the access key created for this client.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Connection {
+    App,
+    Server { origin: String, key: String },
+}
+
+/// The key never goes back to the WebView.
 #[derive(Debug, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(tag = "state", rename_all = "lowercase")]
 pub enum ClientState {
     Missing,
     Disconnected,
-    Connected,
+    App,
+    Server { origin: String },
 }
 
 #[derive(Serialize)]
@@ -42,8 +55,29 @@ pub struct Clients {
     claude_code: ClientState,
 }
 
-fn entry(command: &str) -> Value {
-    json!({ "command": command, "args": ["--mcp"] })
+fn entry(command: &str, connection: &Connection) -> Value {
+    match connection {
+        Connection::App => json!({ "command": command, "args": ["--mcp"] }),
+        Connection::Server { origin, key } => json!({
+            "command": command, "args": ["--mcp", origin], "env": { KEY_VARIABLE: key },
+        }),
+    }
+}
+
+/// The connection is written to files and command lines of another app.
+fn is_valid(connection: &Connection) -> bool {
+    match connection {
+        Connection::App => true,
+        Connection::Server { origin, key } => {
+            server_origin(origin).is_ok()
+                && key.strip_prefix("feito_mcp_").is_some_and(|secret| {
+                    secret.len() == 43
+                        && secret
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                })
+        }
+    }
 }
 
 /// A missing or empty file has no settings. Any other content must be a JSON object.
@@ -59,25 +93,37 @@ fn read_config(path: &Path) -> Result<Map<String, Value>, &'static str> {
     serde_json::from_str(&text).map_err(|_| CONFIG_ERROR)
 }
 
-/// An entry left by a Feito installed somewhere else does not count: connecting replaces it.
-fn is_connected(config: &Path, command: &str) -> bool {
-    read_config(config).is_ok_and(|config| {
-        config
-            .get("mcpServers")
-            .and_then(|servers| servers.get(SERVER))
-            .is_some_and(|server| {
-                server["command"] == command && server["args"] == json!(["--mcp"])
-            })
-    })
+/// Feito's entry in the client, with the command it runs.
+fn saved(config: &Path) -> Option<(String, Connection)> {
+    let config = read_config(config).ok()?;
+    let server = config.get("mcpServers")?.get(SERVER)?;
+    let arguments: Vec<&str> = server["args"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let connection = match arguments[..] {
+        ["--mcp"] => Connection::App,
+        ["--mcp", origin] => Connection::Server {
+            origin: origin.into(),
+            key: server["env"][KEY_VARIABLE].as_str()?.into(),
+        },
+        _ => return None,
+    };
+    Some((server["command"].as_str()?.into(), connection)).filter(|(_, saved)| is_valid(saved))
 }
 
+/// An entry left by a Feito installed somewhere else does not count: connecting replaces it.
 fn state(available: bool, config: &Path, command: &str) -> ClientState {
     if !available {
-        ClientState::Missing
-    } else if is_connected(config, command) {
-        ClientState::Connected
-    } else {
-        ClientState::Disconnected
+        return ClientState::Missing;
+    }
+    match saved(config) {
+        Some((saved, connection)) if saved == command => match connection {
+            Connection::App => ClientState::App,
+            Connection::Server { origin, .. } => ClientState::Server { origin },
+        },
+        _ => ClientState::Disconnected,
     }
 }
 
@@ -99,7 +145,11 @@ fn desktop_directory() -> Option<PathBuf> {
 }
 
 /// Changes only Feito's entry, keeps the previous file beside it, and replaces it in one step.
-fn edit_desktop_config(directory: &Path, command: Option<&str>) -> Result<(), &'static str> {
+fn edit_desktop_config(
+    directory: &Path,
+    command: &str,
+    connection: Option<&Connection>,
+) -> Result<(), &'static str> {
     let path = directory.join("claude_desktop_config.json");
     // A linked settings file stays linked.
     let path = path.canonicalize().unwrap_or(path);
@@ -110,9 +160,9 @@ fn edit_desktop_config(directory: &Path, command: Option<&str>) -> Result<(), &'
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or(CONFIG_ERROR)?;
-    match command {
-        Some(command) => {
-            servers.insert(SERVER.into(), entry(command));
+    match connection {
+        Some(connection) => {
+            servers.insert(SERVER.into(), entry(command, connection));
         }
         None => {
             servers.remove(SERVER);
@@ -186,7 +236,8 @@ async fn run_code(executable: &Path, home: &Path, arguments: &[&str]) -> bool {
 async fn edit_code_config(
     executable: &Path,
     home: &Path,
-    command: Option<&str>,
+    command: &str,
+    connection: Option<&Connection>,
 ) -> Result<(), &'static str> {
     let config = home.join(".claude.json");
     let exists = || {
@@ -207,13 +258,23 @@ async fn edit_code_config(
             return Err(CONNECT_ERROR);
         }
     }
-    let Some(command) = command else {
+    let Some(connection) = connection else {
         return Ok(());
     };
-    let add = [
-        "mcp", "add", "--scope", "user", SERVER, "--", command, "--mcp",
-    ];
-    if run_code(executable, home, &add).await && is_connected(&config, command) {
+    let mut add = vec!["mcp", "add", "--scope", "user", SERVER];
+    let variable;
+    if let Connection::Server { key, .. } = connection {
+        variable = format!("{KEY_VARIABLE}={key}");
+        // `-e` takes every value that follows it, so it comes after the name.
+        add.extend(["-e", &variable]);
+    }
+    add.extend(["--", command, "--mcp"]);
+    if let Connection::Server { origin, .. } = connection {
+        add.push(origin);
+    }
+    if run_code(executable, home, &add).await
+        && saved(&config).is_some_and(|saved| saved == (command.into(), connection.clone()))
+    {
         Ok(())
     } else {
         Err(CONNECT_ERROR)
@@ -242,18 +303,29 @@ pub async fn mcp_clients() -> Result<Clients, String> {
 }
 
 #[tauri::command]
-pub async fn set_mcp_client(client: Client, connected: bool) -> Result<(), String> {
+pub async fn set_mcp_client(client: Client, connection: Option<Connection>) -> Result<(), String> {
     let command = mcp_command()?;
-    let command = connected.then_some(command.as_str());
-    match client {
+    let connection = connection.as_ref();
+    if !connection.is_none_or(is_valid) {
+        return Err(CONNECT_ERROR.into());
+    }
+    let previous = match client {
         Client::ClaudeDesktop => {
-            edit_desktop_config(&desktop_directory().ok_or(CONNECT_ERROR)?, command)?
+            let directory = desktop_directory().ok_or(CONNECT_ERROR)?;
+            let previous = saved(&directory.join("claude_desktop_config.json"));
+            edit_desktop_config(&directory, &command, connection)?;
+            previous
         }
         Client::ClaudeCode => {
             let home = dirs::home_dir().ok_or(CONNECT_ERROR)?;
             let executable = code_executable(&home).ok_or(CONNECT_ERROR)?;
-            edit_code_config(&executable, &home, command).await?
+            let previous = saved(&home.join(".claude.json"));
+            edit_code_config(&executable, &home, &command, connection).await?;
+            previous
         }
+    };
+    if let Some((_, Connection::Server { origin, key })) = previous {
+        revoke_key(&origin, &key).await;
     }
     Ok(())
 }
@@ -263,25 +335,55 @@ mod tests {
     use super::*;
 
     const COMMAND: &str = "/Applications/My Apps/Feito.app/Contents/MacOS/feito-desktop";
+    const ORIGIN: &str = "https://feito.example";
+    const KEY: &str = "feito_mcp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO-_";
+
+    fn server() -> Connection {
+        Connection::Server {
+            origin: ORIGIN.into(),
+            key: KEY.into(),
+        }
+    }
+
+    #[test]
+    fn accepts_only_https_servers_and_keys() {
+        assert!(is_valid(&server()));
+        for (origin, key) in [
+            ("http://feito.example", KEY),
+            ("--help", KEY),
+            (ORIGIN, "feito_mcp_x"),
+            (ORIGIN, "other"),
+        ] {
+            assert!(!is_valid(&Connection::Server {
+                origin: origin.into(),
+                key: key.into(),
+            }));
+        }
+    }
 
     #[test]
     fn edits_only_its_entry_in_claude_desktop() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("claude_desktop_config.json");
-        edit_desktop_config(directory.path(), Some(COMMAND)).unwrap();
-        assert!(is_connected(&path, COMMAND));
+        edit_desktop_config(directory.path(), COMMAND, Some(&Connection::App)).unwrap();
+        assert_eq!(state(true, &path, COMMAND), ClientState::App);
 
         let original = r#"{"preferences":{"theme":"dark"},"mcpServers":{"other":{"command":"x"},"feito":{"command":"/old"}}}"#;
         fs::write(&path, original).unwrap();
         assert_eq!(state(true, &path, COMMAND), ClientState::Disconnected);
-        edit_desktop_config(directory.path(), Some(COMMAND)).unwrap();
-        assert_eq!(state(true, &path, COMMAND), ClientState::Connected);
+        edit_desktop_config(directory.path(), COMMAND, Some(&server())).unwrap();
+        assert_eq!(
+            state(true, &path, COMMAND),
+            ClientState::Server {
+                origin: ORIGIN.into()
+            }
+        );
         let backup = directory
             .path()
             .join("claude_desktop_config.feito-backup.json");
         assert_eq!(fs::read_to_string(backup).unwrap(), original);
 
-        edit_desktop_config(directory.path(), None).unwrap();
+        edit_desktop_config(directory.path(), COMMAND, None).unwrap();
         assert_eq!(
             Value::Object(read_config(&path).unwrap()),
             json!({ "preferences": { "theme": "dark" }, "mcpServers": { "other": { "command": "x" } } })
@@ -290,7 +392,7 @@ mod tests {
         for broken in ["{ \"mcpServers\": ", "[]", r#"{"mcpServers":[]}"#] {
             fs::write(&path, broken).unwrap();
             assert_eq!(
-                edit_desktop_config(directory.path(), Some(COMMAND)),
+                edit_desktop_config(directory.path(), COMMAND, Some(&Connection::App)),
                 Err(CONFIG_ERROR)
             );
             assert_eq!(fs::read_to_string(&path).unwrap(), broken);
@@ -313,6 +415,7 @@ mod tests {
             r#"#!/bin/sh
 printf '%s|' "$@" >> calls; echo >> calls
 if [ "$2" = remove ]; then echo '{}' > .claude.json
+elif [ "$6" = -e ]; then printf '{"mcpServers":{"feito":{"command":"%s","args":["--mcp","%s"],"env":{"FEITO_MCP_KEY":"%s"}}}}' "$9" "${11}" "${7#*=}" > .claude.json
 else printf '{"mcpServers":{"feito":{"type":"stdio","command":"%s","args":["--mcp"],"env":{}}}}' "$7" > .claude.json
 fi
 "#,
@@ -327,23 +430,30 @@ fi
         .unwrap();
 
         tauri::async_runtime::block_on(async {
-            edit_code_config(&executable, home, Some(COMMAND))
+            let config = home.join(".claude.json");
+            for connection in [Connection::App, server()] {
+                edit_code_config(&executable, home, COMMAND, Some(&connection))
+                    .await
+                    .unwrap();
+                assert_eq!(saved(&config), Some((COMMAND.into(), connection)));
+            }
+            edit_code_config(&executable, home, COMMAND, None)
                 .await
                 .unwrap();
-            assert!(is_connected(&home.join(".claude.json"), COMMAND));
-            edit_code_config(&executable, home, None).await.unwrap();
-            assert!(!is_connected(&home.join(".claude.json"), COMMAND));
+            assert_eq!(saved(&config), None);
 
             fs::write(&executable, "#!/bin/sh\nexit 1\n").unwrap();
             assert_eq!(
-                edit_code_config(&executable, home, Some(COMMAND)).await,
+                edit_code_config(&executable, home, COMMAND, Some(&Connection::App)).await,
                 Err(CONNECT_ERROR)
             );
         });
         assert_eq!(
             fs::read_to_string(home.join("calls")).unwrap(),
             format!(
-                "mcp|remove|--scope|user|feito|\nmcp|add|--scope|user|feito|--|{COMMAND}|--mcp|\nmcp|remove|--scope|user|feito|\n"
+                "mcp|remove|--scope|user|feito|\nmcp|add|--scope|user|feito|--|{COMMAND}|--mcp|\n\
+                 mcp|remove|--scope|user|feito|\nmcp|add|--scope|user|feito|-e|FEITO_MCP_KEY={KEY}|--|{COMMAND}|--mcp|{ORIGIN}|\n\
+                 mcp|remove|--scope|user|feito|\n"
             )
         );
     }

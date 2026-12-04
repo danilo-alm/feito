@@ -1,98 +1,144 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { IconLink, IconList, IconMonitor } from "@feito/ui/components/icons";
+import { api, ApiFailure } from "@feito/ui/client/api";
+import { invalidate } from "@feito/ui/client/store";
+import { IconGlobe, IconLink, IconList, IconMonitor } from "@feito/ui/components/icons";
 import { useT } from "@feito/ui/components/language";
+import { CopyBlock, McpKeys, mcpErrorMessage, mcpKeysQuery } from "@feito/ui/components/mcp-keys";
 import { SettingsGroup, SettingsRow } from "@feito/ui/components/settings";
+import { desktop } from "../data/native";
 import { mcp, setMcpEnabled, type McpClient, type McpClients, type McpClientState } from "./native";
 
+const host = (origin: string) => origin.replace("https://", "");
+
+/** A chave criada para o cliente só continua existindo se ele ficou conectado. */
+async function connectToServer(client: McpClient, name: string, origin: string) {
+  const { id, secret } = await api.mcpKeys.create(name);
+  try {
+    await mcp.setClient(client, { kind: "server", origin, key: secret });
+  } catch (error) {
+    await api.mcpKeys.revoke(id).catch(() => undefined);
+    throw error;
+  }
+}
+
 /** Conecta o assistente só quando o usuário pede, porque a configuração pertence a outro app. */
-function ClientRow({ client, name, state, hints, onChange }: {
-  client: McpClient; name: string; state: McpClientState; hints: Record<McpClientState, string>; onChange: () => Promise<void>;
+function ClientRow({ client, name, state, server, hints, onChange }: {
+  client: McpClient; name: string; state: McpClientState; server?: string;
+  hints: { disconnected: string; connected: string }; onChange: () => Promise<void>;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const connected = state === "connected";
+  const connected = server ? state.state === "server" && state.origin === server : state.state === "app";
   const change = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      await mcp.setClient(client, !connected);
+      if (connected) await mcp.setClient(client, null);
+      else if (server) await connectToServer(client, name, server);
+      else await mcp.setClient(client, { kind: "app" });
     } catch (failure) {
-      setError(String(failure));
+      setError(failure instanceof ApiFailure ? mcpErrorMessage(failure) : t(String(failure)));
     }
     await onChange();
     setBusy(false);
   };
+  const hint = connected ? hints.connected
+    : state.state === "missing" ? t("Não encontrado neste computador.")
+    : state.state === "app" ? t("Conectado a este computador. Conectar aqui troca para o servidor.")
+    : state.state === "server" ? t("Conectado ao servidor {0}. Conectar aqui substitui essa conexão.", [host(state.origin)])
+    : hints.disconnected;
   return (
-    <SettingsRow icon={<IconMonitor />} label={name} hint={<span role="status">{hints[state]}</span>}
-      control={state !== "missing" && (
+    <SettingsRow icon={<IconMonitor />} label={name} hint={<span role="status">{hint}</span>}
+      control={state.state !== "missing" && (
         <button type="button" className="btn" disabled={busy} onClick={() => void change()}
           aria-label={connected ? t("Desconectar {0}", [name]) : t("Conectar {0}", [name])}>
           {busy ? t("Aguarde…") : connected ? t("Desconectar") : t("Conectar")}
         </button>
       )}
-      extra={error && <p className="field-error" role="alert">{t(error)}</p>} />
+      extra={error && <p className="field-error" role="alert">{error}</p>} />
+  );
+}
+
+function ClientRows({ clients, server, onChange }: { clients: McpClients; server?: string; onChange: () => Promise<void> }) {
+  const t = useT();
+  return (
+    <>
+      <ClientRow client="claude-desktop" name="Claude Desktop" state={clients.claudeDesktop} server={server} onChange={onChange} hints={{
+        disconnected: t("Reinicie o Claude depois de conectar."),
+        connected: t("Conectado. Se o Claude já estava aberto, reinicie-o."),
+      }} />
+      <ClientRow client="claude-code" name="Claude Code" state={clients.claudeCode} server={server} onChange={onChange} hints={{
+        disconnected: t("Vale para as próximas sessões."),
+        connected: t("Conectado. Vale para as próximas sessões."),
+      }} />
+    </>
   );
 }
 
 function ManualRow({ command }: { command: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   const label = t("Outros assistentes");
-  const text = JSON.stringify({ mcpServers: { feito: { command, args: ["--mcp"] } } }, null, 2);
   return (
     <SettingsRow icon={<IconList />} label={label} hint={t("Adicione à configuração de servidores MCP do assistente.")}
-      control={
-        <button type="button" className="btn" aria-label={t("Copiar “{0}”", [label])} onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-          } catch {
-            // Sem permissão de área de transferência: o texto continua selecionável.
-            setCopied(false);
-          }
-        }}>{copied ? t("Copiado") : t("Copiar")}</button>
-      }
-      extra={<pre className="mcp-config" tabIndex={0} aria-label={label}><code>{text}</code></pre>} />
+      extra={<CopyBlock label={label} text={JSON.stringify({ mcpServers: { feito: { command, args: ["--mcp"] } } }, null, 2)} />} />
   );
 }
+
+type Mode = "app" | "server";
 
 export function McpSettings() {
   const t = useT();
   const { enabled, error } = useSyncExternalStore(mcp.subscribe, mcp.getState);
+  const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
+  const server = status.active === "server" ? status.server?.origin : undefined;
   const [command, setCommand] = useState<string>();
   const [clients, setClients] = useState<McpClients>();
+  const [chosen, setChosen] = useState<Mode>();
   const refresh = () => mcp.clients().then(setClients, () => setClients(undefined));
   useEffect(() => {
-    if (!enabled) return;
     void mcp.command().then(setCommand, () => setCommand(undefined));
     void refresh();
-  }, [enabled]);
+  }, []);
+  const usesServer = clients && [clients.claudeDesktop, clients.claudeCode].some(({ state }) => state === "server");
+  const mode = chosen ?? (usesServer ? "server" : "app");
+  const modes: { id: Mode; label: string }[] = [{ id: "app", label: t("Este computador") }, { id: "server", label: t("Servidor") }];
   return (
     <SettingsGroup id="mcp" title="MCP"
-      footer={t("O assistente usa o espaço de trabalho aberto, com o Feito em execução. O que ele consulta é enviado ao serviço de IA que você usa.")}>
+      footer={t("Assistentes como o Claude podem consultar, criar, editar e concluir suas tarefas. O que eles consultam é enviado ao serviço de IA que você usa.")}>
       <div className="set-card">
-        <SettingsRow icon={<IconLink />} label={t("Permitir acesso por MCP")} labelFor="mcp-enabled"
-          hint={t("Assistentes neste computador, como o Claude, podem consultar, criar, editar e concluir suas tarefas.")}
-          control={<button id="mcp-enabled" type="button" role="switch" aria-checked={enabled}
-            className={`switch${enabled ? " on" : ""}`} onClick={() => void setMcpEnabled(!enabled)} />}
-          extra={error && <p className="field-error" role="alert">{t(error)}</p>} />
-        {enabled && clients && (
+        <SettingsRow icon={<IconLink />} label={t("Acesso do assistente")}
+          hint={mode === "app"
+            ? t("Usa o espaço de trabalho aberto neste computador. O Feito precisa estar em execução.")
+            : t("Usa a conta no servidor, mesmo com o Feito fechado.")}
+          control={
+            <div className="seg two compact" role="radiogroup" aria-label={t("Acesso do assistente")}>
+              {modes.map(({ id, label }) => (
+                <button key={id} type="button" role="radio" aria-checked={mode === id}
+                  className={`seg-o${mode === id ? " on" : ""}`} onClick={() => setChosen(id)}>{label}</button>
+              ))}
+            </div>
+          } />
+        {mode === "app" ? (
           <>
-            <ClientRow client="claude-desktop" name="Claude Desktop" state={clients.claudeDesktop} onChange={refresh} hints={{
-              missing: t("Não encontrado neste computador."),
-              disconnected: t("Reinicie o Claude depois de conectar."),
-              connected: t("Conectado. Se o Claude já estava aberto, reinicie-o."),
-            }} />
-            <ClientRow client="claude-code" name="Claude Code" state={clients.claudeCode} onChange={refresh} hints={{
-              missing: t("Não encontrado neste computador."),
-              disconnected: t("Vale para as próximas sessões."),
-              connected: t("Conectado. Vale para as próximas sessões."),
-            }} />
+            <SettingsRow icon={<IconMonitor />} label={t("Permitir acesso por MCP")} labelFor="mcp-enabled"
+              hint={t("Vale para os assistentes deste computador.")}
+              control={<button id="mcp-enabled" type="button" role="switch" aria-checked={enabled}
+                className={`switch${enabled ? " on" : ""}`} onClick={() => void setMcpEnabled(!enabled)} />}
+              extra={error && <p className="field-error" role="alert">{t(error)}</p>} />
+            {enabled && clients && <ClientRows clients={clients} onChange={refresh} />}
+            {enabled && command && <ManualRow command={command} />}
           </>
+        ) : server ? clients && (
+          <ClientRows clients={clients} server={server} onChange={async () => {
+            await Promise.all([refresh(), invalidate((key) => key === mcpKeysQuery)]);
+          }} />
+        ) : (
+          <SettingsRow icon={<IconGlobe />} label={t("Nenhum servidor aberto")}
+            hint={t("Abra um espaço conectado a um servidor Feito para usar esta opção.")} />
         )}
-        {enabled && command && <ManualRow command={command} />}
       </div>
+      {mode === "server" && server && <McpKeys key={server} origin={server} />}
     </SettingsGroup>
   );
 }

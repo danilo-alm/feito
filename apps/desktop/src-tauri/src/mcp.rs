@@ -2,7 +2,8 @@
 //!
 //! The client starts `feito-desktop --mcp`, which speaks MCP over stdio and forwards each tool
 //! call to the open app through a local endpoint of the same user. Only the app reads and writes
-//! workspaces.
+//! workspaces. `feito-desktop --mcp https://server` sends the calls to that Feito server instead,
+//! with the access key in the environment, and does not need the app open.
 
 use std::{
     collections::HashMap,
@@ -15,6 +16,7 @@ use std::{
     time::Duration,
 };
 
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{async_runtime::JoinHandle, ipc::Channel, AppHandle, Manager, State};
@@ -25,17 +27,27 @@ use tokio::{
     time::timeout,
 };
 
+use crate::server::{https_client, read_response, server_origin};
+
 const TOOLS: &str = include_str!("../../src/mcp/tools.json");
 const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS: &str =
-    "Feito is the user's personal task app. Tools act on the workspace open \
-in the desktop app, and every result names it: \"local\" or the address of a Feito server. Use ids \
-returned by the tools. Dates are civil dates in the workspace time zone; referenceDate is its \
+    "Feito is the user's personal task app. Every result names the workspace \
+it comes from: \"local\", on this computer, or the address of a Feito server. Use ids returned by the \
+tools. Dates are civil dates in the workspace time zone; referenceDate is its \
 current date.";
 const APP_UNAVAILABLE: &str = "Feito is not available. Ask the user to open the Feito desktop app \
 and turn on MCP access in Settings > MCP.";
 const NO_ANSWER: &str =
     "Feito did not answer in time. A change may have been saved; check before trying again.";
+const SERVER_UNREACHABLE: &str =
+    "The Feito server could not be reached. Nothing was changed. Check the connection and try again.";
+const KEY_REJECTED: &str =
+    "The Feito server did not accept the access key. Ask the user to connect \
+this assistant again in the Feito desktop app, in Settings > MCP.";
+const MCP_MISSING: &str =
+    "This Feito server does not offer MCP access. Ask the user to update the server.";
+pub const KEY_VARIABLE: &str = "FEITO_MCP_KEY";
 const MAX_CALL_BYTES: u64 = 1024 * 1024;
 const MAX_RESULT_BYTES: u64 = 32 * 1024 * 1024;
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -336,6 +348,87 @@ async fn forward(address: Option<PathBuf>, call: &ToolCall) -> Value {
     }
 }
 
+/// Where the stdio side sends the calls.
+#[derive(Clone)]
+enum Target {
+    App(Option<PathBuf>),
+    Server(Option<Server>),
+}
+
+#[derive(Clone)]
+struct Server {
+    client: reqwest::Client,
+    origin: reqwest::Url,
+    key: String,
+}
+
+impl Server {
+    fn new(origin: &str, key: &str) -> Option<Self> {
+        Some(Self {
+            client: https_client().timeout(CALL_TIMEOUT).build().ok()?,
+            origin: server_origin(origin).ok()?,
+            key: format!("Bearer {key}"),
+        })
+    }
+
+    async fn call(&self, call: &ToolCall) -> Value {
+        let request = self
+            .client
+            .post(self.origin.join("/api/mcp").expect("valid path"))
+            .header(AUTHORIZATION, &self.key)
+            .header(ACCEPT, "application/json, text/event-stream")
+            .header(CONTENT_TYPE, "application/json")
+            .body(
+                json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call })
+                    .to_string(),
+            );
+        let response = match request.send().await {
+            Ok(response) => response,
+            Err(error) if error.is_connect() => return tool_error(SERVER_UNREACHABLE),
+            Err(_) => return tool_error(NO_ANSWER),
+        };
+        match read_response(response).await {
+            Ok(response) => server_result(response.status, response.body),
+            Err(_) => tool_error(NO_ANSWER),
+        }
+    }
+}
+
+fn server_result(status: u16, body: Option<Value>) -> Value {
+    match status {
+        200 => body
+            .and_then(|mut body| body.get_mut("result").map(Value::take))
+            .unwrap_or_else(|| tool_error(NO_ANSWER)),
+        401 | 403 => tool_error(KEY_REJECTED),
+        404 | 405 => tool_error(MCP_MISSING),
+        _ => tool_error(NO_ANSWER),
+    }
+}
+
+/// Best effort: a key that stays behind can be revoked in the settings.
+pub async fn revoke_key(origin: &str, key: &str) {
+    if let Some(server) = Server::new(origin, key) {
+        let url = server.origin.join("/api/v1/mcp-keys/current");
+        let _ = server
+            .client
+            .delete(url.expect("valid path"))
+            .header(AUTHORIZATION, &server.key)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await;
+    }
+}
+
+impl Target {
+    async fn call(&self, call: &ToolCall) -> Value {
+        match self {
+            Self::App(address) => forward(address.clone(), call).await,
+            Self::Server(Some(server)) => server.call(call).await,
+            Self::Server(None) => tool_error(KEY_REJECTED),
+        }
+    }
+}
+
 enum Reply {
     Nothing,
     Now(Value),
@@ -393,8 +486,15 @@ fn print(message: &Value) {
 }
 
 /// Runs the stdio side until the client closes the input.
-pub fn run_stdio(identifier: &str) {
-    let address = endpoint::address(identifier);
+pub fn run_stdio(identifier: &str, server: Option<String>) {
+    let target = match server {
+        None => Target::App(endpoint::address(identifier)),
+        Some(origin) => Target::Server(
+            std::env::var(KEY_VARIABLE)
+                .ok()
+                .and_then(|key| Server::new(&origin, &key)),
+        ),
+    };
     let mut calls = Vec::new();
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -405,10 +505,10 @@ pub fn run_stdio(identifier: &str) {
             Reply::Nothing => {}
             Reply::Now(message) => print(&message),
             Reply::Call(id, call) => {
-                let address = address.clone();
+                let target = target.clone();
                 calls.retain(|call: &JoinHandle<()>| !call.inner().is_finished());
                 calls.push(tauri::async_runtime::spawn(async move {
-                    let result = forward(address, &call).await;
+                    let result = target.call(&call).await;
                     print(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
                 }));
             }
@@ -465,6 +565,27 @@ mod tests {
             now(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{}}"#)["error"]["code"],
             -32602
         );
+    }
+
+    #[test]
+    fn explains_why_a_server_call_failed() {
+        let result = json!({ "content": [] });
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "result": result });
+        assert_eq!(server_result(200, Some(body)), result);
+        assert_eq!(server_result(200, None), tool_error(NO_ANSWER));
+        assert_eq!(server_result(401, None), tool_error(KEY_REJECTED));
+        assert_eq!(server_result(404, None), tool_error(MCP_MISSING));
+        assert_eq!(server_result(502, None), tool_error(NO_ANSWER));
+
+        let call = ToolCall {
+            name: "get_today".into(),
+            arguments: Value::Null,
+        };
+        tauri::async_runtime::block_on(async {
+            assert!(Server::new("http://127.0.0.1:1", "key").is_none());
+            let closed = Target::Server(Server::new("https://127.0.0.1:1", "key"));
+            assert_eq!(closed.call(&call).await, tool_error(SERVER_UNREACHABLE));
+        });
     }
 
     #[cfg(unix)]

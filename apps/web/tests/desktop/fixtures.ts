@@ -19,7 +19,8 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
     type Document = NonNullable<typeof initial>["value"];
     const working = (value: Document) => value.server?.working ?? (value.active === "local" ? value.local : undefined);
     let callbackId = 0;
-    let claudeConnected = false;
+    let claude: { kind: "app" } | { kind: "server"; origin: string; key: string } | null = null;
+    let mcpKeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[] = [];
     let failNextClient = true;
     Object.assign(window, {
       isTauri: true,
@@ -28,8 +29,8 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         transformCallback: () => ++callbackId,
         unregisterCallback: () => undefined,
         async invoke(command: string, args?: {
-          generation: number | null; value: Document; path?: string; body?: { email: string }; origin?: string;
-          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; connected?: boolean;
+          generation: number | null; value: Document; path?: string; body?: { email: string; name?: string }; origin?: string;
+          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude;
         }) {
           switch (command) {
             case "read_workspace": return structuredClone(stored);
@@ -60,6 +61,16 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
               const server = stored?.value.server;
               if (!server) throw new Error("Servidor não configurado");
               if (args?.path === "/api/v1/auth/logout") return { status: 204, body: null };
+              if (args?.path?.startsWith("/api/v1/mcp-keys")) {
+                if (args.method === "GET") return { status: 200, body: { keys: mcpKeys } };
+                if (args.method === "DELETE") {
+                  mcpKeys = mcpKeys.filter(({ id }) => !args.path!.endsWith(id));
+                  return { status: 204, body: null };
+                }
+                const key = { id: crypto.randomUUID(), name: args.body!.name!, createdAt: new Date().toISOString(), lastUsedAt: null };
+                mcpKeys = [key, ...mcpKeys];
+                return { status: 201, body: { ...key, secret: `feito_mcp_${"a".repeat(43)}` } };
+              }
               if (args?.path === "/api/v1/auth/login") return { status: 200, body: { user: { ...server.user, email: args.body?.email }, mustChangePassword: false } };
               return { status: 200, body: { user: { ...server.user, email: args?.body?.email ?? server.user.email }, cursor: 0, workspace: server.confirmed } };
             }
@@ -67,13 +78,18 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
             case "stop_product_events": return;
             case "start_mcp":
             case "stop_mcp": return;
-            case "mcp_clients": return { claudeDesktop: claudeConnected ? "connected" : "disconnected", claudeCode: "missing" };
+            case "mcp_clients": return {
+              claudeDesktop: !claude ? { state: "disconnected" } : claude.kind === "app" ? { state: "app" } : { state: "server", origin: claude.origin },
+              claudeCode: { state: "missing" },
+            };
             case "set_mcp_client":
               if (failNextClient) {
                 failNextClient = false;
                 throw "O arquivo de configuração do Claude tem um erro e não foi alterado. Corrija-o e tente de novo.";
               }
-              claudeConnected = args?.connected === true;
+              // O app nativo revoga a chave da conexão que sai.
+              if (claude?.kind === "server") mcpKeys = mcpKeys.filter(({ name }) => name !== "Claude Desktop");
+              claude = args?.connection ?? null;
               return;
             case "mcp_command": return "/Applications/Feito.app/Contents/MacOS/feito-desktop";
             case "plugin:window|is_maximized":

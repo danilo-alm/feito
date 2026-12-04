@@ -30,6 +30,7 @@ const PROJECTS_PATH: &str = "/api/v1/projects/";
 const IMPORT_PATH: &str = "/api/v1/import/";
 const TASKS_PATH: &str = "/api/v1/tasks/";
 const ATTACHMENTS_PATH: &str = "/api/v1/attachments/";
+const MCP_KEYS_PATH: &str = "/api/v1/mcp-keys";
 const SESSION_COOKIE: &str = "__Secure-feito.session_token";
 const SESSION_VAULT_ERROR: &str = "Não foi possível acessar a sessão do Feito no cofre do sistema.";
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
@@ -126,11 +127,11 @@ impl ServerSessions {
 
 #[derive(Serialize)]
 pub struct ServerResponse {
-    status: u16,
-    body: Option<Value>,
+    pub status: u16,
+    pub body: Option<Value>,
 }
 
-fn server_origin(input: &str) -> Result<Url, &'static str> {
+pub fn server_origin(input: &str) -> Result<Url, &'static str> {
     let origin_error = "Informe uma origem HTTPS, como https://feito.exemplo.com.";
     let authority = input
         .strip_prefix("https://")
@@ -169,6 +170,13 @@ fn is_project_share_route(route: &str) -> bool {
 }
 
 /// Receipts are read with GET. Previews and confirmations upload the chosen file with POST.
+fn is_mcp_key_route(route: &str) -> bool {
+    route
+        .strip_prefix(MCP_KEYS_PATH)
+        .and_then(|id| id.strip_prefix('/'))
+        .is_some_and(is_uuid)
+}
+
 fn import_method(route: &str) -> Option<Method> {
     let path = route.strip_prefix(IMPORT_PATH)?;
     if path.strip_prefix("operations/").is_some_and(is_uuid) {
@@ -215,10 +223,12 @@ fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'stati
         LOGIN_PATH | LOGOUT_PATH | PASSWORD_PATH => method == Method::POST && query.is_none(),
         SESSION_PATH => method == Method::GET && query.is_none(),
         SYNC_PATH => method == Method::GET || (method == Method::POST && query.is_none()),
+        MCP_KEYS_PATH => matches!(*method, Method::GET | Method::POST) && query.is_none(),
         _ => {
             query.is_none()
                 && ((matches!(*method, Method::GET | Method::PUT | Method::DELETE)
                     && is_project_share_route(route))
+                    || (*method == Method::DELETE && is_mcp_key_route(route))
                     || import_method(route).as_ref() == Some(method)
                     || attachment_method(route).as_ref() == Some(method))
         }
@@ -235,7 +245,7 @@ fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'stati
     Ok(url)
 }
 
-fn https_client() -> reqwest::ClientBuilder {
+pub fn https_client() -> reqwest::ClientBuilder {
     Client::builder()
         .https_only(true)
         .redirect(Policy::none())
@@ -317,7 +327,9 @@ fn received_session(headers: &HeaderMap) -> Result<Zeroizing<Vec<u8>>, &'static 
     Ok(Zeroizing::new(cookie.value().as_bytes().to_vec()))
 }
 
-async fn read_response(mut response: reqwest::Response) -> Result<ServerResponse, &'static str> {
+pub async fn read_response(
+    mut response: reqwest::Response,
+) -> Result<ServerResponse, &'static str> {
     let status = response.status();
     if status.is_redirection() && status != StatusCode::NOT_MODIFIED {
         return Err("O servidor Feito redirecionou a requisição. Confira o endereço informado.");
@@ -802,6 +814,27 @@ pub async fn stop_product_events(app: AppHandle, subscription: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limits_access_key_routes() {
+        let origin = server_origin("https://feito.example").unwrap();
+        let key = format!("{MCP_KEYS_PATH}/019c82aa-0000-7000-8000-000000000001");
+        for (method, path, allowed) in [
+            (Method::GET, MCP_KEYS_PATH, true),
+            (Method::POST, MCP_KEYS_PATH, true),
+            (Method::DELETE, key.as_str(), true),
+            (Method::DELETE, MCP_KEYS_PATH, false),
+            (Method::GET, key.as_str(), false),
+            (Method::DELETE, "/api/v1/mcp-keys/current", false),
+            (Method::GET, "/api/v1/mcp-keys?all=1", false),
+        ] {
+            assert_eq!(
+                request_url(origin.clone(), &method, path).is_ok(),
+                allowed,
+                "{method} {path}"
+            );
+        }
+    }
 
     #[test]
     fn dev_sessions_reopen_and_sign_out_without_the_system_vault() {

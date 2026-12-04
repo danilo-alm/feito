@@ -1,8 +1,8 @@
 import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
-  CompleteResponse, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
-  Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
+  CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
+  McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PublicProjectPage, ReopenResponse,
   SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
   TaskComment, TaskComments,
@@ -171,6 +171,12 @@ export const api = {
     share: (id: string) => request<ProjectShare>("GET", `/projects/${enc(id)}/share`),
     enableShare: (id: string) => request<ProjectShare>("PUT", `/projects/${enc(id)}/share`),
     disableShare: (id: string) => request<void>("DELETE", `/projects/${enc(id)}/share`),
+  },
+
+  mcpKeys: {
+    list: () => request<{ keys: McpKey[] }>("GET", "/mcp-keys"),
+    create: (name: string) => request<CreatedMcpKey>("POST", "/mcp-keys", { name }),
+    revoke: (id: string) => request<void>("DELETE", `/mcp-keys/${enc(id)}`),
   },
 
   sections: {

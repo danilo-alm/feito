@@ -13,8 +13,12 @@ use tauri::{
 
 fn main() {
     let context = tauri::generate_context!();
-    if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        mcp::run_stdio(&mcp::identifier(&context.config().identifier));
+    let mut arguments = std::env::args().skip(1);
+    if arguments.next().as_deref() == Some("--mcp") {
+        mcp::run_stdio(
+            &mcp::identifier(&context.config().identifier),
+            arguments.next(),
+        );
         return;
     }
     tauri::Builder::default()

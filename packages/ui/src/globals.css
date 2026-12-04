@@ -881,6 +881,10 @@ button.t-origin:hover{background:var(--hover)}
 .set-extra{flex:1 1 100%;min-width:0;padding-left:46px}
 .set-status{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-sunken);display:flex;flex-direction:column;gap:6px;font-size:13px}
 .set-pill{font-size:12px;font-weight:600;line-height:18px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text)}
+.set-status p{margin:0}
+.copy-block{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.copy-block pre{flex:1;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-sunken);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.copy-block .btn{flex:none}
 /* Abas dos ajustes: pílulas finas; o título do primeiro grupo repetiria o da aba e fica oculto. */
 .set-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:-8px 0 4px}
 .set-tab{height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:var(--text-2);font-size:13px;font-weight:600;transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
@@ -931,6 +935,7 @@ button.t-origin:hover{background:var(--hover)}
 .accent-hex input{flex:1;min-width:0;font-family:ui-monospace,monospace}
 .accent-hex .accent-swatch{width:32px;height:32px;box-shadow:inset 0 0 0 1px var(--line-strong)}
 .seg.compact{display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px}
+.seg.compact.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.compact .seg-o{flex-direction:row;gap:6px;min-height:34px;padding:0 12px;border-radius:7px;font-weight:600}
 .seg.compact .seg-o svg{width:15px;height:15px;stroke-width:2}
 @media (max-width:599px){

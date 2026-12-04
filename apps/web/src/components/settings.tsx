@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useApp } from "@feito/ui/components/app";
 import { IconClock, IconLock, IconLogout, IconMail, IconMonitor, IconRepeat } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
+import { McpKeys } from "@feito/ui/components/mcp-keys";
 import { AgendaSettings, AppearanceSettings, ArchivedSettings, SettingsGroup, SettingsLinkRow, SettingsRow, SettingsTabs, SettingsVersion } from "@feito/ui/components/settings";
 import { version } from "../../package.json";
 import { useToast } from "@feito/ui/components/ui";
@@ -36,11 +37,26 @@ export function BrowserSettings() {
           { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
           { id: "archived", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
           { id: "dados", label: t("Dados"), content: <DataSettings importsAvailable={importsAvailable} /> },
+          { id: "mcp", label: "MCP", content: <McpSettings /> },
           { id: "conta", label: t("Conta"), anchors: ["sync", "acesso-offline"], content: <><AccountSettings /><OfflineStatus /></> },
         ]} />
         <SettingsVersion version={version} />
       </div></div>
     </>
+  );
+}
+
+function McpSettings() {
+  const t = useT();
+  const local = useBrowserStatus().space.kind === "local";
+  return (
+    <SettingsGroup id="mcp" title="MCP"
+      footer={t("Assistentes como o Claude podem consultar, criar, editar e concluir suas tarefas. O que eles consultam é enviado ao serviço de IA que você usa.")}>
+      {local
+        ? <div className="set-card"><SettingsLinkRow href="/sign-in?reauthenticate=1" icon={<IconMail />} label={t("Entrar em uma conta")}
+            hint={t("O MCP usa as tarefas da conta. As deste espaço ficam só neste navegador.")} /></div>
+        : <McpKeys origin={window.location.origin} />}
+    </SettingsGroup>
   );
 }
 
