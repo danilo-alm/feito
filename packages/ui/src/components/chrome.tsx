@@ -234,10 +234,8 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
   const menu = (): MenuItem[] => [
     { label: t("Editar projeto"), icon: <IconEdit />, onSelect: onEdit },
     ...orderMenu(),
-    ...(app.browserTools ? [
-      { label: t("Importar…"), icon: <IconUpload />, onSelect: () => openImport({ id: project.id, name: project.name }) },
-      { label: t("Exportar…"), icon: <IconDownload />, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
-    ] : []),
+    { label: t("Importar…"), icon: <IconUpload />, onSelect: () => openImport({ id: project.id, name: project.name }) },
+    { label: t("Exportar…"), icon: <IconDownload />, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
     { label: t("Arquivar projeto"), icon: <IconArchive />, onSelect: async () => {
       const ok = await app.confirm({
         title: t("Arquivar “{0}”?", [project.name]),

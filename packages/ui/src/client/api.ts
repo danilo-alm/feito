@@ -27,6 +27,8 @@ type Config = {
   base: string;
   fetch: (input: string, init: RequestInit) => Promise<Response>;
   onAuthFailure?: (code: "UNAUTHENTICATED" | "PASSWORD_CHANGE_REQUIRED") => void;
+  /** Grava um download fora do navegador e informa o nome usado. Sem ele, o navegador baixa o arquivo. */
+  saveFile?: (name: string, file: Blob) => Promise<string>;
 };
 
 const config: Config = {
@@ -95,7 +97,8 @@ export function clearDownloadUrls() {
   downloadUrls.clear();
 }
 
-async function download(path: string, fallback: string) {
+/** Retorna o nome do arquivo quando o app o grava em Downloads por conta própria. */
+async function download(path: string, fallback: string): Promise<string | undefined> {
   const scope = cacheScope();
   const response = await send("GET", path);
   const blob = await response.blob();
@@ -103,6 +106,13 @@ async function download(path: string, fallback: string) {
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
   const fileName = encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/i.exec(disposition)?.[1] ?? fallback;
+  if (config.saveFile) {
+    try {
+      return await config.saveFile(fileName, blob);
+    } catch {
+      throw new ApiFailure(0, "DOWNLOAD_FAILED", "Não foi possível salvar o arquivo em Downloads.");
+    }
+  }
   const url = URL.createObjectURL(blob);
   downloadUrls.add(url);
   const link = document.createElement("a");

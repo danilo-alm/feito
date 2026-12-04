@@ -1,4 +1,5 @@
-import { ApiError } from "@feito/core/product/errors";
+import { isLocalPortability, localPortability, type Preview } from "@feito/core/portability/local-request";
+import { ApiError, notFound } from "@feito/core/product/errors";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
 import {
   canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
@@ -7,7 +8,6 @@ import {
 import type { Session } from "@feito/core/types";
 import { ApiFailure } from "@feito/ui/client/api";
 import { accountReplica, localSpace, type BrowserRecord, type BrowserSummary, type BrowserStorage, type BrowserUpdate } from "./storage";
-import { isLocalPortability, localPortability, type Preview } from "./portability";
 
 const apiPrefix = "/api/v1";
 const loginPath = apiPrefix + "/auth/login";
@@ -423,9 +423,16 @@ export function createBrowserWorkspace({
 
       if (isLocalPortability(pathname, !!local)) {
         return await localPortability({
-          method, path, init, record, previews,
-          read: () => readBound(epoch),
-          commit: (run) => transact((current) => run(matches(current, epoch))),
+          method, path, init, previews,
+          workspace: local?.workspace ?? account!.working,
+          imports: local && (local.imports ?? {}),
+          check: () => readBound(epoch),
+          commit: (run) => transact(async (current) => {
+            const destination = localSpace(matches(current, epoch));
+            if (!destination) throw notFound();
+            const { value, next } = await run({ ...destination, revision: current.generation + 1 });
+            return { value, update: next && { data: next } };
+          }),
         });
       }
 

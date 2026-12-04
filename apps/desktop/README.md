@@ -36,7 +36,8 @@ Task descriptions support Markdown, including headings, lists, links, code, and 
 - In **Settings → Workspaces**, use **Pause sync** on a connected workspace to keep working locally. The pause survives an app restart. **Resume sync** sends queued edits and pulls updates when that workspace is open.
 - If two edits compete for the same task field, the most recent wins, with a stable tie-breaker. Deletions take precedence over late edits. Operations that no longer apply are reported in Settings. A rejection blocking the queue can be discarded after confirmation. Structural changes to projects, sections, and labels still follow the revisions used by the website.
 - In a synced project, **Share** (Compartilhar) lets you enable or disable the linked installation's public link, copy the address, and open it in the browser. This action requires a server connection. In a local workspace, the button indicates that you need to connect to a server.
-- Import and export, password changes, and task links remain available on the website.
+- **Settings → Data** (Ajustes → Dados) imports Todoist files, exports a backup, and restores one into an empty workspace. Each project's menu also imports and exports. Exports use the copy on the computer, work offline, and are saved to the Downloads folder without replacing existing files. In a synced workspace, imports go through the server and need a connection, active sync, and an empty queue.
+- Password changes and task links remain available on the website.
 
 ## Development
 

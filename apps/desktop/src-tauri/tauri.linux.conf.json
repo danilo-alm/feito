@@ -9,6 +9,7 @@
         "minWidth": 380,
         "minHeight": 500,
         "create": false,
+        "dragDropEnabled": false,
         "decorations": false
       }
     ],

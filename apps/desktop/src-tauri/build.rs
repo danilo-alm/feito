@@ -10,6 +10,7 @@ fn main() {
             "start_product_events",
             "stop_product_events",
             "open_public_project",
+            "save_download",
         ]),
     ))
     .expect("Falha ao configurar o aplicativo Tauri");

@@ -82,8 +82,8 @@ export function ExportForm({ target, onDone }: { target: Target; onDone: () => v
         <button type="button" className="btn primary" disabled={busy} onClick={() => {
           setBusy(true);
           setFailure(undefined);
-          void api.portability.downloadProject(target.id, format.id, options, fileName(target.name, format)).then(() => {
-            toast(t("Exportação iniciada"));
+          void api.portability.downloadProject(target.id, format.id, options, fileName(target.name, format)).then((saved) => {
+            toast(saved ? t("“{0}” salvo em Downloads", [saved]) : t("Exportação iniciada"));
             onDone();
           }, (error: unknown) => setFailure(errorMessage(error))).finally(() => setBusy(false));
         }}>

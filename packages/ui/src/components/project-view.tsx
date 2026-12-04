@@ -347,8 +347,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
 
   const projectMenu = (): MenuItem[] => [
     ...(archived ? [] : [{ label: t("Editar projeto"), icon: <IconEdit />, onSelect: () => projectDetails.edit(project) }]),
-    ...(!app.browserTools || archived ? [] : [{ label: t("Importar…"), icon: <IconUpload />, onSelect: () => openImport({ id: project.id, name: project.name }) }]),
-    ...(app.browserTools ? [{ label: t("Exportar…"), icon: <IconDownload />, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) }] : []),
+    ...(archived ? [] : [{ label: t("Importar…"), icon: <IconUpload />, onSelect: () => openImport({ id: project.id, name: project.name }) }]),
+    { label: t("Exportar…"), icon: <IconDownload />, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
     archived
       ? { label: t("Reativar projeto"), icon: <IconArchive />, onSelect: () => void app.run(() => api.projects.unarchive(project.id, project.revision), { success: t("Projeto reativado"), revalidate: refreshProjects }) }
       : { label: t("Arquivar projeto"), icon: <IconArchive />, onSelect: async () => {

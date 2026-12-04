@@ -36,7 +36,8 @@ As descrições das tarefas aceitam Markdown, incluindo títulos, listas, links,
 - Em **Ajustes → Espaços de trabalho**, use **Pausar sincronização** em um espaço conectado para continuar trabalhando localmente. A pausa permanece ao reabrir o app. **Retomar sincronização** envia as alterações da fila e recebe atualizações quando esse espaço está aberto.
 - Se duas edições concorrerem no mesmo campo de uma tarefa, vence a mais recente, com desempate estável. Exclusões prevalecem sobre edições atrasadas. Operações que deixaram de ser aplicáveis são informadas nos Ajustes. Uma rejeição que bloqueie a fila pode ser descartada após confirmação. Alterações estruturais de projetos, seções e etiquetas ainda seguem as revisões usadas pelo site.
 - Em um projeto sincronizado, **Compartilhar** permite ativar ou desativar o link público da instalação vinculada, copiar o endereço e abri-lo no navegador. A ação precisa de uma conexão com o servidor. Em um espaço local, o botão indica que é preciso conectar-se a um servidor.
-- Importação e exportação, troca de senha e links de tarefas continuam disponíveis no website.
+- **Ajustes → Dados** importa arquivos do Todoist, exporta um backup e restaura um backup em um espaço vazio. O menu de cada projeto também importa e exporta. As exportações usam a cópia do computador, funcionam sem conexão e ficam na pasta Downloads, sem substituir arquivos existentes. Em um espaço sincronizado, a importação passa pelo servidor e precisa de conexão, sincronização ativa e fila vazia.
+- Troca de senha e links de tarefas continuam disponíveis no website.
 
 ## Desenvolvimento
 

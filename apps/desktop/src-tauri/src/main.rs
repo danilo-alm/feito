@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod download;
 mod server;
 mod workspace;
 
@@ -46,6 +47,7 @@ fn main() {
             workspace::read_workspace_context,
             workspace::write_workspace,
             workspace::write_workspace_title,
+            download::save_download,
             server::start_product_events,
             server::stop_product_events,
             server::open_public_project,

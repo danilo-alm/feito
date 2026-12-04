@@ -8,7 +8,7 @@ const nativeBridge: Bridge = {
   reset: () => invoke("reset_workspace"),
   readContext: (selection, kind, id) => invoke("read_workspace_context", { selection, kind, id }),
   writeTitle: (edit) => invoke("write_workspace_title", { edit }),
-  request: (origin, method, path, body) => invoke("server_request", { origin, method, path, body }),
+  request: (origin, method, path, body, upload) => invoke("server_request", { origin, method, path, body, upload }),
 };
 
 /** Só em desenvolvimento e fora do Tauri: guarda o espaço local na memória para conferir a interface no navegador. */
@@ -27,6 +27,13 @@ function previewBridge(): Bridge {
 const bridge = import.meta.env.DEV && !isTauri() ? previewBridge() : nativeBridge;
 
 export const desktop = createDesktop(bridge, () => { void invalidate(); }, clearCache);
+
+/** Grava em Downloads. A WebView não baixa arquivos por link em todos os sistemas. */
+export const saveDownload = isTauri() ? async (name: string, file: Blob) => {
+  // ignoreBOM mantém a marca inicial que planilhas usam para reconhecer UTF-8.
+  const contents = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await file.arrayBuffer());
+  return await invoke<string>("save_download", { name, contents });
+} : undefined;
 
 export const openPublicProject = (origin: string, token: string) =>
   invoke<void>("open_public_project", { origin, token });

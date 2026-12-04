@@ -11,7 +11,7 @@ import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { Browse, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type OpenFailure } from "./data/desktop";
-import { desktop, openPublicProject, watchServer } from "./data/native";
+import { desktop, openPublicProject, saveDownload, watchServer } from "./data/native";
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import Link from "./platform/link";
 import { SyncStatus } from "@feito/ui/components/sync-status";
@@ -143,7 +143,7 @@ if (titlebar) {
   document.documentElement.classList.add("desktop-overlay");
   document.documentElement.dataset.titlebar = titlebar;
 }
-configureApi({ fetch: desktop.fetch });
+configureApi({ fetch: desktop.fetch, saveFile: saveDownload });
 document.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
 
 function DesktopApp() {

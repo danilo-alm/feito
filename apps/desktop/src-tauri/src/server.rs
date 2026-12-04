@@ -8,7 +8,7 @@ use reqwest::{
     redirect::Policy,
     Client, Method, StatusCode, Url,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{async_runtime::JoinHandle, ipc::Channel, AppHandle, Manager, State};
 use tokio::sync::Mutex;
@@ -23,9 +23,12 @@ const SESSION_PATH: &str = "/api/v1/auth/session";
 const SYNC_PATH: &str = "/api/v1/desktop-sync";
 const EVENTS_PATH: &str = "/api/v1/product-events";
 const PROJECTS_PATH: &str = "/api/v1/projects/";
+const IMPORT_PATH: &str = "/api/v1/import/";
 const SESSION_COOKIE: &str = "__Secure-feito.session_token";
 const SESSION_VAULT_ERROR: &str = "Não foi possível acessar a sessão do Feito no cofre do sistema.";
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
+const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
+const IMPORT_TIMEOUT: Duration = Duration::from_secs(180);
 const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 const CONNECTION_ERROR: &str = "Não foi possível conectar ao servidor Feito por HTTPS.";
 const RESPONSE_ERROR: &str = "O servidor não retornou uma resposta válida do Feito.";
@@ -155,6 +158,29 @@ fn is_project_share_route(route: &str) -> bool {
         .is_some_and(is_uuid)
 }
 
+/// Receipts are read with GET. Previews and confirmations upload the chosen file with POST.
+fn import_method(route: &str) -> Option<Method> {
+    let path = route.strip_prefix(IMPORT_PATH)?;
+    if path.strip_prefix("operations/").is_some_and(is_uuid) {
+        return Some(Method::GET);
+    }
+    let action = match path.strip_prefix("sources/") {
+        Some(source) => {
+            let (source, action) = source.split_once('/')?;
+            if source.is_empty()
+                || !source
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+            {
+                return None;
+            }
+            action
+        }
+        None => path,
+    };
+    matches!(action, "preview" | "confirm").then_some(Method::POST)
+}
+
 fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'static str> {
     let (route, query) = match path.split_once('?') {
         Some((route, query)) => (route, Some(query)),
@@ -166,8 +192,9 @@ fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'stati
         SYNC_PATH => method == Method::GET || (method == Method::POST && query.is_none()),
         _ => {
             query.is_none()
-                && matches!(*method, Method::GET | Method::PUT | Method::DELETE)
-                && is_project_share_route(route)
+                && ((matches!(*method, Method::GET | Method::PUT | Method::DELETE)
+                    && is_project_share_route(route))
+                    || import_method(route).as_ref() == Some(method))
         }
     };
     if !allowed
@@ -298,6 +325,34 @@ async fn read_response(mut response: reqwest::Response) -> Result<ServerResponse
     })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportUpload {
+    operation_id: String,
+    preview_token: Option<String>,
+}
+
+fn import_headers(upload: &ImportUpload) -> Result<HeaderMap, &'static str> {
+    const ERROR: &str = "A importação solicitada é inválida.";
+    if !is_uuid(&upload.operation_id) {
+        return Err(ERROR);
+    }
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "x-operation-id",
+        HeaderValue::from_str(&upload.operation_id).map_err(|_| ERROR)?,
+    );
+    if let Some(token) = &upload.preview_token {
+        if token.len() > 4096 {
+            return Err(ERROR);
+        }
+        let mut token = HeaderValue::from_str(token).map_err(|_| ERROR)?;
+        token.set_sensitive(true);
+        headers.insert("x-preview-token", token);
+    }
+    Ok(headers)
+}
+
 #[tauri::command]
 pub async fn server_request(
     sessions: State<'_, ServerSessions>,
@@ -305,6 +360,7 @@ pub async fn server_request(
     method: String,
     path: String,
     body: Option<Value>,
+    upload: Option<ImportUpload>,
 ) -> Result<ServerResponse, String> {
     let url = server_origin(&origin)?;
     let origin = url.origin().ascii_serialization();
@@ -314,6 +370,12 @@ pub async fn server_request(
     if body.is_some() && (method == Method::GET || is_project_share_route(url.path())) {
         return Err("Esta requisição ao servidor Feito não aceita um corpo.".into());
     }
+
+    let is_import = import_method(url.path()) == Some(Method::POST);
+    if is_import != upload.is_some() {
+        return Err("A importação solicitada é inválida.".into());
+    }
+    let import_headers = upload.as_ref().map(import_headers).transpose()?;
 
     let is_login = url.path() == LOGIN_PATH;
     let is_logout = url.path() == LOGOUT_PATH;
@@ -362,11 +424,21 @@ pub async fn server_request(
         request = request.header(COOKIE, cookie);
     }
     if let Some(body) = body {
-        let bytes = serde_json::to_vec(&body).map_err(|_| "O corpo da requisição é inválido.")?;
-        if bytes.len() > MAX_REQUEST_BYTES {
+        let (bytes, limit) = match body {
+            // The preview token is bound to the exact text of the file.
+            Value::String(file) if is_import => (file.into_bytes(), MAX_IMPORT_BYTES),
+            body => (
+                serde_json::to_vec(&body).map_err(|_| "O corpo da requisição é inválido.")?,
+                MAX_REQUEST_BYTES,
+            ),
+        };
+        if bytes.len() > limit {
             return Err("A requisição excede o limite desta versão.".into());
         }
         request = request.header(CONTENT_TYPE, "application/json").body(bytes);
+    }
+    if let Some(headers) = import_headers {
+        request = request.headers(headers).timeout(IMPORT_TIMEOUT);
     }
     let response = request.send().await.map_err(|_| CONNECTION_ERROR)?;
     let status = response.status();
@@ -706,6 +778,51 @@ mod tests {
         ] {
             assert!(request_url(origin.clone(), &Method::GET, path).is_err());
         }
+    }
+
+    #[test]
+    fn allows_only_import_routes_with_their_methods_and_headers() {
+        let origin = server_origin("https://feito.example.com").unwrap();
+        let id = "4aa87f4d-8772-4020-9f71-f2abd870d560";
+        let operation = format!("/api/v1/import/operations/{id}");
+        for (method, path) in [
+            (Method::POST, "/api/v1/import/preview"),
+            (Method::POST, "/api/v1/import/confirm"),
+            (Method::POST, "/api/v1/import/sources/todoist/preview"),
+            (Method::POST, "/api/v1/import/sources/todoist/confirm"),
+            (Method::GET, operation.as_str()),
+        ] {
+            let url = request_url(origin.clone(), &method, path).unwrap();
+            assert_eq!(url.path(), path);
+            let other = if method == Method::GET {
+                Method::POST
+            } else {
+                Method::GET
+            };
+            assert!(request_url(origin.clone(), &other, path).is_err(), "{path}");
+        }
+        for path in [
+            "/api/v1/import/sources/../confirm",
+            "/api/v1/import/sources/%2e%2e/confirm",
+            "/api/v1/import/sources/todoist/confirm/extra",
+            "/api/v1/import/confirm?unexpected=1",
+            "/api/v1/import/other",
+        ] {
+            assert!(
+                request_url(origin.clone(), &Method::POST, path).is_err(),
+                "{path}"
+            );
+        }
+
+        let upload = |operation_id: &str, token: Option<&str>| ImportUpload {
+            operation_id: operation_id.into(),
+            preview_token: token.map(Into::into),
+        };
+        let headers = import_headers(&upload(id, Some("signed.token"))).unwrap();
+        assert_eq!(headers["x-operation-id"], id);
+        assert_eq!(headers["x-preview-token"], "signed.token");
+        assert!(import_headers(&upload("other", None)).is_err());
+        assert!(import_headers(&upload(id, Some("a\r\nCookie: b"))).is_err());
     }
 
     #[test]

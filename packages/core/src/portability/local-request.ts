@@ -1,31 +1,35 @@
-import { projectExport, exportRequest } from "@feito/core/portability/project-export";
-import { countsFor } from "@feito/core/portability/document";
-import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
+import { projectExport, exportRequest } from "./project-export";
+import { countsFor } from "./document";
+import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "./local";
 import {
   applySourcePlan, invalidImport, newLabels, planSourceImport, projectPreview, readFiles, sourceCounts, sourceFor,
-} from "@feito/core/portability/source-import";
-import { parseDocument } from "@feito/core/portability/validate";
-import { ApiError, notFound } from "@feito/core/product/errors";
-import { asProduct, mutateProduct } from "@feito/core/product/local-workspace";
-import { entityId } from "@feito/core/validation/product";
-import type { ImportPreview, SourceImportPreview, SourceImportResult } from "@feito/core/types";
-import { accountReplica, localSpace, type BrowserRecord, type BrowserUpdate } from "./storage";
+} from "./source-import";
+import { parseDocument } from "./validate";
+import { ApiError, notFound } from "../product/errors";
+import { asProduct, mutateProduct, type Workspace } from "../product/local-workspace";
+import { entityId } from "../validation/product";
+import type { ImportPreview, ImportResult, SourceImportPreview, SourceImportResult } from "../types";
 
-const maxFile = 32 * 1024 * 1024;
+export const maxImportBytes = 32 * 1024 * 1024;
 const tokenLifetime = 20 * 60_000;
 const projectFile = /^\/projects\/([^/]+)\/export$/;
 const sourcePath = /^\/import\/sources\/([^/]+)\/(preview|confirm)$/;
 const operationPath = /^\/import\/operations\/([^/]+)$/;
 
 export type Preview = { binding: string; token: string; expires: number };
+export type ImportReceipts = Record<string, { binding: string; result: ImportResult }>;
+type LocalImports = { workspace: Workspace; imports?: ImportReceipts; revision: number };
 type Portability = {
   method: string;
   path: string;
   init: RequestInit;
-  record: BrowserRecord;
+  workspace: Workspace;
+  /** Recibos do espaço local. Ausentes numa conta, que importa pelo servidor. */
+  imports?: ImportReceipts;
   previews: Map<string, Preview>;
-  read: () => Promise<BrowserRecord>;
-  commit: <T>(run: (current: BrowserRecord) => Promise<{ value: T; update?: BrowserUpdate }>) => Promise<T>;
+  /** Confirma que o espaço aberto ainda é o mesmo. */
+  check?: () => Promise<unknown>;
+  commit: <T>(run: (current: LocalImports) => Promise<{ value: T; next?: Omit<LocalImports, "revision"> }>) => Promise<T>;
 };
 
 export function isLocalPortability(path: string, local: boolean) {
@@ -36,11 +40,9 @@ function attachment(fileName: string) {
   return { "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(fileName) };
 }
 
-export async function localPortability({ method, path, init, record, previews, read, commit }: Portability) {
+/** Exportação da cópia local e, no espaço local, importação e restauração. Usado no navegador e no desktop. */
+export async function localPortability({ method, path, init, workspace, imports, previews, check, commit }: Portability) {
   const url = new URL(path, "https://feito.invalid");
-  const local = localSpace(record);
-  const workspace = local?.workspace ?? accountReplica(record)?.working;
-  if (!workspace) throw notFound();
   const project = projectFile.exec(url.pathname);
   if (method === "GET" && project) {
     const file = projectExport(asProduct(workspace), project[1], exportRequest(url.searchParams));
@@ -50,10 +52,10 @@ export async function localPortability({ method, path, init, record, previews, r
     const { document, referenceDate } = exportLocalWorkspace(workspace);
     return Response.json(document, { headers: attachment(`feito-dados-${referenceDate}.json`) });
   }
-  if (!local) throw notFound();
+  if (!imports) throw notFound();
   const operation = operationPath.exec(url.pathname);
   if (method === "GET" && operation) {
-    const receipt = local.imports?.[operation[1]];
+    const receipt = imports[operation[1]];
     if (!receipt) throw notFound();
     return Response.json({ ...receipt.result, status: "completed" });
   }
@@ -64,7 +66,7 @@ export async function localPortability({ method, path, init, record, previews, r
   if (method !== "POST" || (action !== "preview" && action !== "confirm")) throw notFound();
   const headers = new Headers(init.headers);
   const operationId = entityId.safeParse(headers.get("X-Operation-Id"));
-  if (!operationId.success || !(init.body instanceof Blob) || init.body.size > maxFile) {
+  if (!operationId.success || !(init.body instanceof Blob) || init.body.size > maxImportBytes) {
     throw invalidImport([{ path: "", message: "Escolha um arquivo de até 32 MB para importar." }]);
   }
   const id = operationId.data;
@@ -73,7 +75,7 @@ export async function localPortability({ method, path, init, record, previews, r
   const binding = (source ?? "backup") + ":" + Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   const backup = source ? undefined : parseDocument(new Uint8Array(bytes));
   const files = source && readFiles(new Uint8Array(bytes));
-  await read();
+  await check?.();
 
   if (action === "preview") {
     const product = asProduct(workspace);
@@ -104,9 +106,7 @@ export async function localPortability({ method, path, init, record, previews, r
   }
 
   const result = await commit<SourceImportResult>(async (current) => {
-    const destination = localSpace(current);
-    if (!destination) throw notFound();
-    const receipt = destination.imports?.[id];
+    const receipt = current.imports?.[id];
     if (receipt) {
       if (receipt.binding !== binding) throw new ApiError(409, "IMPORT_OPERATION_CONFLICT", "A operação já foi usada para outro arquivo.");
       return { value: receipt.result };
@@ -115,11 +115,11 @@ export async function localPortability({ method, path, init, record, previews, r
     if (!preview || preview.token !== headers.get("X-Preview-Token") || preview.expires <= Date.now() || preview.binding !== binding) {
       throw new ApiError(410, "PREVIEW_EXPIRED", "Escolha o arquivo de novo para gerar uma prévia.");
     }
-    let workspace = destination.workspace;
+    let { workspace } = current;
     let value: SourceImportResult;
     if (source && files) {
       const randomUUID = () => crypto.randomUUID();
-      const access = { workspace, allocateId: randomUUID, revision: current.generation + 1 };
+      const access = { workspace, allocateId: randomUUID, revision: current.revision };
       value = await mutateProduct(access, (product) => {
         const result = planSourceImport(product, source, files);
         if (!result.plan) throw invalidImport(result.errors);
@@ -134,12 +134,10 @@ export async function localPortability({ method, path, init, record, previews, r
     }
     const saved = { operationId: id, summary: value.summary };
     return {
-      value, update: {
-        data: { workspace, imports: { ...destination.imports, [id]: { binding, result: saved } } },
-      },
+      value, next: { workspace, imports: { ...current.imports, [id]: { binding, result: saved } } },
     };
   });
   previews.delete(id);
-  await read();
+  await check?.();
   return Response.json(result);
 }

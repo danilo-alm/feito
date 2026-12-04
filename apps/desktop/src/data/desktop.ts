@@ -2,6 +2,10 @@ import { handleLocal, newWorkspace, type Workspace } from "./local";
 import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
 import type { Session } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
+import {
+  isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
+} from "@feito/core/portability/local-request";
+import { ApiError } from "@feito/core/product/errors";
 
 import {
   canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
@@ -61,14 +65,18 @@ export type Bridge = {
   reset?(): Promise<void>;
   readContext?(selection: SQLiteSelection, kind: "task" | "project", id: string): Promise<Workspace | null>;
   writeTitle?(edit: SQLiteTitleEdit): Promise<number>;
-  request(origin: string, method: string, path: string, body?: unknown): Promise<SyncReply>;
+  /** Numa importação, `body` é o texto do arquivo, enviado sem alterações. */
+  request(origin: string, method: string, path: string, body?: unknown, upload?: ImportUpload): Promise<SyncReply>;
 };
+
+export type ImportUpload = { operationId: string; previewToken: string | null };
 
 const apiPrefix = "/api/v1";
 const loginPath = apiPrefix + "/auth/login";
 const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const shareRoute = /^\/projects\/([^/]+)\/share$/;
+const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
 
 function desktopOrigin(input: string) {
   const url = new URL(input.trim());
@@ -96,7 +104,9 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   let serial: Promise<unknown> = Promise.resolve();
   let syncing: Promise<void> | undefined;
   let signingIn = false;
-  const shareRequests = new Set<Promise<Response>>();
+  const remoteRequests = new Set<Promise<Response>>();
+  // Prévias e recibos da importação local valem enquanto o app está aberto, como a tela que os usa.
+  let localImports: { space?: string; previews: Map<string, Preview>; receipts: ImportReceipts } = { previews: new Map(), receipts: {} };
   let authentication: "unknown" | "valid" | "required" = "unknown";
   const needsAuthentication = () => authentication === "required";
   let status: DesktopStatus = { ready: false, active: "none", hasLocal: false, servers: [], sync: "local" };
@@ -240,7 +250,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     signingIn = true;
     try {
       await syncing;
-      await Promise.all(shareRequests);
+      await Promise.all(remoteRequests);
       const { value } = await locked(init);
       const editing = editingOrigin ? [value.server, ...(value.previousServers ?? [])]
         .find((server) => server?.origin === editingOrigin) : undefined;
@@ -333,7 +343,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     signingIn = true;
     try {
       await syncing;
-      await Promise.all(shareRequests);
+      await Promise.all(remoteRequests);
       authentication = "required";
       const { value } = await locked(init);
       if (value.server) {
@@ -353,7 +363,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     signingIn = true;
     try {
       await syncing;
-      await Promise.all(shareRequests);
+      await Promise.all(remoteRequests);
       await locked(async () => {
         const { value } = await init();
         const current = value.server;
@@ -414,20 +424,17 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     });
   }
 
-  async function requestShare(server: Connected, method: string, input: string, projectId: string) {
+  /** Ação que depende do servidor e não entra na fila. Confere a conta da sessão antes de enviar. */
+  async function requestRemote(server: Connected, loginMessage: string, send: () => Promise<SyncReply>) {
     const spaceChanged = () => saved?.value.active !== "server" || saved.value.server?.origin !== server.origin;
     const changed = () => apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
     const loginRequired = () => {
       authentication = "required";
-      const message = "Entre novamente no servidor para compartilhar este projeto.";
-      publish("login", message);
-      return apiError(401, message);
+      publish("login", loginMessage);
+      return apiError(401, loginMessage);
     };
     if (signingIn) return apiError(409, "Aguarde a conexão com o servidor.");
     if (needsAuthentication()) return loginRequired();
-    if (!server.confirmed.projects.some((project) => project.id === projectId && !project.isInbox)) {
-      return apiError(409, "Sincronize o projeto com o servidor para compartilhar.");
-    }
     try {
       const session = await bridge.request(server.origin, "GET", sessionPath);
       if (spaceChanged()) return changed();
@@ -436,15 +443,47 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
       const identity = session.body as Session | null;
       if (identity?.user?.id !== server.user.id || identity.mustChangePassword) return loginRequired();
       if (signingIn || needsAuthentication()) return apiError(409, "A conexão com o servidor mudou. Tente de novo.");
-      const reply = await bridge.request(server.origin, method, input);
+      const reply = await send();
       if (spaceChanged()) return changed();
       if (reply.status === 401 || (reply.body as { error?: { code?: string } } | null)?.error?.code === "PASSWORD_CHANGE_REQUIRED") {
         return loginRequired();
       }
       return response(reply);
     } catch {
-      return apiError(503, "Sem conexão com o servidor. Tente de novo.");
+      return apiError(503, "Sem conexão com o servidor. Tente de novo.", "NETWORK_ERROR");
     }
+  }
+
+  async function trackRemote(request: Promise<Response>) {
+    remoteRequests.add(request);
+    try {
+      return await request;
+    } finally {
+      remoteRequests.delete(request);
+    }
+  }
+
+  async function requestImport(server: Connected, method: string, input: string, init: RequestInit) {
+    if (server.syncPaused) return apiError(409, "Retome a sincronização para importar nesta conta.", "SYNC_PAUSED");
+    if (server.pending.length) return apiError(409, "Sincronize as alterações pendentes antes de importar.", "SYNC_PENDING");
+    let send = () => bridge.request(server.origin, method, input);
+    if (method === "POST") {
+      const headers = new Headers(init.headers);
+      const operationId = entityId.safeParse(headers.get("X-Operation-Id"));
+      if (!operationId.success || !(init.body instanceof Blob) || init.body.size > maxImportBytes) {
+        return apiError(422, "Escolha um arquivo de até 32 MB para importar.");
+      }
+      const text = await init.body.text();
+      const upload = { operationId: operationId.data, previewToken: headers.get("X-Preview-Token") };
+      send = () => bridge.request(server.origin, method, input, text, upload);
+    }
+    const reply = await trackRemote(requestRemote(server, "Entre novamente no servidor para importar nesta conta.", send));
+    if (reply.ok && !input.endsWith("/preview")) {
+      // Uma leitura em andamento pode ter começado antes da importação.
+      await syncing;
+      await sync();
+    }
+    return reply;
   }
 
   async function fetch(input: string, initRequest: RequestInit) {
@@ -475,13 +514,20 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         if (value.active !== "server" || !value.server) {
           return apiError(422, "Conecte-se a um servidor para compartilhar este projeto.");
         }
-        const request = requestShare(value.server, method, input, projectId.data);
-        shareRequests.add(request);
-        try {
-          return await request;
-        } finally {
-          shareRequests.delete(request);
+        const { server } = value;
+        if (!server.confirmed.projects.some((project) => project.id === projectId.data && !project.isInbox)) {
+          return apiError(409, "Sincronize o projeto com o servidor para compartilhar.");
         }
+        return await trackRemote(requestRemote(server, "Entre novamente no servidor para compartilhar este projeto.",
+          () => bridge.request(server.origin, method, input)));
+      }
+      if (importRoute.test(path)) {
+        const initialized = await locked(init);
+        const { value } = saved ?? initialized;
+        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+          return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
+        }
+        if (value.active === "server" && value.server) return await requestImport(value.server, method, input, initRequest);
       }
       return await locked(async () => {
         const { value, generation } = await init();
@@ -491,6 +537,24 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         const server = value.active === "server" ? value.server : undefined;
         const workspace = server?.working ?? (value.active === "local" ? value.local : undefined);
         if (!workspace) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        if (isLocalPortability(path.split("?")[0], !server)) {
+          const space = workspaceIdentity(value);
+          if (localImports.space !== space) localImports = { space, previews: new Map(), receipts: {} };
+          return await localPortability({
+            method, path, init: initRequest, workspace,
+            imports: server ? undefined : localImports.receipts,
+            previews: localImports.previews,
+            commit: async (run) => {
+              const { value: result, next } = await run({ workspace, imports: localImports.receipts, revision: generation + 1 });
+              if (next) {
+                await commit({ ...value, local: next.workspace });
+                localImports.receipts = next.imports ?? {};
+                publish(status.sync, status.error, status.blocked);
+              }
+              return result;
+            },
+          });
+        }
         if (server && !read && !canSync(method, path)) {
           return apiError(422, "Esta ação ainda não está disponível no espaço sincronizado.");
         }
@@ -537,7 +601,10 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         }
         return response(result);
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError) {
+        return Response.json({ error: { code: error.code, message: error.message, details: error.details } }, { status: error.status });
+      }
       return apiError(503, "Não foi possível abrir ou gravar os dados neste computador.");
     }
   }
