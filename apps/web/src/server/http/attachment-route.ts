@@ -5,13 +5,12 @@ import type { Attachments } from "@/server/attachments/runtime";
 import type { ProductAccess } from "@/server/db/product";
 import { notFound } from "@/server/errors";
 import { getRuntime } from "@/server/runtime";
-import { attachmentsUnavailable } from "@/server/services/attachments";
 import { authorized } from "./product-route";
 import { route, validate } from "./route";
 
 /**
  * Attachment routes get access without the identity transaction that authorized them: transferring
- * a file may take minutes. The order keeps 401 and 404 ahead of the 503 of a missing storage.
+ * a file may take minutes.
  */
 export function attachmentRoute(
   path: string, operation: string,
@@ -21,9 +20,7 @@ export function attachmentRoute(
     const access = await authorized(request, async (value) => value);
     const id = entityId.safeParse((await context.params).id);
     if (!id.success) throw notFound();
-    const { attachments } = getRuntime();
-    if (!attachments) throw attachmentsUnavailable();
-    return handle(request, access, attachments, id.data);
+    return handle(request, access, getRuntime().attachments, id.data);
   });
 }
 

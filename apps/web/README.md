@@ -99,7 +99,7 @@ For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml` in this
 
 ## Attachments
 
-Task attachments are stored, encrypted, in a [Garage](https://garagehq.deuxfleurs.fr/) container that only the internal network can reach. `new-env.sh` already writes its credentials and turns it on. An installation created before attachments keeps working without them; see [how to turn them on](../../docs/03-operations.md#anexos-no-garage). Files can have up to 50 MiB each by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
+Task attachments are stored, encrypted, in a [Garage](https://garagehq.deuxfleurs.fr/) container that only the internal network can reach. It is required, and `new-env.sh` already writes its credentials. If your environment file does not have them, [add them](../../docs/03-operations.md#anexos-no-garage) before updating. Files can have up to 50 MiB each by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
 
 Attachments are not part of the JSON backup, offline copies, desktop sync, public links, or duplicated tasks. Back up the Garage volumes [together with the database](../../docs/03-operations.md#backup-dos-anexos).
 

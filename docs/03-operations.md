@@ -31,7 +31,7 @@ Crie um arquivo privado **fora do checkout**. O [`scripts/new-env.sh`](../script
 | `MIGRATION_DATABASE_URL` | `feito_migrator` | `POSTGRES_MIGRATOR_PASSWORD` |
 | `IDENTITY_ADMIN_DATABASE_URL` | `feito_identity_admin` | `POSTGRES_IDENTITY_ADMIN_PASSWORD` |
 
-Os anexos são opcionais. Para usá-los, configure o Garage do `compose.yaml` e o app com as mesmas credenciais:
+Para os anexos, configure o Garage do `compose.yaml` e o app com as mesmas credenciais:
 
 - `ATTACHMENT_ACCESS_KEY` com `GK` seguido de `openssl rand -hex 16`, e `ATTACHMENT_SECRET_KEY` e `GARAGE_RPC_SECRET` com `openssl rand -hex 32` cada.
 - `ATTACHMENT_STORAGE_URL` como `http://127.0.0.1:3900/feito-attachments`, usando a porta de `GARAGE_PORT` se configurada.
@@ -166,13 +166,12 @@ O migrador informa se a falha ocorreu na conexão ou na aplicação das migraç�
 
 O serviço `garage` guarda os anexos, já cifrados pelo app, nos volumes `garage-meta` e `garage-data`. Ele roda com um nó e sem réplica, então o backup é a única segunda cópia. Em produção, só a rede interna do Compose o alcança. A configuração está em [`docker/garage.toml`](../docker/garage.toml).
 
-O serviço pertence ao perfil `attachments`, ligado por `COMPOSE_PROFILES=attachments` no arquivo de ambiente. O `new-env.sh` grava essa variável e as credenciais. Sem elas, o Feito sobe normalmente e as rotas de anexos respondem `503 ATTACHMENTS_UNAVAILABLE`. A opção `--profile` na linha de comando substitui `COMPOSE_PROFILES`: ao usá-la, acrescente `--profile attachments`.
+O Garage é obrigatório. O `new-env.sh` grava as credenciais, o Compose recusa subir sem elas, e o app espera o Garage ficar saudável para iniciar.
 
-Para ligar os anexos em uma instalação existente, acrescente as variáveis uma única vez e repita o `up` do seu arquivo Compose:
+Se o arquivo de ambiente ainda não as tem, acrescente as variáveis uma única vez e repita o `up` do seu arquivo Compose:
 
 ```sh
 {
-  echo 'COMPOSE_PROFILES=attachments'
   echo "ATTACHMENT_ACCESS_KEY=GK$(openssl rand -hex 16)"
   echo "ATTACHMENT_SECRET_KEY=$(openssl rand -hex 32)"
   echo "GARAGE_RPC_SECRET=$(openssl rand -hex 32)"

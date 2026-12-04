@@ -5,7 +5,7 @@ import { useT } from "./language";
 // (no lugar de "Adicionar tarefa") e ao diálogo de adicionar (Q, botão da barra lateral e celular).
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { api } from "../client/api";
-import { attachFiles, hasAttachmentStorage, type PendingFile } from "../client/attachments";
+import { attachFiles, type PendingFile } from "../client/attachments";
 import { composerText, recoverDraft, registerComposer, type DraftText } from "../client/composer";
 import { tagColor } from "../client/colors";
 import { dateLabel, dayOfMonth, dueTone } from "../client/dates";
@@ -138,7 +138,7 @@ export function TaskEditor({
   const descTouched = useRef(false);
   const loadingDescription = lateDescription === null;
   const inline = variant === "inline";
-  const attachable = useAttachmentsEnabled() && resetOnSubmit && hasAttachmentStorage();
+  const attachable = useAttachmentsEnabled() && resetOnSubmit;
   const addFiles = useAcceptFiles((files) => setDraft((current) => ({ ...current, files: [...current.files ?? [], ...files] })));
   const files = draft.files ?? [];
   const fileDrop = useFileDrop(attachable, addFiles);

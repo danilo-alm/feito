@@ -50,15 +50,13 @@ describe("configuração do storage", () => {
     ATTACHMENT_STORAGE_URL: "http://garage:3900/feito-attachments", ATTACHMENT_ACCESS_KEY: "GK1", ATTACHMENT_SECRET_KEY: "s",
   };
 
-  it("é opcional e tem 50 MiB como padrão", () => {
-    expect(readAttachmentConfig({})).toBeUndefined();
-    expect(readAttachmentConfig({ ...env, ATTACHMENT_STORAGE_URL: "" })).toBeUndefined();
+  it("tem 50 MiB como padrão", () => {
     expect(readAttachmentConfig(env)).toMatchObject({ maxBytes: 50 * 1024 * 1024, region: "garage" });
-    expect(readAttachmentConfig({ ...env, ATTACHMENT_MAX_BYTES: String(200 * 1024 * 1024) })?.maxBytes).toBe(200 * 1024 * 1024);
+    expect(readAttachmentConfig({ ...env, ATTACHMENT_MAX_BYTES: String(200 * 1024 * 1024) }).maxBytes).toBe(200 * 1024 * 1024);
   });
 
   it.each([
-    { ATTACHMENT_STORAGE_URL: "http://garage:3900" }, { ATTACHMENT_STORAGE_URL: "ftp://garage/b" },
+    { ATTACHMENT_STORAGE_URL: undefined }, { ATTACHMENT_STORAGE_URL: "" }, { ATTACHMENT_STORAGE_URL: "http://garage:3900" }, { ATTACHMENT_STORAGE_URL: "ftp://garage/b" },
     { ATTACHMENT_STORAGE_URL: "http://a:b@garage/bucket" }, { ATTACHMENT_ACCESS_KEY: "" }, { ATTACHMENT_SECRET_KEY: "" },
     { ATTACHMENT_MAX_BYTES: "0" }, { ATTACHMENT_MAX_BYTES: "50MB" }, { ATTACHMENT_MAX_BYTES: String(200 * 1024 * 1024 + 1) },
   ])("recusa %j", (override) => {

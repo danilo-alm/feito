@@ -99,7 +99,7 @@ No caminho B, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml` neste e 
 
 ## Anexos
 
-Os anexos das tarefas ficam guardados, cifrados, em um contêiner do [Garage](https://garagehq.deuxfleurs.fr/) que só a rede interna alcança. O `new-env.sh` já grava as credenciais e liga o serviço. Uma instalação anterior aos anexos continua funcionando sem eles; veja [como ligá-los](../../docs/03-operations.md#anexos-no-garage). Cada arquivo pode ter até 50 MiB por padrão (`ATTACHMENT_MAX_BYTES`, em bytes, até 200 MiB).
+Os anexos das tarefas ficam guardados, cifrados, em um contêiner do [Garage](https://garagehq.deuxfleurs.fr/) que só a rede interna alcança. Ele é obrigatório, e o `new-env.sh` já grava as credenciais. Se o seu arquivo de ambiente não as tem, [acrescente-as](../../docs/03-operations.md#anexos-no-garage) antes de atualizar. Cada arquivo pode ter até 50 MiB por padrão (`ATTACHMENT_MAX_BYTES`, em bytes, até 200 MiB).
 
 Os anexos não entram no backup em JSON, nas cópias offline, na sincronização do desktop, nos links públicos nem nas tarefas duplicadas. Faça o backup dos volumes do Garage [junto com o banco](../../docs/03-operations.md#backup-dos-anexos).
 

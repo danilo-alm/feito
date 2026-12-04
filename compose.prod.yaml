@@ -23,10 +23,9 @@ x-tools-image: &tools-image
   platform: *image-platform
 
 x-attachment-env: &attachment-env
-  # Sem a chave de acesso, o endereço fica vazio e a instalação roda sem anexos.
-  ATTACHMENT_STORAGE_URL: ${ATTACHMENT_ACCESS_KEY:+http://garage:3900/feito-attachments}
-  ATTACHMENT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:-}
-  ATTACHMENT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:-}
+  ATTACHMENT_STORAGE_URL: http://garage:3900/feito-attachments
+  ATTACHMENT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:?Defina ATTACHMENT_ACCESS_KEY}
+  ATTACHMENT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:?Defina ATTACHMENT_SECRET_KEY}
 
 services:
   postgres:
@@ -74,6 +73,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      garage:
+        condition: service_healthy
     restart: unless-stopped
 
   caddy:
@@ -118,6 +119,8 @@ services:
       DOMAIN_DATABASE_URL: postgresql://feito_app:${POSTGRES_APP_PASSWORD:-}@postgres:5432/feito
     depends_on:
       postgres:
+        condition: service_healthy
+      garage:
         condition: service_healthy
 
 volumes:

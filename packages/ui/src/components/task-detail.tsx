@@ -11,7 +11,7 @@ import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
 import type { EditTask, Frequency, Label, TaskDetail as Detail } from "@feito/core/types";
-import { attachFiles, useAttachments } from "../client/attachments";
+import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
 import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import {
@@ -92,8 +92,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   }, [query.error, onClose, toast, t]);
 
   const hasAttachments = useAttachmentsEnabled();
-  const attachmentsQuery = useAttachments(hasAttachments ? loadedTask?.id ?? null : null);
-  const canAttach = !!loadedTask && hasAttachments && attachmentsQuery.data?.available !== false;
+  const canAttach = !!loadedTask && hasAttachments;
   const fileDrop = useFileDrop(canAttach, (files) => { if (loadedTask) attachFiles(loadedTask.id, files); });
 
   const completed = task?.status === "completed";

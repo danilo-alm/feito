@@ -1,12 +1,12 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TaskAttachment } from "@feito/core/types";
+import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { configureApi } from "@feito/ui/client/api";
 import { recorderFailure } from "@feito/ui/client/audio-recorder";
 import {
-  attachFiles, attachmentFileName, hasAttachmentStorage, attachmentLimits, attachmentsKey, discardUpload, formatDuration, hasActiveUploads,
-  loadAttachments, onUploadFailure, removeAttachment, retryUpload, type AttachmentsPage, type Upload,
+  attachFiles, attachmentFileName, attachmentLimits, attachmentsKey, discardUpload, formatDuration, hasActiveUploads,
+  loadAttachments, onUploadFailure, removeAttachment, retryUpload, type Upload,
 } from "@feito/ui/client/attachments";
 import { clearCache, getQueryData, setQueryData, useQuery } from "@feito/ui/client/store";
 
@@ -19,12 +19,12 @@ function attachment(id: string): TaskAttachment {
 
 function page(attachments: TaskAttachment[] = [], limits = { maxBytes: 100, maxPerTask: 3 }) {
   function Register() {
-    useQuery<AttachmentsPage>(key, () => new Promise(() => {}));
+    useQuery<TaskAttachments>(key, () => new Promise(() => {}));
     return null;
   }
   renderToString(createElement(Register));
-  setQueryData<AttachmentsPage>(key, () => ({ attachments, ...limits, available: true }));
-  return () => getQueryData<AttachmentsPage>(key)!.attachments.map(({ id }) => id);
+  setQueryData<TaskAttachments>(key, () => ({ attachments, ...limits }));
+  return () => getQueryData<TaskAttachments>(key)!.attachments.map(({ id }) => id);
 }
 
 function server() {
@@ -154,20 +154,12 @@ describe("lista de anexos", () => {
     expect(ids()).toEqual(["a"]);
   });
 
-  it("distingue instalação sem armazenamento de tarefa que ainda não chegou ao servidor", async () => {
+  it("trata como vazia só a tarefa que ainda não chegou ao servidor", async () => {
     const answer = (body: unknown, status: number) => configureApi({ fetch: async () => Response.json(body, { status }) });
-    answer(failure("ATTACHMENTS_UNAVAILABLE"), 503);
-    expect(await loadAttachments(taskId)).toMatchObject({ available: false, attachments: [] });
-    expect(hasAttachmentStorage()).toBe(false);
-    answer({}, 404);
-    expect(await loadAttachments(taskId)).toMatchObject({ available: false });
     answer(failure("NOT_FOUND"), 404);
-    expect(await loadAttachments(taskId)).toMatchObject({ available: true, attachments: [] });
-    answer({ attachments: [], maxBytes: 100, maxPerTask: 3 }, 200);
-    await loadAttachments(taskId);
-    expect(hasAttachmentStorage()).toBe(true);
-    answer(failure("INTERNAL_ERROR"), 500);
-    await expect(loadAttachments(taskId)).rejects.toMatchObject({ status: 500 });
+    expect(await loadAttachments(taskId)).toMatchObject({ attachments: [] });
+    answer(failure("ATTACHMENTS_UNAVAILABLE"), 503);
+    await expect(loadAttachments(taskId)).rejects.toMatchObject({ status: 503 });
   });
 });
 

@@ -17,7 +17,7 @@ import { logger } from "@/server/logger";
 const UPLOAD_TIMEOUT_MS = 285_000;
 const UPLOAD_IDLE_TIMEOUT_MS = 30_000;
 
-export const attachmentsUnavailable = () =>
+const attachmentsUnavailable = () =>
   new ApiError(503, "ATTACHMENTS_UNAVAILABLE", "O armazenamento de anexos está indisponível.");
 const tooLarge = (maxBytes: number) =>
   new ApiError(413, "ATTACHMENT_TOO_LARGE", "O arquivo excede o tamanho permitido.", { maxBytes });

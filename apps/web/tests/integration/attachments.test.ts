@@ -15,7 +15,7 @@ import { getRuntime } from "@/server/runtime";
 import { accountFixture, failure, getTaskById, newProject, newTask, payload, productAccess, send, type Client } from "./product-client";
 
 // PostgreSQL e Garage descartáveis, dados sintéticos.
-const storage = () => getRuntime().attachments!;
+const storage = () => getRuntime().attachments;
 
 type Upload = {
   id?: string; name?: string; type?: string; duration?: string; length?: number | null;
@@ -305,17 +305,17 @@ test("a limpeza preserva envios em andamento e vence os abandonados", async () =
   expect(await queue(client)).toEqual([]);
 });
 
-test("sem storage configurado ou com ele fora do ar, responde 503 e preserva os dados", async () => {
+test("com o storage fora do ar, responde 503 e preserva os dados", async () => {
   const client = await accountFixture();
   const task = await newTask(client, "Offline");
   const attachment = await attach(client, task.id, Buffer.from("antes"));
   const runtime = getRuntime();
-  const original = runtime.attachments!;
+  const original = runtime.attachments;
   const { readAttachmentConfig } = await import("@/server/crypto/config");
   // O runtime vem de outro bundle na build de produção, com outra cópia das classes de erro.
   vi.resetModules();
   const { createAttachments } = await import("@/server/attachments/runtime");
-  const offline = createAttachments(runtime.db, { ...readAttachmentConfig()!, storageUrl: "http://127.0.0.1:9/feito-attachments" });
+  const offline = createAttachments(runtime.db, { ...readAttachmentConfig(), storageUrl: "http://127.0.0.1:9/feito-attachments" });
   try {
     runtime.attachments = offline;
     await failure(await upload(client, task.id, randomBytes(3 * BLOCK_SIZE) as Buffer<ArrayBuffer>), 503, "ATTACHMENTS_UNAVAILABLE");
@@ -323,10 +323,6 @@ test("sem storage configurado ou com ele fora do ar, responde 503 e preserva os 
     expect((await list(client, task.id)).attachments).toEqual([attachment]);
     expect((await client("DELETE", `/attachments/${attachment.id}`)).status).toBe(204);
     expect(await queue(client)).toHaveLength(2);
-
-    runtime.attachments = undefined;
-    await failure(await client("GET", `/tasks/${task.id}/attachments`), 503, "ATTACHMENTS_UNAVAILABLE");
-    await failure(await upload(client, task.id, Buffer.from("x")), 503, "ATTACHMENTS_UNAVAILABLE");
     await failure(await send("GET", `/tasks/${task.id}/attachments`), 401, "UNAUTHENTICATED");
     expect((await client("DELETE", `/tasks/${task.id}?revision=${task.revision}`)).status).toBeLessThan(300);
   } finally {

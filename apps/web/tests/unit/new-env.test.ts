@@ -54,7 +54,7 @@ describe("new-env.sh", () => {
       ["# Segredos da aplicação", "BETTER_AUTH_SECRET", "IMPORT_PREVIEW_SECRET"].join("\n"),
       ["# Criptografia dos dados", "DATA_KEK_ACTIVE_VERSION", "DATA_KEK_V1"].join("\n"),
       [
-        "# Anexos no Garage. O perfil liga o serviço no Compose", "COMPOSE_PROFILES", "ATTACHMENT_ACCESS_KEY",
+        "# Anexos no Garage", "ATTACHMENT_ACCESS_KEY",
         "ATTACHMENT_SECRET_KEY", "GARAGE_RPC_SECRET",
       ].join("\n"),
       [
@@ -73,7 +73,6 @@ describe("new-env.sh", () => {
   it("generates independent Garage credentials in the format it accepts", () => {
     execFileSync("sh", [script, file, origin]);
     const env = parseEnv(readFileSync(file, "utf8"));
-    expect(env.COMPOSE_PROFILES).toBe("attachments");
     expect(env.ATTACHMENT_ACCESS_KEY).toMatch(/^GK[0-9a-f]{32}$/);
     expect(env.ATTACHMENT_SECRET_KEY).toMatch(/^[0-9a-f]{64}$/);
     expect(env.GARAGE_RPC_SECRET).toMatch(/^[0-9a-f]{64}$/);

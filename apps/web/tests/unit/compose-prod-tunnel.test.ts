@@ -44,7 +44,11 @@ describe("compose.prod.tunnel.yaml", () => {
       POSTGRES_APP_PASSWORD: "senha-app",
       POSTGRES_AUTH_PASSWORD: "senha-auth",
       POSTGRES_IDENTITY_ADMIN_PASSWORD: "senha-admin",
+      GARAGE_RPC_SECRET: "segredo-rpc",
+      ATTACHMENT_ACCESS_KEY: "GK1",
+      ATTACHMENT_SECRET_KEY: "segredo-s3",
       // O new-env.sh também grava URLs para execução no host; o Compose não deve usá-las.
+      ATTACHMENT_STORAGE_URL: "http://127.0.0.1:3900/feito-attachments",
       DOMAIN_DATABASE_URL: "postgresql://feito_app:x@127.0.0.1:5432/feito",
       ...overrides,
     };
@@ -110,6 +114,7 @@ describe("compose.prod.tunnel.yaml", () => {
     expect(migrate.depends_on).toEqual({ postgres: expect.objectContaining({ condition: "service_healthy" }) });
     expect(app.depends_on).toEqual({
       migrate: expect.objectContaining({ condition: "service_completed_successfully" }),
+      garage: expect.objectContaining({ condition: "service_healthy" }),
     });
     expect(migrate.image).toBe("ghcr.io/danilo-alm/feito-tools:latest");
     expect(cli.image).toBe(migrate.image);
@@ -121,13 +126,8 @@ describe("compose.prod.tunnel.yaml", () => {
     );
   });
 
-  it("liga o Garage pelo perfil do arquivo de ambiente, só na rede interna", () => {
-    writeEnv({
-      COMPOSE_PROFILES: "attachments", GARAGE_RPC_SECRET: "segredo-rpc",
-      ATTACHMENT_ACCESS_KEY: "GK1", ATTACHMENT_SECRET_KEY: "segredo-s3",
-      // Também vem do new-env.sh, para execução no host.
-      ATTACHMENT_STORAGE_URL: "http://127.0.0.1:3900/feito-attachments",
-    });
+  it("sobe o Garage sem perfil, só na rede interna", () => {
+    writeEnv();
     const { garage, app, migrate } = project([]).services;
 
     expect(garage.image).toMatch(/^dxflrs\/garage:v\d+\.\d+\.\d+$/);
@@ -144,15 +144,10 @@ describe("compose.prod.tunnel.yaml", () => {
     expect(migrate.environment.ATTACHMENT_SECRET_KEY).toBeUndefined();
   });
 
-  it("sobe sem anexos quando o arquivo de ambiente é anterior a eles", () => {
-    writeEnv();
-    const { garage, app } = project([]).services;
-
-    expect(garage).toBeUndefined();
-    expect(app.environment.ATTACHMENT_STORAGE_URL).toBe("");
-  });
-
-  it.each(["CLOUDFLARE_TUNNEL_TOKEN", "FEITO_ORIGIN", "POSTGRES_APP_PASSWORD"])(
+  it.each([
+    "CLOUDFLARE_TUNNEL_TOKEN", "FEITO_ORIGIN", "POSTGRES_APP_PASSWORD",
+    "ATTACHMENT_ACCESS_KEY", "ATTACHMENT_SECRET_KEY", "GARAGE_RPC_SECRET",
+  ])(
     "recusa subir sem %s",
     (name) => {
       writeEnv({ [name]: undefined });

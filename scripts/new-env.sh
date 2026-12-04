@@ -131,8 +131,7 @@ IMPORT_PREVIEW_SECRET=$(hex)
 DATA_KEK_ACTIVE_VERSION=1
 DATA_KEK_V1=$(openssl rand -base64 32)
 
-# Anexos no Garage. O perfil liga o serviço no Compose
-COMPOSE_PROFILES=attachments
+# Anexos no Garage
 ATTACHMENT_ACCESS_KEY=GK$(openssl rand -hex 16)
 ATTACHMENT_SECRET_KEY=$(hex)
 GARAGE_RPC_SECRET=$(hex)

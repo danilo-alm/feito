@@ -16,42 +16,28 @@ export type Upload = PendingFile & {
   progress?: number;
   error?: unknown;
 };
-/** `available` é falso quando a instalação não tem armazenamento de anexos. */
-export type AttachmentsPage = TaskAttachments & { available: boolean };
 
 const defaultLimits = { maxBytes: 50 * 1024 * 1024, maxPerTask: 50 };
 let limits = defaultLimits;
 export const attachmentLimits = () => limits;
-// Enquanto nenhuma lista foi lida, supõe que a instalação tem armazenamento.
-let storage = true;
-export const hasAttachmentStorage = () => storage;
 
 export const attachmentsKey = (taskId: string) => `attachments:${taskId}`;
 
-export async function loadAttachments(taskId: string): Promise<AttachmentsPage> {
+export async function loadAttachments(taskId: string): Promise<TaskAttachments> {
   const scope = cacheScope();
   try {
     const page = await api.attachments.list(taskId);
-    if (scope === cacheScope()) {
-      limits = { maxBytes: page.maxBytes, maxPerTask: page.maxPerTask };
-      storage = true;
-    }
-    return { ...page, available: true };
+    if (scope === cacheScope()) limits = { maxBytes: page.maxBytes, maxPerTask: page.maxPerTask };
+    return page;
   } catch (error) {
-    if (!(error instanceof ApiFailure)) throw error;
     // A tarefa recém-criada pode ainda não ter chegado ao servidor.
-    if (error.code === "NOT_FOUND") return { attachments: [], ...limits, available: true };
-    // Servidores anteriores aos anexos respondem 404 sem o código da API.
-    if (error.code === "ATTACHMENTS_UNAVAILABLE" || error.status === 404) {
-      if (scope === cacheScope()) storage = false;
-      return { attachments: [], ...limits, available: false };
-    }
+    if (error instanceof ApiFailure && error.code === "NOT_FOUND") return { attachments: [], ...limits };
     throw error;
   }
 }
 
 export const useAttachments = (taskId: string | null) =>
-  useQuery<AttachmentsPage>(taskId && attachmentsKey(taskId), () => loadAttachments(taskId!));
+  useQuery<TaskAttachments>(taskId && attachmentsKey(taskId), () => loadAttachments(taskId!));
 
 // ---------- Envios ----------
 
@@ -152,7 +138,7 @@ async function send(taskId: string, id: string) {
     }
     // Cancelado ou em outro espaço: a resposta não pertence mais à tela.
     if (controller.signal.aborted) return;
-    setQueryData<AttachmentsPage>(attachmentsKey(taskId), (page) => page && {
+    setQueryData<TaskAttachments>(attachmentsKey(taskId), (page) => page && {
       ...page, attachments: [...page.attachments.filter((item) => item.id !== id), attachment],
     });
     dropUpload(taskId, id);
@@ -173,7 +159,7 @@ function enqueue(taskId: string, id: string) {
 
 /** Envia um arquivo por vez, na ordem escolhida. */
 export function attachFiles(taskId: string, files: readonly PendingFile[]) {
-  let room = limits.maxPerTask - (getQueryData<AttachmentsPage>(attachmentsKey(taskId))?.attachments.length ?? 0)
+  let room = limits.maxPerTask - (getQueryData<TaskAttachments>(attachmentsKey(taskId))?.attachments.length ?? 0)
     - (uploads.get(taskId)?.filter(({ status }) => status !== "rejected").length ?? 0);
   const added = files.map((pending): Upload => {
     if (pending.file.size > limits.maxBytes) {
@@ -206,16 +192,16 @@ export function discardUpload({ taskId, id }: Upload) {
 /** Tira o anexo da lista na hora. Só esta exclusão é desfeita se falhar. */
 export async function removeAttachment({ id, taskId }: TaskAttachment) {
   const key = attachmentsKey(taskId);
-  const without = (page: AttachmentsPage) => ({ ...page, attachments: page.attachments.filter((item) => item.id !== id) });
+  const without = (page: TaskAttachments) => ({ ...page, attachments: page.attachments.filter((item) => item.id !== id) });
   const layer = beginProjection((data) => {
-    const page = data.get(key) as AttachmentsPage | undefined;
+    const page = data.get(key) as TaskAttachments | undefined;
     if (page) data.set(key, without(page));
   });
   try {
     await api.attachments.remove(id).catch((error: unknown) => {
       if (!(error instanceof ApiFailure && error.code === "NOT_FOUND")) throw error;
     });
-    setQueryData<AttachmentsPage>(key, (page) => page && without(page));
+    setQueryData<TaskAttachments>(key, (page) => page && without(page));
   } finally {
     layer.finish();
   }
@@ -288,7 +274,6 @@ onCacheClear(() => {
   controllers.clear();
   uploads.clear();
   limits = defaultLimits;
-  storage = true;
   for (const [id, entry] of contents) {
     clearTimeout(entry.release);
     dropContent(id, entry);

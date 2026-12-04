@@ -18,7 +18,7 @@ function startRuntime() {
   const identity = connectDatabase("AUTH_DATABASE_URL", 8);
   const domain = connectDatabase("DOMAIN_DATABASE_URL", 8);
   const productEvents = createProductEvents();
-  const attachments = attachmentConfig && createAttachments(domain.db, attachmentConfig);
+  const attachments = createAttachments(domain.db, attachmentConfig);
   return {
     productEvents,
     identity: { db: identity.db, config },
@@ -26,7 +26,7 @@ function startRuntime() {
     keys,
     portability,
     attachments,
-    close: () => Promise.all([attachments?.close(), identity.close(), domain.close(), productEvents.close()]),
+    close: () => Promise.all([attachments.close(), identity.close(), domain.close(), productEvents.close()]),
   };
 }
 

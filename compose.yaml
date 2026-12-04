@@ -25,16 +25,14 @@ services:
       timeout: 3s
       retries: 15
 
-  # Object storage dos anexos. O serviço só sobe com o perfil `attachments`, que o new-env.sh liga
-  # no arquivo de ambiente. Instalações sem essas variáveis continuam funcionando, sem anexos.
+  # Object storage dos anexos.
   garage:
     image: dxflrs/garage:v2.6.0
-    profiles: ["attachments"]
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
-      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
-      GARAGE_DEFAULT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:-}
-      GARAGE_DEFAULT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:-}
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?Defina GARAGE_RPC_SECRET}
+      GARAGE_DEFAULT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:?Defina ATTACHMENT_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:?Defina ATTACHMENT_SECRET_KEY}
       GARAGE_DEFAULT_BUCKET: feito-attachments
     ports:
       - "127.0.0.1:${GARAGE_PORT:-3900}:3900"

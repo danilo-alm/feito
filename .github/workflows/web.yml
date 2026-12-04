@@ -64,7 +64,7 @@ jobs:
         run: |
           for file in compose.prod.yaml; do
             echo "Validando $file"
-            docker compose -f "$file" --env-file "$RUNNER_TEMP/test.env" --profile tools --profile attachments config --format json |
+            docker compose -f "$file" --env-file "$RUNNER_TEMP/test.env" --profile tools config --format json |
               jq -e '.services |
                 .app.image == "ghcr.io/danilo-alm/feito:latest" and
                 .migrate.image == "ghcr.io/danilo-alm/feito-tools:latest" and

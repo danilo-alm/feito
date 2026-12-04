@@ -73,7 +73,7 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 416 | `RANGE_NOT_SATISFIABLE` | Intervalo fora do anexo. |
 | 422 | `ATTACHMENT_LIMIT` | A tarefa já tem 50 anexos. |
 | 500 | `INTERNAL_ERROR` | Falha inesperada. Mensagem genérica, sem detalhes internos. |
-| 503 | `ATTACHMENTS_UNAVAILABLE` | O storage de anexos não está configurado ou não responde. |
+| 503 | `ATTACHMENTS_UNAVAILABLE` | O storage de anexos não responde. |
 | 503 | `SERVICE_UNAVAILABLE` | O banco de identidade ou de domínio está indisponível na checagem de saúde. |
 
 ## 2. Objetos de resposta
@@ -392,7 +392,7 @@ Regras:
 
 - O tamanho máximo vem de `ATTACHMENT_MAX_BYTES` (50 MiB por padrão, até 200 MiB), com `413 ATTACHMENT_TOO_LARGE`. Cada tarefa guarda até 50 anexos, com `422 ATTACHMENT_LIMIT`.
 - O envio precisa terminar em até 4min45s e não pode ficar 30 segundos sem receber dados: `408 UPLOAD_TIMEOUT`. Um corpo incompleto ou diferente do tamanho declarado devolve `400 UPLOAD_INTERRUPTED`. Em todos os casos nenhum anexo é criado.
-- Sem storage configurado, todas as rotas de anexos devolvem `503 ATTACHMENTS_UNAVAILABLE`. Com ele fora do ar, o mesmo erro vale para envio e conteúdo; listar, renomear e excluir continuam funcionando.
+- Com o storage fora do ar, envio e conteúdo devolvem `503 ATTACHMENTS_UNAVAILABLE`. Listar, renomear e excluir continuam funcionando.
 - JPEG, PNG, GIF, WebP, AVIF e os formatos comuns de áudio e vídeo saem `inline`, com o próprio tipo. O resto, inclusive SVG, HTML e PDF, tem `kind: "file"` e sai como `application/octet-stream` com `Content-Disposition: attachment`. Todas as respostas têm `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` e `Cache-Control: private, no-store`.
 - Um intervalo fora do arquivo devolve `416 RANGE_NOT_SATISFIABLE` com `Content-Range: bytes */tamanho`. Vários intervalos ou um valor inválido são ignorados e a resposta é o arquivo inteiro. O Next.js remove `Content-Length` das respostas: use `size` para mostrar progresso.
 - Enviar, renomear ou excluir avança a revisão do produto. Tarefa concluída aceita anexos. Projeto arquivado devolve `409 PROJECT_ARCHIVED` nas escritas. Recurso de outra conta, ou já excluído, devolve `404 NOT_FOUND`.

@@ -59,9 +59,7 @@ export function readPortabilityConfig(env: Environment = process.env) {
 
 const MiB = 1024 * 1024;
 
-/** Attachments are optional: without ATTACHMENT_STORAGE_URL the installation runs without them. */
 export function readAttachmentConfig(env: Environment = process.env) {
-  if (!env.ATTACHMENT_STORAGE_URL) return undefined;
   // http://host:port/bucket
   const url = z.url({ protocol: /^https?$/ }).safeParse(env.ATTACHMENT_STORAGE_URL);
   if (!url.success || !/^https?:\/\/[^/?#@]+\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(url.data)) {
@@ -115,6 +113,6 @@ export function readKeyConfig(env: Environment = process.env) {
   return { activeVersion, keys };
 }
 
-export type AttachmentConfig = NonNullable<ReturnType<typeof readAttachmentConfig>>;
+export type AttachmentConfig = ReturnType<typeof readAttachmentConfig>;
 export type AuthConfig = ReturnType<typeof readAuthConfig>;
 export type KeyConfig = ReturnType<typeof readKeyConfig>;

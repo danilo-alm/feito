@@ -151,7 +151,6 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
   useEffect(() => { if (newest && variant === "mobile") section.current?.scrollIntoView({ block: "end" }); }, [newest, variant]);
   const page = query.data;
   const add = (files: PendingFile[]) => attachFiles(task.id, files);
-  if (page && !page.available) return null;
 
   const attachments = page?.attachments ?? [];
   const photos = attachments.filter(({ kind }) => kind === "image");

@@ -19,7 +19,6 @@ async function main() {
   let close: (() => Promise<void>) | undefined;
   try {
     const config = readAttachmentConfig();
-    if (!config) throw new ConfigurationError("ATTACHMENT_STORAGE_URL");
     const connection = connectDatabase("DOMAIN_DATABASE_URL", 1);
     close = connection.close;
     const removed = await removeDueObjects(connection.db, createObjectStore(config));
