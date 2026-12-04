@@ -1,7 +1,8 @@
 import { starterWorkspace } from "@feito/core/product/starter";
 import { handleLocal, type Workspace } from "./local";
 import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
-import type { ImportPreview, Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
+import { defaultLocale } from "@feito/core/domain/preferences";
+import type { ImportPreview, Locale, Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
 import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
@@ -166,7 +167,11 @@ function errorMessage(reply: SyncReply, fallback: string) {
   return typeof error === "string" ? error : fallback;
 }
 
-export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWorkspaceSwitch = () => {}) {
+export function createDesktop(
+  bridge: Bridge, onRemoteChange: () => void, onWorkspaceSwitch = () => {},
+  /** Idioma do primeiro espaço local. Sem ele, o app abre sem espaço, e a criação pergunta o idioma. */
+  firstLocale: () => Locale | undefined = () => defaultLocale,
+) {
   let saved: Record | undefined;
   let serial: Promise<unknown> = Promise.resolve();
   let syncing: Promise<void> | undefined;
@@ -214,7 +219,9 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     if (existing && existing.value.version !== 1) {
       throw Object.assign(new Error("Os dados locais foram gravados por outra versão do Feito."), { code: "newer-version" });
     }
-    saved = existing ?? await bridge.write(null, { version: 1, active: "local", local: starterWorkspace() });
+    const locale = firstLocale();
+    saved = existing ?? await bridge.write(null, locale
+      ? { version: 1, active: "local", local: starterWorkspace(locale) } : { version: 1, active: "none" });
     publish(saved.value.active === "server" ? "syncing" : "local");
     return saved;
   }
@@ -499,11 +506,11 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     });
   }
 
-  async function createLocal() {
+  async function createLocal(locale?: Locale) {
     await locked(async () => {
       const { value } = await init();
       if (value.local) return;
-      await commit({ ...value, active: "local", local: starterWorkspace() });
+      await commit({ ...value, active: "local", local: starterWorkspace(locale) });
       onWorkspaceSwitch();
       publish();
     });

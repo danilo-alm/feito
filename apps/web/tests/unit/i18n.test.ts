@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { defaultLocale, defaultPreferences } from "@feito/core/domain/preferences";
 import { preferences, preferencesPatch } from "@feito/core/validation/preferences";
-import { getLocale, serverLocale, inSentence, languages, loadLocale, restoreLocale, setLocale, translate, translateMessage } from "@feito/ui/client/locale";
+import { getLocale, serverLocale, inSentence, knownLocale, languages, loadLocale, matchLocale, restoreLocale, setLocale, translate, translateMessage } from "@feito/ui/client/locale";
 import {
   completedLabel, dateInSentence, dateLabel, longDate, monthShort, monthTitle, parseDueInput, rangeLabel, weekdayShort, weekHead,
 } from "@feito/ui/client/dates";
@@ -28,14 +28,37 @@ describe("idiomas compartilhados", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each<[string[], Locale | undefined]>([
+    [["pt-BR"], "pt-BR"], [["pt"], "pt-BR"], [["pt-PT"], "pt-PT"], [["pt-AO"], "pt-PT"],
+    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["zh-Hant-TW"], undefined],
+    [["ca", "es"], "es"], [["fr-CA", "en"], "fr"], [["ja-JP"], undefined], [[], undefined],
+  ])("reconhece %j como %s", (tags, locale) => expect(matchLocale(tags)).toBe(locale));
+
+  it("prefere o idioma já usado no aparelho ao do navegador", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("document", { documentElement: { lang: "en" } });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
+    vi.stubGlobal("navigator", { languages: ["fr-FR", "en"] });
+    expect(knownLocale()).toBe("fr");
+    stored.set("feito:locale", "it");
+    expect(knownLocale()).toBe("it");
+    stored.clear();
+    await restoreLocale();
+    expect(getLocale()).toBe("fr");
+  });
+
   it("usa inglês sem preferência e preserva a escolha explícita de português", async () => {
     expect(defaultPreferences.locale).toBe("en");
     expect(serverLocale()).toBe("en");
     const stored = new Map<string, string>();
     vi.stubGlobal("document", { documentElement: { lang: "en" } });
     vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
+    vi.stubGlobal("navigator", { languages: ["ja-JP"] });
     await restoreLocale();
     expect(getLocale()).toBe("en");
+    // O padrão não é uma escolha: a criação do espaço ainda pergunta o idioma.
+    expect(stored.size).toBe(0);
+    expect(knownLocale()).toBeUndefined();
     expect(translate("Hoje")).toBe("Today");
     expect(parseDueInput("tomorrow", REF)).toBe("2026-11-20");
     stored.set("feito:locale", "pt-BR");
@@ -81,9 +104,10 @@ describe("idiomas compartilhados", () => {
     expect(getLocale()).toBe("de");
     expect(document.documentElement.lang).toBe("de");
     stored.set("feito:locale", "klingon");
+    vi.stubGlobal("navigator", { languages: ["es-ES"] });
     await restoreLocale();
-    expect(getLocale()).toBe("en");
-    expect(stored.get("feito:locale")).toBe("en");
+    expect(getLocale()).toBe("es");
+    expect(stored.get("feito:locale")).toBe("es");
   });
 
   it("não altera o idioma global no servidor", async () => {

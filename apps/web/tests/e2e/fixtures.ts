@@ -102,8 +102,7 @@ export async function usePortuguese(page: Page) {
 
 export async function openPortugueseLocalWorkspace(page: Page) {
   await page.getByRole("button", { name: "Usar neste navegador, sem conta" }).click();
-  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
-  await usePortuguese(page);
+  await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
 }
 
 export async function selectFeitoDark(page: Page) {

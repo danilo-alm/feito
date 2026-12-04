@@ -1,8 +1,47 @@
 import { expect, test } from "@playwright/test";
+import { starterTexts } from "@feito/core/product/starter-texts";
+import german from "../../../../packages/ui/src/i18n/de.json" with { type: "json" };
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
 
-test("opens in English by default and preserves an explicit language choice", async ({ page, isMobile }) => {
+test.describe("German browser", () => {
+  test.use({ locale: "de-DE" });
+
+  test("creates the workspace in the browser language", async ({ page }) => {
+    await page.goto("/sign-in");
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+    await page.getByRole("button", { name: german["Usar neste navegador, sem conta"], exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Heute", level: 1 })).toBeVisible();
+    await expect(page.getByText(starterTexts.de.welcome.title)).toBeVisible();
+  });
+});
+
+test.describe("browser in an unsupported language", () => {
+  test.use({ locale: "ja-JP" });
+
+  test("asks for the language before creating the workspace", async ({ page, isMobile }) => {
+    await page.goto("/sign-in");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    const open = page.getByRole("button", { name: "Use in this browser without an account" });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "Language" });
+    await expect(dialog.getByRole("option")).toHaveCount(7);
+    await expect(dialog.getByRole("option", { name: "English", exact: true })).toBeFocused();
+    await page.screenshot({ path: `/tmp/feito-choose-language-${isMobile ? "mobile" : "desktop"}.png` });
+    // Closing the list creates nothing, and the next attempt asks again.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/sign-in/);
+    await open.click();
+    await dialog.getByRole("option", { name: "Français", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Aujourd’hui", level: 1 })).toBeVisible();
+    await expect(page.getByText(starterTexts.fr.welcome.title)).toBeVisible();
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  });
+});
+
+test("opens in English in an English browser and preserves an explicit language choice", async ({ page, isMobile }) => {
   await page.goto("/sign-in");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Sign in to Feito" })).toBeVisible();

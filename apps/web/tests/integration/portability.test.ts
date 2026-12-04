@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultPreferences } from "@feito/core/domain/preferences";
 import { starterCounts } from "@feito/core/product/starter";
+import { starterTexts } from "@feito/core/product/starter-texts";
 import { connectDatabase } from "@/server/db/client";
 import { tenantKeys, tenants } from "@/server/db/schema";
 import { withTenant } from "@/server/db/tenant";
@@ -282,6 +283,15 @@ describe("portable export and restoration", () => {
     expect(comment.status).toBe(201);
     await failure(await confirm(used, file, before), 409, "DESTINATION_NOT_EMPTY");
     expect((JSON.parse(await download(used)) as PortableDocument).tasks).toHaveLength(starterCounts.tasks);
+  });
+
+  it("creates the workspace in the language chosen for the account", async () => {
+    const [french, portuguese] = await Promise.all([accountFixture(false, "none", "fr"), accountFixture(false, "none", "pt-BR")]);
+    // Any route can be the first access.
+    expect((await nav(french)).projects.map(({ name }) => name)).toEqual([starterTexts.fr.project.name]);
+    expect(await payload(await french("GET", "/me"))).toMatchObject({ preferences: { locale: "fr" } });
+    expect(await payload(await portuguese("PATCH", "/preferences", { theme: "dark" }))).toMatchObject({ locale: "pt-BR", theme: "dark" });
+    expect((await nav(portuguese)).projects.map(({ name }) => name)).toEqual([starterTexts["pt-BR"].project.name]);
   });
 
   it("enforces auth, origin, content type, and the transport limit", async () => {

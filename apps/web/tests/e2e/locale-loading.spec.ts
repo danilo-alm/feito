@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
 
 async function openSettings(page: Page) {
   await page.goto("/sign-in");

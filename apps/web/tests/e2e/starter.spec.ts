@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
 
 test("um espaço novo neste navegador abre com tarefas que ensinam a usar o app", async ({ page, isMobile }) => {
   await page.goto("/sign-in");

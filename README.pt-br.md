@@ -2,7 +2,7 @@
 
 [English](README.md) | **Português (Brasil)**
 
-Feito é um app de tarefas pessoais que você hospeda na sua máquina ou no seu servidor. Capture tarefas na Caixa de entrada, planeje o que fazer em Hoje e Em breve e organize seus projetos em listas ou painéis. O app oferece subtarefas, etiquetas, prioridades e recorrência, além de importação do Todoist e exportação de dados. Os dados de tarefas e projetos são armazenados cifrados. A interface usa inglês por padrão; outros idiomas estão disponíveis nos Ajustes.
+Feito é um app de tarefas pessoais que você hospeda na sua máquina ou no seu servidor. Capture tarefas na Caixa de entrada, planeje o que fazer em Hoje e Em breve e organize seus projetos em listas ou painéis. O app oferece subtarefas, etiquetas, prioridades e recorrência, além de importação do Todoist e exportação de dados. Os dados de tarefas e projetos são armazenados cifrados. A interface segue o idioma do navegador ou do sistema, usa inglês quando ele não é oferecido e pode ser trocada nos Ajustes.
 
 ![Feito desktop no tema escuro, na visão Hoje, com tarefas do dia, atrasos, horários e prioridades](docs/screenshots/hoje.png)
 

@@ -4,7 +4,7 @@
 
 ## Projeto
 
-O Feito é um aplicativo web de tarefas pessoais para auto-hospedagem. A interface usa inglês por padrão e oferece português do Brasil e outros idiomas. Ela reúne Caixa de entrada, Hoje, Em breve, projetos em Lista e Painel, subtarefas, etiquetas, busca, recorrência e importação e exportação. O cadastro é fechado e cada conta tem seu próprio tenant no banco.
+O Feito é um aplicativo web de tarefas pessoais para auto-hospedagem. A interface segue o idioma do navegador ou do sistema e usa inglês quando ele não é oferecido. Ela reúne Caixa de entrada, Hoje, Em breve, projetos em Lista e Painel, subtarefas, etiquetas, busca, recorrência e importação e exportação. O cadastro é fechado e cada conta tem seu próprio tenant no banco.
 
 O monorepo reúne o web em [apps/web](apps/web) e o desktop Tauri em [apps/desktop](apps/desktop). O desktop funciona com um espaço local ou sincroniza com uma instalação Feito por HTTPS. Os pacotes [@feito/core](packages/core) e [@feito/ui](packages/ui) são a fonte comum. Leia o [AGENTS.md do desktop](apps/desktop/AGENTS.pt-br.md) ao trabalhar em Tauri ou nos espaços.
 

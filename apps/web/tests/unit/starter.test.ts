@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
 import { parseDocument } from "@feito/core/portability/validate";
 import { handleLocal, newWorkspace, type Workspace } from "@feito/core/product/local-executor";
-import { starterContent, starterWorkspace } from "@feito/core/product/starter";
+import { starterContent, starterCounts, starterWorkspace } from "@feito/core/product/starter";
 import type { TodayView } from "@feito/core/types";
+import { locales } from "@feito/core/validation/preferences";
 
 async function run(workspace: Workspace, method: string, path: string, body?: unknown) {
   const result = await handleLocal(workspace, { method, path, body });
@@ -29,9 +30,23 @@ describe("conteúdo inicial", () => {
     expect(next.data.dueDate).toBe(Temporal.PlainDate.from(recurring.data.dueDate!).add({ days: 1 }).toString());
   });
 
+  it.each(locales)("nasce em %s e dá lugar a um backup", async (locale) => {
+    const workspace = starterWorkspace(locale);
+    expect(workspace.preferences.locale).toBe(locale);
+    const { document } = exportLocalWorkspace(workspace);
+    expect(parseDocument(new TextEncoder().encode(JSON.stringify(document))).errors).toEqual([]);
+    expect(workspace.tasks).toHaveLength(starterCounts.tasks);
+    expect(workspace.sections).toHaveLength(starterCounts.sections);
+    expect(localDestinationIsEmpty(workspace)).toBe(true);
+    if (locale !== "en") {
+      const english = new Set(starterWorkspace("en").tasks.map(({ data }) => data.title));
+      expect(workspace.tasks.filter(({ data }) => english.has(data.title))).toEqual([]);
+    }
+  });
+
   it("calcula as datas no fuso do espaço", () => {
     const now = Temporal.Instant.from("2026-12-05T01:00:00Z");
-    const firstDate = (timezone: string) => starterContent(crypto.randomUUID(), timezone, () => crypto.randomUUID(), now).tasks[0].data.dueDate;
+    const firstDate = (timezone: string) => starterContent(crypto.randomUUID(), { locale: "pt-BR", timezone }, () => crypto.randomUUID(), now).tasks[0].data.dueDate;
     expect(firstDate("America/Maceio")).toBe("2026-12-04");
     expect(firstDate("UTC")).toBe("2026-12-05");
   });

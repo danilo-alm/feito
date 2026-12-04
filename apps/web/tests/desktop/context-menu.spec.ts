@@ -44,9 +44,9 @@ test("bloqueia o menu nativo antes de abrir um espaço", async ({ page }, testIn
 test("cria o espaço local ao abrir uma instalação nova", async ({ page }) => {
   await mockDesktop(page, null);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Inbox" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entrada" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 

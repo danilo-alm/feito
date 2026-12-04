@@ -2,8 +2,9 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { inboxName } from "@feito/core/domain/product";
-import { defaultPreferences } from "@feito/core/domain/preferences";
+import { defaultLocale, defaultPreferences } from "@feito/core/domain/preferences";
 import { starterContent, starterCounts } from "@feito/core/product/starter";
+import type { Locale } from "@feito/core/types";
 import type { KeyConfig } from "@/server/crypto/config";
 import { PAYLOAD_VERSION, sealPayload, wrapDek } from "@/server/crypto/envelope";
 import type { PayloadContext } from "@/server/crypto/envelope";
@@ -16,6 +17,14 @@ import { insertProduct, productEncoder } from "./product-encoder";
 import { dekUsage, desktopPreferenceClocks, preferences, projects, tenantKeys, tenants } from "./schema";
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 
+export type WorkspaceAccess = {
+  db: Database;
+  keys: KeyConfig;
+  tenantId: string;
+  /** Language chosen for the account, used only when the first access creates the workspace. */
+  initialLocale?: Locale;
+};
+
 export function preferenceContext(row: Pick<typeof preferences.$inferSelect,
   "tenantId" | "dekVersion" | "payloadVersion" | "revision">): PayloadContext {
   return { ...row, type: "preferences", id: row.tenantId, links: [] };
@@ -24,6 +33,7 @@ export function preferenceContext(row: Pick<typeof preferences.$inferSelect,
 export async function bootstrapWorkspace<T>(
   db: Database, keys: KeyConfig, tenantId: string, additionalWrites: number,
   run: (tx: Transaction, tenant: typeof tenants.$inferSelect, key: Buffer, inboxId: string) => Promise<T>,
+  locale: Locale = defaultLocale,
 ) {
   const kekVersion = keys.activeVersion;
   await reserveKek(db, kekVersion);
@@ -45,7 +55,7 @@ export async function bootstrapWorkspace<T>(
       const metadata = { tenantId, dekVersion: version, payloadVersion: PAYLOAD_VERSION, revision: 1 };
       await tx.insert(preferences).values({
         ...metadata,
-        ...sealPayload(dek, preferenceContext(metadata), defaultPreferences),
+        ...sealPayload(dek, preferenceContext(metadata), { ...defaultPreferences, locale }),
       });
       const inbox = { ...metadata, id: randomUUID(), isInbox: true };
       await tx.insert(projects).values({
@@ -67,7 +77,7 @@ export async function bootstrapWorkspace<T>(
 }
 
 /** The first access creates the workspace of the account, already with the initial content. */
-export async function ensureWorkspace(db: Database, keys: KeyConfig, tenantId: string) {
+export async function ensureWorkspace({ db, keys, tenantId, initialLocale = defaultLocale }: WorkspaceAccess) {
   const exists = await withTenant(db, tenantId, async (tx) => {
     const [tenant] = await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId));
     return !!tenant;
@@ -76,8 +86,8 @@ export async function ensureWorkspace(db: Database, keys: KeyConfig, tenantId: s
   const writes = starterCounts.projects + starterCounts.sections + starterCounts.tasks;
   await bootstrapWorkspace(db, keys, tenantId, writes, (tx, tenant, key, inboxId) => insertProduct(
     tx, tenantId, productEncoder(tenantId, tenant.activeDekVersion, key),
-    starterContent(inboxId, defaultPreferences.timezone, randomUUID),
-  ));
+    starterContent(inboxId, { locale: initialLocale, timezone: defaultPreferences.timezone }, randomUUID),
+  ), initialLocale);
 }
 
 async function preferenceRow(tx: Transaction, tenantId: string) {

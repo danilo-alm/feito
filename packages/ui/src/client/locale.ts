@@ -70,12 +70,29 @@ export async function setLocale(locale: Locale): Promise<void> {
   current = locale;
   for (const listener of listeners) listener();
 }
-export function restoreLocale(): Promise<void> {
-  let stored: string | null = null;
+/** O primeiro idioma suportado da lista, que vem na ordem de preferência do navegador ou do sistema. */
+export function matchLocale(tags: readonly string[]): Locale | undefined {
+  for (const tag of tags) {
+    const [language, ...subtags] = tag.toLowerCase().split("-");
+    // Fora do Brasil, as variantes regionais do português seguem a norma europeia.
+    if (language === "pt") return subtags.some((subtag) => subtag.length === 2 && subtag !== "br") ? "pt-PT" : "pt-BR";
+    const locale = locales.find((value) => value === language);
+    if (locale) return locale;
+  }
+  return undefined;
+}
+/** Idioma já usado neste aparelho ou, sem ele, o do navegador. Ausente quando nenhum é suportado. */
+export function knownLocale(): Locale | undefined {
   try {
-    stored = localStorage.getItem(STORAGE_KEY);
-  } catch { /* Armazenamento opcional; o catálogo padrão já está disponível. */ }
-  return setLocale(isLocale(stored) ? stored : DEFAULT_LOCALE);
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (isLocale(stored)) return stored;
+  } catch { /* Armazenamento opcional. */ }
+  return typeof navigator === "undefined" ? undefined : matchLocale(navigator.languages ?? [navigator.language]);
+}
+export function restoreLocale(): Promise<void> {
+  const known = knownLocale();
+  // O idioma padrão não é uma escolha: sem gravá-lo, a criação do espaço ainda pergunta.
+  return known ? setLocale(known) : Promise.resolve();
 }
 
 /** Coloca um rótulo no meio da frase. Substantivos em alemão mantêm a inicial maiúscula. */

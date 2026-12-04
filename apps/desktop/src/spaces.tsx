@@ -1,5 +1,6 @@
-import { translateMessage, translate as t } from "@feito/ui/client/locale";
+import { knownLocale, translateMessage, translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
+import { LanguageDialog } from "@feito/ui/components/language-picker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { desktop } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
@@ -28,6 +29,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [editingOrigin, setEditingOrigin] = useState<string>();
   const [error, setError] = useState<string>();
   // `local` ou o endereço do servidor aberto em detalhes.
@@ -80,6 +82,11 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
       else await desktop.connect(origin, email, submittedPassword);
       closeForm();
     });
+  };
+
+  const createLocal = (locale = knownLocale()) => {
+    if (locale) void perform(() => desktop.createLocal(locale));
+    else setChoosingLanguage(true);
   };
 
   const deleteLocal = () => void perform(async () => {
@@ -197,7 +204,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
                 <span className="set-text"><span className="set-label">{t("Espaço local")}</span><span className="hint">{t("Nenhum espaço local criado.")}</span></span>
               </span>
             )}
-            {!status.hasLocal ? <button className="btn" type="button" disabled={busy} onClick={() => run(desktop.createLocal)}>{t("Criar")}</button>
+            {!status.hasLocal ? <button className="btn" type="button" disabled={busy} onClick={() => createLocal()}>{t("Criar")}</button>
               : status.active === "local" ? <span className="set-pill">{t("Em uso")}</span>
                 : <button className="btn" type="button" disabled={busy} aria-label={t("Abrir {0}", [t("Espaço local")])}
                   onClick={() => run(() => desktop.switchSpace("local"))}>{t("Abrir")}</button>}
@@ -236,6 +243,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
       {usage && confirm && <AttachmentStorage status={status} usage={usage} busy={busy} perform={run} confirm={confirm} />}
       {confirm && desktop.recoveryKey && <RecoveryKeyRow recoveryKey={desktop.recoveryKey} busy={busy} perform={run} confirm={confirm} />}
       {form}
+      <LanguageDialog open={choosingLanguage} onClose={() => setChoosingLanguage(false)} onSelect={(locale) => createLocal(locale)} />
     </>
   );
 }

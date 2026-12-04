@@ -13,10 +13,10 @@ export const POST = route("/api/mcp", "mcp", async (request) => {
   const { db, keys, identity } = getRuntime();
   // Assistants send no Origin. A browser page from another site is refused even with a key.
   if (request.headers.has("origin")) requireOrigin(request, identity.config.origin);
-  const { reply, keyId } = await withMcpKey(identity, request.headers, async ({ tenantId, keyId }) => ({
+  const { reply, keyId } = await withMcpKey(identity, request.headers, async ({ tenantId, initialLocale, keyId }) => ({
     keyId,
     reply: await answerMcp({
-      access: { db, keys, tenantId }, origin: identity.config.origin, secret: identity.config.secret,
+      access: { db, keys, tenantId, initialLocale }, origin: identity.config.origin, secret: identity.config.secret,
     }, await readProductJson(request, z.unknown())),
   }));
   await touchMcpKey(identity, keyId);

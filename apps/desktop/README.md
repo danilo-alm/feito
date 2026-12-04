@@ -23,7 +23,7 @@ The installers are not yet signed for distribution:
 
 ## Usage
 
-The interface defaults to English. Change it in **Settings → Appearance → Language**. Previously selected languages are preserved. The labels below include the Brazilian Portuguese equivalents.
+The interface opens in the language of your system when Feito supports it, or in English otherwise. A new local workspace uses that language too, and asks you to choose one if yours isn't available. Change it in **Settings → Appearance → Language**. Previously selected languages are preserved. The labels below include the Brazilian Portuguese equivalents.
 
 Task descriptions support Markdown, including headings, lists, links, code, and tables. Click a formatted description to edit it. Formatting reappears when you leave the field. In the detail view, the field is saved when it loses focus; when creating a task or editing inline, submit the form. The same format works on the web and in local workspaces without a connection.
 

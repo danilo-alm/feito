@@ -5,6 +5,8 @@ import {
   primaryKey, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
+import { defaultLocale } from "@feito/core/domain/preferences";
+import { locales } from "@feito/core/validation/preferences";
 import type { ImportCounts } from "@/validation/portability";
 import type { DesktopJournalReferences } from "./desktop-journal";
 import type { PreferenceClocks, TaskFieldClocks } from "./desktop-sync";
@@ -24,6 +26,8 @@ export const user = identity.table("user", {
   image: text("image"),
   enabled: boolean("enabled").notNull().default(true),
   mustChangePassword: boolean("must_change_password").notNull().default(true),
+  /** Language of the workspace created on first access. Later changes live in the encrypted preferences. */
+  initialLocale: text("initial_locale", { enum: locales }).notNull().default(defaultLocale),
   credentialRevision: integer("credential_revision").notNull().default(1),
   createdAt: timestampUtc("created_at").notNull(),
   updatedAt: timestampUtc("updated_at").notNull(),

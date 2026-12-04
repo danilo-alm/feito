@@ -4,7 +4,7 @@
 
 ## Project
 
-Feito is a self-hosted personal task web app. Its interface defaults to English and includes Inbox, Today, Upcoming, projects in List and Board views, subtasks, labels, search, recurring tasks, and import and export. Registration is closed, and each account has its own database tenant.
+Feito is a self-hosted personal task web app. Its interface follows the browser or system language, falls back to English, and includes Inbox, Today, Upcoming, projects in List and Board views, subtasks, labels, search, recurring tasks, and import and export. Registration is closed, and each account has its own database tenant.
 
 The monorepo contains the web app in [apps/web](apps/web) and the Tauri desktop app in [apps/desktop](apps/desktop). The desktop app works with a local workspace or syncs with a Feito installation over HTTPS. The [@feito/core](packages/core) and [@feito/ui](packages/ui) packages are the shared source. Read the [desktop AGENTS.md](apps/desktop/AGENTS.md) when working on Tauri or workspaces.
 

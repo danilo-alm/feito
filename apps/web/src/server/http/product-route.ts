@@ -11,7 +11,7 @@ export function authorized<T>(request: Request, handle: (access: ProductAccess, 
   const { db, keys, identity } = getRuntime();
   if (request.method !== "GET" && request.method !== "HEAD") requireOrigin(request, identity.config.origin);
   return withSession(identity, request.headers, { allowProvisional: false },
-    (session) => handle({ db, keys, tenantId: session.tenantId }, session));
+    (session) => handle({ db, keys, tenantId: session.tenantId, initialLocale: session.initialLocale }, session));
 }
 
 export function productRoute(

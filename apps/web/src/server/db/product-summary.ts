@@ -79,7 +79,7 @@ async function loadSummary(
 export async function readProductSummary<T>(
   access: ProductAccess, projection: ProductProjection, select: (summary: ProductSummary, calendar: ProductCalendar | undefined) => T,
 ) {
-  const { db, keys, tenantId } = access;
+  const { db, keys, tenantId, initialLocale } = access;
   const start = performance.now();
   const requestTime = Temporal.Now.instant();
   const snapshot = { isolationLevel: "repeatable read", accessMode: "read only" } as const;
@@ -90,7 +90,7 @@ export async function readProductSummary<T>(
   const read = () => {
     if (usesLocalProductCache()) {
       return productCache.readLocal(access, projection, [], async () => {
-        await ensureWorkspace(db, keys, tenantId);
+        await ensureWorkspace({ db, keys, tenantId, initialLocale });
         return withTenant(db, tenantId, (tx) => load(tx, Temporal.Now.instant()), snapshot);
       });
     }
@@ -105,7 +105,7 @@ export async function readProductSummary<T>(
 
   let result = await read();
   if (!result) {
-    await ensureWorkspace(db, keys, tenantId);
+    await ensureWorkspace({ db, keys, tenantId, initialLocale });
     result = await read();
     if (!result) throw new Error("Conta indisponível.");
   }

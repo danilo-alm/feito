@@ -62,7 +62,7 @@ for (const lostKey of [{}, { code }]) {
     const dialog = page.getByRole("dialog", { name: "Abrir o Feito vazio?" });
     await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeFocused();
     await dialog.getByRole("button", { name: "Abrir vazio" }).click();
-    // Um espaço novo começa em inglês.
-    await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+    // O espaço novo usa o idioma já escolhido neste aparelho.
+    await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   });
 }

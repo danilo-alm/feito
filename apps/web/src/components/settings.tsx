@@ -93,7 +93,7 @@ export function AccountSettings() {
   const localSpace = async () => {
     try {
       persistBrowserData();
-      await workspace.openLocal();
+      await workspace.openLocal(app.me.preferences.locale);
       browserRouter.replace("/today");
     } catch {
       toast(t("Não foi possível abrir o espaço sem conta. Tente de novo."), { bad: true });

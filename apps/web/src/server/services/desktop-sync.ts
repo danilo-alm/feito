@@ -73,8 +73,8 @@ function dispatch(access: ProductAccess, operation: DesktopOperation, input: Inp
 
   if (path === "/preferences" && input.method === "PATCH") {
     const patch = validate(input.body, preferencesPatch);
-    const { db, keys, tenantId } = access;
-    return ensureWorkspace(db, keys, tenantId).then(() => persistPreferences(db, keys, tenantId, patch, operation));
+    const { db, keys, tenantId, initialLocale } = access;
+    return ensureWorkspace({ db, keys, tenantId, initialLocale }).then(() => persistPreferences(db, keys, tenantId, patch, operation));
   }
 
   if (rawId === undefined && input.method === "POST") {

@@ -115,6 +115,26 @@ function readTask(client: ReturnType<typeof createDesktop>, id: string) {
   return client.fetch(`/api/v1/tasks/${id}`, { method: "GET" });
 }
 
+describe("idioma do primeiro espaço local", () => {
+  it("usa o idioma conhecido", async () => {
+    const { bridge } = testBridge();
+    const client = createDesktop(bridge, vi.fn(), vi.fn(), () => "de");
+    await client.initialize();
+    expect(client.getStatus()).toMatchObject({ active: "local", hasLocal: true });
+    expect((await bridge.read())?.value.local?.preferences.locale).toBe("de");
+  });
+
+  it("abre sem espaço quando o idioma é desconhecido e cria no escolhido", async () => {
+    const { bridge } = testBridge();
+    const client = createDesktop(bridge, vi.fn(), vi.fn(), () => undefined);
+    await client.initialize();
+    expect(client.getStatus()).toMatchObject({ ready: true, active: "none", hasLocal: false });
+    await client.createLocal("fr");
+    expect(client.getStatus()).toMatchObject({ active: "local", hasLocal: true });
+    expect((await bridge.read())?.value.local?.preferences.locale).toBe("fr");
+  });
+});
+
 describe("sincronização do desktop", () => {
   it("edita o endereço e substitui a conexão sem persistir a senha", async () => {
     const nextOrigin = "https://novo.feito.example";

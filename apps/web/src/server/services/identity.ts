@@ -10,7 +10,7 @@ import { account, mcpKey, session, user } from "@/server/db/schema";
 import { ApiError, invalidCredentials, unauthenticated, weakPassword } from "@/server/errors";
 import { validNewPassword } from "@/validation/account";
 
-type IdentityUser = Pick<typeof user.$inferSelect, "id" | "email" | "tenantId" | "mustChangePassword">;
+type IdentityUser = Pick<typeof user.$inferSelect, "id" | "email" | "tenantId" | "mustChangePassword" | "initialLocale">;
 export type IdentitySession = IdentityUser & { sessionId: string };
 export type IdentityStore = { db: Database; config: AuthConfig };
 
@@ -93,8 +93,8 @@ export async function withSession<T>(
     if (current.mustChangePassword && !options.allowProvisional) {
       throw new ApiError(403, "PASSWORD_CHANGE_REQUIRED", "Altere a senha para continuar.");
     }
-    const { id, email, tenantId, mustChangePassword } = current;
-    return run({ id, email, tenantId, mustChangePassword, sessionId: valid.id }, tx);
+    const { id, email, tenantId, mustChangePassword, initialLocale } = current;
+    return run({ id, email, tenantId, mustChangePassword, initialLocale, sessionId: valid.id }, tx);
   });
 }
 

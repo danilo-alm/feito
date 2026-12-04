@@ -1,9 +1,11 @@
 "use client";
 
 import { useT } from "@feito/ui/components/language";
+import { LanguageDialog } from "@feito/ui/components/language-picker";
 
 import { useRef, useState, type ReactNode } from "react";
 import { api, ApiFailure, errorMessage } from "@feito/ui/client/api";
+import { knownLocale } from "@feito/ui/client/locale";
 import { Logo } from "@feito/ui/components/icons";
 import { Dialog } from "@feito/ui/components/ui";
 import { BrowserLink as Link, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
@@ -34,13 +36,18 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [choosingLanguage, setChoosingLanguage] = useState(false);
 
-  const openLocal = async () => {
+  const openLocal = async (locale = knownLocale()) => {
+    if (!locale) {
+      setChoosingLanguage(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       persistBrowserData();
-      await workspace.openLocal();
+      await workspace.openLocal(locale);
       browserRouter.replace(safeNext(route));
     } catch {
       setError(t("Não foi possível abrir o espaço neste navegador. Verifique o armazenamento e tente de novo."));
@@ -95,6 +102,7 @@ export function LoginForm() {
       </form>
       <button type="button" className="btn" disabled={busy} style={{ justifyContent: "center" }}
         onClick={() => void openLocal()}>{t("Usar neste navegador, sem conta")}</button>
+      <LanguageDialog open={choosingLanguage} onClose={() => setChoosingLanguage(false)} onSelect={(locale) => void openLocal(locale)} />
       {status.loaded && <Link href={safeNext(route)} className="text-btn" style={{ alignSelf: "center" }}>
         {status.space.kind === "account" ? t("Voltar à cópia neste navegador") : t("Voltar ao espaço sem conta")}
       </Link>}

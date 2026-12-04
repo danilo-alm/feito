@@ -60,8 +60,8 @@ async function advanceRevision(tx: Transaction, tenant: typeof tenants.$inferSel
   await advanceProductRevision(tx, tenant);
 }
 
-export async function listAttachments({ db, keys, tenantId }: ProductAccess, taskId: string) {
-  await ensureWorkspace(db, keys, tenantId);
+export async function listAttachments({ db, keys, tenantId, initialLocale }: ProductAccess, taskId: string) {
+  await ensureWorkspace({ db, keys, tenantId, initialLocale });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
     const [task] = await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, taskId));
     if (!task) throw notFound();
@@ -83,9 +83,9 @@ export async function readAttachment({ db, keys, tenantId }: ProductAccess, id: 
 
 /** Checks the rules before any byte is stored and registers the object that the upload will create. */
 export async function startUpload(
-  { db, keys, tenantId }: ProductAccess, taskId: string, id: string,
+  { db, keys, tenantId, initialLocale }: ProductAccess, taskId: string, id: string,
 ): Promise<{ existing: Attachment } | { objectKey: string }> {
-  await ensureWorkspace(db, keys, tenantId);
+  await ensureWorkspace({ db, keys, tenantId, initialLocale });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
     const existing = await findAttachment(tx, reader, id);
     if (existing) return { existing: sameTask(existing, taskId) };
@@ -129,9 +129,9 @@ export function abandonUpload({ db, tenantId }: ProductAccess, objectKey: string
 
 /** Rewrites the metadata of an attachment. `change` answers with nothing when there is nothing to write. */
 async function editAttachment(
-  { db, keys, tenantId }: ProductAccess, id: string, change: (attachment: Attachment) => Partial<Attachment["data"]> | undefined,
+  { db, keys, tenantId, initialLocale }: ProductAccess, id: string, change: (attachment: Attachment) => Partial<Attachment["data"]> | undefined,
 ) {
-  await ensureWorkspace(db, keys, tenantId);
+  await ensureWorkspace({ db, keys, tenantId, initialLocale });
   return withDekWrite(db, keys, tenantId, 1, (tx, version, dek, tenant) =>
     withProductReader(tx, keys, tenantId, async (reader) => {
       const attachment = await findAttachment(tx, reader, id);
@@ -166,8 +166,8 @@ export function setAttachmentThumbnail(access: ProductAccess, id: string, thumbn
 }
 
 /** The trigger on the table schedules the removal of the object. */
-export async function deleteAttachment({ db, keys, tenantId }: ProductAccess, id: string) {
-  await ensureWorkspace(db, keys, tenantId);
+export async function deleteAttachment({ db, keys, tenantId, initialLocale }: ProductAccess, id: string) {
+  await ensureWorkspace({ db, keys, tenantId, initialLocale });
   await withTenant(db, tenantId, async (tx) => {
     const tenant = await lockTenant(tx, tenantId);
     await withProductReader(tx, keys, tenantId, async (reader) => {

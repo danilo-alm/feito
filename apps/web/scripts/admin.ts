@@ -5,6 +5,8 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
 import pino from "pino";
+import type { Locale } from "@feito/core/types";
+import { locales } from "@feito/core/validation/preferences";
 import { email as canonicalEmail } from "@/validation/account";
 import { readAuthConfig } from "@/server/crypto/config";
 import { connectDatabase } from "@/server/db/client";
@@ -19,7 +21,7 @@ type Command = typeof commands[number];
 const audit = pino({ base: null }, process.stderr);
 
 function usage() {
-  process.stderr.write(`Uso: pnpm admin <${commands.join(" | ")}> [--email endereço]\n`);
+  process.stderr.write(`Uso: pnpm admin <${commands.join(" | ")}> [--email endereço] [--locale idioma]\n`);
 }
 
 function promptPassword() {
@@ -43,7 +45,7 @@ function promptPassword() {
 }
 
 async function main() {
-  const options = { email: { type: "string" } } as const;
+  const options = { email: { type: "string" }, locale: { type: "string" } } as const;
   const parse = () => parseArgs({ allowPositionals: true, options });
   let args: ReturnType<typeof parse>;
   try {
@@ -61,10 +63,16 @@ async function main() {
     return 1;
   }
 
-  return runCommand(action, email.data);
+  const locale = locales.find((value) => value === args.values.locale);
+  if (args.values.locale !== undefined && (action !== "account:create" || !locale)) {
+    process.stderr.write(`--locale vale só em account:create, com um destes idiomas: ${locales.join(", ")}.\n`);
+    return 1;
+  }
+
+  return runCommand(action, email.data, locale);
 }
 
-async function runCommand(action: Command, email?: string) {
+async function runCommand(action: Command, email?: string, locale?: Locale) {
   const operator = userInfo().username;
   let targetRef: string | undefined;
   let targetId: string | undefined;
@@ -82,7 +90,7 @@ async function runCommand(action: Command, email?: string) {
         process.stdout.write(`${row.email}\t${row.enabled ? "ativa" : "desativada"}\t${row.createdAt.toISOString()}\n`);
       }
     } else if (action === "account:create") {
-      targetId = await createAccount(store, email!, await promptPassword());
+      targetId = await createAccount(store, email!, await promptPassword(), locale);
     } else {
       const password = action === "account:reset-password" ? await promptPassword() : undefined;
       targetId = await administerAccount(store, action as AccountAction, email!, password);

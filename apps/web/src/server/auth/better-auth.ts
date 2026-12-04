@@ -20,6 +20,8 @@ export function createAuth(
     secret: config.secret,
     // The service owns the outer transaction, including the session-creation check.
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: false }),
+    // Only the administrative sign-up sets it.
+    user: { additionalFields: { initialLocale: { type: "string", required: false, input: !!options.localAdmin } } },
     emailAndPassword: {
       enabled: true,
       disableSignUp: !options.localAdmin,

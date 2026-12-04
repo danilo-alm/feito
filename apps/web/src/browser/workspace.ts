@@ -7,7 +7,7 @@ import {
   canSync, claimOperation, downloadReplica, executeQueued, reconcileReplica, ReplicaSyncError, synchronizeReplica,
   type Operation, type ReplicaUpdate,
 } from "@feito/core/product/replica";
-import type { Session } from "@feito/core/types";
+import type { Locale, Session } from "@feito/core/types";
 import { ApiFailure, type ApiInit } from "@feito/ui/client/api";
 import { accountReplica, localSpace, type BrowserRecord, type BrowserSummary, type BrowserStorage, type BrowserUpdate } from "./storage";
 
@@ -369,14 +369,14 @@ export function createBrowserWorkspace({
     return connect;
   }
 
-  async function openLocal() {
+  async function openLocal(locale?: Locale) {
     await transact((record) => {
       if (record.selection.space.kind === "local" && record.data) return { value: undefined };
       return { value: undefined, update: {
         selection: {
           ...record.selection, epoch: crypto.randomUUID(), space: { kind: "local" }, discoverSession: false,
         },
-        localIfMissing: { workspace: starterWorkspace() },
+        localIfMissing: { workspace: starterWorkspace(locale) },
       } };
     });
   }

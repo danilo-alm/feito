@@ -1,8 +1,11 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { referenceDate } from "../domain/preferences";
+import { defaultLocale, referenceDate } from "../domain/preferences";
 import type { Project, Section, Task } from "../domain/product";
+import type { Locale } from "../types";
+import { locales } from "../validation/preferences";
 import { defaultsForView, type TaskPayload } from "../validation/product";
 import { newWorkspace, type Workspace } from "./local-workspace";
+import { starterTexts } from "./starter-texts";
 
 export type StarterContent = { projects: Project[]; sections: Section[]; tasks: Task[] };
 
@@ -16,76 +19,26 @@ type StarterTask = {
   subtasks?: StarterTask[];
 };
 
-// New workspaces open in English (`defaultPreferences`), so the content is in English too.
-// Each task talks to the person and can be done in the app itself.
-const inboxTasks: StarterTask[] = [
-  {
-    title: "Welcome to Feito! Click the circle to complete me", dueIn: 0,
-    description: "That's all it takes to finish a task. Clicked by accident? Choose **Undo** in the message that appears.",
-  },
-  {
-    title: "Write down the first thing on your mind",
-    description: "Press `Q` on a keyboard, or tap the **+** button on your phone.\n\nIf you don't pick a project, the task lands here in the Inbox, and you can organize it later.",
-  },
-  {
-    title: "Take a look at the project I prepared for you",
-    description: "It's called **Getting to know Feito** and it's in your project list. Each task there shows you one thing you can do.",
-  },
-];
-
-const project = {
-  name: "Getting to know Feito",
-  description: "A small project to try things out. Change anything you like: nothing here can break.",
-  sections: [
-    {
-      name: "Try it out",
-      tasks: [
-        {
-          title: "Open me to see what fits in a task", priority: 2,
-          description: "This is my description. You can write **bold text**, lists and links here.\n\nYou can also give me a date, a priority and labels, or leave a comment for yourself.",
-        },
-        {
-          title: "Break me into smaller steps",
-          description: "Big tasks are easier to start when you split them up.",
-          subtasks: [
-            { title: "Complete me: I'm a subtask" },
-            { title: "Open the main task and add a step of your own" },
-          ],
-        },
-        {
-          title: "Complete me today and I'll be back tomorrow", dueIn: 0, daily: true,
-          description: "I repeat every day. Use **Repeat** for habits and bills, daily, weekly or monthly.",
-        },
-        {
-          title: "Move me to the next section",
-          description: "Drag me there, or choose **Move to…** in my menu.",
-        },
-      ],
-    },
-    {
-      name: "Make it yours",
-      tasks: [
-        {
-          title: "See this project as a board",
-          description: "Open the view menu at the top of the project and choose **Board**. Each section becomes a column. You can go back to **List** whenever you want.",
-        },
-        {
-          title: "Choose your language, theme and time zone", dueIn: 1,
-          description: "They're all in **Settings**. The time zone tells me when your day begins, so check that it's right.",
-        },
-        {
-          title: "Archive this project when you no longer need me", dueIn: 7,
-          description: "Open the project menu and choose **Archive project**. If you miss me, I'll be in **Settings**, under **Archived projects**.",
-        },
-      ],
-    },
-  ] satisfies { name: string; tasks: StarterTask[] }[],
-};
+function outline(locale: Locale) {
+  const text = starterTexts[locale];
+  const inbox: StarterTask[] = [{ ...text.welcome, dueIn: 0 }, text.capture, text.tour];
+  const sections: { name: string; tasks: StarterTask[] }[] = [
+    { name: text.tryIt, tasks: [
+      { ...text.details, priority: 2 },
+      { ...text.steps, subtasks: [{ title: text.subtask }, { title: text.ownStep }] },
+      { ...text.repeat, dueIn: 0, daily: true },
+      text.move,
+    ] },
+    { name: text.makeItYours, tasks: [text.board, { ...text.settings, dueIn: 1 }, { ...text.archive, dueIn: 7 }] },
+  ];
+  return { inbox, project: text.project, sections };
+}
 
 /** Tasks and one project that show a new person how to use the app. `allocateId` returns a new UUID on each call. */
 export function starterContent(
-  inboxId: string, timezone: string, allocateId: () => string, now = Temporal.Now.instant(),
+  inboxId: string, { locale, timezone }: { locale: Locale; timezone: string }, allocateId: () => string, now = Temporal.Now.instant(),
 ): StarterContent {
+  const { inbox, project, sections } = outline(locale);
   const createdAt = now.toString();
   const today = Temporal.PlainDate.from(referenceDate(timezone, now));
   const content: StarterContent = { projects: [], sections: [], tasks: [] };
@@ -107,7 +60,7 @@ export function starterContent(
     }
   };
 
-  addTasks(inboxTasks, inboxId, null);
+  addTasks(inbox, inboxId, null);
   const projectId = allocateId();
   content.projects.push({
     id: projectId, revision: 1, isInbox: false,
@@ -116,7 +69,7 @@ export function starterContent(
       archived: false, view: { ...defaultsForView }, createdAt,
     },
   });
-  for (const [position, section] of project.sections.entries()) {
+  for (const [position, section] of sections.entries()) {
     const id = allocateId();
     content.sections.push({ id, projectId, revision: 1, data: { name: section.name, description: "", position } });
     addTasks(section.tasks, projectId, id);
@@ -129,25 +82,26 @@ const signature = ({ projects, sections, tasks }: StarterContent) => JSON.string
   sections.map(({ data }) => data.name).sort(),
   tasks.map(({ data }) => data.title).sort(),
 ]);
-const untouched = starterContent("", "UTC", () => "");
-const untouchedSignature = signature(untouched);
+const untouched = locales.map((locale) => starterContent("", { locale, timezone: "UTC" }, () => ""));
+const untouchedSignatures = new Set(untouched.map(signature));
 
-/** Records in a workspace that still has only the initial content, besides the Inbox. */
+/** Records in a workspace that still has only the initial content, besides the Inbox. The same in every language. */
 export const starterCounts = {
-  projects: untouched.projects.length, sections: untouched.sections.length, tasks: untouched.tasks.length,
+  projects: untouched[0].projects.length, sections: untouched[0].sections.length, tasks: untouched[0].tasks.length,
 };
 
 /** True while nobody has changed, completed, added or removed anything. Every edit advances a revision. */
 export function isUntouchedStarter(content: StarterContent) {
   return [...content.projects, ...content.sections, ...content.tasks].every(({ revision }) => revision === 1)
-    && signature(content) === untouchedSignature;
+    && untouchedSignatures.has(signature(content));
 }
 
-/** New local workspace, already with the initial content. */
-export function starterWorkspace(): Workspace {
+/** New local workspace in the given language, already with the initial content. */
+export function starterWorkspace(locale: Locale = defaultLocale): Workspace {
   const workspace = newWorkspace();
-  const content = starterContent(workspace.projects[0].id, workspace.preferences.timezone, () => globalThis.crypto.randomUUID());
+  const preferences = { ...workspace.preferences, locale };
+  const content = starterContent(workspace.projects[0].id, { locale, timezone: preferences.timezone }, () => globalThis.crypto.randomUUID());
   return {
-    ...workspace, projects: [...workspace.projects, ...content.projects], sections: content.sections, tasks: content.tasks,
+    ...workspace, preferences, projects: [...workspace.projects, ...content.projects], sections: content.sections, tasks: content.tasks,
   };
 }

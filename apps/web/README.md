@@ -13,7 +13,7 @@ The commands below work in Bash, Zsh, and Fish and must be run from the reposito
 
 ## Browser usage
 
-The interface defaults to English. Change it in **Settings → Appearance → Language**. Previously selected languages are preserved. The labels below include the Brazilian Portuguese equivalents.
+The interface opens in the language of your browser when Feito supports it, or in English otherwise. A new local workspace uses that language too, and asks you to choose one if yours isn't available. A server account opens in the language set when it was created. Change it in **Settings → Appearance → Language**. Previously selected languages are preserved. The labels below include the Brazilian Portuguese equivalents.
 
 Task descriptions support Markdown: headings, bold, italics, lists, links, blockquotes, code, and tables. Click a description to edit its source; when you leave the field, the formatted text reappears. In the detail view, the description is saved when you leave the field; when creating a task or editing inline, submit the form. Checklists are displayed as part of the text; click the description to change their markers. Formatting also appears in the desktop app and shared project details.
 
@@ -94,6 +94,8 @@ Registration is closed: each account is created from the command line. Use the s
 ```sh
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email you@example.org
 ```
+
+The account opens in English. For another language, add `--locale` with `pt-BR`, `pt-PT`, `es`, `fr`, `it`, or `de`.
 
 For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml` in this and the following commands. Then open the configured address in your browser.
 
