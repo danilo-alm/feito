@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore, type ComponentProps } from "react";
 
 const navigation = "feito:navigate";
 const fallback = "https://feito.invalid/";
-const appPaths = /^\/(?:today|inbox|upcoming|search|browse|settings|sign-in|change-password|projects\/[^/]+|labels\/[^/]+)?\/?$/;
+const appPaths = /^\/(?:today|inbox|upcoming|completed|search|browse|settings|sign-in|change-password|projects\/[^/]+|labels\/[^/]+)?\/?$/;
 
 export function isBrowserRoute(pathname: string) {
   return appPaths.test(pathname);

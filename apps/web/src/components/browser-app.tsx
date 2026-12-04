@@ -9,7 +9,7 @@ import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { Spinner } from "@feito/ui/components/ui";
-import { Browse, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { Browse, Completed, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
@@ -25,12 +25,13 @@ const routes: Record<string, ReactNode> = {
   "/today": <Today />,
   "/inbox": <Inbox />,
   "/upcoming": <Upcoming />,
+  "/completed": <Completed />,
   "/search": <Search />,
   "/browse": <Browse />,
   "/settings": <BrowserSettings />,
 };
 const titles: Partial<Record<string, string>> = {
-  "/today": "Hoje", "/inbox": "Entrada", "/upcoming": "Em breve", "/search": "Busca",
+  "/today": "Hoje", "/inbox": "Entrada", "/upcoming": "Em breve", "/completed": "Concluídas", "/search": "Busca",
   "/browse": "Navegar", "/settings": "Ajustes", "/sign-in": "Entrar", "/change-password": "Senha",
 };
 

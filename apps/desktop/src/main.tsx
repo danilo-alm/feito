@@ -9,7 +9,7 @@ import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { Spinner } from "@feito/ui/components/ui";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
-import { Browse, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { Browse, Completed, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
@@ -34,6 +34,7 @@ const routes: Record<string, ReactNode> = {
   "/today": <Today />,
   "/inbox": <Inbox />,
   "/upcoming": <Upcoming />,
+  "/completed": <Completed />,
   "/search": <Search />,
   "/browse": <Browse />,
   "/settings": <DesktopSettings />,

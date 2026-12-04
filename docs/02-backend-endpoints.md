@@ -486,7 +486,7 @@ Unicidade: comparar o nome depois de `trim`, normalização Unicode e caixa baix
 | --- | --- | --- | --- |
 | `GET /api/v1/views/today` | 3 | `?includeCompleted=true\|false`, padrão `false`. | `200 { referenceDate, timezone, overdue: TaskItem[], today: TaskItem[], completedToday?: TaskItem[] }`, todos com `origin`. |
 | `GET /api/v1/views/upcoming` | 3 | `?start=YYYY-MM-DD`, padrão amanhã. | `200 { referenceDate, start, days: { date, tasks: TaskItem[] }[] }` com sete dias consecutivos, inclusive os vazios. `start` antes de amanhã: `422`. |
-| `GET /api/v1/views/activity` | 3 | Vazio. | `200 { referenceDate, timezone, start, projects, days: { date, projectId, count, recurring }[] }`. Conclusões por dia e projeto nas últimas 53 semanas, a partir da segunda-feira `start`. |
+| `GET /api/v1/views/activity` | 3 | Vazio. | `200 { referenceDate, timezone, start, projects, days: { date, projectId, count, recurring, daily }[] }`. Conclusões por dia e projeto nas últimas 53 semanas, a partir da segunda-feira `start`. `recurring` e `daily` são as partes de `count` que vêm de tarefas recorrentes e de diárias. |
 | `GET /api/v1/views/completed` | 3 | `?from=YYYY-MM-DD&to=YYYY-MM-DD`, de 1 a 31 dias. | `200 { referenceDate, timezone, from, to, entries }`, da conclusão mais recente para a mais antiga. Período inválido: `422`. |
 | `GET /api/v1/views/postponed` | 3 | Vazio. | `200 { referenceDate, tasks: { task: TaskItem, postponements: { from, to, at }[] }[] }`. Tarefas ativas adiadas duas vezes ou mais, da mais adiada para a menos. |
 | `GET /api/v1/tasks/{id}/history` | 3 | Vazio. | `200 { referenceDate, timezone, start, frequency, slots: { date, state, completedAt, daysLate }[] }`. Situação de cada ocorrência: `done`, `late`, `missed` ou `pending`. |
@@ -665,11 +665,12 @@ Senhas nunca entram em argumentos, histórico de shell, logs ou arquivos.
 | Entrar e troca de senha | `GET /auth/session` | `POST /auth/login`, `POST /auth/password` |
 | Barra lateral e navegação do celular | `GET /navigation` | `POST /projects`, `POST /projects/{id}/move`, `POST /labels/{id}/move` |
 | Hoje | `GET /views/today` | `complete`, `reopen`, `PATCH` de data, `POST /tasks` com `dueDate` de hoje |
-| Em breve | `GET /views/upcoming` | `complete`, `PATCH` de data |
+| Em breve | `GET /views/upcoming`, `GET /views/activity` | `complete`, `PATCH` de data |
+| Concluídas | `GET /views/activity`, `GET /views/completed`, `GET /views/postponed` | `PATCH` de data |
 | Caixa de entrada | `GET /me` e `GET /projects/{inboxProjectId}` | `POST /tasks`, `move`, `complete`, `reopen`, `PATCH /projects/{id}/view` |
-| Projeto em Lista ou Painel | `GET /projects/{id}` | `move`, `PATCH /projects/{id}/view`, seções, `complete`, `reopen`, `POST /tasks` |
+| Projeto em Lista ou Painel | `GET /projects/{id}`, `GET /views/activity`, `GET /views/completed` | `move`, `PATCH /projects/{id}/view`, seções, `complete`, `reopen`, `POST /tasks` |
 | Menu de visualização | estado de `project.view` | `PATCH /projects/{id}/view` e nova leitura do projeto |
-| Detalhe da tarefa | `GET /tasks/{id}`, `GET /labels`, `GET /tasks/{id}/comments` | `PATCH /tasks/{id}`, `recurrence`, `move`, `POST /tasks` com `parentId`, `DELETE`, `POST /tasks/{id}/comments`, `PATCH` e `DELETE /comments/{id}` |
+| Detalhe da tarefa | `GET /tasks/{id}`, `GET /labels`, `GET /tasks/{id}/comments`, `GET /tasks/{id}/history` nas recorrentes | `PATCH /tasks/{id}`, `recurrence`, `move`, `POST /tasks` com `parentId`, `DELETE`, `POST /tasks/{id}/comments`, `PATCH` e `DELETE /comments/{id}` |
 | Criação rápida | `GET /navigation`, `GET /labels` | `POST /tasks` |
 | Busca e filtros | `GET /navigation` para os seletores | `POST /search` |
 | Ajustes e dados | `GET /me`, `GET /projects?status=archived` | `PATCH /preferences`, `unarchive`, `GET /export`, `import/preview`, `import/confirm`, `POST /auth/password`, `POST /auth/logout` |

@@ -62,6 +62,7 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
     { id: "inbox", label: t("Entrada"), icon: <IconInbox />, onSelect: () => go("/inbox") },
     { id: "today", label: t("Hoje"), icon: <IconToday />, onSelect: () => go("/today") },
     { id: "upcoming", label: t("Em breve"), icon: <IconUpcoming />, onSelect: () => go("/upcoming") },
+    { id: "completed", label: t("Concluídas"), icon: <IconCheckCircle />, onSelect: () => go("/completed") },
     { id: "settings", label: t("Ajustes"), icon: <IconGear />, onSelect: () => go("/settings") },
   ];
   const addTask: Option = { id: "add", label: t("Adicionar tarefa"), icon: <IconPlus />,

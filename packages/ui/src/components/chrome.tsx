@@ -132,6 +132,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
       <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")} />
       <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
       <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
+      <NavLink href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} active={is("/completed")} />
       <div className="side-divider" aria-hidden="true" />
       {/* Só projetos e etiquetas rolam: o topo e os Ajustes ficam sempre à vista. */}
       <div className="side-scroll">
@@ -284,7 +285,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
 }
 
 /** Rotas que pertencem à aba Navegar no celular. */
-const BROWSE_ROUTES = ["/browse", "/search", "/projects", "/labels", "/settings"];
+const BROWSE_ROUTES = ["/browse", "/completed", "/search", "/projects", "/labels", "/settings"];
 
 export function MobileChrome() {
   const t = useT();
@@ -337,6 +338,7 @@ export function BrowsePanel() {
         <li><button type="button" className="b-row" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
           <span className="b-ico"><IconSearch /></span><span className="b-name">{t("Buscar")}</span>
         </button></li>
+        <BrowseRow href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} />
         <BrowseRow href="/settings" icon={<IconGear />} label={t("Ajustes")} />
       </ul>
 

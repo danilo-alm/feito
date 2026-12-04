@@ -33,7 +33,7 @@ export function ActivityLegend({ items }: { items: readonly { level: ActivityLev
  * recentes que cabem na largura. O detalhe do quadrado apontado ou focado aparece na linha abaixo.
  */
 export function ActivityMap({ start, end, unit = "day", label, count, describe, levels = unit === "day" ? DAY_LEVELS : WEEK_LEVELS,
-  color, selected, onPick, from, hint, legend, minCell = 11 }: {
+  color, selected, onPick, from, open, hint, legend, minCell = 11 }: {
   /** Segunda-feira da primeira semana disponível. */
   start: string;
   /** Último dia, inclusive. */
@@ -50,6 +50,8 @@ export function ActivityMap({ start, end, unit = "day", label, count, describe, 
   onPick?: (date: string) => void;
   /** Antes desta data não há o que medir: os quadrados ficam vazios e fora da navegação. */
   from?: string;
+  /** Dia que ainda pode ser feito: aparece só com contorno. */
+  open?: string;
   hint: string;
   legend?: readonly { level: ActivityLevel; label: string }[];
   minCell?: number;
@@ -98,9 +100,10 @@ export function ActivityMap({ start, end, unit = "day", label, count, describe, 
           return starts && <span key={week} style={{ gridColumn: index + 1 }}>{monthShort(week, false)}</span>;
         })}
       </div>
-      <div className={`amap-grid ${unit}`} role="group" aria-label={label}>
+      <div className={`amap-grid by-${unit}`} role="group" aria-label={label}>
         {dates.map((date) => (
           <button key={date} type="button" className="amap-cell" data-date={date} data-level={activityLevel(count(date), levels)}
+            data-state={date === open ? "pending" : undefined}
             disabled={!available(date)} tabIndex={date === tabStop ? 0 : -1} aria-label={text(date)}
             aria-pressed={onPick ? selected === date : undefined} onClick={() => { setPointed(date); onPick?.(date); }}
             onKeyDown={(event) => onKeyDown(event, date)}
