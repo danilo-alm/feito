@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from "react";
-import { continueMarkdownBlock, formatDescription, type DescriptionFormat, type TextSelection } from "../client/description-formatting";
+import { continueMarkdownBlock, formatDescription, indentDescription, type DescriptionFormat, type TextSelection } from "../client/description-formatting";
+import { selectedSource } from "../client/description-selection";
 import { IconBold, IconBulletList, IconCode, IconHeading, IconItalic, IconLink, IconNumberList, IconQuote, IconStrike, IconTaskList } from "./icons";
 import { useT } from "./language";
 import { Collapse } from "./motion";
@@ -29,7 +30,8 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
   const generatedId = useId();
   const id = props.id ?? generatedId;
   const [preview, setPreview] = useState(defaultPreview && !!value);
-  const focusEditor = useRef(false);
+  /** Foco pendente ao abrir a edição, com o trecho selecionado na prévia quando houver. */
+  const focusEditor = useRef<{ start: number; end: number } | boolean>(false);
   const editor = useRef<HTMLTextAreaElement | null>(null);
   const input = useAutoGrow(value);
   const showingPreview = readOnly || preview;
@@ -101,9 +103,23 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
   useEffect(() => {
     if (!showingPreview && focusEditor.current) {
       editor.current?.focus();
+      if (focusEditor.current !== true) editor.current?.setSelectionRange(focusEditor.current.start, focusEditor.current.end);
       focusEditor.current = false;
     }
   }, [showingPreview, input]);
+
+  /** Selecionar texto com o mouse na prévia abre a edição com o mesmo trecho selecionado na fonte. */
+  const editSelection = (preview: HTMLElement) => {
+    document.addEventListener("mouseup", () => setTimeout(() => {
+      // Depois do clique: um clique simples já abriu a edição por conta própria.
+      const selected = window.getSelection();
+      if (!preview.isConnected || !selected?.rangeCount || selected.isCollapsed) return;
+      const source = selectedSource(preview, selected.getRangeAt(0), value);
+      if (!source) return;
+      focusEditor.current = source;
+      setPreview(false);
+    }, 0), { once: true });
+  };
 
   return (
     <div className="task-description" onFocus={() => { previewPending.current = false; }} onKeyDown={(event) => {
@@ -127,7 +143,10 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
         className={[!readOnly && "task-description-preview", !value && "task-description-empty"].filter(Boolean).join(" ") || undefined}
         tabIndex={readOnly ? undefined : 0}
         // Sem texto não há o que selecionar. O CSS não basta no WebKit, que deixa o arraste começar aqui e marcar o título.
-        onMouseDown={value ? undefined : (event) => event.preventDefault()}
+        onMouseDown={(event) => {
+          if (!value) event.preventDefault();
+          else if (!readOnly && event.button === 0) editSelection(event.currentTarget);
+        }}
         onClick={(event) => {
           if (readOnly || (event.target as HTMLElement).closest("a") || !window.getSelection()?.isCollapsed) return;
           focusEditor.current = true;
@@ -148,8 +167,32 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
             const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
               ? ({ b: "bold", i: "italic", k: "link" } as const)[event.key.toLowerCase() as "b" | "i" | "k"] : undefined;
             if (shortcut) { event.preventDefault(); event.stopPropagation(); format(shortcut); return; }
+            const composing = event.nativeEvent.isComposing;
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !composing && onCommit) {
+              // Salva e volta à prévia, como o Esc. Nos editores com botão, o formulário trata o atalho.
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
+              return;
+            }
+            // O Tab recua o texto; Alt+F10 leva o foco à barra de formatação.
+            if (event.key === "F10" && event.altKey && toolbar) {
+              event.preventDefault();
+              event.currentTarget.closest(".task-description")?.querySelector<HTMLElement>(".description-formatting button")?.focus();
+              return;
+            }
+            if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && !composing) {
+              const indented = value
+                ? indentDescription(value, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, event.shiftKey) : null;
+              // Campo vazio, ou Shift+Tab sem recuo nos editores com botão: o Tab segue entre os campos.
+              if (!indented && (!value || !onCommit)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (indented) apply(event.currentTarget, indented);
+              return;
+            }
             const plainEnter = event.key === "Enter" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey
-              && !event.nativeEvent.isComposing;
+              && !composing;
             const block = plainEnter ? continueMarkdownBlock(value, event.currentTarget.selectionStart, event.currentTarget.selectionEnd) : null;
             if (block) { event.preventDefault(); event.stopPropagation(); apply(event.currentTarget, block); }
             else props.onKeyDown?.(event);
@@ -157,7 +200,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
         {limitError && <p className="hint" role="status">{t("A descrição atingiu o limite de {0} caracteres.", [props.maxLength ?? 10_000])}</p>}
       </>}
       <Collapse open={toolbar && !showingPreview} appear={false}>
-        <div className="description-formatting" role="group" aria-label={t("Formatação da descrição")}>
+        <div className="description-formatting" role="group" aria-label={t("Formatação da descrição")} aria-keyshortcuts="Alt+F10">
           {formats.map(([kind, label, Icon]) => <button key={kind} type="button" className="icon-btn"
             aria-label={t(label)} data-tooltip={t(label)} aria-controls={id}
             onPointerDown={(event) => { if (event.pointerType === "mouse") event.preventDefault(); }}

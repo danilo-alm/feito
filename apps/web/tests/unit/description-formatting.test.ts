@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { continueMarkdownBlock, formatDescription } from "@feito/ui/client/description-formatting";
+import { continueMarkdownBlock, formatDescription, indentDescription } from "@feito/ui/client/description-formatting";
+import { sourceOffset } from "@feito/ui/client/description-selection";
 
 describe("formatação da descrição", () => {
   it("formata e remove a formatação da seleção preservando o texto em volta", () => {
@@ -102,5 +103,45 @@ describe("continuação de blocos com Enter", () => {
     expect(enter("```\n- item|")).toBeNull();
     expect(enter("```\nx\n```\n- item|")).toBe("```\nx\n```\n- item\n- |");
     expect(continueMarkdownBlock("- item", 2, 6)).toBeNull();
+  });
+});
+
+describe("recuo da descrição", () => {
+  const indent = (value: string, start = value.length, end = start) => indentDescription(value, start, end, false);
+  const outdent = (value: string, start = value.length, end = start) => indentDescription(value, start, end, true);
+
+  it("põe o item de lista dentro do item de cima e o traz de volta", () => {
+    expect(indent("- Um\n- Dois")).toEqual({ value: "- Um\n  - Dois", start: 13, end: 13 });
+    expect(outdent("- Um\n  - Dois")).toEqual({ value: "- Um\n- Dois", start: 11, end: 11 });
+    expect(indent("- [ ] Um\n- [ ] Dois")?.value).toBe("- [ ] Um\n  - [ ] Dois");
+    expect(indent("> - Um\n> - Dois")?.value).toBe("> - Um\n>   - Dois");
+  });
+
+  it("alinha e renumera listas numeradas", () => {
+    expect(indent("1. Um\n2. Dois")?.value).toBe("1. Um\n   1. Dois");
+    expect(indent("1. Um\n   1. A\n2. Dois")?.value).toBe("1. Um\n   1. A\n   2. Dois");
+    expect(outdent("1. Um\n   1. Dois")?.value).toBe("1. Um\n2. Dois");
+    expect(indent("1. Um\n2. Dois\n3. Três", 6, 21)?.value).toBe("1. Um\n   1. Dois\n   2. Três");
+  });
+
+  it("recua as linhas selecionadas e mantém a seleção", () => {
+    const result = indent("Um\nDois\nTrês", 0, 8)!;
+    expect(result.value).toBe("  Um\n  Dois\nTrês");
+    expect(result.value.slice(result.start, result.end)).toBe("  Um\n  Dois\n");
+    expect(outdent(result.value, result.start, result.end)?.value).toBe("Um\nDois\nTrês");
+  });
+
+  it("não muda nada sem recuo para desfazer", () => {
+    expect(outdent("Texto")).toBeNull();
+    expect(outdent("- Um")).toBeNull();
+  });
+});
+
+describe("seleção da prévia na fonte", () => {
+  it("encontra a posição com marcadores, escapes e recuos", () => {
+    expect(sourceOffset("`café`", "café", 4, false)).toBe(5);
+    expect(sourceOffset("a \\*b\\* c", "a *b* c", 5, true)).toBe(7);
+    expect(sourceOffset("um\n  dois", "um\ndois", 7, true)).toBe(9);
+    expect(sourceOffset("```c\n  cor\n  ```", "cor", 1, false)).toBe(8);
   });
 });

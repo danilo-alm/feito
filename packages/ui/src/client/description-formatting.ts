@@ -117,3 +117,79 @@ export function continueMarkdownBlock(value: string, start: number, end: number)
   const text = `\n${quote}${marker}`;
   return { value: value.slice(0, start) + text + value.slice(start), start: start + text.length, end: start + text.length };
 }
+
+const indentOf = (text: string) => /^[ \t]*/.exec(text)![0].replaceAll("\t", "    ").length;
+
+/**
+ * Recua (Tab) ou desfaz o recuo (Shift+Tab) das linhas da seleção. Um item de lista entra no item de cima,
+ * alinhado ao texto dele, como o Markdown exige; as outras linhas andam dois espaços.
+ * Devolve null quando não há o que mudar.
+ */
+export function indentDescription(value: string, start: number, end: number, outdent: boolean): TextSelection | null {
+  const from = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+  // Uma seleção até o início da próxima linha não inclui essa linha.
+  const last = end > start && value[end - 1] === "\n" ? end - 1 : end;
+  const next = value.indexOf("\n", last);
+  const to = next === -1 ? value.length : next;
+  const before = from === 0 ? [] : value.slice(0, from - 1).split("\n");
+  const lines = value.slice(from, to).split("\n");
+  const inCode = before.filter((line) => fence.test(line)).length % 2 === 1;
+
+  const split = (line: string) => {
+    const quote = quotePrefix.exec(line)![0];
+    const body = line.slice(quote.length);
+    return { quote, body, indent: indentOf(body), list: inCode ? null : listPrefix.exec(body) };
+  };
+  /** Item de lista mais próximo acima que satisfaz a condição de recuo, sem sair da lista. */
+  const itemAbove = (above: string[], accept: (indent: number) => boolean) => {
+    for (let index = above.length - 1; index >= 0; index--) {
+      const item = split(above[index]);
+      if (item.list && accept(item.indent)) return item;
+      if (!item.list && item.body.trim() && !item.indent) return null;
+    }
+    return null;
+  };
+  const width = (list: RegExpExecArray) => (list[2] ?? list[3] + list[4]).length + list[5].length;
+
+  const lead = split(lines.find((line) => line.trim()) ?? lines[0]);
+  let size = 2;
+  if (!inCode && lead.list) {
+    const parent = itemAbove(before, (indent) => outdent ? indent < lead.indent : indent <= lead.indent);
+    if (outdent) size = lead.indent - (parent?.indent ?? 0);
+    else if (parent?.list) size = Math.max(parent.indent + width(parent.list) - lead.indent, 0) || 2;
+  }
+
+  const result = [...before];
+  const changed = lines.map((line) => {
+    const { quote, body, list } = split(line);
+    let text = body;
+    if (outdent) text = body.startsWith("\t") ? body.slice(1) : body.slice(Math.min(size, /^ */.exec(body)![0].length));
+    else if (body.trim() || lines.length === 1) text = " ".repeat(size) + body;
+    if (list?.[3] && text !== body) {
+      // Numeração: continua a lista do novo nível ou recomeça em 1, já que outra numeração não abre uma sublista.
+      const indent = indentOf(text);
+      const sibling = itemAbove(result, (above) => above <= indent);
+      const number = sibling?.list?.[3] && sibling.indent === indent ? Number(sibling.list[3]) + 1 : sibling ? 1 : Number(list[3]);
+      text = text.replace(/\d+/, String(number));
+    }
+    result.push(quote + text);
+    return quote + text;
+  });
+  const text = changed.join("\n");
+  if (text === value.slice(from, to)) return null;
+
+  // O cursor acompanha o texto: mantém a distância até o fim da linha.
+  const move = (position: number) => {
+    let old = from;
+    let current = from;
+    for (let index = 0; index < lines.length; index++) {
+      if (position <= old + lines[index].length) {
+        return current + Math.max(0, changed[index].length - (old + lines[index].length - position));
+      }
+      old += lines[index].length + 1;
+      current += changed[index].length + 1;
+    }
+    return current;
+  };
+  return { value: value.slice(0, from) + text + value.slice(to), start: start === end || start > from ? move(start) : from, end: move(end) };
+}

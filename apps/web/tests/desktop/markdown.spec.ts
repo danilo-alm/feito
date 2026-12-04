@@ -116,8 +116,8 @@ for (const narrow of [false, true]) {
     }
     await input.fill("Referência");
     await input.press("ControlOrMeta+A");
-    // Acesso pela sequência de foco, sem fechar o campo ao entrar na barra.
-    await input.press("Tab");
+    // Acesso pelo teclado, sem fechar o campo ao entrar na barra. O Tab recua o texto.
+    await input.press("Alt+F10");
     await expect(tools.getByRole("button", { name: "Título de nível 1" })).toBeFocused();
     const link = tools.getByRole("button", { name: "Inserir link", exact: true });
     await link.focus();

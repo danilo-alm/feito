@@ -2,11 +2,12 @@
 
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { markSource } from "../client/description-selection";
 
 /** Renderiza apenas Markdown: HTML fornecido na descrição nunca é executado. */
 export function TaskMarkdown({ children }: { children: string }) {
   return (
-    <Markdown remarkPlugins={[remarkGfm]} urlTransform={defaultUrlTransform} components={{
+    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[markSource]} urlTransform={defaultUrlTransform} components={{
       a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
       img: ({ node: _node, ...props }) => <img {...props} loading="lazy" referrerPolicy="no-referrer" />,
       table: ({ node: _node, ...props }) => <div className="task-markdown-table"><table {...props} /></div>,
