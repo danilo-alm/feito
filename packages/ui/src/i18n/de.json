@@ -167,7 +167,7 @@
   "Somente neste computador": "Nur auf diesem Computer",
   "Não foi possível concluir a ação.": "Die Aktion konnte nicht abgeschlossen werden.",
   "Excluir o espaço local?": "Lokalen Arbeitsbereich löschen?",
-  "Todas as tarefas, projetos e etiquetas deste espaço serão excluídos permanentemente deste computador.": "Alle Aufgaben, Projekte und Labels dieses Arbeitsbereichs werden dauerhaft von diesem Computer gelöscht.",
+  "Todas as tarefas, projetos, etiquetas e anexos deste espaço serão excluídos permanentemente deste computador.": "Alle Aufgaben, Projekte, Labels und Anhänge dieses Arbeitsbereichs werden dauerhaft von diesem Computer gelöscht.",
   "Excluir espaço local": "Lokalen Arbeitsbereich löschen",
   "O Feito vai restaurar o valor do servidor e continuar com as próximas alterações da fila.": "Feito stellt den Wert des Servers wieder her und fährt mit den nächsten Änderungen der Warteschlange fort.",
   "Espaços de trabalho": "Arbeitsbereiche",
@@ -1141,6 +1141,5 @@
   "O envio demorou demais. Tente novamente.": "Der Upload hat zu lange gedauert. Versuche es erneut.",
   "O envio expirou. Tente novamente.": "Der Upload ist abgelaufen. Versuche es erneut.",
   "Sincronize a tarefa com o servidor para anexar arquivos.": "Synchronisiere die Aufgabe mit dem Server, um Dateien anzuhängen.",
-  "Conecte-se a um servidor para anexar arquivos.": "Verbinde dich mit einem Server, um Dateien anzuhängen.",
   "Entre novamente no servidor para usar os anexos desta conta.": "Melde dich erneut am Server an, um die Anhänge dieses Kontos zu verwenden."
 }

@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { clearCache, invalidate } from "@feito/ui/client/store";
+import { memoryFiles } from "./attachments";
 import { createDesktop, type Bridge } from "./desktop";
 
 const nativeBridge: Bridge = {
@@ -19,9 +20,17 @@ const nativeBridge: Bridge = {
     const reply = await invoke<ArrayBuffer | { status: number; body: unknown }>("read_attachment", { origin, id });
     return reply instanceof ArrayBuffer ? { status: 200, body: reply } : reply;
   },
+  files: {
+    list: (spaceId, taskId) => invoke("list_local_attachments", { spaceId, taskId }),
+    save: async (spaceId, attachment, file) => invoke("save_local_attachment", new Uint8Array(await file.arrayBuffer()), { headers: {
+      "x-space-id": encodeURIComponent(spaceId), "x-attachment": encodeURIComponent(JSON.stringify(attachment)),
+    } }),
+    read: (spaceId, id) => invoke("read_local_attachment", { spaceId, id }),
+    remove: (spaceId, id) => invoke("delete_local_attachment", { spaceId, id }),
+  },
 };
 
-/** Só em desenvolvimento e fora do Tauri: guarda o espaço local na memória para conferir a interface no navegador. */
+/** Só em desenvolvimento e fora do Tauri: guarda o espaço local e os anexos na memória para conferir a interface no navegador. */
 function previewBridge(): Bridge {
   let stored: Awaited<ReturnType<Bridge["read"]>> = null;
   return {
@@ -30,6 +39,7 @@ function previewBridge(): Bridge {
       stored = { generation: (generation ?? 0) + 1, value: structuredClone(value) };
       return structuredClone(stored);
     },
+    files: memoryFiles((_space, taskId) => !!stored?.value.local?.tasks.some((task) => task.id === taskId)),
     request: async () => { throw new Error("A prévia no navegador não conecta a servidores."); },
   };
 }

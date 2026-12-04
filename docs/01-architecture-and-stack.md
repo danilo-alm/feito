@@ -137,6 +137,14 @@ O banco guarda em `domain.task_attachments` o vínculo com a tarefa e um payload
 - **Limpeza.** A cada 5 minutos, o app remove do storage os objetos vencidos dessa tabela, com novas tentativas espaçadas de 1 minuto a 6 horas. Um envio cujo registro a limpeza já tomou não vira mais anexo.
 - **Visível sem as chaves.** Quem lê o storage vê a quantidade, o tamanho aproximado e a data dos objetos. O banco liga cada objeto a uma conta e a uma tarefa.
 
+#### Anexos no espaço local do desktop
+
+O espaço local do desktop guarda os arquivos na pasta `attachments` dos dados do app. O banco SQLCipher tem, em `native_attachments`, o vínculo com a tarefa, nome, tipo, tamanho e duração. No navegador, o espaço sem conta não tem anexos.
+
+- **Formato.** Cada arquivo é cifrado inteiro com XChaCha20-Poly1305 e nonce aleatório. A chave vem da chave do cofre do sistema por HKDF, com o ID do espaço, e o AAD é o ID do anexo. Cada espaço tem a própria pasta, com um nome que não revela endereço nem conta.
+- **Consistência.** O arquivo recebe o nome definitivo dentro da transação que grava o registro. Salvar o espaço sem uma tarefa remove os registros dela na mesma transação, e os arquivos logo depois.
+- **Limpeza.** Ao abrir, o app remove arquivos sem registro, deixados por uma gravação ou exclusão interrompida. “Começar do zero” move os anexos para `recovery` com o banco.
+
 ### Segredos do servidor
 
 - **Padrão inicial.** Um `.env` privado no servidor, fora do checkout, lido apenas em tempo de execução. Exemplos de nomes, sem valores, incluem `DATA_KEK_ACTIVE_VERSION`, `DATA_KEK_V1`, `BETTER_AUTH_SECRET`, `IMPORT_PREVIEW_SECRET` e as credenciais PostgreSQL de domínio e autenticação. Usar valores aleatórios separados para criptografia, sessões e assinatura da prévia de importação. Em Compose, carregar o arquivo privado no serviço da aplicação com `env_file` de runtime e limitar cada serviço aos valores necessários. [Variáveis no Next.js](https://nextjs.org/docs/app/guides/environment-variables), [env_file no Docker Compose](https://docs.docker.com/reference/compose-file/services/#env_file).

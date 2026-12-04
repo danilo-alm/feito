@@ -19,7 +19,7 @@ Use **Node.js 24**, **pnpm 10** e **Rust estável**. Consulte [package.json](pac
 | Comandos e projeções do modo local | [Executor compartilhado](../../packages/core/src/product/local-executor.ts), [projeções locais](../../packages/core/src/product/local-workspace.ts) |
 | Estado dos espaços, fila e sincronização | [desktop.ts](src/data/desktop.ts), [native.ts](src/data/native.ts), [réplica compartilhada](../../packages/core/src/product/replica.ts) |
 | Janela, capacidades e configuração Tauri | [main.rs](src-tauri/src/main.rs), [desktop.json](src-tauri/capabilities/desktop.json), [tauri.conf.json](src-tauri/tauri.conf.json) |
-| Banco SQLite, criptografia e transporte HTTPS | [workspace.rs](src-tauri/src/workspace.rs), [server.rs](src-tauri/src/server.rs) |
+| Banco SQLite, arquivos dos anexos locais, criptografia e transporte HTTPS | [workspace.rs](src-tauri/src/workspace.rs), [attachments.rs](src-tauri/src/workspace/attachments.rs), [server.rs](src-tauri/src/server.rs) |
 | Acesso MCP: ferramentas, processo stdio e endereço local | [src/mcp/](src/mcp/), [mcp.rs](src-tauri/src/mcp.rs), [mcp_clients.rs](src-tauri/src/mcp_clients.rs) |
 | Testes, automação e distribuição | [local.test.ts](src/data/local.test.ts), [desktop.test.ts](src/data/desktop.test.ts), [desktop.yml](../../.github/workflows/desktop.yml) |
 

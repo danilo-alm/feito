@@ -167,7 +167,7 @@
   "Somente neste computador": "Only on this computer",
   "Não foi possível concluir a ação.": "Could not complete the action.",
   "Excluir o espaço local?": "Delete the local workspace?",
-  "Todas as tarefas, projetos e etiquetas deste espaço serão excluídos permanentemente deste computador.": "All tasks, projects and labels in this workspace will be permanently deleted from this computer.",
+  "Todas as tarefas, projetos, etiquetas e anexos deste espaço serão excluídos permanentemente deste computador.": "All tasks, projects, labels and attachments in this workspace will be permanently deleted from this computer.",
   "Excluir espaço local": "Delete local workspace",
   "O Feito vai restaurar o valor do servidor e continuar com as próximas alterações da fila.": "Feito will restore the server’s value and continue with the next changes in the queue.",
   "Espaços de trabalho": "Workspaces",
@@ -1141,6 +1141,5 @@
   "O envio demorou demais. Tente novamente.": "The upload took too long. Try again.",
   "O envio expirou. Tente novamente.": "The upload expired. Try again.",
   "Sincronize a tarefa com o servidor para anexar arquivos.": "Sync the task with the server to attach files.",
-  "Conecte-se a um servidor para anexar arquivos.": "Connect to a server to attach files.",
   "Entre novamente no servidor para usar os anexos desta conta.": "Sign in to the server again to use this account’s attachments."
 }

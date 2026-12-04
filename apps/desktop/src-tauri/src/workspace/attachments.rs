@@ -1,0 +1,632 @@
+//! Task attachments kept on this computer. The database holds the link to the task and the
+//! metadata. Each file is sealed in a folder of its space, with a key derived for that space.
+use std::{
+    collections::HashSet,
+    time::{Duration, SystemTime},
+};
+
+use chacha20poly1305::{aead::AeadInPlace, Tag};
+use hkdf::Hkdf;
+use percent_encoding::percent_decode_str;
+use rusqlite::{params, Transaction, TransactionBehavior};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use tauri::ipc::{InvokeResponseBody, Request, Response};
+
+use super::*;
+use crate::server::{is_uuid, raw_body, MAX_ATTACHMENT_BYTES};
+
+pub(super) const DIRECTORY: &str = "attachments";
+pub(super) const TABLE: &str = "CREATE TABLE IF NOT EXISTS native_attachments (
+    space_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK (size >= 0),
+    duration_ms INTEGER CHECK (duration_ms >= 0),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (space_id, id)
+) STRICT, WITHOUT ROWID;";
+const FILE_HEADER: &[u8; 8] = b"FEITOAT1";
+const TAG_BYTES: usize = 16;
+/// Long enough for any write still in progress in another process.
+const UNFINISHED_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+const INVALID: &str = "O anexo solicitado é inválido.";
+const WRITE_ERROR: &str = "Não foi possível guardar o anexo neste computador.";
+const READ_ERROR: &str = "Não foi possível abrir o anexo guardado neste computador.";
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LocalAttachment {
+    id: String,
+    task_id: String,
+    name: String,
+    content_type: String,
+    size: u64,
+    duration_ms: Option<u64>,
+    created_at: String,
+}
+
+#[derive(Debug, PartialEq)]
+enum Saved {
+    Stored,
+    TaskMissing,
+    IdInUse,
+}
+
+fn space_folder(space_id: &str) -> String {
+    // Space IDs of servers contain an address and an account.
+    Sha256::digest(space_id)[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn space_key(root: &StoreKey, space_id: &str) -> StoreResult<StoreKey> {
+    let mut key = Zeroizing::new([0; 32]);
+    Hkdf::<Sha256>::new(None, &root[..])
+        .expand_multi_info(
+            &[b"Feito/attachments/v1\0", space_id.as_bytes()],
+            &mut key[..],
+        )
+        .map_err(|_| KEY_ERROR)?;
+    Ok(key)
+}
+
+/// Seals in place, so a large file is not copied in memory.
+fn seal_file(
+    key: &StoreKey,
+    id: &str,
+    contents: &mut [u8],
+) -> StoreResult<([u8; NONCE_BYTES], Tag)> {
+    let mut nonce = [0; NONCE_BYTES];
+    OsRng.try_fill_bytes(&mut nonce).map_err(|_| STORE_ERROR)?;
+    let tag = cipher(key)?
+        .encrypt_in_place_detached(XNonce::from_slice(&nonce), id.as_bytes(), contents)
+        .map_err(|_| WRITE_ERROR)?;
+    Ok((nonce, tag))
+}
+
+fn open_file(key: &StoreKey, id: &str, mut sealed: Vec<u8>) -> StoreResult<Vec<u8>> {
+    const START: usize = FILE_HEADER.len() + NONCE_BYTES + TAG_BYTES;
+    if sealed.len() < START || !sealed.starts_with(FILE_HEADER) {
+        return Err(READ_ERROR);
+    }
+    let mut contents = sealed.split_off(START);
+    let (nonce, tag) = sealed[FILE_HEADER.len()..].split_at(NONCE_BYTES);
+    cipher(key)?
+        .decrypt_in_place_detached(
+            XNonce::from_slice(nonce),
+            id.as_bytes(),
+            &mut contents,
+            Tag::from_slice(tag),
+        )
+        .map_err(|_| READ_ERROR)?;
+    Ok(contents)
+}
+
+/// Drops the attachments whose task, or whole space, left the workspace in this transaction.
+pub(super) fn forget_missing_tasks(tx: &Transaction) -> rusqlite::Result<Vec<(String, String)>> {
+    tx.prepare(
+        "DELETE FROM native_attachments
+         WHERE NOT EXISTS (
+             SELECT 1 FROM tasks
+             WHERE tasks.space_id = native_attachments.space_id
+               AND tasks.layer = 'working' AND tasks.id = native_attachments.task_id
+         )
+         RETURNING space_id, id",
+    )?
+    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+    .collect()
+}
+
+impl WorkspaceStore {
+    fn attachment_path(&self, space_id: &str, id: &str) -> PathBuf {
+        self.directory
+            .join(DIRECTORY)
+            .join(space_folder(space_id))
+            .join(id)
+    }
+
+    /// Best effort: a file left behind has no record and goes away the next time the app opens.
+    pub(super) fn remove_attachment_files(&self, removed: &[(String, String)]) {
+        for (space_id, id) in removed {
+            let _ = fs::remove_file(self.attachment_path(space_id, id));
+        }
+    }
+
+    fn list_attachments(
+        &self,
+        space_id: &str,
+        task_id: &str,
+        load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<Vec<LocalAttachment>> {
+        let db = self.open_relational(load_key)?;
+        let mut query = db
+            .prepare(
+                "SELECT id, task_id, name, content_type, size, duration_ms, created_at
+                 FROM native_attachments WHERE space_id = ?1 AND task_id = ?2
+                 ORDER BY created_at, id",
+            )
+            .map_err(|_| STORE_ERROR)?;
+        let rows = query
+            .query_map([space_id, task_id], |row| {
+                Ok(LocalAttachment {
+                    id: row.get(0)?,
+                    task_id: row.get(1)?,
+                    name: row.get(2)?,
+                    content_type: row.get(3)?,
+                    size: row.get(4)?,
+                    duration_ms: row.get(5)?,
+                    created_at: row.get(6)?,
+                })
+            })
+            .map_err(|_| STORE_ERROR)?;
+        rows.collect::<Result<_, _>>().map_err(|_| STORE_ERROR)
+    }
+
+    /// The file gets its final name inside the transaction that records it, so the cleanup never
+    /// sees a finished file without a record.
+    fn save_attachment(
+        &self,
+        space_id: &str,
+        attachment: &LocalAttachment,
+        mut contents: Vec<u8>,
+        load_key: impl Fn(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<Saved> {
+        let mut db = self.open_relational(&load_key)?;
+        let path = self.attachment_path(space_id, &attachment.id);
+        let folder = path.parent().ok_or(WRITE_ERROR)?;
+        private_directory()
+            .recursive(true)
+            .create(folder)
+            .map_err(|_| WRITE_ERROR)?;
+        let key = space_key(&load_key(false)?, space_id)?;
+        let (nonce, tag) = seal_file(&key, &attachment.id, &mut contents)?;
+        let mut file = tempfile::NamedTempFile::new_in(folder).map_err(|_| WRITE_ERROR)?;
+        for part in [&FILE_HEADER[..], &nonce, &tag, &contents] {
+            file.write_all(part).map_err(|_| WRITE_ERROR)?;
+        }
+        file.as_file().sync_all().map_err(|_| WRITE_ERROR)?;
+
+        let tx = db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| STORE_ERROR)?;
+        let has_task: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM tasks
+                 WHERE space_id = ?1 AND layer = 'working' AND id = ?2)",
+                [space_id, &attachment.task_id],
+                |row| row.get(0),
+            )
+            .map_err(|_| STORE_ERROR)?;
+        if !has_task {
+            return Ok(Saved::TaskMissing);
+        }
+        let inserted = tx
+            .execute(
+                "INSERT INTO native_attachments
+                 (space_id, id, task_id, name, content_type, size, duration_ms, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT DO NOTHING",
+                params![
+                    space_id,
+                    attachment.id,
+                    attachment.task_id,
+                    attachment.name,
+                    attachment.content_type,
+                    attachment.size,
+                    attachment.duration_ms,
+                    attachment.created_at
+                ],
+            )
+            .map_err(|_| STORE_ERROR)?;
+        if inserted == 0 {
+            return Ok(Saved::IdInUse);
+        }
+        file.persist(&path).map_err(|_| WRITE_ERROR)?;
+        tx.commit().map_err(|_| STORE_ERROR)?;
+        Ok(Saved::Stored)
+    }
+
+    fn open_attachment(
+        &self,
+        space_id: &str,
+        id: &str,
+        load_key: impl Fn(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<Option<Vec<u8>>> {
+        let db = self.open_relational(&load_key)?;
+        let size: Option<u64> = db
+            .query_row(
+                "SELECT size FROM native_attachments WHERE space_id = ?1 AND id = ?2",
+                [space_id, id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| STORE_ERROR)?;
+        let Some(size) = size else {
+            return Ok(None);
+        };
+        let sealed = fs::read(self.attachment_path(space_id, id)).map_err(|_| READ_ERROR)?;
+        let contents = open_file(&space_key(&load_key(false)?, space_id)?, id, sealed)?;
+        if contents.len() as u64 != size {
+            return Err(READ_ERROR);
+        }
+        Ok(Some(contents))
+    }
+
+    fn delete_attachment(
+        &self,
+        space_id: &str,
+        id: &str,
+        load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<bool> {
+        let db = self.open_relational(load_key)?;
+        let removed = db
+            .execute(
+                "DELETE FROM native_attachments WHERE space_id = ?1 AND id = ?2",
+                [space_id, id],
+            )
+            .map_err(|_| STORE_ERROR)?;
+        self.remove_attachment_files(&[(space_id.into(), id.into())]);
+        Ok(removed == 1)
+    }
+
+    /// Removes files without a record, left by an interrupted write or deletion.
+    pub(super) fn clean_attachments(
+        &self,
+        load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<()> {
+        let root = self.directory.join(DIRECTORY);
+        if !root.try_exists().map_err(|_| STORE_ERROR)? {
+            return Ok(());
+        }
+        let mut db = self.open_relational(load_key)?;
+        // Writers also take this lock to name a finished file.
+        let tx = db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| STORE_ERROR)?;
+        let known: HashSet<PathBuf> = tx
+            .prepare("SELECT space_id, id FROM native_attachments")
+            .and_then(|mut query| {
+                query
+                    .query_map([], |row| {
+                        let (space_id, id): (String, String) = (row.get(0)?, row.get(1)?);
+                        Ok(self.attachment_path(&space_id, &id))
+                    })?
+                    .collect()
+            })
+            .map_err(|_| STORE_ERROR)?;
+        for folder in fs::read_dir(&root).map_err(|_| STORE_ERROR)?.flatten() {
+            let Ok(files) = fs::read_dir(folder.path()) else {
+                continue;
+            };
+            for file in files.flatten() {
+                let finished = file.file_name().to_str().is_some_and(is_uuid);
+                let abandoned = || {
+                    let modified = file.metadata().and_then(|metadata| metadata.modified());
+                    modified.is_ok_and(|modified| {
+                        SystemTime::now()
+                            .duration_since(modified)
+                            .is_ok_and(|age| age > UNFINISHED_AGE)
+                    })
+                };
+                if !known.contains(&file.path()) && (finished || abandoned()) {
+                    let _ = fs::remove_file(file.path());
+                }
+            }
+            // Only succeeds for an empty folder.
+            let _ = fs::remove_dir(folder.path());
+        }
+        Ok(())
+    }
+}
+
+/// Runs a storage operation outside the interface thread.
+async fn blocking<T: Send + 'static>(
+    store: &WorkspaceStore,
+    run: impl FnOnce(&WorkspaceStore) -> StoreResult<T> + Send + 'static,
+) -> Result<T, String> {
+    let store = store.clone();
+    tauri::async_runtime::spawn_blocking(move || run(&store))
+        .await
+        .map_err(|_| STORE_ERROR)?
+        .map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn list_local_attachments(
+    store: State<'_, WorkspaceStore>,
+    space_id: String,
+    task_id: String,
+) -> Result<Vec<LocalAttachment>, String> {
+    blocking(&store, move |store| {
+        store.list_attachments(&space_id, &task_id, |can_create| {
+            store.storage_key(can_create)
+        })
+    })
+    .await
+}
+
+/// The metadata was already validated by the interface and travels percent-encoded in a header.
+#[tauri::command]
+pub async fn save_local_attachment(
+    store: State<'_, WorkspaceStore>,
+    request: Request<'_>,
+) -> Result<&'static str, String> {
+    let header = |name: &str| {
+        let value = request.headers().get(name)?.to_str().ok()?;
+        let decoded = percent_decode_str(value).decode_utf8().ok()?;
+        Some(decoded.into_owned())
+    };
+    let space_id = header("x-space-id").ok_or(INVALID)?;
+    let attachment: LocalAttachment = header("x-attachment")
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .ok_or(INVALID)?;
+    let contents = raw_body(request.body()).ok_or(INVALID)?;
+    if !is_uuid(&attachment.id)
+        || contents.len() > MAX_ATTACHMENT_BYTES
+        || contents.len() as u64 != attachment.size
+    {
+        return Err(INVALID.into());
+    }
+    let saved = blocking(&store, move |store| {
+        store.save_attachment(&space_id, &attachment, contents, |can_create| {
+            store.storage_key(can_create)
+        })
+    })
+    .await?;
+    Ok(match saved {
+        Saved::Stored => "stored",
+        Saved::TaskMissing => "task-missing",
+        Saved::IdInUse => "id-in-use",
+    })
+}
+
+/// Answers with the file bytes, or with `null` when the attachment does not exist.
+#[tauri::command]
+pub async fn read_local_attachment(
+    store: State<'_, WorkspaceStore>,
+    space_id: String,
+    id: String,
+) -> Result<Response, String> {
+    if !is_uuid(&id) {
+        return Err(INVALID.into());
+    }
+    let contents = blocking(&store, move |store| {
+        store.open_attachment(&space_id, &id, |can_create| store.storage_key(can_create))
+    })
+    .await?;
+    Ok(Response::new(match contents {
+        Some(contents) => InvokeResponseBody::Raw(contents),
+        None => InvokeResponseBody::Json("null".into()),
+    }))
+}
+
+#[tauri::command]
+pub async fn delete_local_attachment(
+    store: State<'_, WorkspaceStore>,
+    space_id: String,
+    id: String,
+) -> Result<bool, String> {
+    if !is_uuid(&id) {
+        return Err(INVALID.into());
+    }
+    blocking(&store, move |store| {
+        store.delete_attachment(&space_id, &id, |can_create| store.storage_key(can_create))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const FIRST: &str = "0b6b7e0c-6f0e-4e59-9f0b-2a5f3f0f7a01";
+    const SECOND: &str = "0b6b7e0c-6f0e-4e59-9f0b-2a5f3f0f7a02";
+
+    fn key(_: bool) -> StoreResult<StoreKey> {
+        Ok(Zeroizing::new([7; 32]))
+    }
+
+    fn document(tasks: &[&str]) -> Value {
+        let tasks: Vec<_> = tasks
+            .iter()
+            .map(|id| {
+                json!({
+                    "id": id, "projectId": "inbox", "sectionId": null, "parentId": null, "revision": 1,
+                    "occurrenceId": null,
+                    "data": {
+                        "title": "Tarefa", "description": "", "priority": 4, "position": 0,
+                        "createdAt": "2026-01-01T00:00:00Z", "completedAt": null,
+                        "dueDate": null, "dueTime": null, "recurrenceRule": null
+                    }
+                })
+            })
+            .collect();
+        json!({ "version": 1, "active": "local", "local": {
+            "preferences": { "timezone": "UTC", "theme": "system" },
+            "projects": [{
+                "id": "inbox", "revision": 1, "isInbox": true,
+                "data": { "name": "Inbox", "archived": false,
+                    "view": { "layout": "list", "sortMode": "manual", "showCompleted": false } }
+            }],
+            "sections": [], "labels": [], "taskLabels": [], "occurrences": [], "tasks": tasks,
+        }})
+    }
+
+    fn attachment(id: &str, task_id: &str, size: usize) -> LocalAttachment {
+        LocalAttachment {
+            id: id.into(),
+            task_id: task_id.into(),
+            name: "Contrato privado.pdf".into(),
+            content_type: "application/pdf".into(),
+            size: size as u64,
+            duration_ms: None,
+            created_at: "2026-01-01T00:00:00.000Z".into(),
+        }
+    }
+
+    fn store_with(tasks: &[&str]) -> (tempfile::TempDir, WorkspaceStore) {
+        let directory = tempfile::tempdir().unwrap();
+        let store = WorkspaceStore::new(directory.path().into(), "app.feito.files.test".into());
+        store.write_relational(None, document(tasks), key).unwrap();
+        (directory, store)
+    }
+
+    fn save(store: &WorkspaceStore, id: &str, task_id: &str, contents: &[u8]) -> Saved {
+        let metadata = attachment(id, task_id, contents.len());
+        store
+            .save_attachment("inbox", &metadata, contents.to_vec(), key)
+            .unwrap()
+    }
+
+    #[test]
+    fn keeps_files_encrypted_and_reads_them_after_reopening() {
+        let (directory, store) = store_with(&["task"]);
+        assert_eq!(
+            save(&store, FIRST, "task", b"conteudo privado"),
+            Saved::Stored
+        );
+        assert_eq!(save(&store, SECOND, "task", b""), Saved::Stored);
+        assert_eq!(save(&store, FIRST, "task", b"outro"), Saved::IdInUse);
+        assert_eq!(
+            save(&store, &FIRST.replace("7a01", "7a03"), "ausente", b"x"),
+            Saved::TaskMissing
+        );
+
+        let path = store.attachment_path("inbox", FIRST);
+        let sealed = fs::read(&path).unwrap();
+        assert!(!sealed
+            .windows(b"conteudo".len())
+            .any(|part| part == b"conteudo"));
+        // Refused files leave nothing behind.
+        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 2);
+
+        let reopened = WorkspaceStore::new(directory.path().into(), "app.feito.files.test".into());
+        assert_eq!(
+            reopened.open_attachment("inbox", FIRST, key).unwrap(),
+            Some(b"conteudo privado".to_vec())
+        );
+        assert_eq!(
+            reopened.open_attachment("inbox", SECOND, key).unwrap(),
+            Some(vec![])
+        );
+        assert_eq!(
+            reopened.list_attachments("inbox", "task", key).unwrap(),
+            [attachment(FIRST, "task", 16), attachment(SECOND, "task", 0)]
+        );
+        assert_eq!(reopened.open_attachment("outro", FIRST, key).unwrap(), None);
+    }
+
+    #[test]
+    fn refuses_altered_files_and_files_moved_between_attachments_or_spaces() {
+        let (_directory, store) = store_with(&["task"]);
+        save(&store, FIRST, "task", b"primeiro");
+        save(&store, SECOND, "task", b"segundo!");
+        let path = store.attachment_path("inbox", FIRST);
+        let original = fs::read(&path).unwrap();
+
+        fs::copy(store.attachment_path("inbox", SECOND), &path).unwrap();
+        assert_eq!(store.open_attachment("inbox", FIRST, key), Err(READ_ERROR));
+        let mut altered = original.clone();
+        *altered.last_mut().unwrap() ^= 1;
+        fs::write(&path, altered).unwrap();
+        assert_eq!(store.open_attachment("inbox", FIRST, key), Err(READ_ERROR));
+        fs::write(&path, &original[..20]).unwrap();
+        assert_eq!(store.open_attachment("inbox", FIRST, key), Err(READ_ERROR));
+
+        let other = space_key(&key(false).unwrap(), "remote:https://a.example:1").unwrap();
+        assert_eq!(open_file(&other, FIRST, original), Err(READ_ERROR));
+        assert_ne!(space_folder("inbox"), space_folder("inbox2"));
+    }
+
+    #[test]
+    fn deletes_files_with_their_task_and_with_the_space() {
+        let (_directory, store) = store_with(&["one", "two"]);
+        save(&store, FIRST, "one", b"1");
+        save(&store, SECOND, "two", b"2");
+        let (first, second) = (
+            store.attachment_path("inbox", FIRST),
+            store.attachment_path("inbox", SECOND),
+        );
+
+        store
+            .write_relational(Some(1), document(&["two"]), key)
+            .unwrap();
+        assert!(!first.exists());
+        assert!(second.exists());
+
+        store
+            .write_relational(Some(2), json!({ "version": 1, "active": "none" }), key)
+            .unwrap();
+        assert!(!second.exists());
+        assert_eq!(store.open_attachment("inbox", SECOND, key).unwrap(), None);
+    }
+
+    #[test]
+    fn deletes_one_attachment_and_accepts_its_id_again() {
+        let (_directory, store) = store_with(&["task"]);
+        save(&store, FIRST, "task", b"antes");
+        assert!(store.delete_attachment("inbox", FIRST, key).unwrap());
+        assert!(!store.attachment_path("inbox", FIRST).exists());
+        assert!(!store.delete_attachment("inbox", FIRST, key).unwrap());
+        assert_eq!(save(&store, FIRST, "task", b"depois"), Saved::Stored);
+        assert_eq!(
+            store.open_attachment("inbox", FIRST, key).unwrap(),
+            Some(b"depois".to_vec())
+        );
+    }
+
+    #[test]
+    fn removes_only_files_without_a_record_when_opening() {
+        let (_directory, store) = store_with(&["task"]);
+        store.clean_attachments(key).unwrap();
+        save(&store, FIRST, "task", b"fica");
+        let kept = store.attachment_path("inbox", FIRST);
+        let interrupted = kept.with_file_name(SECOND);
+        fs::write(&interrupted, b"sobra").unwrap();
+        // Another process may still be writing it.
+        let writing = kept.with_file_name(".tmpAbc");
+        fs::write(&writing, b"parcial").unwrap();
+        let old = kept.with_file_name(".tmpDef");
+        let file = fs::File::create(&old).unwrap();
+        file.set_modified(SystemTime::now() - UNFINISHED_AGE * 2)
+            .unwrap();
+        let abandoned = store.attachment_path("espaco-antigo", SECOND);
+        fs::create_dir_all(abandoned.parent().unwrap()).unwrap();
+        fs::write(&abandoned, b"sobra").unwrap();
+
+        store.clean_attachments(key).unwrap();
+
+        assert!(kept.exists() && writing.exists());
+        assert!(!interrupted.exists() && !old.exists());
+        assert!(!abandoned.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn sets_the_files_aside_with_a_database_that_no_longer_opens() {
+        let (directory, store) = store_with(&["task"]);
+        save(&store, FIRST, "task", b"recuperavel");
+        let sealed = fs::read(store.attachment_path("inbox", FIRST)).unwrap();
+
+        store
+            .archive_unreadable(|_| Err(KEY_MISSING_ERROR))
+            .unwrap();
+        store.write_relational(None, document(&[]), key).unwrap();
+        store.clean_attachments(key).unwrap();
+
+        let recovery = fs::read_dir(directory.path().join("recovery"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let archived = recovery
+            .join(DIRECTORY)
+            .join(space_folder("inbox"))
+            .join(FIRST);
+        assert_eq!(fs::read(archived).unwrap(), sealed);
+    }
+}

@@ -21,6 +21,7 @@ use serde_json::Value;
 use tauri::State;
 use zeroize::Zeroizing;
 
+pub mod attachments;
 mod legacy;
 mod relational;
 mod title;
@@ -399,6 +400,10 @@ pub async fn read_workspace(
         if matches!(result, Err(DECRYPTION_ERROR)) {
             // The vault item may be fixed while the app is open: read it again on the next try.
             store.forget_key()?;
+        }
+        if result.is_ok() {
+            // Leftover files only take up space. The next opening tries again.
+            let _ = store.clean_attachments(|can_create| store.storage_key(can_create));
         }
         result
     })

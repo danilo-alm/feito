@@ -1,11 +1,12 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import type { Attachments } from "@/server/attachments/runtime";
-import { contentDisposition, normalizeContentType, attachmentKind, parseRange } from "@/server/attachments/media";
+import { attachmentKind, maxAttachmentsPerTask, normalizeContentType } from "@feito/core/domain/attachments";
+import { contentDisposition, parseRange } from "@/server/attachments/media";
 import { isStorageError } from "@/server/attachments/object-store";
 import { openAttachment, sealAttachment, sealedRange, sealedSize } from "@/server/crypto/attachment";
 import {
-  abandonUpload, attachmentDto, finishUpload, listAttachments, maxAttachmentsPerTask, readAttachment, startUpload,
+  abandonUpload, attachmentDto, finishUpload, listAttachments, readAttachment, startUpload,
 } from "@/server/db/attachments";
 import type { ProductAccess } from "@/server/db/product";
 import { ApiError } from "@/server/errors";

@@ -33,6 +33,8 @@ type Config = {
   onAuthFailure?: (code: "UNAUTHENTICATED" | "PASSWORD_CHANGE_REQUIRED") => void;
   /** Grava um download fora do navegador e informa o nome usado. Sem ele, o navegador baixa o arquivo. */
   saveFile?: (name: string, file: Blob) => Promise<string>;
+  /** O espaço sem conta também guarda anexos, em arquivos deste computador. */
+  localAttachments?: boolean;
 };
 
 const config: Config = {
@@ -43,6 +45,8 @@ const config: Config = {
 export function configureApi(next: Partial<Config>) {
   Object.assign(config, next);
 }
+
+export const hasLocalAttachments = () => config.localAttachments === true;
 
 const AUTH_PATHS = new Set(["/auth/login", "/auth/password", "/auth/session"]);
 

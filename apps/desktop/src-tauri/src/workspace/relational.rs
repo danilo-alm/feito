@@ -136,7 +136,10 @@ impl WorkspaceStore {
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<Connection> {
         let _initialization = self.lock_initialization()?;
-        self.open_locked(load_key)
+        let db = self.open_locked(load_key)?;
+        db.execute_batch(attachments::TABLE)
+            .map_err(|_| STORE_ERROR)?;
+        Ok(db)
     }
 
     /// Moves the databases into a recovery folder, only when the key is gone or cannot open them.
@@ -171,27 +174,31 @@ impl WorkspaceStore {
         private_directory()
             .create(&archive)
             .map_err(|_| STORE_ERROR)?;
+        // The files go first: without their records, the new database would discard them.
+        // Journals move before their database, so none is left to apply to a new file.
+        // The legacy database precedes the current one: left alone, it would be imported into the
+        // new workspace.
+        let names = [LEGACY_DATABASE, DATABASE]
+            .into_iter()
+            .flat_map(|database| {
+                ["-journal", "-wal", "-shm", ""].map(|suffix| format!("{database}{suffix}"))
+            });
         let mut moved = Vec::new();
-        // The legacy file goes first: left alone, it would be imported into the new workspace.
-        for database in [LEGACY_DATABASE, DATABASE] {
-            // Journals move before their database, so none is left to apply to a new file.
-            for suffix in ["-journal", "-wal", "-shm", ""] {
-                let name = format!("{database}{suffix}");
-                let source = self.directory.join(&name);
-                let result = source.try_exists().and_then(|exists| {
-                    if exists {
-                        fs::rename(&source, archive.join(&name))?;
-                        moved.push(name.clone());
-                    }
-                    Ok(())
-                });
-                if result.is_err() {
-                    for name in moved.iter().rev() {
-                        // Best effort: whatever cannot return stays safe in the recovery folder.
-                        let _ = fs::rename(archive.join(name), self.directory.join(name));
-                    }
-                    return Err(STORE_ERROR);
+        for name in std::iter::once(attachments::DIRECTORY.to_owned()).chain(names) {
+            let source = self.directory.join(&name);
+            let result = source.try_exists().and_then(|exists| {
+                if exists {
+                    fs::rename(&source, archive.join(&name))?;
+                    moved.push(name.clone());
                 }
+                Ok(())
+            });
+            if result.is_err() {
+                for name in moved.iter().rev() {
+                    // Best effort: whatever cannot return stays safe in the recovery folder.
+                    let _ = fs::rename(archive.join(name), self.directory.join(name));
+                }
+                return Err(STORE_ERROR);
             }
         }
         Ok(())
@@ -376,7 +383,9 @@ impl WorkspaceStore {
             [serialized.as_str()],
         )
         .map_err(|_| STORE_ERROR)?;
+        let removed = attachments::forget_missing_tasks(&tx).map_err(|_| STORE_ERROR)?;
         tx.commit().map_err(|_| STORE_ERROR)?;
+        self.remove_attachment_files(&removed);
         Ok(VersionedWorkspace { generation, value })
     }
 

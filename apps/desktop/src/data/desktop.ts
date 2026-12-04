@@ -6,6 +6,7 @@ import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
 import { ApiError } from "@feito/core/product/errors";
+import { localAttachments, type AttachmentFiles } from "./attachments";
 
 import {
   canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
@@ -69,6 +70,8 @@ export type Bridge = {
   request(origin: string, method: string, path: string, body?: unknown, upload?: ImportUpload): Promise<SyncReply>;
   uploadAttachment?(origin: string, taskId: string, file: Blob, upload: AttachmentUpload): Promise<SyncReply>;
   readAttachment?(origin: string, id: string): Promise<ServerReply>;
+  /** Arquivos guardados neste computador. */
+  files?: AttachmentFiles;
 };
 
 /** Corpo em JSON, ou os bytes de um anexo. */
@@ -494,7 +497,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     return reply;
   }
 
-  /** Anexos vivem só no servidor. A transferência pode ser longa e não impede trocar de espaço. */
+  /** Os anexos de uma conta vivem só no servidor. A transferência pode ser longa e não impede trocar de espaço. */
   async function requestAttachment(server: Connected, method: string, kind: string, id: string, action: string | undefined, init: RequestInit) {
     const path = `${apiPrefix}/${kind}/${id}${action ? `/${action}` : ""}`;
     let send: () => Promise<ServerReply> = () => bridge.request(server.origin, method, path);
@@ -572,8 +575,18 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
         }
-        if (value.active !== "server" || !value.server) return apiError(422, "Conecte-se a um servidor para anexar arquivos.");
-        return await requestAttachment(value.server, method, attachment[1], id.data, attachment[3], initRequest);
+        if (value.active === "server" && value.server) {
+          return await requestAttachment(value.server, method, attachment[1], id.data, attachment[3], initRequest);
+        }
+        const space = workspaceIdentity(value);
+        if (!value.local || !space) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        if (!bridge.files) return apiError(503, "O armazenamento de anexos está indisponível.", "ATTACHMENTS_UNAVAILABLE");
+        // Gravar um arquivo grande pode demorar e não impede mudar as tarefas.
+        const reply = await localAttachments(bridge.files, space, value.local, {
+          method, kind: attachment[1], id: id.data, action: attachment[3], init: initRequest,
+        });
+        return saved && workspaceIdentity(saved.value) === space ? reply
+          : apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
       }
       if (importRoute.test(path)) {
         const initialized = await locked(init);

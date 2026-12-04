@@ -144,7 +144,7 @@ if (titlebar) {
   document.documentElement.classList.add("desktop-overlay");
   document.documentElement.dataset.titlebar = titlebar;
 }
-configureApi({ fetch: desktop.fetch, saveFile: saveDownload });
+configureApi({ fetch: desktop.fetch, saveFile: saveDownload, localAttachments: true });
 restoreMcp();
 document.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
 

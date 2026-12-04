@@ -4,7 +4,7 @@ import {
   useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode,
 } from "react";
 import type { TaskAttachment, TaskDetail } from "@feito/core/types";
-import { api, ApiFailure, errorMessage } from "../client/api";
+import { api, ApiFailure, errorMessage, hasLocalAttachments } from "../client/api";
 import {
   attachFiles, attachmentLimits, discardUpload, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, removeAttachment,
   retryUpload, useAttachmentContent, useAttachments, useUploads, type PendingFile, type Upload,
@@ -26,8 +26,8 @@ const EAGER_AUDIO_BYTES = 2 * 1024 * 1024;
 const pendingFiles = (files: Iterable<File>): PendingFile[] =>
   [...files].map((file) => ({ id: crypto.randomUUID(), file, durationMs: null }));
 
-/** Só contas têm anexos: o espaço deste aparelho não tem armazenamento de arquivos nem e-mail. */
-export const useAttachmentsEnabled = () => !!useApp().me.user.email;
+/** Contas têm anexos. O espaço sem conta, que não tem e-mail, só quando o app guarda arquivos. */
+export const useAttachmentsEnabled = () => !!useApp().me.user.email || hasLocalAttachments();
 
 /** Avisa quando um envio falha com a tarefa fechada e antes de sair com envios em andamento. */
 export function UploadNotices() {

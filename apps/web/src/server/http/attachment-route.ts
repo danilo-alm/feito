@@ -1,4 +1,5 @@
 import "server-only";
+import { attachmentUploadFields } from "@feito/core/domain/attachments";
 import { attachmentUpload, entityId } from "@feito/core/validation/product";
 import type { Attachments } from "@/server/attachments/runtime";
 import type { ProductAccess } from "@/server/db/product";
@@ -27,16 +28,4 @@ export function attachmentRoute(
 }
 
 /** The file name travels percent-encoded in a header, which keeps it out of URLs and access logs. */
-export function readUploadHeaders({ headers }: Request) {
-  let name: string | undefined;
-  try {
-    name = decodeURIComponent(headers.get("x-file-name") ?? "");
-  } catch {
-    // Reported as an invalid name.
-  }
-  const duration = headers.get("x-attachment-duration-ms");
-  return validate({
-    id: headers.get("x-attachment-id"), name,
-    durationMs: duration === null ? null : /^\d+$/.test(duration) ? Number(duration) : duration,
-  }, attachmentUpload);
-}
+export const readUploadHeaders = ({ headers }: Request) => validate(attachmentUploadFields(headers), attachmentUpload);

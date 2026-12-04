@@ -167,7 +167,7 @@
   "Somente neste computador": "Solo en este equipo",
   "Não foi possível concluir a ação.": "No se pudo completar la acción.",
   "Excluir o espaço local?": "¿Eliminar el espacio local?",
-  "Todas as tarefas, projetos e etiquetas deste espaço serão excluídos permanentemente deste computador.": "Todas las tareas, proyectos y etiquetas de este espacio se eliminarán de forma permanente de este equipo.",
+  "Todas as tarefas, projetos, etiquetas e anexos deste espaço serão excluídos permanentemente deste computador.": "Todas las tareas, proyectos, etiquetas y adjuntos de este espacio se eliminarán de forma permanente de este equipo.",
   "Excluir espaço local": "Eliminar espacio local",
   "O Feito vai restaurar o valor do servidor e continuar com as próximas alterações da fila.": "Feito restaurará el valor del servidor y seguirá con los siguientes cambios de la cola.",
   "Espaços de trabalho": "Espacios de trabajo",
@@ -1141,6 +1141,5 @@
   "O envio demorou demais. Tente novamente.": "La subida tardó demasiado. Vuelve a intentarlo.",
   "O envio expirou. Tente novamente.": "La subida caducó. Vuelve a intentarlo.",
   "Sincronize a tarefa com o servidor para anexar arquivos.": "Sincroniza la tarea con el servidor para adjuntar archivos.",
-  "Conecte-se a um servidor para anexar arquivos.": "Conéctate a un servidor para adjuntar archivos.",
   "Entre novamente no servidor para usar os anexos desta conta.": "Vuelve a iniciar sesión en el servidor para usar los adjuntos de esta cuenta."
 }

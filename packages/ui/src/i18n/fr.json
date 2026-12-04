@@ -167,7 +167,7 @@
   "Somente neste computador": "Uniquement sur cet ordinateur",
   "Não foi possível concluir a ação.": "Impossible de terminer l’action.",
   "Excluir o espaço local?": "Supprimer l’espace local ?",
-  "Todas as tarefas, projetos e etiquetas deste espaço serão excluídos permanentemente deste computador.": "Toutes les tâches, tous les projets et toutes les étiquettes de cet espace seront définitivement supprimés de cet ordinateur.",
+  "Todas as tarefas, projetos, etiquetas e anexos deste espaço serão excluídos permanentemente deste computador.": "Toutes les tâches, tous les projets, toutes les étiquettes et toutes les pièces jointes de cet espace seront définitivement supprimés de cet ordinateur.",
   "Excluir espaço local": "Supprimer l’espace local",
   "O Feito vai restaurar o valor do servidor e continuar com as próximas alterações da fila.": "Feito va rétablir la valeur du serveur et continuer avec les modifications suivantes de la file d’attente.",
   "Espaços de trabalho": "Espaces de travail",
@@ -1141,6 +1141,5 @@
   "O envio demorou demais. Tente novamente.": "L’envoi a pris trop de temps. Réessayez.",
   "O envio expirou. Tente novamente.": "L’envoi a expiré. Réessayez.",
   "Sincronize a tarefa com o servidor para anexar arquivos.": "Synchronisez la tâche avec le serveur pour joindre des fichiers.",
-  "Conecte-se a um servidor para anexar arquivos.": "Connectez-vous à un serveur pour joindre des fichiers.",
   "Entre novamente no servidor para usar os anexos desta conta.": "Reconnectez-vous au serveur pour utiliser les pièces jointes de ce compte."
 }

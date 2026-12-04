@@ -72,7 +72,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   const deleteLocal = () => void perform(async () => {
     if (await confirm?.({
       title: t("Excluir o espaço local?"),
-      body: t("Todas as tarefas, projetos e etiquetas deste espaço serão excluídos permanentemente deste computador."),
+      body: t("Todas as tarefas, projetos, etiquetas e anexos deste espaço serão excluídos permanentemente deste computador."),
       confirmLabel: t("Excluir espaço local"),
       danger: true,
     })) await desktop.deleteLocal();

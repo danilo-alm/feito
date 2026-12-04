@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Me, TaskComment, TaskComments, TaskDetail } from "@feito/core/types";
+import type { Me, TaskAttachment, TaskComment, TaskComments, TaskDetail } from "@feito/core/types";
 import type { Task } from "@feito/core/domain/product";
+import { memoryFiles } from "./attachments";
 import { createDesktop, openFailure, type Bridge } from "./desktop";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
 
@@ -228,10 +229,6 @@ describe("sincronização do desktop", () => {
       headers: { "X-Attachment-Id": id, "X-File-Name": "nota.m4a", "Content-Type": "audio/mp4", "X-Attachment-Duration-Ms": "1200" },
     });
 
-    const local = await (await createTask(client, "Local")).json() as TaskDetail;
-    expect((await send(local.id)).status).toBe(422);
-    expect(upload).not.toHaveBeenCalled();
-
     await client.connect(origin, owner.email, "senha de teste");
     await client.sync();
     const task = await (await createTask(client, "Com anexo")).json() as TaskDetail;
@@ -242,6 +239,64 @@ describe("sincronização do desktop", () => {
     const content = await client.fetch(`/api/v1/attachments/${id}/content`, { method: "GET" });
     expect(await content.text()).toBe("conteúdo");
     expect(await server.bridge.read()).toEqual(stored);
+  });
+
+  it("guarda os anexos do espaço local neste computador, separados das contas", async () => {
+    const server = testBridge();
+    server.bridge.files = memoryFiles(() => true);
+    const upload = vi.fn<NonNullable<Bridge["uploadAttachment"]>>();
+    server.bridge.uploadAttachment = upload;
+    const client = createDesktop(server.bridge, vi.fn());
+    const task = await (await createTask(client, "Local")).json() as TaskDetail;
+    const path = `/api/v1/tasks/${task.id}/attachments`;
+    const id = crypto.randomUUID();
+    const send = (to = path, attachmentId = id, name = "Orçamento.m4a") => client.fetch(to, {
+      method: "POST", body: new Blob(["bytes"]),
+      headers: {
+        "X-Attachment-Id": attachmentId, "X-File-Name": encodeURIComponent(name),
+        "Content-Type": "audio/x-m4a", "X-Attachment-Duration-Ms": "1200",
+      },
+    });
+
+    const created = await send();
+    expect(created.status).toBe(201);
+    const attachment = await created.json() as TaskAttachment;
+    expect(attachment).toMatchObject({
+      id, taskId: task.id, name: "Orçamento.m4a", contentType: "audio/mp4", kind: "audio", size: 5, durationMs: 1200,
+    });
+    // Repetir o envio não duplica, e o mesmo id não serve para outra tarefa.
+    expect(await (await send()).json()).toEqual(attachment);
+    const other = await (await createTask(client, "Outra")).json() as TaskDetail;
+    expect((await send(`/api/v1/tasks/${other.id}/attachments`)).status).toBe(409);
+    expect((await send(path, crypto.randomUUID(), "a/b.txt")).status).toBe(422);
+    expect((await send(`/api/v1/tasks/${crypto.randomUUID()}/attachments`)).status).toBe(404);
+    expect(await (await client.fetch(path, { method: "GET" })).json())
+      .toEqual({ attachments: [attachment], maxBytes: 200 * 1024 * 1024, maxPerTask: 50 });
+    const content = `/api/v1/attachments/${id}/content`;
+    expect(await (await client.fetch(content + "?download=1", { method: "GET" })).text()).toBe("bytes");
+
+    await client.connect(origin, owner.email, "senha de teste");
+    server.setOnline(false);
+    expect((await client.fetch(content, { method: "GET" })).status).toBe(503);
+    expect(upload).not.toHaveBeenCalled();
+    await client.switchSpace("local");
+
+    expect((await client.fetch(`/api/v1/attachments/${id}`, { method: "DELETE" })).status).toBe(204);
+    expect((await client.fetch(content, { method: "GET" })).status).toBe(404);
+  });
+
+  it("descarta a leitura de um anexo local quando o espaço muda", async () => {
+    const server = testBridge();
+    const requested = Promise.withResolvers<void>();
+    const bytes = Promise.withResolvers<ArrayBuffer | null>();
+    server.bridge.files = { ...memoryFiles(() => true), read: () => { requested.resolve(); return bytes.promise; } };
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.initialize();
+    const reading = client.fetch(`/api/v1/attachments/${crypto.randomUUID()}/content`, { method: "GET" });
+    await requested.promise;
+    await client.deleteLocal();
+    bytes.resolve(new ArrayBuffer(1));
+    expect((await reading).status).toBe(409);
   });
 
   it("permite trocar para o espaço local durante a consulta de compartilhamento", async () => {

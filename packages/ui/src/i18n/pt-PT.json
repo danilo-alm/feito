@@ -167,7 +167,7 @@
   "Somente neste computador": "Apenas neste computador",
   "Não foi possível concluir a ação.": "Não foi possível concluir a ação.",
   "Excluir o espaço local?": "Eliminar o espaço local?",
-  "Todas as tarefas, projetos e etiquetas deste espaço serão excluídos permanentemente deste computador.": "Todas as tarefas, projetos e etiquetas deste espaço serão eliminados permanentemente deste computador.",
+  "Todas as tarefas, projetos, etiquetas e anexos deste espaço serão excluídos permanentemente deste computador.": "Todas as tarefas, projetos, etiquetas e anexos deste espaço serão eliminados permanentemente deste computador.",
   "Excluir espaço local": "Eliminar espaço local",
   "O Feito vai restaurar o valor do servidor e continuar com as próximas alterações da fila.": "O Feito vai repor o valor do servidor e continuar com as próximas alterações da fila.",
   "Espaços de trabalho": "Espaços de trabalho",
@@ -1141,6 +1141,5 @@
   "O envio demorou demais. Tente novamente.": "O envio demorou demasiado. Tente novamente.",
   "O envio expirou. Tente novamente.": "O envio expirou. Tente novamente.",
   "Sincronize a tarefa com o servidor para anexar arquivos.": "Sincronize a tarefa com o servidor para anexar ficheiros.",
-  "Conecte-se a um servidor para anexar arquivos.": "Ligue-se a um servidor para anexar ficheiros.",
   "Entre novamente no servidor para usar os anexos desta conta.": "Inicie sessão novamente no servidor para usar os anexos desta conta."
 }

@@ -19,7 +19,7 @@ Use **Node.js 24**, **pnpm 10**, and **stable Rust**. See [package.json](package
 | Local-mode commands and projections | [Shared executor](../../packages/core/src/product/local-executor.ts), [local projections](../../packages/core/src/product/local-workspace.ts) |
 | Workspace state, queue, and sync | [desktop.ts](src/data/desktop.ts), [native.ts](src/data/native.ts), [shared replica](../../packages/core/src/product/replica.ts) |
 | Window, capabilities, and Tauri configuration | [main.rs](src-tauri/src/main.rs), [desktop.json](src-tauri/capabilities/desktop.json), [tauri.conf.json](src-tauri/tauri.conf.json) |
-| SQLite database, encryption, and HTTPS transport | [workspace.rs](src-tauri/src/workspace.rs), [server.rs](src-tauri/src/server.rs) |
+| SQLite database, local attachment files, encryption, and HTTPS transport | [workspace.rs](src-tauri/src/workspace.rs), [attachments.rs](src-tauri/src/workspace/attachments.rs), [server.rs](src-tauri/src/server.rs) |
 | MCP access: tools, stdio process, and local endpoint | [src/mcp/](src/mcp/), [mcp.rs](src-tauri/src/mcp.rs), [mcp_clients.rs](src-tauri/src/mcp_clients.rs) |
 | Tests, automation, and distribution | [local.test.ts](src/data/local.test.ts), [desktop.test.ts](src/data/desktop.test.ts), [desktop.yml](../../.github/workflows/desktop.yml) |
 

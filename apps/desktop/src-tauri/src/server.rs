@@ -37,7 +37,7 @@ const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
 const IMPORT_TIMEOUT: Duration = Duration::from_secs(180);
 const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 /// The largest limit an installation can configure.
-const MAX_ATTACHMENT_BYTES: usize = 200 * 1024 * 1024;
+pub const MAX_ATTACHMENT_BYTES: usize = 200 * 1024 * 1024;
 const ATTACHMENT_TIMEOUT: Duration = Duration::from_secs(300);
 const ATTACHMENT_ERROR: &str = "O anexo solicitado é inválido.";
 const CONNECTION_ERROR: &str = "Não foi possível conectar ao servidor Feito por HTTPS.";
@@ -150,7 +150,7 @@ fn server_origin(input: &str) -> Result<Url, &'static str> {
     Ok(url)
 }
 
-fn is_uuid(value: &str) -> bool {
+pub fn is_uuid(value: &str) -> bool {
     value.len() == 36
         && value.bytes().enumerate().all(|(index, byte)| {
             if matches!(index, 8 | 13 | 18 | 23) {

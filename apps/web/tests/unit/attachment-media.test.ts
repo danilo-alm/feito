@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { attachmentName } from "@feito/core/validation/product";
-import { attachmentKind, contentDisposition, normalizeContentType, parseRange } from "@/server/attachments/media";
+import { attachmentKind, normalizeContentType } from "@feito/core/domain/attachments";
+import { contentDisposition, parseRange } from "@/server/attachments/media";
 import { signRequest } from "@/server/attachments/object-store";
 import { ConfigurationError, readAttachmentConfig } from "@/server/crypto/config";
 

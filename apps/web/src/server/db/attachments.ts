@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, count, eq, sql } from "drizzle-orm";
 import type { TaskAttachment } from "@feito/core/types";
 import { requireRevision, writableProject } from "@feito/core/product/product-rules";
-import { attachmentKind } from "@/server/attachments/media";
+import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { ApiError, notFound } from "@/server/errors";
 import type { Attachment } from "@/validation/attachment";
 import type { Transaction } from "./client";
@@ -14,7 +14,6 @@ import { attachmentObjects, projects, taskAttachments, tasks, type tenants } fro
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 import { ensureWorkspace } from "./workspace";
 
-export const maxAttachmentsPerTask = 50;
 
 // An upload takes at most a few minutes. Past this, the cleanup may claim its object.
 const uploadLease = sql`now() + interval '1 hour'`;
