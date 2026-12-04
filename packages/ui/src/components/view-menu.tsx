@@ -13,8 +13,11 @@ const LAYOUT_HELP = "Lista, Painel e Tabela mostram as mesmas tarefas e seções
 const LAYOUT_ICON: Record<Layout, typeof IconList> = { list: IconList, board: IconBoard, calendar: IconCalendar, table: IconTable };
 const INBOX_LAYOUT_HELP = "A Entrada não tem seções para virar colunas.";
 
-/** Onde o menu aparece: um projeto, a Entrada ou uma agenda (Hoje e Em breve, agrupadas por dia e só com o layout). */
-export type ViewScope = "project" | "inbox" | "agenda";
+/**
+ * Onde o menu aparece: um projeto, a Entrada, uma agenda (Hoje e Em breve, agrupadas por dia e só com o layout)
+ * ou a página pública de um projeto (só layout e concluídas, sem gravar).
+ */
+export type ViewScope = "project" | "inbox" | "agenda" | "shared";
 
 /** No celular não há Tabela: uma visão salva assim aparece como Lista, sem alterar o que está gravado. */
 export const visibleLayout = (layout: Layout, phone: boolean): Layout => phone && layout === "table" ? "list" : layout;
@@ -70,6 +73,7 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
   const phone = useIsPhone();
   const isInbox = scope === "inbox";
   const agenda = scope === "agenda";
+  const shared = scope === "shared";
   const layout = visibleLayout(view.layout, phone);
   const timelineOn = !!timeline?.on;
   const label = t("Mostrar: {0}", [timelineOn ? t("Agenda") : t(LAYOUT_LABEL[layout])]);
@@ -97,6 +101,7 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
         <button type="button" className={`switch${view.showCompleted ? " on" : ""}`} role="switch" aria-checked={view.showCompleted}
           aria-labelledby="show-completed-label" onClick={() => onChange({ showCompleted: !view.showCompleted })} />
       </div>}
+      {!shared && <>
       <div className="msep" style={{ margin: mobile ? "0 -16px" : "0 -18px" }} />
       {!agenda && <div className="grp-h">{t("Ordenar")}</div>}
       <div className="row">
@@ -129,6 +134,7 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
       <div className="hint" style={{ display: "flex", alignItems: "center", gap: 6 }}>
         {t("Filtros por data, prioridade e etiqueta ficam na busca")}{" "}<span className="kbd">/</span>
       </div>
+      </>}
     </div>
   );
 

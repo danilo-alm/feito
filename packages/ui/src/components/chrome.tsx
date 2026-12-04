@@ -3,7 +3,7 @@ import { useT } from "./language";
 
 import { Link } from "../navigation";
 import { usePathname, useRouter } from "../navigation";
-import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTitlebar } from "./titlebar";
 import { api, ApiFailure, errorMessage } from "../client/api";
@@ -388,9 +388,37 @@ export function BrowsePanel() {
   );
 }
 
+/** Diz se o título da página saiu por cima da área rolável, para a barra mostrar o título compacto. */
+export function useTitleAboveView(title: RefObject<HTMLElement | null>, content: RefObject<HTMLElement | null>, { enabled, mobile, resetKey }: {
+  enabled: boolean; mobile: boolean;
+  /** Muda quando o título ou a área rolável são montados de novo. */
+  resetKey?: string;
+}) {
+  const [above, setAbove] = useState(false);
+  useEffect(() => {
+    if (!enabled || !title.current) return;
+    const headerHeight = getComputedStyle(title.current).getPropertyValue("--mobile-header-height").trim();
+    const observer = new IntersectionObserver(([entry]) => {
+      setAbove(!!entry.rootBounds && !entry.isIntersecting && entry.boundingClientRect.bottom <= entry.rootBounds.top);
+    }, {
+      root: mobile ? null : content.current,
+      rootMargin: mobile ? `-${headerHeight} 0px 0px` : "0px",
+    });
+    observer.observe(title.current);
+    return () => observer.disconnect();
+  }, [title, content, enabled, mobile, resetKey]);
+  return above;
+}
+
+function BackButton({ to }: { to: string }) {
+  const t = useT();
+  const router = useRouter();
+  return <button type="button" className="icon-btn" aria-label={t("Voltar")} onClick={() => router.push(to)}><IconChevronLeft /></button>;
+}
+
 /** Cabeçalho da página: barra superior no desktop e barra fixa no celular. */
 export function PageHeader({
-  crumb, tools, mobileTools, mobileTitle, compactTitle, back, title,
+  crumb, tools, mobileTools, mobileTitle, compactTitle, back, title, sidebar = true,
 }: {
   crumb?: ReactNode;
   tools?: ReactNode;
@@ -400,9 +428,9 @@ export function PageHeader({
   back?: string;
   /** Título da tela na faixa do desktop; sem ele, vale o mobileTitle. */
   title?: string;
+  /** Falso na página pública, que não tem menu lateral. */
+  sidebar?: boolean;
 }) {
-  const t = useT();
-  const router = useRouter();
   const titlebar = useTitlebar();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -429,13 +457,13 @@ export function PageHeader({
   return (
     <>
       <div className="topbar">
-        <SidebarToggle place="page" />
+        {sidebar && <SidebarToggle place="page" />}
         <div className="crumb">{crumb}</div>
         {compactTitle}
         <div className="tools">{tools}</div>
       </div>
       <div className={`m-top${scrolled ? " scrolled" : ""}${back ? "" : " no-back"}`}>
-        {back && <button type="button" className="icon-btn" aria-label={t("Voltar")} onClick={() => router.push(back)}><IconChevronLeft /></button>}
+        {back ? <BackButton to={back} /> : !sidebar && crumb}
         {compactTitle ? <>
           {compactTitle}
           <div className="tools">{mobileTools ?? tools}</div>

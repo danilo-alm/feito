@@ -4,7 +4,7 @@ import { translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
 
 import Link from "next/link";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiFailure } from "@feito/ui/client/api";
 import { tagColor } from "@feito/ui/client/colors";
 import { completedLabel, dayOfMonth, dueLabel, dueTone, FREQUENCY_LABEL } from "@feito/ui/client/dates";
@@ -12,13 +12,14 @@ import { useQuery } from "@feito/ui/client/store";
 import { maxOverviewDepth, taskBranch, unnamedColumnTitle } from "@feito/ui/client/tree";
 import type { Layout, PublicProjectPage, PublicTask, TaskItem } from "@feito/core/types";
 import { TaskViewProvider, type TaskView } from "@feito/ui/components/app";
-import { PageTaskCount } from "@feito/ui/components/chrome";
+import { PageHeader, PageTaskCount, useTitleAboveView } from "@feito/ui/components/chrome";
 import { DueIcon, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "@feito/ui/components/icons";
 import { TaskDescriptionExcerpt, TaskMarkdown } from "@feito/ui/components/task-markdown";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { TaskRing } from "@feito/ui/components/task-row";
 import { Dialog, Spinner, useIsMobile } from "@feito/ui/components/ui";
-import { LayoutPicker, visibleLayout } from "@feito/ui/components/view-menu";
+import { ViewMenu } from "@feito/ui/components/view-menu";
+import { useViewToolsSlot, ViewToolsProvider } from "@feito/ui/components/view-tools";
 
 const CalendarLayout = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-calendar")).CalendarLayout }));
 const TaskTable = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-table")).TaskTable }));
@@ -42,6 +43,11 @@ export function PublicProjectView({ token }: { token: string }) {
   const reference = page?.referenceDate ?? "";
   const taskView = useMemo<TaskView>(() => ({ reference, openTask: setOpenId, openQuickAdd: () => {} }), [reference]);
 
+  const content = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleAboveView = useTitleAboveView(heading, content, { enabled: !!page, mobile });
+  const viewTools = useViewToolsSlot(!mobile);
+
   const missing = query.error instanceof ApiFailure && query.error.code === "NOT_FOUND";
   if (missing || (query.error && !page)) {
     return (
@@ -60,36 +66,45 @@ export function PublicProjectView({ token }: { token: string }) {
 
   const tasks = new Map(page.tasks.map((task) => [task.id, task]));
   const showCompleted = includeCompleted ?? page.project.view.showCompleted;
-  const layout = visibleLayout(pickedLayout ?? page.project.view.layout, mobile);
+  const view = { ...page.project.view, layout: pickedLayout ?? page.project.view.layout, showCompleted };
+  // No celular não há Tabela: ela aparece como Lista.
+  const layout = mobile && view.layout === "table" ? "list" : view.layout;
   const open = openId ? tasks.get(openId) ?? null : null;
   const props: LayoutProps = { page, tasks, onOpen: setOpenId };
 
+  const tools = (visible: boolean) => (
+    <>
+      {visible && viewTools.target}
+      <ViewMenu view={view} scope="shared" onChange={(patch) => {
+        if (patch.layout) setPickedLayout(patch.layout);
+        if (patch.showCompleted !== undefined) setIncludeCompleted(patch.showCompleted);
+      }} />
+    </>
+  );
+
   return (
-    <PublicFrame>
-      <div className="project-head" style={{ padding: "4px 32px 0" }}>
-        <div className={layout === "list" ? "col" : ""}>
-          <div className="page-h">
-            <h1 className="title">{page.project.name}</h1>
-            <div className="page-meta">
-              <PageTaskCount count={page.project.activeCount} />
-            </div>
-            <div className="public-tools">
-              <LayoutPicker value={layout} onPick={setPickedLayout} label={t("Layout do projeto")} />
-              <div className="public-completed">
-                <span id="public-completed">{t("Mostrar concluídas")}</span>
-                <button type="button" className={`switch${showCompleted ? " on" : ""}`} role="switch" aria-checked={showCompleted}
-                  aria-labelledby="public-completed" onClick={() => setIncludeCompleted(!showCompleted)} />
+    <PublicFrame tools={tools(!mobile)} mobileTools={tools(mobile)} compactTitle={(
+      <span className="compact-title" aria-hidden={!titleAboveView}><span>{page.project.name}</span></span>
+    )}>
+      <TaskViewProvider value={taskView}><ViewToolsProvider value={viewTools.slot}>
+        <div className="project-content" ref={content}>
+          <div className="project-head" style={{ padding: "4px 32px 0" }}>
+            <div className={layout === "list" ? "col" : ""}>
+              <div className="page-h">
+                <h1 className="title" ref={heading}>{page.project.name}</h1>
+                <div className="page-meta">
+                  <PageTaskCount count={page.project.activeCount} />
+                  <span className="pub-badge"><IconEye />{t("Projeto compartilhado · só leitura")}</span>
+                </div>
               </div>
             </div>
           </div>
+          {layout === "list" && <PublicList {...props} />}
+          {layout === "board" && <PublicBoard {...props} />}
+          {layout === "calendar" && <PublicCalendar {...props} mobile={mobile} />}
+          {layout === "table" && <PublicTable {...props} />}
         </div>
-      </div>
-      <TaskViewProvider value={taskView}>
-        {layout === "list" && <PublicList {...props} />}
-        {layout === "board" && <PublicBoard {...props} />}
-        {layout === "calendar" && <PublicCalendar {...props} mobile={mobile} />}
-        {layout === "table" && <PublicTable {...props} />}
-      </TaskViewProvider>
+      </ViewToolsProvider></TaskViewProvider>
       <Dialog open={!!open} onClose={() => setOpenId(null)} title={open?.title ?? ""}>
         {open && <PublicTaskDetail task={open} tasks={tasks} reference={page.referenceDate} onOpen={setOpenId} />}
       </Dialog>
@@ -97,15 +112,16 @@ export function PublicProjectView({ token }: { token: string }) {
   );
 }
 
-function PublicFrame({ children }: { children: ReactNode }) {
-  const t = useT();
+/** A mesma estrutura da tela do projeto, sem menu lateral nem barra de abas. */
+function PublicFrame({ children, ...header }: {
+  children: ReactNode; tools?: ReactNode; mobileTools?: ReactNode; compactTitle?: ReactNode;
+}) {
   return (
-    <div className="public">
-      <header className="public-top">
-        <Link href="/" className="brand"><Logo />Feito</Link>
-        <span className="public-tag"><IconEye />{t("Projeto compartilhado · só leitura")}</span>
-      </header>
-      <main id="conteudo">{children}</main>
+    <div className="app public">
+      <main id="conteudo" className="main">
+        <PageHeader sidebar={false} crumb={<Link href="/" className="brand"><Logo />Feito</Link>} {...header} />
+        {children}
+      </main>
     </div>
   );
 }
@@ -163,19 +179,21 @@ function PublicBoard({ page, tasks, onOpen }: LayoutProps) {
       {page.groups.map((group) => {
         const { active, done } = roots(page, tasks, group.sectionId);
         const name = sectionTitle(page, group.sectionId);
-        const title = name ?? unnamedColumnTitle;
+        const title = name ?? t(unnamedColumnTitle);
         return (
           <section key={group.sectionId ?? "none"} className="column" aria-label={t("Coluna {0}", [title])}>
             <div className="col-h" style={{ color: name === null ? "var(--text-2)" : undefined }}>
               {title}<span className="count">{active.length}</span>
             </div>
-            {active.flatMap(block)}
-            {done.length > 0 && (
-              <>
-                <div className="sub" style={{ padding: "10px 6px 6px", fontWeight: 600 }}>{t("Concluídas ·")}{" "}{done.length}</div>
-                {done.flatMap(block)}
-              </>
-            )}
+            <div className="col-body">
+              {active.flatMap(block)}
+              {done.length > 0 && (
+                <>
+                  <div className="sub" style={{ padding: "10px 6px 6px", fontWeight: 600 }}>{t("Concluídas ·")}{" "}{done.length}</div>
+                  {done.flatMap(block)}
+                </>
+              )}
+            </div>
           </section>
         );
       })}

@@ -21,14 +21,27 @@ test("o visitante troca o layout sem mudar o projeto", async ({ api, browser, ba
     const writes: string[] = [];
     page.on("request", (request) => { if (request.method() !== "GET") writes.push(request.url()); });
     await page.goto(path);
+    const menu = page.getByRole("button", { name: /^Mostrar: / });
     const layouts = page.getByRole("radiogroup", { name: "Layout do projeto" });
+    // As opções ficam no mesmo menu da barra superior do projeto, e não fixas na página.
+    await expect(menu).toHaveAccessibleName("Mostrar: Lista");
+    await expect(layouts).toHaveCount(0);
+    await menu.click();
     await expect(layouts.getByRole("radio")).toHaveText(isMobile ? ["Lista", "Painel", "Calendário"] : ["Lista", "Painel", "Calendário", "Tabela"]);
-    await expect(layouts.getByRole("radio", { name: "Lista" })).toBeChecked();
+    await expect(page.getByRole("dialog", { name: "Visualização" }).getByText("Ordenar")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    const pick = async (name: string) => {
+      await menu.click();
+      await layouts.getByRole("radio", { name }).click();
+      await page.keyboard.press("Escape");
+      await expect(layouts).toHaveCount(0);
+      await expect(menu).toHaveAccessibleName(`Mostrar: ${name}`);
+    };
 
-    await layouts.getByRole("radio", { name: "Painel" }).click();
+    await pick("Painel");
     await expect(page.getByRole("region", { name: "Coluna Planejar" })).toContainText("Definir orçamento da reforma");
 
-    await layouts.getByRole("radio", { name: "Calendário" }).click();
+    await pick("Calendário");
     const dated = page.getByRole("button", { name: /Receber o pintor/ });
     await expect(dated).toBeVisible();
     await expect(page.getByRole("button", { name: /^Adicionar/ })).toHaveCount(0);
@@ -39,7 +52,7 @@ test("o visitante troca o layout sem mudar o projeto", async ({ api, browser, ba
     await expect(detail).toBeHidden();
 
     if (!isMobile) {
-      await layouts.getByRole("radio", { name: "Tabela" }).click();
+      await pick("Tabela");
       const table = page.getByRole("table", { name: "Tarefas do projeto" });
       await expect(table.getByRole("row", { name: /Definir orçamento da reforma/ })).toContainText("P1");
       await expect(table.getByRole("button", { name: /^(Adicionar|Ações|Concluir|Data de|Prioridade de)/ })).toHaveCount(0);
@@ -51,7 +64,7 @@ test("o visitante troca o layout sem mudar o projeto", async ({ api, browser, ba
     expect(await api("GET", `/projects/${seed.id}`)).toMatchObject({ project: { view: { layout: "list" } } });
 
     await page.reload();
-    await expect(layouts.getByRole("radio", { name: "Lista" })).toBeChecked();
+    await expect(menu).toHaveAccessibleName("Mostrar: Lista");
   } finally {
     await page.close();
   }
@@ -64,7 +77,7 @@ test("a página pública abre no layout salvo no projeto", async ({ api, browser
   try {
     await page.goto(await share(api, seed.id));
     // No celular não há Tabela: ela aparece como Lista.
-    await expect(page.getByRole("radio", { name: isMobile ? "Lista" : "Tabela" })).toBeChecked();
+    await expect(page.getByRole("button", { name: `Mostrar: ${isMobile ? "Lista" : "Tabela"}` })).toBeVisible();
     await expect(page.getByRole("table")).toHaveCount(isMobile ? 0 : 1);
     await expect(page.getByRole("button", { name: /Definir orçamento da reforma/ })).toBeVisible();
   } finally {

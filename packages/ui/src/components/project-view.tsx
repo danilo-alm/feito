@@ -23,7 +23,7 @@ import { expandTasks, toggleCollapsed, useCollapsedTasks } from "../client/colla
 import type { NamedDetails, ProjectDetails, ProjectPage, ProjectStyle, Section, TaskItem } from "@feito/core/types";
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
-import { PageHeader, PageTaskCount } from "./chrome";
+import { PageHeader, PageTaskCount, useTitleAboveView } from "./chrome";
 import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
 import { isColumnBody, revealInColumn, useColumnAutoScroll } from "./column-scroll";
 import { Collapse, flipFrom, motionMs, refreshFlip } from "./motion";
@@ -88,10 +88,11 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const contextMenu = useContextMenu(!!page && !page.project.isInbox);
   const projectContent = useRef<HTMLDivElement>(null);
   const projectTitle = useRef<HTMLDivElement>(null);
-  const [titleAboveView, setTitleAboveView] = useState(false);
   const viewTools = useViewToolsSlot(!mobile);
   const showCompactTitle = !!page && !page.project.isInbox;
-  const projectStatus = page?.project.status;
+  const titleAboveView = useTitleAboveView(projectTitle, projectContent, {
+    enabled: showCompactTitle, mobile, resetKey: `${projectId}:${page?.project.status}`,
+  });
   const [drag, setDrag] = useState<DragState | null>(null);
   const collapsed = useCollapsedTasks();
   const focusAfter = useRef<string | null>(null);
@@ -99,20 +100,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
   const [importDialog, openImport] = useImportDialog();
   const [exportDialog, openExport] = useExportDialog();
-
-  useEffect(() => {
-    const title = projectTitle.current;
-    if (!showCompactTitle || !title) return;
-    const headerHeight = getComputedStyle(title).getPropertyValue("--mobile-header-height").trim();
-    const observer = new IntersectionObserver(([entry]) => {
-      setTitleAboveView(!!entry.rootBounds && !entry.isIntersecting && entry.boundingClientRect.bottom <= entry.rootBounds.top);
-    }, {
-      root: mobile ? null : projectContent.current,
-      rootMargin: mobile ? `-${headerHeight} 0px 0px` : "0px",
-    });
-    observer.observe(title);
-    return () => observer.disconnect();
-  }, [mobile, projectId, projectStatus, showCompactTitle]);
 
   useEffect(() => {
     if (query.error instanceof ApiFailure && query.error.code === "NOT_FOUND") router.replace("/today");
