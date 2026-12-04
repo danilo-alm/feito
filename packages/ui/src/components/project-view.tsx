@@ -21,6 +21,7 @@ import {
 import { isTemporaryTask, moveTask } from "../client/task-mutations";
 import { expandTasks, toggleCollapsed, useCollapsedTasks } from "../client/collapsed-tasks";
 import type { NamedDetails, ProjectDetails, ProjectPage, ProjectStyle, Section, TaskItem } from "@feito/core/types";
+import { filterProjectPage } from "../client/page-filter";
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader, PageTaskCount, useTitleAboveView } from "./chrome";
@@ -30,6 +31,7 @@ import { Collapse, flipFrom, motionMs, refreshFlip } from "./motion";
 import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
+import { usePageFilter } from "./page-filter";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot, CreateSlot, useStartCreate } from "./task-editor";
@@ -84,7 +86,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const startCreate = useStartCreate();
   const key = `project:${projectId}`;
   const query = useQuery<ProjectPage>(key, () => api.projects.get(projectId));
-  const page = query.data?.project.id === projectId ? query.data : undefined;
+  const fullPage = query.data?.project.id === projectId ? query.data : undefined;
+  const filter = usePageFilter({ projectId });
+  // O Calendário não mostra a hierarquia: as tarefas acima das encontradas só entram nos outros layouts.
+  const page = useMemo(() => fullPage && filter.active
+    ? filterProjectPage(fullPage, filter.matches, fullPage.project.view.layout !== "calendar") : fullPage,
+  [fullPage, filter.active, filter.matches]);
   const contextMenu = useContextMenu(!!page && !page.project.isInbox);
   const projectContent = useRef<HTMLDivElement>(null);
   const projectTitle = useRef<HTMLDivElement>(null);
@@ -94,7 +101,9 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     enabled: showCompactTitle, mobile, resetKey: `${projectId}:${page?.project.status}`,
   });
   const [drag, setDrag] = useState<DragState | null>(null);
-  const collapsed = useCollapsedTasks();
+  const collapsedTasks = useCollapsedTasks();
+  // Filtrando, uma subtarefa encontrada aparece mesmo sob uma tarefa recolhida.
+  const collapsed = filter.active ? noCollapsedTasks : collapsedTasks;
   const focusAfter = useRef<string | null>(null);
   const lastMove = useRef<DragMoveEvent | null>(null);
   const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
@@ -382,7 +391,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       onKeyArrange={onKeyArrange(task)}
       insert={manual && !archived ? (side) => startCreate(insertKey(side, task.id), insertDefaults(task, side)) : undefined}
       grip={canDrag && !archived && task.status === "active"}
-      subtasks={depth < maxOverviewDepth && task.childIds.some((id) => tasks.has(id))
+      subtasks={!filter.active && depth < maxOverviewDepth && task.childIds.some((id) => tasks.has(id))
         ? { collapsed: collapsed.has(task.id), toggle: () => toggleCollapsed(task.id) } : undefined}
     />
   );
@@ -411,6 +420,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         mobileTitle={project.isInbox ? t("Entrada") : undefined} back={project.isInbox ? undefined : "/browse"} />
       {importDialog}
       {exportDialog}
+      {filter.field(page.tasks.filter(filter.matches).length)}
       {projectDetails.dialog}
       <Dialog open={sectionToEdit !== null} onClose={() => setSectionToEdit(null)} title={t("Editar seção")}>
         {sectionToEdit && <div className="dialog-b">
@@ -460,14 +470,14 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           onDragEnd={onDragEnd} onDragCancel={onDragCancel}
           accessibility={{ screenReaderInstructions: { draggable: t("Para mover sem arrastar, use Alt e as setas ou o menu de ações da tarefa.") } }}>
           {table ? (
-            <TableLayout page={page} actions={actions} archived={archived} arrangement={manual && !archived ? {
+            <TableLayout page={page} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived} arrangement={manual && !archived ? {
               sourceId: drag?.activeId, moving, dropGap, onKeyArrange, onArrange: arrange,
               menuItems: (task) => menuActions(page, task.id, tasks),
             } : undefined} />
           ) : board
-            ? <BoardLayout page={page} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
+            ? <BoardLayout page={page} collapsed={collapsed} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />
-            : <ListLayout page={page} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
+            : <ListLayout page={page} collapsed={collapsed} filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} dragging={!!drag} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
           <DragOverlay dropAnimation={null}>
             {dragActive && (
@@ -581,16 +591,17 @@ function DropGap({ open, height, depth, message }: { open: boolean; height: numb
   );
 }
 
-function GroupDrop({ sectionId, className, children, label, as = "section", id }: {
-  sectionId: string | null; className: string; children: ReactNode; label: string; as?: "section" | "div"; id?: string;
+function GroupDrop({ sectionId, className, children, label, as = "section", id, hidden }: {
+  sectionId: string | null; className: string; children: ReactNode; label: string; as?: "section" | "div"; id?: string; hidden?: boolean;
 }) {
   const drop = useTaskGroupDrop(sectionId);
   const Tag = as;
-  return <Tag {...drop} id={id} className={className} aria-label={label}>{children}</Tag>;
+  return <Tag {...drop} id={id} hidden={hidden} className={className} aria-label={label}>{children}</Tag>;
 }
 
 type LayoutProps = {
   page: ProjectPage;
+  collapsed: ReadonlySet<string>;
   tasks: Map<string, TaskItem>;
   renderTask: (task: TaskItem, variant: "row" | "card", depth: number) => ReactNode;
   indicator: Plan["indicator"] | undefined;
@@ -809,12 +820,15 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
   );
 }
 
-function ListLayout({ page, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & { dragging: boolean }) {
+function ListLayout({ page, collapsed, filterEmpty, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & {
+  dragging: boolean;
+  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas somem. */
+  filterEmpty: ReactNode;
+}) {
   const t = useT();
   const app = useApp();
   const [adding, setAdding] = useState<string | null | undefined>(undefined);
   const { project } = page;
-  const collapsed = useCollapsedTasks();
   const block = (task: TaskItem) => renderTaskBlock(task, "row", tasks, renderTask, collapsed);
   const activeCounts = new Map<string | null, number>();
   for (const task of tasks.values()) {
@@ -842,7 +856,7 @@ function ListLayout({ page, tasks, renderTask, targetSection, dropGap, dragging,
           }
           return (
             <GroupDrop key={group.sectionId ?? "none"} sectionId={group.sectionId} label={title ?? (project.isInbox ? t("Entrada") : t("Tarefas do projeto"))}
-              className={`list-group${over ? " over" : ""}`}>
+              className={`list-group${over ? " over" : ""}`} hidden={!!filterEmpty && !active.length && !done.length}>
               {!project.isInbox && title ? (
                 <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu} />
@@ -885,7 +899,7 @@ function ListLayout({ page, tasks, renderTask, targetSection, dropGap, dragging,
               : <button type="button" className="add-sec-m" onClick={() => setAdding("end")}><IconPlus className="plus" />{t("Adicionar seção")}</button>}
           </div>
         )}
-        {page.tasks.length === 0 && (
+        {page.tasks.length === 0 && (filterEmpty ||
           <div className="empty">
             <strong>{project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}</strong>
             {project.isInbox ? t("Capture qualquer coisa com Q ou com o botão +.") : t("Adicione tarefas e organize em seções.")}
@@ -896,12 +910,11 @@ function ListLayout({ page, tasks, renderTask, targetSection, dropGap, dragging,
   );
 }
 
-function BoardLayout({ page, tasks, renderTask, indicator, targetSection, dropGap, sectionMenu, renameSection, archived, mobile }: LayoutProps & { mobile: boolean }) {
+function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSection, dropGap, sectionMenu, renameSection, archived, mobile }: LayoutProps & { mobile: boolean }) {
   const t = useT();
   const app = useApp();
   const [adding, setAdding] = useState(false);
   const { project } = page;
-  const collapsed = useCollapsedTasks();
   const block = (task: TaskItem) => renderTaskBlock(task, "card", tasks, renderTask, collapsed);
   const columnName = (sectionId: string | null) =>
     sectionId === null ? project.defaultSectionName : sectionName(page, sectionId);

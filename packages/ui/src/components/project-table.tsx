@@ -136,8 +136,10 @@ type TableArrangement = {
   menuItems: (task: TaskItem) => ArrangeItem[];
 };
 
-export function TableLayout({ page, actions, archived, arrangement }: {
+export function TableLayout({ page, actions, archived, arrangement, filterEmpty }: {
   page: ProjectPage; actions: Actions; archived: boolean; arrangement?: TableArrangement;
+  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas saem da tabela. */
+  filterEmpty?: ReactNode;
 }) {
   const t = useT();
   const { project } = page;
@@ -145,6 +147,7 @@ export function TableLayout({ page, actions, archived, arrangement }: {
   const showGroupHeaders = !project.isInbox && (page.sections.length > 0 || !!project.defaultSectionName);
   const groups = page.groups.flatMap((group): TableGroup[] => {
     const roots = group.rootIds.map((id) => tasks.get(id)).filter((task): task is TaskItem => !!task);
+    if (filterEmpty && !roots.length) return [];
     if (showGroupHeaders && group.sectionId === null && !project.defaultSectionName && !roots.length) return [];
     const name = group.sectionId === null ? project.defaultSectionName : sectionName(page, group.sectionId);
     return [{
@@ -155,7 +158,7 @@ export function TableLayout({ page, actions, archived, arrangement }: {
   });
   return (
     <TaskTable groups={groups} tasks={page.tasks} actions={actions} archived={archived} arrangement={arrangement} label={t("Tarefas do projeto")}
-      empty={page.tasks.length === 0 && (
+      empty={page.tasks.length === 0 && (filterEmpty ||
         <div className="empty">
           <strong>{project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}</strong>
           {project.isInbox ? t("Capture qualquer coisa com Q ou com o botão +.") : t("Adicione tarefas e organize em seções.")}

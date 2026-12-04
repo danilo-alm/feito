@@ -9,6 +9,7 @@ import type { TodayView } from "@feito/core/types";
 import { PageHeader, PageTaskCount } from "../components/chrome";
 import { FlatGroup } from "../components/flat-list";
 import { IconCheck, IconPlus, IconToday } from "../components/icons";
+import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { AddTaskSlot } from "../components/task-editor";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
@@ -21,7 +22,11 @@ export default function TodayPage() {
   const actions = useTaskActions();
   const [showDone, setShowDone] = useState(false);
   const query = useQuery<TodayView>(`today:${showDone}`, () => api.views.today(showDone));
-  const data = query.data;
+  const filter = usePageFilter();
+  const data = query.data && {
+    ...query.data, overdue: filter.filter(query.data.overdue), today: filter.filter(query.data.today),
+    completedToday: query.data.completedToday && filter.filter(query.data.completedToday),
+  };
   const total = data ? data.overdue.length + data.today.length : 0;
   const mobile = useIsMobile();
   const [layout, setLayout] = useAgendaLayout("todayLayout");
@@ -42,6 +47,7 @@ export default function TodayPage() {
             onClick={() => setShowDone((value) => !value)} style={showDone ? { color: "var(--accent-text)" } : undefined}><IconCheck /></button>
           {viewMenu}
         </>} />
+      {filter.field(data && total + (data.completedToday?.length ?? 0))}
       <ViewToolsProvider value={viewTools.slot}>
       <div className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : layout === "timeline" ? "col col-wide" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
@@ -67,7 +73,7 @@ export default function TodayPage() {
             <>
               {data.overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={data.overdue.length} tasks={data.overdue} actions={actions} rescheduleAll collapsible />}
               <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
-                empty={!data.overdue.length ? (
+                empty={filter.active ? !total && !data.completedToday?.length && filter.empty : !data.overdue.length ? (
                   <div className="empty"><strong>{t("Tudo em dia")}</strong>{t("Nada planejado para hoje.")}</div>
                 ) : undefined} />
               <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
@@ -78,7 +84,7 @@ export default function TodayPage() {
               </AddTaskSlot>
               {showDone && (
                 <FlatGroup title={t("Concluídas hoje")} count={data.completedToday?.length ?? 0} tasks={data.completedToday ?? []}
-                  actions={actions} muted empty={<p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa concluída hoje.")}</p>} />
+                  actions={actions} muted empty={!filter.active && <p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa concluída hoje.")}</p>} />
               )}
             </>
           )}

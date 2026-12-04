@@ -10,7 +10,7 @@ As telas ficam em `src/app` (Entrar, troca de senha, Hoje, Em breve, Caixa de en
 - A partir de 600 px, inclusive em tablets, a navegação é a barra lateral, que pode ser recolhida por inteiro (Ctrl+\\ ou ⌘\\). Abaixo disso, e em celulares deitados, as abas ficam numa pílula flutuante (Entrada, Hoje, Em breve e Navegar, que reúne busca, ajustes, projetos e etiquetas), com o botão de criar ao lado, e as folhas substituem popovers e modais.
 - Arrastar e soltar usa `@dnd-kit/core` com mouse no desktop e toque prolongado (400 ms) no celular, com rolagem automática nas bordas. `src/client/tree.ts` acompanha as regras de `POST /tasks/{id}/move` para validar o destino, evitar ciclos e respeitar a ordenação manual. O movimento aparece na interface enquanto o servidor confirma.
 - Tudo que aparece ou some tem transição, com tokens de duração e curva e um mecanismo de presença comum. As regras estão em [Movimento e interação](04-motion-and-interaction.md).
-- Menus ⋯, “Mover para…” e os atalhos Alt+↑/↓/←/→ (Alt+Shift+←/→ entre colunas do Painel) fazem as mesmas operações sem arrastar. `Q` abre a criação rápida e `/` a busca.
+- Menus ⋯, “Mover para…” e os atalhos Alt+↑/↓/←/→ (Alt+Shift+←/→ entre colunas do Painel) fazem as mesmas operações sem arrastar. `Q` abre a criação rápida e `/` a busca. Ctrl+F ou ⌘F filtra as tarefas da tela por título ou descrição, e Esc desfaz o filtro.
 
 ## Rodar sem Docker
 

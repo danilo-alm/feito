@@ -12,6 +12,7 @@ import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { FlatGroup } from "../components/flat-list";
 import { CreateSlot, useStartCreate } from "../components/task-editor";
 import { IconChevronLeft, IconChevronRight, IconPlus, IconUpcoming } from "../components/icons";
+import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { AgendaLayout, AgendaViewMenu, isWideAgenda, useAgendaLayout } from "../components/agenda-view";
@@ -26,7 +27,9 @@ export default function UpcomingPage() {
   const [start, setStart] = useState<string | null>(null);
   const first = start && start >= tomorrow ? start : tomorrow;
   const query = useQuery<UpcomingView>(`upcoming:${first}`, () => api.views.upcoming(first));
-  const data = query.data?.start === first ? query.data : undefined;
+  const filter = usePageFilter();
+  const data = query.data?.start === first
+    ? { ...query.data, days: query.data.days.map((day) => ({ ...day, tasks: filter.filter(day.tasks) })) } : undefined;
   const last = addDays(first, 6);
   const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
   const [picked, setPicked] = useState<string | null>(null);
@@ -64,6 +67,7 @@ export default function UpcomingPage() {
       <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{nav}{viewMenu}</>}
         mobileTools={phone ? viewMenu : <>{nav}{viewMenu}</>}
         compactTitle={phone ? <h1 className="compact-title"><span>{t("Em breve")}</span></h1> : undefined} />
+      {filter.field(data?.days.reduce((sum, day) => sum + day.tasks.length, 0))}
       <ViewToolsProvider value={viewTools.slot}>
       <div className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
@@ -89,7 +93,7 @@ export default function UpcomingPage() {
           {!data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : !wide && data.days.map((day) => {
             const title = dayTitle(day.date);
             return (
-              <div key={day.date} id={`day-${day.date}`} style={{ scrollMarginTop: 80 }}>
+              <div key={day.date} id={`day-${day.date}`} hidden={filter.active && !day.tasks.length} style={{ scrollMarginTop: 80 }}>
                 <FlatGroup title={title} count={day.tasks.length || undefined} tasks={day.tasks} actions={actions} timeOnly
                   aside={(
                     <button type="button" className="icon-btn" style={{ marginLeft: "auto", width: 28, height: 28, minHeight: 0 }}
@@ -102,6 +106,7 @@ export default function UpcomingPage() {
               </div>
             );
           })}
+          {data && !wide && filter.active && data.days.every((day) => !day.tasks.length) && filter.empty}
         </div>
         {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={data.days.map((day) => day.date)}
           groups={data.days.map((day) => ({ key: day.date, title: dayTitle(day.date), date: day.date, tasks: day.tasks }))} />}
