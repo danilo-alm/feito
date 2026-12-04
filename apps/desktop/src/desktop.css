@@ -318,11 +318,12 @@ html:has(.dialog-wrap) .tb-app {
   opacity: .45;
 }
 
-.desktop-overlay .dialog-wrap:has(> .search-dialog) {
+/* Os diálogos cabem abaixo da faixa, que continua por cima deles. */
+.desktop-overlay .dialog-wrap {
   padding-top: calc(var(--desktop-titlebar-height) + var(--tb-fade));
 }
 
-.desktop-overlay .dialog.search-dialog {
+.desktop-overlay .dialog {
   max-height: calc(100dvh - var(--desktop-titlebar-height) - var(--tb-fade) - 16px);
 }
 
