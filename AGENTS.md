@@ -23,7 +23,8 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 
 - Before editing, trace the flow from the screen or route through the implementation and tests. Reuse existing components, rules, and contracts. When historical documentation differs from the implementation, confirm current behavior in the code and tests.
 - Keep changes within the requested scope and preserve changes already in the checkout. Prefer simple code, precise types, and clear names. Justify new dependencies with a concrete need.
-- Preserve compatibility with API consumers and stored data. When changing a contract, update the types, callers, tests, and corresponding documentation.
+- Feito is in beta and its maintainer is the only user. Do not add precautions for old installations, versions, or clients without asking first: compatibility layers, fallbacks, reading of old formats, or features made optional or off by default so that earlier setups keep working. Build for the current version and say what must change in the existing installation. This also applies to the desktop app and takes precedence over other compatibility guidance. It does not allow losing stored data: migrate it, or ask before discarding it.
+- When changing a contract, update the types, callers, tests, and corresponding documentation.
 - When changing shared modules, check the adapters and tests for both apps. Dependencies run from apps/web and apps/desktop to @feito/ui and @feito/core, and from @feito/ui to @feito/core. Navigation, persistence, and ID generation are supplied through adapters. Check the `/api/v1/desktop-sync` and `/api/v1/product-events` routes and migrations when validating an integrated installation.
 
 ## Frontend

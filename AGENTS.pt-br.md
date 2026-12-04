@@ -23,7 +23,8 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 
 - Antes de editar, siga o fluxo desde a tela ou rota até a implementação e os testes. Reaproveite os componentes, regras e contratos existentes. Quando a documentação histórica divergir da implementação, confirme o comportamento atual no código e nos testes.
 - Mantenha a mudança no escopo pedido e preserve alterações já presentes no checkout. Prefira código simples, tipos precisos e nomes claros. Justifique dependências novas com uma necessidade concreta.
-- Preserve compatibilidade com consumidores da API e dados já gravados. Quando alterar um contrato, ajuste os tipos, os chamadores, os testes e a documentação correspondente.
+- O Feito está em beta e só o mantenedor usa. Não acrescente precauções para instalações, versões ou clientes antigos sem perguntar antes: camadas de compatibilidade, fallbacks, leitura de formatos antigos ou recursos opcionais ou desligados por padrão para que configurações anteriores continuem funcionando. Implemente para a versão atual e diga o que precisa mudar na instalação existente. Isso também vale para o desktop e prevalece sobre outras orientações de compatibilidade. Não autoriza perder dados já gravados: migre-os ou pergunte antes de descartá-los.
+- Quando alterar um contrato, ajuste os tipos, os chamadores, os testes e a documentação correspondente.
 - Ao alterar módulos compartilhados, confira os adaptadores e testes dos dois apps. As dependências seguem de apps/web e apps/desktop para @feito/ui e @feito/core, e de @feito/ui para @feito/core. A navegação, persistência e geração de IDs entram pelos adaptadores. Confirme as rotas `/api/v1/desktop-sync` e `/api/v1/product-events` e as migrações ao validar uma instalação integrada.
 
 ## Frontend
