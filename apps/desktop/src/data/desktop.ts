@@ -67,7 +67,13 @@ export type Bridge = {
   writeTitle?(edit: SQLiteTitleEdit): Promise<number>;
   /** Numa importação, `body` é o texto do arquivo, enviado sem alterações. */
   request(origin: string, method: string, path: string, body?: unknown, upload?: ImportUpload): Promise<SyncReply>;
+  uploadAttachment?(origin: string, taskId: string, file: Blob, upload: AttachmentUpload): Promise<SyncReply>;
+  readAttachment?(origin: string, id: string): Promise<ServerReply>;
 };
+
+/** Corpo em JSON, ou os bytes de um anexo. */
+type ServerReply = SyncReply | { status: number; body: ArrayBuffer };
+export type AttachmentUpload = { id: string; name: string; contentType: string; durationMs: string | null };
 
 export type ImportUpload = { operationId: string; previewToken: string | null };
 
@@ -76,6 +82,7 @@ const loginPath = apiPrefix + "/auth/login";
 const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const shareRoute = /^\/projects\/([^/]+)\/share$/;
+const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content))?(?:\?download=1)?$/;
 const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
 
 function desktopOrigin(input: string) {
@@ -90,7 +97,8 @@ function apiError(status: number, message: string, code = "DESKTOP_ERROR") {
   return Response.json({ error: { code, message } }, { status });
 }
 
-function response(reply: SyncReply) {
+function response(reply: ServerReply) {
+  if (reply.body instanceof ArrayBuffer) return new Response(reply.body, { status: reply.status });
   return reply.status === 204 ? new Response(null, { status: 204 }) : Response.json(reply.body, { status: reply.status });
 }
 
@@ -425,7 +433,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   }
 
   /** Ação que depende do servidor e não entra na fila. Confere a conta da sessão antes de enviar. */
-  async function requestRemote(server: Connected, loginMessage: string, send: () => Promise<SyncReply>) {
+  async function requestRemote(server: Connected, loginMessage: string, send: () => Promise<ServerReply>) {
     const spaceChanged = () => saved?.value.active !== "server" || saved.value.server?.origin !== server.origin;
     const changed = () => apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
     const loginRequired = () => {
@@ -486,6 +494,39 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     return reply;
   }
 
+  /** Anexos vivem só no servidor. A transferência pode ser longa e não impede trocar de espaço. */
+  async function requestAttachment(server: Connected, method: string, kind: string, id: string, action: string | undefined, init: RequestInit) {
+    const path = `${apiPrefix}/${kind}/${id}${action ? `/${action}` : ""}`;
+    let send: () => Promise<ServerReply> = () => bridge.request(server.origin, method, path);
+    if (action === "content") {
+      send = async () => {
+        if (!bridge.readAttachment) throw new Error("Anexos indisponíveis.");
+        return bridge.readAttachment(server.origin, id);
+      };
+    } else if (method === "POST") {
+      const file = init.body;
+      const headers = new Headers(init.headers);
+      const uploadId = entityId.safeParse(headers.get("X-Attachment-Id"));
+      if (!uploadId.success || !(file instanceof Blob)) return apiError(422, "Revise os campos enviados.", "VALIDATION_FAILED");
+      const confirmed = () => saved?.value.server?.origin !== server.origin
+        || saved.value.server.confirmed.tasks.some((task) => task.id === id);
+      for (let attempt = 0; attempt < 2 && !confirmed(); attempt++) {
+        // A sincronização em andamento pode ter começado antes da criação da tarefa.
+        await syncing;
+        if (!confirmed()) await sync();
+      }
+      if (!confirmed()) return apiError(409, "Sincronize a tarefa com o servidor para anexar arquivos.", "SYNC_PENDING");
+      send = async () => {
+        if (!bridge.uploadAttachment) throw new Error("Anexos indisponíveis.");
+        return bridge.uploadAttachment(server.origin, id, file, {
+          id: uploadId.data, name: headers.get("X-File-Name") ?? "", contentType: headers.get("Content-Type") ?? "application/octet-stream",
+          durationMs: headers.get("X-Attachment-Duration-Ms"),
+        });
+      };
+    }
+    return requestRemote(server, "Entre novamente no servidor para usar os anexos desta conta.", send);
+  }
+
   async function fetch(input: string, initRequest: RequestInit) {
     const method = initRequest.method ?? "GET";
     if (!input.startsWith(apiPrefix + "/")) return apiError(404, "Rota do Feito indisponível.");
@@ -520,6 +561,19 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         }
         return await trackRemote(requestRemote(server, "Entre novamente no servidor para compartilhar este projeto.",
           () => bridge.request(server.origin, method, input)));
+      }
+      const attachment = attachmentRoute.exec(path);
+      const isAttachment = attachment && (attachment[1] === "tasks" ? attachment[3] === "attachments" : attachment[3] !== "attachments");
+      if (isAttachment) {
+        const id = entityId.safeParse(attachment[2]);
+        if (!id.success) return apiError(404, "Recurso não encontrado.", "NOT_FOUND");
+        const initialized = await locked(init);
+        const { value } = saved ?? initialized;
+        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+          return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
+        }
+        if (value.active !== "server" || !value.server) return apiError(422, "Conecte-se a um servidor para anexar arquivos.");
+        return await requestAttachment(value.server, method, attachment[1], id.data, attachment[3], initRequest);
       }
       if (importRoute.test(path)) {
         const initialized = await locked(init);

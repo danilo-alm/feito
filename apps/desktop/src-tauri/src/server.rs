@@ -10,7 +10,11 @@ use reqwest::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{async_runtime::JoinHandle, ipc::Channel, AppHandle, Manager, State};
+use tauri::{
+    async_runtime::JoinHandle,
+    ipc::{Channel, InvokeBody, InvokeResponseBody, Request},
+    AppHandle, Manager, State,
+};
 use tokio::sync::Mutex;
 use zeroize::Zeroizing;
 
@@ -24,12 +28,18 @@ const SYNC_PATH: &str = "/api/v1/desktop-sync";
 const EVENTS_PATH: &str = "/api/v1/product-events";
 const PROJECTS_PATH: &str = "/api/v1/projects/";
 const IMPORT_PATH: &str = "/api/v1/import/";
+const TASKS_PATH: &str = "/api/v1/tasks/";
+const ATTACHMENTS_PATH: &str = "/api/v1/attachments/";
 const SESSION_COOKIE: &str = "__Secure-feito.session_token";
 const SESSION_VAULT_ERROR: &str = "Não foi possível acessar a sessão do Feito no cofre do sistema.";
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
 const IMPORT_TIMEOUT: Duration = Duration::from_secs(180);
 const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+/// The largest limit an installation can configure.
+const MAX_ATTACHMENT_BYTES: usize = 200 * 1024 * 1024;
+const ATTACHMENT_TIMEOUT: Duration = Duration::from_secs(300);
+const ATTACHMENT_ERROR: &str = "O anexo solicitado é inválido.";
 const CONNECTION_ERROR: &str = "Não foi possível conectar ao servidor Feito por HTTPS.";
 const RESPONSE_ERROR: &str = "O servidor não retornou uma resposta válida do Feito.";
 
@@ -181,6 +191,21 @@ fn import_method(route: &str) -> Option<Method> {
     matches!(action, "preview" | "confirm").then_some(Method::POST)
 }
 
+/// The list and the removal carry JSON. File bytes use their own commands.
+fn attachment_method(route: &str) -> Option<Method> {
+    let is_list = route
+        .strip_prefix(TASKS_PATH)
+        .and_then(|path| path.strip_suffix("/attachments"))
+        .is_some_and(is_uuid);
+    if is_list {
+        return Some(Method::GET);
+    }
+    route
+        .strip_prefix(ATTACHMENTS_PATH)
+        .is_some_and(is_uuid)
+        .then_some(Method::DELETE)
+}
+
 fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'static str> {
     let (route, query) = match path.split_once('?') {
         Some((route, query)) => (route, Some(query)),
@@ -194,7 +219,8 @@ fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'stati
             query.is_none()
                 && ((matches!(*method, Method::GET | Method::PUT | Method::DELETE)
                     && is_project_share_route(route))
-                    || import_method(route).as_ref() == Some(method))
+                    || import_method(route).as_ref() == Some(method)
+                    || attachment_method(route).as_ref() == Some(method))
         }
     };
     if !allowed
@@ -353,6 +379,18 @@ fn import_headers(upload: &ImportUpload) -> Result<HeaderMap, &'static str> {
     Ok(headers)
 }
 
+fn unauthenticated() -> ServerResponse {
+    ServerResponse {
+        status: StatusCode::UNAUTHORIZED.as_u16(),
+        body: Some(json!({
+            "error": {
+                "code": "UNAUTHENTICATED",
+                "message": "Entre de novo para sincronizar com este servidor."
+            }
+        })),
+    }
+}
+
 #[tauri::command]
 pub async fn server_request(
     sessions: State<'_, ServerSessions>,
@@ -367,7 +405,11 @@ pub async fn server_request(
     let method =
         Method::from_bytes(method.as_bytes()).map_err(|_| "O método da requisição é inválido.")?;
     let url = request_url(url, &method, &path)?;
-    if body.is_some() && (method == Method::GET || is_project_share_route(url.path())) {
+    if body.is_some()
+        && (method == Method::GET
+            || is_project_share_route(url.path())
+            || attachment_method(url.path()).is_some())
+    {
         return Err("Esta requisição ao servidor Feito não aceita um corpo.".into());
     }
 
@@ -396,15 +438,7 @@ pub async fn server_request(
             });
         }
     } else if !is_login && cookie.is_none() {
-        return Ok(ServerResponse {
-            status: StatusCode::UNAUTHORIZED.as_u16(),
-            body: Some(json!({
-                "error": {
-                    "code": "UNAUTHENTICATED",
-                    "message": "Entre de novo para sincronizar com este servidor."
-                }
-            })),
-        });
+        return Ok(unauthenticated());
     }
 
     let client = match &state.client {
@@ -456,6 +490,152 @@ pub async fn server_request(
         let _ = sessions.update_cookie(&mut state, origin, None).await;
     }
     Ok(result)
+}
+
+/// Sends one file request. The session lock is released first, so sync goes on during the transfer.
+async fn send_attachment(
+    sessions: &ServerSessions,
+    origin: &str,
+    method: Method,
+    path: &str,
+    prepare: impl FnOnce(reqwest::RequestBuilder) -> reqwest::RequestBuilder,
+) -> Result<Option<reqwest::Response>, &'static str> {
+    let mut url = server_origin(origin)?;
+    let origin = url.origin().ascii_serialization();
+    url.set_path(path);
+    let (client, cookie) = {
+        let mut state = sessions.state.lock().await;
+        let Some(cookie) = sessions.cookie(&mut state, &origin).await? else {
+            return Ok(None);
+        };
+        let client = match &state.client {
+            Some(client) => client.clone(),
+            None => state.client.insert(new_client()?).clone(),
+        };
+        (client, cookie)
+    };
+    let request = client
+        .request(method, url)
+        .header(ORIGIN, &origin)
+        .header(CACHE_CONTROL, "no-store")
+        .header(COOKIE, cookie)
+        .timeout(ATTACHMENT_TIMEOUT);
+    let response = prepare(request)
+        .send()
+        .await
+        .map_err(|_| CONNECTION_ERROR)?;
+    Ok(Some(response))
+}
+
+/// Raw IPC bodies arrive as a JSON array when the WebView cannot use the custom protocol.
+pub fn raw_body(body: &InvokeBody) -> Option<Vec<u8>> {
+    match body {
+        InvokeBody::Raw(bytes) => Some(bytes.clone()),
+        InvokeBody::Json(value) => serde_json::from_value(value.clone()).ok(),
+    }
+}
+
+struct AttachmentUpload {
+    origin: String,
+    path: String,
+    headers: HeaderMap,
+}
+
+fn attachment_upload(ipc: &HeaderMap) -> Result<AttachmentUpload, &'static str> {
+    let value = |name: &str| {
+        ipc.get(name)
+            .and_then(|value| value.to_str().ok())
+            .ok_or(ATTACHMENT_ERROR)
+    };
+    let task = value("x-task-id")?;
+    if !is_uuid(task) || !is_uuid(value("x-attachment-id")?) {
+        return Err(ATTACHMENT_ERROR);
+    }
+    let mut headers = HeaderMap::new();
+    let mut forward = |from: &str, to: reqwest::header::HeaderName| {
+        let mut content = HeaderValue::from_str(value(from)?).map_err(|_| ATTACHMENT_ERROR)?;
+        content.set_sensitive(true);
+        headers.insert(to, content);
+        Ok::<(), &'static str>(())
+    };
+    forward("x-attachment-id", "x-attachment-id".parse().unwrap())?;
+    forward("x-file-name", "x-file-name".parse().unwrap())?;
+    forward("x-content-type", CONTENT_TYPE)?;
+    if ipc.contains_key("x-attachment-duration-ms") {
+        forward(
+            "x-attachment-duration-ms",
+            "x-attachment-duration-ms".parse().unwrap(),
+        )?;
+    }
+    Ok(AttachmentUpload {
+        origin: value("x-origin")?.to_owned(),
+        path: format!("{TASKS_PATH}{task}/attachments"),
+        headers,
+    })
+}
+
+#[tauri::command]
+pub async fn upload_attachment(
+    sessions: State<'_, ServerSessions>,
+    request: Request<'_>,
+) -> Result<ServerResponse, String> {
+    let AttachmentUpload {
+        origin,
+        path,
+        headers,
+    } = attachment_upload(request.headers())?;
+    let file = raw_body(request.body()).ok_or(ATTACHMENT_ERROR)?;
+    if file.len() > MAX_ATTACHMENT_BYTES {
+        return Err(ATTACHMENT_ERROR.into());
+    }
+    let response = send_attachment(&sessions, &origin, Method::POST, &path, |request| {
+        request
+            .header(ACCEPT, "application/json")
+            .headers(headers)
+            .body(file)
+    })
+    .await?;
+    match response {
+        Some(response) => Ok(read_response(response).await?),
+        None => Ok(unauthenticated()),
+    }
+}
+
+/// Answers with the file bytes, or with the JSON error of the server.
+#[tauri::command]
+pub async fn read_attachment(
+    sessions: State<'_, ServerSessions>,
+    origin: String,
+    id: String,
+) -> Result<InvokeResponseBody, String> {
+    if !is_uuid(&id) {
+        return Err(ATTACHMENT_ERROR.into());
+    }
+    let path = format!("{ATTACHMENTS_PATH}{id}/content");
+    let failure = |reply: ServerResponse| {
+        serde_json::to_string(&reply)
+            .map(InvokeResponseBody::Json)
+            .map_err(|_| RESPONSE_ERROR.to_owned())
+    };
+    let Some(mut response) =
+        send_attachment(&sessions, &origin, Method::GET, &path, |request| request).await?
+    else {
+        return failure(unauthenticated());
+    };
+    if response.status() != StatusCode::OK {
+        if response.status().is_success() {
+            return Err(RESPONSE_ERROR.into());
+        }
+        return failure(read_response(response).await?);
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| CONNECTION_ERROR)? {
+        if bytes.len() + chunk.len() > MAX_ATTACHMENT_BYTES {
+            return Err("O anexo excede o limite desta versão.".into());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(InvokeResponseBody::Raw(bytes))
 }
 
 fn public_project_url(origin: &str, token: &str) -> Result<Url, &'static str> {
@@ -706,6 +886,51 @@ mod tests {
             HeaderValue::from_static("__Secure-feito.session_token=abc; HttpOnly; Path=/"),
         );
         assert!(received_session(&unsafe_header).is_err());
+    }
+
+    #[test]
+    fn accepts_attachment_routes_and_forwards_only_upload_headers() {
+        let origin = server_origin("https://feito.example.com").unwrap();
+        let id = "0197a000-0000-7000-8000-000000000001";
+        let list = format!("/api/v1/tasks/{id}/attachments");
+        let item = format!("/api/v1/attachments/{id}");
+        assert!(request_url(origin.clone(), &Method::GET, &list).is_ok());
+        assert!(request_url(origin.clone(), &Method::DELETE, &item).is_ok());
+        for (method, path) in [
+            (Method::POST, list.clone()),
+            (Method::GET, item.clone()),
+            (Method::GET, format!("{item}/content")),
+            (Method::GET, "/api/v1/tasks/../attachments".into()),
+            (Method::GET, format!("{list}?all=1")),
+        ] {
+            assert!(
+                request_url(origin.clone(), &method, &path).is_err(),
+                "{path}"
+            );
+        }
+
+        let mut ipc = HeaderMap::new();
+        for (name, value) in [
+            ("x-origin", "https://feito.example.com"),
+            ("x-task-id", id),
+            ("x-attachment-id", id),
+            ("x-file-name", "or%C3%A7amento.pdf"),
+            ("x-content-type", "application/pdf"),
+            ("cookie", "other=1"),
+        ] {
+            ipc.insert(name, HeaderValue::from_static(value));
+        }
+        let upload = attachment_upload(&ipc).unwrap();
+        assert_eq!(upload.path, list);
+        assert_eq!(upload.headers.len(), 3);
+        assert_eq!(upload.headers["x-file-name"], "or%C3%A7amento.pdf");
+        assert_eq!(upload.headers[CONTENT_TYPE], "application/pdf");
+        ipc.insert("x-task-id", HeaderValue::from_static("../me"));
+        assert!(attachment_upload(&ipc).is_err());
+
+        let fallback = InvokeBody::Json(json!([0, 255, 10]));
+        assert_eq!(raw_body(&fallback), Some(vec![0, 255, 10]));
+        assert!(raw_body(&InvokeBody::Json(json!({ "a": 1 }))).is_none());
     }
 
     #[test]

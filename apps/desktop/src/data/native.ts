@@ -9,6 +9,16 @@ const nativeBridge: Bridge = {
   readContext: (selection, kind, id) => invoke("read_workspace_context", { selection, kind, id }),
   writeTitle: (edit) => invoke("write_workspace_title", { edit }),
   request: (origin, method, path, body, upload) => invoke("server_request", { origin, method, path, body, upload }),
+  // O arquivo vai como bytes; em JSON ele ocuparia várias vezes o tamanho original.
+  uploadAttachment: async (origin, taskId, file, { id, name, contentType, durationMs }) =>
+    invoke("upload_attachment", new Uint8Array(await file.arrayBuffer()), { headers: {
+      "x-origin": origin, "x-task-id": taskId, "x-attachment-id": id, "x-file-name": name, "x-content-type": contentType,
+      ...(durationMs !== null && { "x-attachment-duration-ms": durationMs }),
+    } }),
+  readAttachment: async (origin, id) => {
+    const reply = await invoke<ArrayBuffer | { status: number; body: unknown }>("read_attachment", { origin, id });
+    return reply instanceof ArrayBuffer ? { status: 200, body: reply } : reply;
+  },
 };
 
 /** Só em desenvolvimento e fora do Tauri: guarda o espaço local na memória para conferir a interface no navegador. */
@@ -29,11 +39,9 @@ const bridge = import.meta.env.DEV && !isTauri() ? previewBridge() : nativeBridg
 export const desktop = createDesktop(bridge, () => { void invalidate(); }, clearCache);
 
 /** Grava em Downloads. A WebView não baixa arquivos por link em todos os sistemas. */
-export const saveDownload = isTauri() ? async (name: string, file: Blob) => {
-  // ignoreBOM mantém a marca inicial que planilhas usam para reconhecer UTF-8.
-  const contents = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await file.arrayBuffer());
-  return await invoke<string>("save_download", { name, contents });
-} : undefined;
+export const saveDownload = isTauri() ? async (name: string, file: Blob) =>
+  await invoke<string>("save_download", new Uint8Array(await file.arrayBuffer()), { headers: { "x-file-name": encodeURIComponent(name) } })
+  : undefined;
 
 export const openPublicProject = (origin: string, token: string) =>
   invoke<void>("open_public_project", { origin, token });

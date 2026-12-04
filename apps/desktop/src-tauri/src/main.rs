@@ -4,7 +4,10 @@ mod download;
 mod server;
 mod workspace;
 
-use tauri::{webview::NewWindowResponse, Manager, WebviewWindowBuilder};
+use tauri::{
+    webview::{NewWindowResponse, PermissionKind, PermissionResponse},
+    Manager, WebviewWindowBuilder,
+};
 
 fn main() {
     tauri::Builder::default()
@@ -38,6 +41,11 @@ fn main() {
                         && url.port() == Some(1420))
                 })
                 .on_new_window(|_, _| NewWindowResponse::Deny)
+                // The system still asks before the first recording.
+                .on_permission_request(|_, kind| match kind {
+                    PermissionKind::Microphone => PermissionResponse::Allow,
+                    _ => PermissionResponse::Default,
+                })
                 .build()?;
             Ok(())
         })
@@ -51,7 +59,9 @@ fn main() {
             server::start_product_events,
             server::stop_product_events,
             server::open_public_project,
-            server::server_request
+            server::server_request,
+            server::upload_attachment,
+            server::read_attachment
         ])
         .run(tauri::generate_context!())
         .expect("Falha ao iniciar o Feito");

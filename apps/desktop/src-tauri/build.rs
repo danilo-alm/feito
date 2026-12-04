@@ -7,6 +7,8 @@ fn main() {
             "write_workspace",
             "write_workspace_title",
             "server_request",
+            "upload_attachment",
+            "read_attachment",
             "start_product_events",
             "stop_product_events",
             "open_public_project",

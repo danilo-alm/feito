@@ -4,7 +4,10 @@ use std::{
     path::Path,
 };
 
-use tauri::{AppHandle, Manager};
+use percent_encoding::percent_decode_str;
+use tauri::{ipc::Request, AppHandle, Manager};
+
+use crate::server::raw_body;
 
 const DOWNLOAD_ERROR: &str = "Não foi possível salvar o arquivo em Downloads.";
 
@@ -83,15 +86,19 @@ fn save(directory: &Path, name: &str, contents: &[u8]) -> Result<String, &'stati
 }
 
 #[tauri::command]
-pub async fn save_download(
-    app: AppHandle,
-    name: String,
-    contents: String,
-) -> Result<String, String> {
+pub async fn save_download(app: AppHandle, request: Request<'_>) -> Result<String, String> {
+    let name = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|name| name.to_str().ok())
+        .and_then(|name| percent_decode_str(name).decode_utf8().ok())
+        .ok_or(DOWNLOAD_ERROR)?
+        .into_owned();
+    let contents = raw_body(request.body()).ok_or(DOWNLOAD_ERROR)?;
     let directory = app.path().download_dir().map_err(|_| DOWNLOAD_ERROR)?;
     tauri::async_runtime::spawn_blocking(move || {
         fs::create_dir_all(&directory).map_err(|_| DOWNLOAD_ERROR)?;
-        save(&directory, &name, contents.as_bytes())
+        save(&directory, &name, &contents)
     })
     .await
     .map_err(|_| DOWNLOAD_ERROR)?

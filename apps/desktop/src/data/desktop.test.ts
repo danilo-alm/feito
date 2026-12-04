@@ -208,6 +208,42 @@ describe("sincronização do desktop", () => {
     expect(client.getStatus().sync).toBe("login");
   });
 
+  it("sincroniza a tarefa antes de enviar o anexo e devolve os bytes sem gravá-los no espaço", async () => {
+    const server = testBridge();
+    const request = server.bridge.request;
+    server.bridge.request = async (...args) => args[2] === "/api/v1/auth/session"
+      ? { status: 200, body: { user: owner, mustChangePassword: false } } : request(...args);
+    const bytes = new TextEncoder().encode("conteúdo").buffer as ArrayBuffer;
+    const upload = vi.fn<NonNullable<Bridge["uploadAttachment"]>>(async (_origin, taskId) => {
+      expect(server.taskRecord(taskId)).toBeDefined();
+      return { status: 201, body: { id: "anexo" } };
+    });
+    server.bridge.uploadAttachment = upload;
+    server.bridge.readAttachment = async () => ({ status: 200, body: bytes });
+    const client = createDesktop(server.bridge, vi.fn());
+    const file = new Blob(["bytes"], { type: "audio/mp4" });
+    const id = crypto.randomUUID();
+    const send = (taskId: string) => client.fetch(`/api/v1/tasks/${taskId}/attachments`, {
+      method: "POST", body: file,
+      headers: { "X-Attachment-Id": id, "X-File-Name": "nota.m4a", "Content-Type": "audio/mp4", "X-Attachment-Duration-Ms": "1200" },
+    });
+
+    const local = await (await createTask(client, "Local")).json() as TaskDetail;
+    expect((await send(local.id)).status).toBe(422);
+    expect(upload).not.toHaveBeenCalled();
+
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    const task = await (await createTask(client, "Com anexo")).json() as TaskDetail;
+    expect((await send(task.id)).status).toBe(201);
+    expect(upload.mock.calls).toEqual([[origin, task.id, file, { id, name: "nota.m4a", contentType: "audio/mp4", durationMs: "1200" }]]);
+
+    const stored = await server.bridge.read();
+    const content = await client.fetch(`/api/v1/attachments/${id}/content`, { method: "GET" });
+    expect(await content.text()).toBe("conteúdo");
+    expect(await server.bridge.read()).toEqual(stored);
+  });
+
   it("permite trocar para o espaço local durante a consulta de compartilhamento", async () => {
     const server = testBridge();
     const { id } = await server.changeServer({ method: "POST", path: "/projects", body: { name: "Viagem" } });
