@@ -1,6 +1,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { memoryFiles } from "./attachments";
+import { memoryCopies } from "./attachment-copies";
 import { createDesktop, type Bridge } from "./desktop";
 
 const nativeBridge: Bridge = {
@@ -28,6 +29,14 @@ const nativeBridge: Bridge = {
     read: (spaceId, id) => invoke("read_local_attachment", { spaceId, id }),
     remove: (spaceId, id) => invoke("delete_local_attachment", { spaceId, id }),
   },
+  copies: {
+    run: (action, input) => invoke("attachment_copies", { request: { action, ...input } }),
+    save: async (spaceId, attachment, file, pending) => invoke("save_attachment_copy", new Uint8Array(await file.arrayBuffer()), { headers: {
+      "x-space-id": encodeURIComponent(spaceId), "x-attachment": encodeURIComponent(JSON.stringify(attachment)),
+      ...(pending && { "x-pending": "1" }),
+    } }),
+    read: (spaceId, id) => invoke("read_attachment_copy", { spaceId, id }),
+  },
 };
 
 /** Só em desenvolvimento e fora do Tauri: guarda o espaço local e os anexos na memória para conferir a interface no navegador. */
@@ -40,6 +49,7 @@ function previewBridge(): Bridge {
       return structuredClone(stored);
     },
     files: memoryFiles((_space, taskId) => !!stored?.value.local?.tasks.some((task) => task.id === taskId)),
+    copies: memoryCopies(),
     request: async () => { throw new Error("A prévia no navegador não conecta a servidores."); },
   };
 }

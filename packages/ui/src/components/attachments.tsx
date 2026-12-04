@@ -16,6 +16,7 @@ import {
   IconCamera, IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconFileUp, IconImage, IconMic, IconMore, IconPaperclip,
   IconTrash, IconUpload, IconX,
 } from "./icons";
+import { translateMessage } from "../client/locale";
 import { useT } from "./language";
 import { Dialog, MenuButton, useIsMobile, useToast, type MenuItem } from "./ui";
 
@@ -171,6 +172,7 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
       <div className="at-h">
         <h3>{t("Anexos")}</h3>
         {total > 0 && <span className="sub">{total}</span>}
+        {page?.offline && <span className="at-offline" role="status">{t("Sem conexão")}</span>}
         {variant === "desktop" && (
           <AttachButton onFiles={add} className="btn ghost at-add" label={t("Anexar")}><IconPaperclip />{t("Anexar")}</AttachButton>
         )}
@@ -183,7 +185,7 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
       )}
       {photos.length > 0 && (
         <div className="at-photos">
-          {shown.map((photo) => <PhotoTile key={photo.id} photo={photo} onOpen={() => setViewing(photo.id)} />)}
+          {shown.map((photo) => <PhotoTile key={photo.id} photo={photo} offline={page?.offline} onOpen={() => setViewing(photo.id)} />)}
           {shown.length < photos.length && (
             <button type="button" className="at-photo at-more" onClick={() => setAllPhotos(true)}
               aria-label={t("Mostrar mais {0} fotos", [photos.length - shown.length])}>+{photos.length - shown.length}</button>
@@ -191,12 +193,20 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
         </div>
       )}
       {attachments.map((attachment) => attachment.kind === "image" ? null : attachment.kind === "audio"
-        ? <AudioItem key={attachment.id} attachment={attachment} />
-        : <FileItem key={attachment.id} attachment={attachment} />)}
+        ? <AudioItem key={attachment.id} attachment={attachment} offline={page?.offline} />
+        : <FileItem key={attachment.id} attachment={attachment} offline={page?.offline} />)}
       {uploads.map((upload) => <UploadItem key={upload.id} upload={upload} />)}
       <PhotoViewer photos={photos} id={viewing} onChange={setViewing} />
     </section>
   );
+}
+
+/** Situação do arquivo no desktop: ainda não enviado, recusado ou, sem conexão, fora deste computador. */
+function useCopyState({ copy }: TaskAttachment, offline?: boolean) {
+  const t = useT();
+  if (copy?.error) return { tone: "bad", text: translateMessage(copy.error) } as const;
+  if (copy?.pending) return { tone: "warn", text: t("Guardado aqui. Será enviado quando a conexão voltar.") } as const;
+  if (offline && copy && !copy.stored) return { tone: "missing", text: t("Não está neste computador. Abre com conexão.") } as const;
 }
 
 function useAttachmentActions() {
@@ -217,24 +227,34 @@ function useAttachmentActions() {
   };
 }
 
-function PhotoTile({ photo, onOpen }: { photo: TaskAttachment; onOpen: () => void }) {
+function PhotoTile({ photo, offline, onOpen }: { photo: TaskAttachment; offline?: boolean; onOpen: () => void }) {
   const t = useT();
-  const { content, error } = useAttachmentContent(photo);
+  const state = useCopyState(photo, offline);
+  const { content, error } = useAttachmentContent(photo, state?.tone !== "missing");
   const [broken, setBroken] = useState(false);
+  if (state?.tone === "missing" && !content) return (
+    <div className="at-photo at-missing" role="img" aria-label={`${photo.name}. ${state.text}`} data-tooltip={photo.name}>
+      <IconDownload /><span aria-hidden="true">{t("Não está aqui")}</span>
+    </div>
+  );
   return (
-    <button type="button" className="at-photo" aria-label={t("Abrir {0}", [photo.name])} data-tooltip={photo.name} onClick={onOpen}>
+    <button type="button" className="at-photo" aria-label={state ? `${t("Abrir {0}", [photo.name])}. ${state.text}` : t("Abrir {0}", [photo.name])}
+      data-tooltip={state ? `${photo.name}. ${state.text}` : photo.name} onClick={onOpen}>
+      {state && <span className={`at-badge ${state.tone}`} aria-hidden="true"><IconUpload /></span>}
       {content && !broken ? <img src={content.url} alt="" decoding="async" onError={() => setBroken(true)} />
         : !!(error || broken) && <IconImage />}
     </button>
   );
 }
 
-function AudioItem({ attachment }: { attachment: TaskAttachment }) {
+function AudioItem({ attachment, offline }: { attachment: TaskAttachment; offline?: boolean }) {
   const t = useT();
   const toast = useToast();
   const actions = useAttachmentActions();
+  const state = useCopyState(attachment, offline);
+  const missing = state?.tone === "missing";
   const [wanted, setWanted] = useState(attachment.size <= EAGER_AUDIO_BYTES);
-  const { content, error, retry } = useAttachmentContent(attachment, wanted);
+  const { content, error, retry } = useAttachmentContent(attachment, wanted && !missing);
   const requested = useRef(false);
   const title = attachment.name.replace(/\.[^.]{1,5}$/, "");
   useEffect(() => {
@@ -243,37 +263,40 @@ function AudioItem({ attachment }: { attachment: TaskAttachment }) {
     toast(errorMessage(error), { bad: true });
   }, [error, toast]);
   return (
-    <div className="at-row at-audio">
+    <div className={`at-row at-audio${state?.tone === "bad" ? " at-bad" : ""}`}>
       <div className="at-audio-h">
         <strong title={attachment.name}>{title}</strong>
         <MenuButton label={t("Ações de {0}", [attachment.name])} items={() => [
-          { label: t("Baixar"), icon: <IconDownload />, onSelect: () => void actions.download(attachment) },
+          { label: t("Baixar"), icon: <IconDownload />, disabled: missing, onSelect: () => void actions.download(attachment) },
           "separator",
           { label: t("Excluir"), icon: <IconTrash />, danger: true, onSelect: () => void actions.remove(attachment) },
         ]}><IconMore /></MenuButton>
       </div>
-      <AudioPlayer content={content} durationMs={attachment.durationMs} label={title} loading={wanted && !content && !error}
+      {state && <span className={`at-state ${state.tone}`}>{state.text}</span>}
+      {(!missing || content) && <AudioPlayer content={content} durationMs={attachment.durationMs} label={title} loading={wanted && !content && !error}
         onNeedContent={() => {
           requested.current = true;
           if (error) retry();
           setWanted(true);
-        }} />
+        }} />}
     </div>
   );
 }
 
-function FileItem({ attachment }: { attachment: TaskAttachment }) {
+function FileItem({ attachment, offline }: { attachment: TaskAttachment; offline?: boolean }) {
   const t = useT();
   const actions = useAttachmentActions();
+  const state = useCopyState(attachment, offline);
   const extension = /\.([a-z0-9]{1,5})$/i.exec(attachment.name)?.[1].toUpperCase();
   return (
-    <div className="at-row">
+    <div className={`at-row${state?.tone === "bad" ? " at-bad" : ""}`}>
       <span className="at-ic" aria-hidden="true"><IconFile /></span>
       <span className="at-text">
         <strong title={attachment.name}>{attachment.name}</strong>
         <span>{[extension, formatBytes(attachment.size), attachment.durationMs && formatDuration(attachment.durationMs)].filter(Boolean).join(" · ")}</span>
+        {state && <span className={`at-state ${state.tone}`}>{state.text}</span>}
       </span>
-      <button type="button" className="icon-btn" aria-label={t("Baixar {0}", [attachment.name])} data-tooltip={t("Baixar")}
+      <button type="button" className="icon-btn" aria-label={t("Baixar {0}", [attachment.name])} data-tooltip={t("Baixar")} disabled={state?.tone === "missing"}
         onClick={() => void actions.download(attachment)}><IconDownload /></button>
       <button type="button" className="icon-btn" aria-label={t("Excluir {0}", [attachment.name])} data-tooltip={t("Excluir")}
         onClick={() => void actions.remove(attachment)}><IconTrash /></button>

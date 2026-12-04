@@ -145,6 +145,15 @@ O espaço local do desktop guarda os arquivos na pasta `attachments` dos dados d
 - **Consistência.** O arquivo recebe o nome definitivo dentro da transação que grava o registro. Salvar o espaço sem uma tarefa remove os registros dela na mesma transação, e os arquivos logo depois.
 - **Limpeza.** Ao abrir, o app remove arquivos sem registro, deixados por uma gravação ou exclusão interrompida. “Começar do zero” move os anexos para `recovery` com o banco.
 
+#### Cópias dos anexos do servidor no desktop
+
+O desktop guarda cópias dos anexos de cada conta no mesmo formato e na mesma pasta `attachments`, com diretório e chave próprios por espaço. A tabela `attachment_copies` tem os metadados que o servidor enviou e o estado de cada arquivo: `listed` sem o arquivo aqui, `stored` com a cópia e `pending` à espera do envio.
+
+- **Limite.** Um único limite vale para o computador, com 2 GB por padrão. Quando as cópias `stored` passam dele, saem as abertas há mais tempo e fica só o registro. Arquivos `pending` e os originais do espaço local não contam e não saem.
+- **Envio.** Um arquivo anexado sem conexão é enviado depois da sincronização da tarefa, com o ID criado no computador. Falhas de rede e respostas temporárias mantêm a fila. Uma recusa do servidor fica visível no anexo, e o arquivo continua aqui até ser excluído.
+- **Lista.** Com conexão, a resposta do servidor decide quais anexos existem, e as cópias dos excluídos saem.
+- **Separação.** Remover uma conta ou uma tarefa apaga as cópias dela na mesma transação. Trocar o endereço ou a conta é bloqueado enquanto houver arquivos a enviar.
+
 ### Segredos do servidor
 
 - **Padrão inicial.** Um `.env` privado no servidor, fora do checkout, lido apenas em tempo de execução. Exemplos de nomes, sem valores, incluem `DATA_KEK_ACTIVE_VERSION`, `DATA_KEK_V1`, `BETTER_AUTH_SECRET`, `IMPORT_PREVIEW_SECRET` e as credenciais PostgreSQL de domínio e autenticação. Usar valores aleatórios separados para criptografia, sessões e assinatura da prévia de importação. Em Compose, carregar o arquivo privado no serviço da aplicação com `env_file` de runtime e limitar cada serviço aos valores necessários. [Variáveis no Next.js](https://nextjs.org/docs/app/guides/environment-variables), [env_file no Docker Compose](https://docs.docker.com/reference/compose-file/services/#env_file).

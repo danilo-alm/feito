@@ -17,7 +17,7 @@ export type AttachmentFiles = {
 };
 
 /** O maior arquivo que o armazenamento nativo aceita. */
-const maxBytes = 200 * 1024 * 1024;
+export const maxBytes = 200 * 1024 * 1024;
 
 export type AttachmentRequest = {
   method: string;
@@ -27,8 +27,29 @@ export type AttachmentRequest = {
   init: RequestInit;
 };
 
-const attachmentDto = (attachment: StoredAttachment): TaskAttachment =>
+export const attachmentDto = (attachment: StoredAttachment): TaskAttachment =>
   ({ ...attachment, kind: attachmentKind(attachment.contentType), revision: 1 });
+
+export const attachmentLimit = () => new ApiError(422, "ATTACHMENT_LIMIT", "Esta tarefa atingiu o limite de anexos.");
+
+/** Lê o envio da interface e aplica as mesmas regras do servidor. */
+export function newAttachment(taskId: string, init: RequestInit, maxBytes: number): { attachment: StoredAttachment; file: Blob } {
+  const headers = new Headers(init.headers);
+  const upload = attachmentUpload.safeParse(attachmentUploadFields(headers));
+  const file = init.body;
+  if (!upload.success || !(file instanceof Blob)) throw new ApiError(422, "VALIDATION_FAILED", "Revise os campos enviados.");
+  if (file.size > maxBytes) throw new ApiError(413, "ATTACHMENT_TOO_LARGE", "O arquivo excede o tamanho permitido.", { maxBytes });
+  const { id, name, durationMs } = upload.data;
+  const contentType = normalizeContentType(headers.get("content-type"), name);
+  return {
+    file,
+    attachment: {
+      id, taskId, name, contentType, size: file.size,
+      durationMs: ["audio", "video"].includes(attachmentKind(contentType)) ? durationMs : null,
+      createdAt: new Date().toISOString(),
+    },
+  };
+}
 
 /** Responde às rotas de anexos do espaço local, com o mesmo contrato do servidor. */
 export async function localAttachments(
@@ -55,27 +76,15 @@ export async function localAttachments(
   }
   if (method !== "POST") throw notFound();
 
-  const headers = new Headers(init.headers);
-  const upload = attachmentUpload.safeParse(attachmentUploadFields(headers));
-  const file = init.body;
-  if (!upload.success || !(file instanceof Blob)) throw new ApiError(422, "VALIDATION_FAILED", "Revise os campos enviados.");
-  if (file.size > maxBytes) throw new ApiError(413, "ATTACHMENT_TOO_LARGE", "O arquivo excede o tamanho permitido.", { maxBytes });
+  const { attachment, file } = newAttachment(id, init, maxBytes);
   if (workspace.projects.find((project) => project.id === task.projectId)?.data.archived) {
     throw new ApiError(409, "PROJECT_ARCHIVED", "O projeto está arquivado.");
   }
   const current = await files.list(spaceId, id);
-  const existing = current.find((item) => item.id === upload.data.id);
+  const existing = current.find((item) => item.id === attachment.id);
   // Repetir o envio devolve o anexo que já foi guardado.
   if (existing) return Response.json(attachmentDto(existing), { status: 201 });
-  if (current.length >= maxAttachmentsPerTask) throw new ApiError(422, "ATTACHMENT_LIMIT", "Esta tarefa atingiu o limite de anexos.");
-
-  const { name, durationMs } = upload.data;
-  const contentType = normalizeContentType(headers.get("content-type"), name);
-  const attachment: StoredAttachment = {
-    id: upload.data.id, taskId: id, name, contentType, size: file.size,
-    durationMs: ["audio", "video"].includes(attachmentKind(contentType)) ? durationMs : null,
-    createdAt: new Date().toISOString(),
-  };
+  if (current.length >= maxAttachmentsPerTask) throw attachmentLimit();
   const saved = await files.save(spaceId, attachment, file);
   if (saved === "task-missing") throw notFound();
   if (saved === "id-in-use") throw new ApiError(409, "ATTACHMENT_ID_CONFLICT", "O identificador já foi usado em outra tarefa.");

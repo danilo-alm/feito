@@ -104,10 +104,23 @@ export type TaskAttachment = {
   durationMs: number | null;
   createdAt: string;
   revision: number;
+  /** Only in the desktop app, for server attachments. The API never sends it. */
+  copy?: {
+    /** The file is on this computer. */
+    stored: boolean;
+    /** The file was added here and has not reached the server. */
+    pending: boolean;
+    /** Why the server refused a pending file. */
+    error?: string;
+  };
 };
 
 /** Attachments of one task, oldest first, with the limits of this installation. */
-export type TaskAttachments = { attachments: TaskAttachment[]; maxBytes: number; maxPerTask: number };
+export type TaskAttachments = {
+  attachments: TaskAttachment[]; maxBytes: number; maxPerTask: number;
+  /** Only in the desktop app: the server did not answer and the list is what this computer knows. */
+  offline?: boolean;
+};
 
 export type NamedDetails = { name: string; description: string };
 export type Section = NamedDetails & { id: string; revision: number; taskCount: number };

@@ -1,12 +1,17 @@
 import { handleLocal, newWorkspace, type Workspace } from "./local";
 import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
-import type { Session } from "@feito/core/types";
+import type { Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
 import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
-import { ApiError } from "@feito/core/product/errors";
-import { localAttachments, type AttachmentFiles } from "./attachments";
+import { ApiError, notFound } from "@feito/core/product/errors";
+import { maxAttachmentsPerTask } from "@feito/core/domain/attachments";
+import { withCopy, type AttachmentCopies } from "./attachment-copies";
+import {
+  attachmentDto, attachmentLimit, localAttachments, maxBytes as maxFileBytes, newAttachment,
+  type AttachmentFiles, type StoredAttachment,
+} from "./attachments";
 
 import {
   canSync, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
@@ -72,6 +77,8 @@ export type Bridge = {
   readAttachment?(origin: string, id: string): Promise<ServerReply>;
   /** Arquivos guardados neste computador. */
   files?: AttachmentFiles;
+  /** Cópias dos anexos dos servidores. */
+  copies?: AttachmentCopies;
 };
 
 /** Corpo em JSON, ou os bytes de um anexo. */
@@ -79,6 +86,14 @@ type ServerReply = SyncReply | { status: number; body: ArrayBuffer };
 export type AttachmentUpload = { id: string; name: string; contentType: string; durationMs: string | null };
 
 export type ImportUpload = { operationId: string; previewToken: string | null };
+
+type ErrorBody = { error?: { code?: string; message?: string } } | null;
+/** Um proxy pode responder sem o corpo da API. */
+const errorOf = async (reply: Response) => (await reply.clone().json().catch(() => null) as ErrorBody)?.error;
+
+/** O limite padrão de uma instalação, usado sem conexão até ela informar o seu. */
+const defaultMaxBytes = 50 * 1024 * 1024;
+const remoteSpaceId = (server: Connected) => `remote:${server.origin}:${server.user.id}`;
 
 const apiPrefix = "/api/v1";
 const loginPath = apiPrefix + "/auth/login";
@@ -115,6 +130,10 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   let serial: Promise<unknown> = Promise.resolve();
   let syncing: Promise<void> | undefined;
   let signingIn = false;
+  let uploading: Promise<void> | undefined;
+  // Uma lista de anexos foi mostrada sem o servidor e precisa ser lida de novo quando ele voltar.
+  let offlineShown = false;
+  const serverLimits = new Map<string, number>();
   const remoteRequests = new Set<Promise<Response>>();
   // Prévias e recibos da importação local valem enquanto o app está aberto, como a tela que os usa.
   let localImports: { space?: string; previews: Map<string, Preview>; receipts: ImportReceipts } = { previews: new Map(), receipts: {} };
@@ -217,7 +236,13 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
       publish("error", "Não foi possível carregar os dados para sincronizar.");
     }).finally(() => {
       syncing = undefined;
-      if (authentication === "valid" && !signingIn && status.sync === "current" && status.server?.pending) void sync();
+      if (authentication !== "valid" || signingIn || status.sync !== "current") return;
+      if (status.server?.pending) void sync();
+      else void sendPendingUploads();
+      if (offlineShown) {
+        offlineShown = false;
+        onRemoteChange();
+      }
     });
     return syncing;
   }
@@ -267,7 +292,8 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         .find((server) => server?.origin === editingOrigin) : undefined;
       if (editingOrigin && !editing) throw new Error("Esta conexão não está mais disponível.");
       if (editing && origin !== editing.origin) {
-        if (editing.pending.length) throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
+        const left = await unsent(editing);
+        if (left.changes || left.uploads) throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
         if ([value.server, ...(value.previousServers ?? [])].some((server) => server?.origin === origin)) {
           throw new Error("Este endereço já tem uma conexão. Edite a conexão existente.");
         }
@@ -292,13 +318,14 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
           const servers = latest.previousServers ?? [];
           const latestEditing = editingOrigin ? [latest.server, ...servers].find((space) => space?.origin === editingOrigin) : undefined;
           if (editingOrigin && !latestEditing) throw new Error("Esta conexão não está mais disponível.");
-          if (latestEditing && origin !== editingOrigin && latestEditing.pending.length) {
+          const left = latestEditing && await unsent(latestEditing);
+          if (left && origin !== editingOrigin && (left.changes || left.uploads)) {
             throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
           }
           const previous = latest.server?.origin === origin
             ? latest.server : servers.find((space) => space.origin === origin);
           const accountChanged = previous && previous.user.id !== linked.user.id;
-          if (accountChanged && (!editing || previous.pending.length)) {
+          if (accountChanged && (!editing || previous.pending.length || left?.uploads)) {
             if (editing) throw new Error("Sincronize as alterações pendentes antes de trocar a conta.");
             throw new Error("Use a mesma conta que já está vinculada a este endereço.");
           }
@@ -497,38 +524,246 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     return reply;
   }
 
-  /** Os anexos de uma conta vivem só no servidor. A transferência pode ser longa e não impede trocar de espaço. */
+  const attachmentLogin = "Entre novamente no servidor para usar os anexos desta conta.";
+  const unreachable = async (reply: Response) => reply.status === 401
+    || (reply.status === 503 && (await errorOf(reply))?.code === "NETWORK_ERROR");
+  const isOpen = (server: Connected) => saved?.value.active === "server" && saved.value.server?.origin === server.origin;
+  const workspaceChanged = () => apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
+
+  function uploadToServer(server: Connected, { id, taskId, name, contentType, durationMs }: StoredAttachment, file: Blob) {
+    return requestRemote(server, attachmentLogin, async () => {
+      if (!bridge.uploadAttachment) throw new Error("Anexos indisponíveis.");
+      return bridge.uploadAttachment(server.origin, taskId, file, {
+        id, name: encodeURIComponent(name), contentType, durationMs: durationMs === null ? null : String(durationMs),
+      });
+    });
+  }
+
+  async function listAttachments(server: Connected, taskId: string, path: string) {
+    const { copies } = bridge;
+    const spaceId = remoteSpaceId(server);
+    const reply = await requestRemote(server, attachmentLogin, () => bridge.request(server.origin, "GET", path));
+    if (!copies) return reply;
+    if (reply.ok) {
+      const page = await reply.json() as TaskAttachments;
+      serverLimits.set(server.origin, page.maxBytes);
+      const known = await copies.run("reconcile", { spaceId, taskId, attachments: page.attachments });
+      return Response.json({ ...page, attachments: known.map(withCopy) });
+    }
+    const offline = await unreachable(reply);
+    // A tarefa criada aqui pode ter anexos antes de chegar ao servidor.
+    const unsent = (await errorOf(reply))?.code === "NOT_FOUND"
+      && !!saved?.value.server?.working.tasks.some((task) => task.id === taskId);
+    if (!offline && !unsent) return reply;
+    const known = await copies.run("list", { spaceId, taskId });
+    if (!isOpen(server)) return workspaceChanged();
+    if (offline) offlineShown = true;
+    return Response.json({
+      attachments: known.map(withCopy), maxBytes: serverLimits.get(server.origin) ?? defaultMaxBytes, maxPerTask: maxAttachmentsPerTask,
+      ...(offline && { offline }),
+    } satisfies TaskAttachments);
+  }
+
+  async function readServerAttachment(server: Connected, id: string) {
+    const { copies } = bridge;
+    const spaceId = remoteSpaceId(server);
+    // Uma cópia que não abre não impede baixar o arquivo.
+    const copy = await copies?.read(spaceId, id).catch(() => null);
+    if (copy) return isOpen(server) ? new Response(copy) : workspaceChanged();
+    const reply = await requestRemote(server, attachmentLogin, async () => {
+      if (!bridge.readAttachment) throw new Error("Anexos indisponíveis.");
+      return bridge.readAttachment(server.origin, id);
+    });
+    if (!reply.ok || !copies) return reply;
+    const bytes = await reply.arrayBuffer();
+    void keepCopy(spaceId, id, bytes);
+    return new Response(bytes);
+  }
+
+  /** Guarda o que acabou de ser baixado. Sem espaço no disco, o anexo abre do mesmo jeito. */
+  async function keepCopy(spaceId: string, id: string, bytes: ArrayBuffer) {
+    try {
+      const { copies } = bridge;
+      const listed = await copies?.run("find", { spaceId, id });
+      if (listed) await copies?.save(spaceId, listed.attachment, new Blob([bytes]), false);
+    } catch {
+      // A próxima abertura baixa de novo.
+    }
+  }
+
+  async function addServerAttachment(server: Connected, taskId: string, init: RequestInit) {
+    const { copies } = bridge;
+    const spaceId = remoteSpaceId(server);
+    const { attachment, file } = newAttachment(taskId, init, serverLimits.get(server.origin) ?? maxFileBytes);
+    const confirmed = () => !isOpen(server) || !!saved?.value.server?.confirmed.tasks.some((task) => task.id === taskId);
+    for (let attempt = 0; attempt < 2 && !confirmed(); attempt++) {
+      // A sincronização em andamento pode ter começado antes da criação da tarefa.
+      await syncing;
+      if (!confirmed()) await sync();
+    }
+    if (confirmed()) {
+      const reply = await uploadToServer(server, attachment, file);
+      if (reply.ok && copies) {
+        const created = await reply.clone().json() as TaskAttachment;
+        void copies.save(spaceId, created, file, false).catch(() => undefined);
+      }
+      if (!copies || !await unreachable(reply)) return reply;
+    } else if (!copies) {
+      return apiError(409, "Sincronize a tarefa com o servidor para anexar arquivos.", "SYNC_PENDING");
+    }
+    if (!isOpen(server)) return workspaceChanged();
+    if (!saved?.value.server?.working.tasks.some((task) => task.id === taskId)) throw notFound();
+    const limit = serverLimits.get(server.origin) ?? defaultMaxBytes;
+    if (file.size > limit) throw new ApiError(413, "ATTACHMENT_TOO_LARGE", "O arquivo excede o tamanho permitido.", { maxBytes: limit });
+    const known = await copies.run("list", { spaceId, taskId });
+    if (known.length >= maxAttachmentsPerTask && !known.some((copy) => copy.attachment.id === attachment.id)) throw attachmentLimit();
+    const waiting = attachmentDto(attachment);
+    if (!await copies.save(spaceId, waiting, file, true)) throw notFound();
+    return Response.json(withCopy({ attachment: waiting, stored: true, pending: true, error: null }), { status: 201 });
+  }
+
+  async function removeServerAttachment(server: Connected, id: string, path: string) {
+    const { copies } = bridge;
+    const spaceId = remoteSpaceId(server);
+    if (await copies?.run("discardPending", { spaceId, id })) return new Response(null, { status: 204 });
+    const reply = await requestRemote(server, attachmentLogin, () => bridge.request(server.origin, "DELETE", path));
+    if (reply.ok || reply.status === 404) await copies?.run("remove", { spaceId, id });
+    return reply;
+  }
+
+  /** Anexos da conta: o servidor tem os originais. A transferência pode ser longa e não impede trocar de espaço. */
   async function requestAttachment(server: Connected, method: string, kind: string, id: string, action: string | undefined, init: RequestInit) {
     const path = `${apiPrefix}/${kind}/${id}${action ? `/${action}` : ""}`;
-    let send: () => Promise<ServerReply> = () => bridge.request(server.origin, method, path);
-    if (action === "content") {
-      send = async () => {
-        if (!bridge.readAttachment) throw new Error("Anexos indisponíveis.");
-        return bridge.readAttachment(server.origin, id);
-      };
-    } else if (method === "POST") {
-      const file = init.body;
-      const headers = new Headers(init.headers);
-      const uploadId = entityId.safeParse(headers.get("X-Attachment-Id"));
-      if (!uploadId.success || !(file instanceof Blob)) return apiError(422, "Revise os campos enviados.", "VALIDATION_FAILED");
-      const confirmed = () => saved?.value.server?.origin !== server.origin
-        || saved.value.server.confirmed.tasks.some((task) => task.id === id);
-      for (let attempt = 0; attempt < 2 && !confirmed(); attempt++) {
-        // A sincronização em andamento pode ter começado antes da criação da tarefa.
-        await syncing;
-        if (!confirmed()) await sync();
-      }
-      if (!confirmed()) return apiError(409, "Sincronize a tarefa com o servidor para anexar arquivos.", "SYNC_PENDING");
-      send = async () => {
-        if (!bridge.uploadAttachment) throw new Error("Anexos indisponíveis.");
-        return bridge.uploadAttachment(server.origin, id, file, {
-          id: uploadId.data, name: headers.get("X-File-Name") ?? "", contentType: headers.get("Content-Type") ?? "application/octet-stream",
-          durationMs: headers.get("X-Attachment-Duration-Ms"),
-        });
-      };
-    }
-    return requestRemote(server, "Entre novamente no servidor para usar os anexos desta conta.", send);
+    if (method === "GET") return action === "content" ? readServerAttachment(server, id) : listAttachments(server, id, path);
+    if (method === "POST" && kind === "tasks") return addServerAttachment(server, id, init);
+    if (method === "DELETE" && kind === "attachments") return removeServerAttachment(server, id, path);
+    throw notFound();
   }
+
+  /** Envia, um por vez, os anexos guardados enquanto o servidor não respondia. */
+  async function runPendingUploads() {
+    const server = saved?.value.server;
+    const { copies } = bridge;
+    if (!copies || !server || !isOpen(server)) return;
+    const spaceId = remoteSpaceId(server);
+    const ready = () => isOpen(server) && !saved?.value.server?.syncPaused && !signingIn && !needsAuthentication();
+    let changed = false;
+    for (const { attachment, error } of await copies.run("pending", { spaceId })) {
+      if (!ready()) break;
+      if (error !== null || !saved?.value.server?.confirmed.tasks.some((task) => task.id === attachment.taskId)) continue;
+      const bytes = await copies.read(spaceId, attachment.id);
+      if (!bytes) continue;
+      const reply = await uploadToServer(server, attachment, new Blob([bytes], { type: attachment.contentType }));
+      // O que pode se resolver sozinho continua na fila.
+      if (reply.status === 401 || reply.status === 408 || reply.status === 429 || reply.status >= 500 || !isOpen(server)) break;
+      const failure = reply.ok ? undefined : await errorOf(reply);
+      // A conexão ou o espaço mudou antes do envio, ou o arquivo não chegou inteiro.
+      if (failure?.code && ["DESKTOP_ERROR", "WORKSPACE_CHANGED", "UPLOAD_INTERRUPTED"].includes(failure.code)) break;
+      const kept = await copies.run("settle", {
+        spaceId, id: attachment.id, error: reply.ok ? null : failure?.message ?? "O servidor recusou o anexo.",
+      });
+      // Excluído aqui enquanto o envio terminava.
+      if (reply.ok && !kept) {
+        await requestRemote(server, attachmentLogin, () =>
+          bridge.request(server.origin, "DELETE", `${apiPrefix}/attachments/${attachment.id}`));
+      }
+      changed = true;
+    }
+    if (changed && isOpen(server)) onRemoteChange();
+  }
+
+  function sendPendingUploads() {
+    uploading ??= runPendingUploads().catch(() => undefined).finally(() => { uploading = undefined; });
+    return uploading;
+  }
+
+  /** O que esta conta ainda não enviou. */
+  async function unsent(server: Connected) {
+    const uploads = await bridge.copies?.run("pending", { spaceId: remoteSpaceId(server) }) ?? [];
+    return { changes: server.pending.length, uploads: uploads.length };
+  }
+
+  const findServer = (value: Document, origin: string) =>
+    [value.server, ...(value.previousServers ?? [])].find((space) => space?.origin === origin);
+
+  async function unsentItems(origin: string) {
+    const server = findServer((await locked(init)).value, origin);
+    return server ? unsent(server) : { changes: 0, uploads: 0 };
+  }
+
+  /** Abre a conta e envia as mudanças e os anexos que faltam. Devolve o que não foi enviado. */
+  async function sendUnsent(origin: string) {
+    await openServer(origin);
+    await setSyncPaused(origin, false);
+    let left = await unsentItems(origin);
+    for (let attempt = 0; attempt < 5 && (left.changes || left.uploads); attempt++) {
+      await syncing;
+      await sync();
+      await sendPendingUploads();
+      const next = await unsentItems(origin);
+      if (next.changes >= left.changes && next.uploads >= left.uploads && attempt) return next;
+      left = next;
+    }
+    return left;
+  }
+
+  /** Apaga deste computador as tarefas, a fila e as cópias da conta. Nada muda no servidor. */
+  async function removeServer(origin: string) {
+    if (signingIn) throw new Error("Já há uma conexão em andamento.");
+    signingIn = true;
+    try {
+      await syncing;
+      await uploading;
+      await Promise.all(remoteRequests);
+      await locked(async () => {
+        const { value } = await init();
+        if (!findServer(value, origin)) return;
+        const current = value.server?.origin === origin;
+        const wasOpen = current && value.active === "server";
+        await commit({
+          ...value, active: !wasOpen ? value.active : value.local ? "local" : "none",
+          server: current ? undefined : value.server,
+          previousServers: value.previousServers?.filter((space) => space.origin !== origin),
+        });
+        if (current) authentication = "unknown";
+        if (wasOpen) {
+          onWorkspaceSwitch();
+          publish();
+        } else {
+          publish(status.sync, status.error, status.blocked);
+        }
+      });
+      // A sessão local é apagada mesmo quando o servidor não responde.
+      await bridge.request(origin, "POST", logoutPath).catch(() => undefined);
+    } finally {
+      signingIn = false;
+    }
+  }
+
+  async function attachmentUsage() {
+    const { value } = await locked(init);
+    const usage = await bridge.copies?.run("usage", {});
+    return usage && {
+      limit: usage.limit, free: usage.free, local: usage.local,
+      servers: new Map([value.server, ...(value.previousServers ?? [])].flatMap((server) => {
+        if (!server) return [];
+        const space = usage.spaces.find(({ spaceId }) => spaceId === remoteSpaceId(server));
+        return [[server.origin, { bytes: space?.bytes ?? 0, pending: space?.pending ?? 0, keep: space?.keep ?? true }] as const];
+      })),
+    };
+  }
+
+  async function withServerCopies(origin: string, run: (copies: AttachmentCopies, spaceId: string) => Promise<unknown>) {
+    const server = findServer((await locked(init)).value, origin);
+    if (server && bridge.copies) await run(bridge.copies, remoteSpaceId(server));
+  }
+
+  const attachments = {
+    usage: attachmentUsage,
+    setLimit: async (bytes: number) => { await bridge.copies?.run("setLimit", { bytes }); },
+    setKeep: (origin: string, keep: boolean) => withServerCopies(origin, (copies, spaceId) => copies.run("setKeep", { spaceId, keep })),
+    clear: (origin: string) => withServerCopies(origin, (copies, spaceId) => copies.run("clear", { spaceId })),
+  };
 
   async function fetch(input: string, initRequest: RequestInit) {
     const method = initRequest.method ?? "GET";
@@ -625,7 +860,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
         if (server && !read && !canSync(method, path)) {
           return apiError(422, "Esta ação ainda não está disponível no espaço sincronizado.");
         }
-        const spaceId = server ? `remote:${server.origin}:${server.user.id}` : workspaceIdentity(value);
+        const spaceId = server ? remoteSpaceId(server) : workspaceIdentity(value);
         if (bridge.readContext && method === "GET" && spaceId) {
           const scope = /^\/(tasks|projects)\/([^/?]+)(?:\?|$)/.exec(path);
           const id = scope && entityId.safeParse(scope[2]).data;
@@ -677,7 +912,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   }
 
   return {
-    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, switchSpace, openServer, createLocal, deleteLocal, discardRejected,
+    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, switchSpace, openServer, createLocal, deleteLocal, discardRejected,
     initialize: () => locked(init).then(() => undefined),
     startOver,
     getStatus: () => status,

@@ -609,6 +609,7 @@ button.t-origin:hover{background:var(--hover)}
 .at-mobile .at-bad{flex-wrap:wrap}
 .at-mobile .at-bad .btn{order:1;width:100%;justify-content:center}
 .at-mobile .at-h h3{font-size:17px}
+.at-offline{font-size:13px;color:var(--warn)}
 .at-add{margin-left:auto;height:32px;padding:0 10px;color:var(--accent-text);font-size:13px}
 .at-add svg{width:16px;height:16px}
 .at-empty{padding-left:34px}
@@ -618,6 +619,10 @@ button.t-origin:hover{background:var(--hover)}
 .at-photo{position:relative;display:grid;place-items:center;aspect-ratio:4/3;min-width:0;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--hover);color:var(--text-2)}
 .at-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .at-photo svg{width:22px;height:22px}
+.at-missing{align-content:center;gap:4px;border:1px dashed var(--line-strong);background:none;font-size:12px}
+.at-badge{position:absolute;right:6px;bottom:6px;z-index:1;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface-raised);color:var(--warn)}
+.at-badge.bad{color:var(--late)}
+.at-photo .at-badge svg{width:14px;height:14px}
 .at-more{font-size:16px;font-weight:700;color:var(--text)}
 .at-row{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 8px 10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .at-row>.btn,.at-row>.icon-btn{flex:none}
@@ -629,6 +634,10 @@ button.t-origin:hover{background:var(--hover)}
 .at-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .at-text>strong{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .at-text>span{font-size:12.5px;color:var(--text-2)}
+.at-state,.at-text>.at-state{font-size:12.5px;color:var(--text-2)}
+.at-state.warn,.at-text>.at-state.warn{color:var(--warn)}
+.at-state.bad,.at-text>.at-state.bad{color:var(--late)}
+.at-row>.icon-btn:disabled{opacity:.4;cursor:default}
 .at-progress{display:block;height:4px;margin-top:4px;border-radius:2px;overflow:hidden;background:var(--line-strong)}
 .at-progress i{display:block;height:100%;background:var(--accent);transform-origin:left;transition:transform var(--dur-base) linear}
 .at-progress.unknown i{animation:at-wait 1.4s ease-in-out infinite alternate}

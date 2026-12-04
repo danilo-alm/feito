@@ -22,6 +22,7 @@ use tauri::State;
 use zeroize::Zeroizing;
 
 pub mod attachments;
+pub mod copies;
 mod legacy;
 mod relational;
 mod title;

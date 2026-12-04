@@ -32,9 +32,9 @@ const FILE_HEADER: &[u8; 8] = b"FEITOAT1";
 const TAG_BYTES: usize = 16;
 /// Long enough for any write still in progress in another process.
 const UNFINISHED_AGE: Duration = Duration::from_secs(24 * 60 * 60);
-const INVALID: &str = "O anexo solicitado é inválido.";
-const WRITE_ERROR: &str = "Não foi possível guardar o anexo neste computador.";
-const READ_ERROR: &str = "Não foi possível abrir o anexo guardado neste computador.";
+pub(super) const INVALID: &str = "O anexo solicitado é inválido.";
+pub(super) const WRITE_ERROR: &str = "Não foi possível guardar o anexo neste computador.";
+pub(super) const READ_ERROR: &str = "Não foi possível abrir o anexo guardado neste computador.";
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -122,11 +122,50 @@ pub(super) fn forget_missing_tasks(tx: &Transaction) -> rusqlite::Result<Vec<(St
 }
 
 impl WorkspaceStore {
-    fn attachment_path(&self, space_id: &str, id: &str) -> PathBuf {
+    pub(super) fn attachment_path(&self, space_id: &str, id: &str) -> PathBuf {
         self.directory
             .join(DIRECTORY)
             .join(space_folder(space_id))
             .join(id)
+    }
+
+    /// The caller names the file inside the transaction that records it.
+    pub(super) fn write_sealed(
+        &self,
+        path: &Path,
+        space_id: &str,
+        id: &str,
+        mut contents: Vec<u8>,
+        load_key: impl Fn(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<tempfile::NamedTempFile> {
+        let folder = path.parent().ok_or(WRITE_ERROR)?;
+        private_directory()
+            .recursive(true)
+            .create(folder)
+            .map_err(|_| WRITE_ERROR)?;
+        let key = space_key(&load_key(false)?, space_id)?;
+        let (nonce, tag) = seal_file(&key, id, &mut contents)?;
+        let mut file = tempfile::NamedTempFile::new_in(folder).map_err(|_| WRITE_ERROR)?;
+        for part in [&FILE_HEADER[..], &nonce, &tag, &contents] {
+            file.write_all(part).map_err(|_| WRITE_ERROR)?;
+        }
+        file.as_file().sync_all().map_err(|_| WRITE_ERROR)?;
+        Ok(file)
+    }
+
+    pub(super) fn read_sealed(
+        &self,
+        space_id: &str,
+        id: &str,
+        size: u64,
+        load_key: impl Fn(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<Vec<u8>> {
+        let sealed = fs::read(self.attachment_path(space_id, id)).map_err(|_| READ_ERROR)?;
+        let contents = open_file(&space_key(&load_key(false)?, space_id)?, id, sealed)?;
+        if contents.len() as u64 != size {
+            return Err(READ_ERROR);
+        }
+        Ok(contents)
     }
 
     /// Best effort: a file left behind has no record and goes away the next time the app opens.
@@ -172,24 +211,12 @@ impl WorkspaceStore {
         &self,
         space_id: &str,
         attachment: &LocalAttachment,
-        mut contents: Vec<u8>,
+        contents: Vec<u8>,
         load_key: impl Fn(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<Saved> {
         let mut db = self.open_relational(&load_key)?;
         let path = self.attachment_path(space_id, &attachment.id);
-        let folder = path.parent().ok_or(WRITE_ERROR)?;
-        private_directory()
-            .recursive(true)
-            .create(folder)
-            .map_err(|_| WRITE_ERROR)?;
-        let key = space_key(&load_key(false)?, space_id)?;
-        let (nonce, tag) = seal_file(&key, &attachment.id, &mut contents)?;
-        let mut file = tempfile::NamedTempFile::new_in(folder).map_err(|_| WRITE_ERROR)?;
-        for part in [&FILE_HEADER[..], &nonce, &tag, &contents] {
-            file.write_all(part).map_err(|_| WRITE_ERROR)?;
-        }
-        file.as_file().sync_all().map_err(|_| WRITE_ERROR)?;
-
+        let file = self.write_sealed(&path, space_id, &attachment.id, contents, &load_key)?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|_| STORE_ERROR)?;
@@ -247,11 +274,7 @@ impl WorkspaceStore {
         let Some(size) = size else {
             return Ok(None);
         };
-        let sealed = fs::read(self.attachment_path(space_id, id)).map_err(|_| READ_ERROR)?;
-        let contents = open_file(&space_key(&load_key(false)?, space_id)?, id, sealed)?;
-        if contents.len() as u64 != size {
-            return Err(READ_ERROR);
-        }
+        let contents = self.read_sealed(space_id, id, size, &load_key)?;
         Ok(Some(contents))
     }
 
@@ -287,7 +310,10 @@ impl WorkspaceStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|_| STORE_ERROR)?;
         let known: HashSet<PathBuf> = tx
-            .prepare("SELECT space_id, id FROM native_attachments")
+            .prepare(
+                "SELECT space_id, id FROM native_attachments
+                 UNION ALL SELECT space_id, id FROM attachment_copies WHERE state <> 'listed'",
+            )
             .and_then(|mut query| {
                 query
                     .query_map([], |row| {
@@ -323,7 +349,7 @@ impl WorkspaceStore {
 }
 
 /// Runs a storage operation outside the interface thread.
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     store: &WorkspaceStore,
     run: impl FnOnce(&WorkspaceStore) -> StoreResult<T> + Send + 'static,
 ) -> Result<T, String> {
@@ -332,6 +358,11 @@ async fn blocking<T: Send + 'static>(
         .await
         .map_err(|_| STORE_ERROR)?
         .map_err(String::from)
+}
+
+pub(super) fn decoded_header(request: &Request, name: &str) -> Option<String> {
+    let value = request.headers().get(name)?.to_str().ok()?;
+    Some(percent_decode_str(value).decode_utf8().ok()?.into_owned())
 }
 
 #[tauri::command]
@@ -354,13 +385,8 @@ pub async fn save_local_attachment(
     store: State<'_, WorkspaceStore>,
     request: Request<'_>,
 ) -> Result<&'static str, String> {
-    let header = |name: &str| {
-        let value = request.headers().get(name)?.to_str().ok()?;
-        let decoded = percent_decode_str(value).decode_utf8().ok()?;
-        Some(decoded.into_owned())
-    };
-    let space_id = header("x-space-id").ok_or(INVALID)?;
-    let attachment: LocalAttachment = header("x-attachment")
+    let space_id = decoded_header(&request, "x-space-id").ok_or(INVALID)?;
+    let attachment: LocalAttachment = decoded_header(&request, "x-attachment")
         .and_then(|json| serde_json::from_str(&json).ok())
         .ok_or(INVALID)?;
     let contents = raw_body(request.body()).ok_or(INVALID)?;
@@ -419,18 +445,18 @@ pub async fn delete_local_attachment(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use serde_json::json;
 
-    const FIRST: &str = "0b6b7e0c-6f0e-4e59-9f0b-2a5f3f0f7a01";
-    const SECOND: &str = "0b6b7e0c-6f0e-4e59-9f0b-2a5f3f0f7a02";
+    pub(in crate::workspace) const FIRST: &str = "0b6b7e0c-6f0e-4e59-9f0b-2a5f3f0f7a01";
+    pub(in crate::workspace) const SECOND: &str = "0b6b7e0c-6f0e-4e59-9f0b-2a5f3f0f7a02";
 
-    fn key(_: bool) -> StoreResult<StoreKey> {
+    pub(in crate::workspace) fn key(_: bool) -> StoreResult<StoreKey> {
         Ok(Zeroizing::new([7; 32]))
     }
 
-    fn document(tasks: &[&str]) -> Value {
+    pub(in crate::workspace) fn document(tasks: &[&str]) -> Value {
         let tasks: Vec<_> = tasks
             .iter()
             .map(|id| {

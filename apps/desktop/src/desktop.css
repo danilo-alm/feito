@@ -439,3 +439,182 @@ html:has(.dialog-wrap) .tb-app {
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* Espaços de trabalho: lista com um botão por linha e a página de cada espaço. */
+.space-row {
+  gap: 10px;
+  padding: 0 14px 0 0;
+}
+
+.space-open {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 14px;
+  min-width: 160px;
+  padding: 12px 4px 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.space-open .set-text {
+  flex-basis: 0;
+}
+
+/* O controle fica ao lado do texto também em janelas estreitas. */
+.space-setting {
+  flex-wrap: nowrap;
+}
+
+.space-setting .set-text {
+  flex-basis: 0;
+}
+
+.space-setting .set-control {
+  flex: none;
+  margin-left: auto;
+  padding-left: 0;
+}
+
+.space-row:has(button.space-open:hover) {
+  background: var(--hover);
+}
+
+.space-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.space-row .set-chev {
+  margin-left: 0;
+}
+
+.space-row .hint.warn {
+  color: var(--warn);
+}
+
+.space-row .hint.bad {
+  color: var(--late);
+}
+
+.space-issue {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.space-row .space-issue {
+  flex: 1 1 100%;
+  margin: 0 2px 12px 62px;
+}
+
+.space-issue > div {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 4px;
+}
+
+.space-limit {
+  justify-content: space-between;
+  min-width: 112px;
+}
+
+.space-unchecked {
+  width: 18px;
+}
+
+.space-usage {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.space-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line-strong);
+}
+
+.space-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.space-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+.space-legend i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.space-legend strong {
+  margin-left: auto;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.space-page {
+  display: grid;
+  gap: 20px;
+}
+
+.space-back {
+  justify-self: start;
+  margin-left: -8px;
+  color: var(--text-2);
+}
+
+.space-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.space-head > div {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.space-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.space-remove {
+  display: grid;
+  gap: 14px;
+}
+
+.space-unsent {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+}
+
+.space-unsent strong {
+  color: var(--warn);
+}

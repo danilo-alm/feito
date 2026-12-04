@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Me, TaskAttachment, TaskComment, TaskComments, TaskDetail } from "@feito/core/types";
+import type { Me, TaskAttachment, TaskAttachments, TaskComment, TaskComments, TaskDetail } from "@feito/core/types";
 import type { Task } from "@feito/core/domain/product";
+import { memoryCopies } from "./attachment-copies";
 import { memoryFiles } from "./attachments";
 import { createDesktop, openFailure, type Bridge } from "./desktop";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
@@ -283,6 +284,158 @@ describe("sincronização do desktop", () => {
 
     expect((await client.fetch(`/api/v1/attachments/${id}`, { method: "DELETE" })).status).toBe(204);
     expect((await client.fetch(content, { method: "GET" })).status).toBe(404);
+  });
+
+  function attachmentServer() {
+    const server = testBridge();
+    const files = new Map<string, { attachment: TaskAttachment; bytes: ArrayBuffer }>();
+    const state = { online: true, refuse: undefined as { status: number; body: unknown } | undefined, downloads: 0 };
+    const request = server.bridge.request;
+    server.bridge.request = async (...args) => {
+      const [, method, path] = args;
+      if (!state.online) throw new Error("Sem internet");
+      if (path === "/api/v1/auth/session") return { status: 200, body: { user: owner, mustChangePassword: false } };
+      const list = /^\/api\/v1\/tasks\/([^/]+)\/attachments$/.exec(path);
+      if (list) {
+        if (!server.taskRecord(list[1])) return { status: 404, body: { error: { code: "NOT_FOUND", message: "x" } } };
+        const attachments = [...files.values()].map(({ attachment }) => attachment).filter(({ taskId }) => taskId === list[1]);
+        return { status: 200, body: { attachments, maxBytes: 1000, maxPerTask: 50 } };
+      }
+      const item = /^\/api\/v1\/attachments\/([^/]+)$/.exec(path);
+      if (item && method === "DELETE") return { status: files.delete(item[1]) ? 204 : 404, body: null };
+      return request(...args);
+    };
+    server.bridge.uploadAttachment = async (_origin, taskId, file, { id, name, contentType }) => {
+      if (!state.online) throw new Error("Sem internet");
+      if (state.refuse) return state.refuse;
+      const attachment: TaskAttachment = {
+        id, taskId, name: decodeURIComponent(name), contentType, kind: "file", size: file.size, durationMs: null,
+        createdAt: "2026-01-01T00:00:00.000Z", revision: 1,
+      };
+      files.set(id, { attachment, bytes: await file.arrayBuffer() });
+      return { status: 201, body: attachment };
+    };
+    server.bridge.readAttachment = async (_origin, id) => {
+      if (!state.online) throw new Error("Sem internet");
+      state.downloads++;
+      return { status: 200, body: files.get(id)!.bytes };
+    };
+    server.bridge.copies = memoryCopies();
+    const setOnline = (online: boolean) => { state.online = online; server.setOnline(online); };
+    return { server, files, state, setOnline };
+  }
+  const attach = (client: ReturnType<typeof createDesktop>, taskId: string, text: string, id: string = crypto.randomUUID()) =>
+    client.fetch(`/api/v1/tasks/${taskId}/attachments`, {
+      method: "POST", body: new Blob([text]), headers: { "X-Attachment-Id": id, "X-File-Name": "nota%20fiscal.txt", "Content-Type": "text/plain" },
+    });
+  const attachmentsOf = async (client: ReturnType<typeof createDesktop>, taskId: string) =>
+    await (await client.fetch(`/api/v1/tasks/${taskId}/attachments`, { method: "GET" })).json() as TaskAttachments;
+  const contentOf = (client: ReturnType<typeof createDesktop>, id: string) =>
+    client.fetch(`/api/v1/attachments/${id}/content`, { method: "GET" });
+
+  it("abre sem conexão os anexos já vistos e mostra os que não estão no computador", async () => {
+    const { server, files, state, setOnline } = attachmentServer();
+    const changed = vi.fn();
+    const client = createDesktop(server.bridge, changed);
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    const task = await (await createTask(client, "Com anexos")).json() as TaskDetail;
+    await client.sync();
+    const [seen, unseen] = [crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of [seen, unseen]) {
+      files.set(id, { bytes: new TextEncoder().encode("texto").buffer as ArrayBuffer, attachment: {
+        id, taskId: task.id, name: "a.txt", contentType: "text/plain", kind: "file", size: 5, durationMs: null,
+        createdAt: "2026-01-01T00:00:00.000Z", revision: 1,
+      } });
+    }
+    expect((await attachmentsOf(client, task.id)).attachments.map(({ copy }) => copy?.stored)).toEqual([false, false]);
+    expect(await (await contentOf(client, seen)).text()).toBe("texto");
+    await vi.waitFor(async () => expect((await client.attachments.usage())?.servers.get(origin)?.bytes).toBe(5));
+
+    setOnline(false);
+    const offline = await attachmentsOf(client, task.id);
+    expect(offline).toMatchObject({ offline: true, maxBytes: 1000 });
+    expect(offline.attachments.map(({ id, copy }) => [id, copy?.stored])).toEqual([[seen, true], [unseen, false]]);
+    expect(await (await contentOf(client, seen)).text()).toBe("texto");
+    expect((await contentOf(client, unseen)).status).toBe(503);
+    expect(state.downloads).toBe(1);
+
+    // A lista mostrada sem conexão é lida de novo quando o servidor volta.
+    changed.mockClear();
+    setOnline(true);
+    await client.sync();
+    expect(changed).toHaveBeenCalled();
+
+    await client.attachments.setKeep(origin, false);
+    expect(await (await contentOf(client, seen)).text()).toBe("texto");
+    expect(state.downloads).toBe(2);
+    expect((await client.attachments.usage())?.servers.get(origin)).toEqual({ bytes: 0, pending: 0, keep: false });
+  });
+
+  it("guarda o anexo adicionado sem conexão e o envia depois da tarefa", async () => {
+    const { server, files, setOnline } = attachmentServer();
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    setOnline(false);
+    const task = await (await createTask(client, "Criada sem conexão")).json() as TaskDetail;
+    const id = crypto.randomUUID();
+    const created = await attach(client, task.id, "bytes", id);
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ id, name: "nota fiscal.txt", copy: { stored: true, pending: true } });
+    const cancelled = crypto.randomUUID();
+    await attach(client, task.id, "outro", cancelled);
+    expect((await client.fetch(`/api/v1/attachments/${cancelled}`, { method: "DELETE" })).status).toBe(204);
+    expect((await attachmentsOf(client, task.id)).attachments.map((item) => item.id)).toEqual([id]);
+    expect(await (await contentOf(client, id)).text()).toBe("bytes");
+    expect(await client.unsentItems(origin)).toEqual({ changes: 1, uploads: 1 });
+
+    setOnline(true);
+    expect(await client.sendUnsent(origin)).toEqual({ changes: 0, uploads: 0 });
+    expect([...files.keys()]).toEqual([id]);
+    expect((await attachmentsOf(client, task.id)).attachments).toMatchObject([{ id, copy: { stored: true, pending: false } }]);
+  });
+
+  it("mantém no computador o anexo que o servidor recusou e não repete o envio", async () => {
+    const { server, files, state, setOnline } = attachmentServer();
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    const task = await (await createTask(client, "Tarefa")).json() as TaskDetail;
+    await client.sync();
+    setOnline(false);
+    await attach(client, task.id, "bytes");
+    setOnline(true);
+    state.refuse = { status: 503, body: null };
+    expect(await client.sendUnsent(origin)).toMatchObject({ uploads: 1 });
+    state.refuse = { status: 409, body: { error: { code: "PROJECT_ARCHIVED", message: "O projeto está arquivado." } } };
+    expect(await client.sendUnsent(origin)).toMatchObject({ uploads: 1 });
+    state.refuse = undefined;
+    await client.sendUnsent(origin);
+    expect(files.size).toBe(0);
+    const [refused] = (await attachmentsOf(client, task.id)).attachments;
+    expect(refused.copy).toEqual({ stored: true, pending: true, error: "O projeto está arquivado." });
+    expect(await (await contentOf(client, refused.id)).text()).toBe("bytes");
+  });
+
+  it("remove uma conta do computador sem mudar as outras nem o servidor", async () => {
+    const server = testBridge();
+    const client = createDesktop(server.bridge, vi.fn());
+    await createTask(client, "Local");
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    await createTask(client, "Remota");
+    await client.sync();
+    await client.removeServer(origin);
+    expect(client.getStatus()).toMatchObject({ active: "local", servers: [], sync: "local" });
+    expect((await server.bridge.read())?.value.server).toBeUndefined();
+    expect(server.taskCount()).toBe(1);
+
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.deleteLocal();
+    server.setOnline(false);
+    await client.removeServer(origin);
+    expect(client.getStatus().active).toBe("none");
   });
 
   it("descarta a leitura de um anexo local quando o espaço muda", async () => {

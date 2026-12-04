@@ -138,6 +138,7 @@ impl WorkspaceStore {
         let _initialization = self.lock_initialization()?;
         let db = self.open_locked(load_key)?;
         db.execute_batch(attachments::TABLE)
+            .and_then(|()| db.execute_batch(copies::TABLES))
             .map_err(|_| STORE_ERROR)?;
         Ok(db)
     }
@@ -383,7 +384,8 @@ impl WorkspaceStore {
             [serialized.as_str()],
         )
         .map_err(|_| STORE_ERROR)?;
-        let removed = attachments::forget_missing_tasks(&tx).map_err(|_| STORE_ERROR)?;
+        let mut removed = attachments::forget_missing_tasks(&tx).map_err(|_| STORE_ERROR)?;
+        removed.extend(copies::forget_missing_tasks(&tx).map_err(|_| STORE_ERROR)?);
         tx.commit().map_err(|_| STORE_ERROR)?;
         self.remove_attachment_files(&removed);
         Ok(VersionedWorkspace { generation, value })
