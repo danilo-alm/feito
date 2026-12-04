@@ -22,7 +22,7 @@ export function localDestinationIsEmpty(workspace: Workspace) {
   if ((projects.length || sections.length || tasks.length) && !isUntouchedStarter({ projects, sections, tasks })) return false;
   const { preferences } = workspace;
   const { data } = inbox;
-  return preferences.timezone === defaultPreferences.timezone && preferences.theme === defaultPreferences.theme
+  return preferences.theme === defaultPreferences.theme
     && !data.archived && data.name === inboxName && !data.description
     && !data.defaultSectionName && data.color === null && data.icon === "hash"
     && data.view.layout === defaultsForView.layout && data.view.sortMode === defaultsForView.sortMode

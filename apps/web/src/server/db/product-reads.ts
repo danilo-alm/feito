@@ -52,9 +52,9 @@ export async function loadProjectView(tx: Transaction, reader: ProductReader, te
 }
 
 async function readScoped<T>(
-  { db, keys, tenantId, initialLocale }: ProductAccess, read: (tx: Transaction, reader: ProductReader) => Promise<T>,
+  { db, keys, tenantId, initial }: ProductAccess, read: (tx: Transaction, reader: ProductReader) => Promise<T>,
 ) {
-  await ensureWorkspace({ db, keys, tenantId, initialLocale });
+  await ensureWorkspace({ db, keys, tenantId, initial });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, (reader) => read(tx, reader)),
     { isolationLevel: "repeatable read", accessMode: "read only" });
 }

@@ -51,7 +51,7 @@ pnpm db:migrate
 pnpm admin account:create --email pessoa@example.org
 ```
 
-O comando de criação pede a senha provisória em um terminal interativo, com eco desativado. A conta é ativada com troca obrigatória no primeiro acesso. O espaço dela nasce em inglês ou no idioma de `--locale`, como em `--locale pt-BR`. Lista, redefinição, revogação, desativação e reativação usam a mesma CLI. `account:list` escreve os dados solicitados no terminal. A auditoria fica na saída de erro, com usuário do sistema, operação, UUID da conta ou referência pseudonimizada, horário e resultado.
+O comando de criação pede a senha provisória em um terminal interativo, com eco desativado. A conta é ativada com troca obrigatória no primeiro acesso. O espaço dela nasce no idioma e no fuso de `--language` e `--timezone`, como em `--language pt-BR --timezone America/Sao_Paulo`. O que faltar é escolhido em uma lista, com filtro por digitação e setas. Lista, redefinição, revogação, desativação e reativação usam a mesma CLI. `account:list` escreve os dados solicitados no terminal. A auditoria fica na saída de erro, com usuário do sistema, operação, UUID da conta ou referência pseudonimizada, horário e resultado.
 
 Gere um certificado local, mantenha sua chave no diretório privado e suba o Next.js em HTTPS:
 

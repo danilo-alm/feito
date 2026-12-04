@@ -552,8 +552,8 @@ type ImportPreview = {
 };
 ```
 
-- O primeiro acesso de uma conta cria, no idioma definido em `account:create`, a Caixa de entrada e o conteúdo inicial: algumas tarefas e um projeto que mostram como usar o app, em [`starter.ts`](../packages/core/src/product/starter.ts). Uma restauração em conta que nunca foi aberta não cria esse conteúdo.
-- Conta vazia: preferências iniciais e só a Caixa de entrada, ou também o conteúdo inicial sem nenhuma alteração, comentário, anexo ou link de compartilhamento. A restauração substitui o conteúdo inicial. Com dados, a prévia responde `destinationEmpty: false` sem token, e a confirmação devolve `409 DESTINATION_NOT_EMPTY`.
+- O primeiro acesso de uma conta cria, no idioma e no fuso definidos em `account:create`, a Caixa de entrada e o conteúdo inicial: algumas tarefas e um projeto que mostram como usar o app, em [`starter.ts`](../packages/core/src/product/starter.ts). Uma restauração em conta que nunca foi aberta não cria esse conteúdo.
+- Conta vazia: tema inicial, qualquer idioma e fuso, e só a Caixa de entrada, ou também o conteúdo inicial sem nenhuma alteração, comentário, anexo ou link de compartilhamento. A restauração substitui o conteúdo inicial. Com dados, a prévia responde `destinationEmpty: false` sem token, e a confirmação devolve `409 DESTINATION_NOT_EMPTY`.
 - O token é assinado, dura 15 minutos e é vinculado à sessão, ao tenant, à operação e ao hash dos bytes. Se a interface omitir o ID na prévia, o servidor gera um. Na confirmação, use o ID devolvido e reenvie os bytes originais. Arquivo ou vínculo diferente devolve `422 IMPORT_INVALID`. Após `410 PREVIEW_EXPIRED`, consulte o recibo com a rota de operações.
 - Importar em uma transação: remapear IDs, reutilizar a Caixa de entrada provisionada, cifrar com a DEK do destino e gravar o recibo da operação. Qualquer falha mantém a conta como estava.
 - Prévia e confirmação têm limite padrão de 32 MiB, configurável até 64 MiB com `IMPORT_MAX_BYTES` em bytes. Um documento estruturalmente inválido retorna erros por caminho na prévia, sem token. `counts.projects` inclui a Caixa de entrada.
@@ -648,7 +648,7 @@ A administração de contas não tem rota HTTP no MVP. Implementar como comandos
 
 | Comando | Efeito |
 | --- | --- |
-| `account:create --email [--locale]` | Pede a senha provisória por prompt protegido, cria a conta com `mustChangePassword` e não inicia sessão. `--locale` define o idioma do espaço criado no primeiro acesso: `pt-BR`, `pt-PT`, `en`, `es`, `fr`, `it` ou `de`. Sem ele, vale `en`. |
+| `account:create --email [--language] [--timezone]` | Pede a senha provisória por prompt protegido, cria a conta com `mustChangePassword` e não inicia sessão. `--language` (`pt-BR`, `pt-PT`, `en`, `es`, `fr`, `it` ou `de`) e `--timezone` (fuso IANA) definem as preferências do espaço criado no primeiro acesso. Sem eles, o comando mostra as opções e não assume nenhuma. |
 | `account:list` | Lista e-mail, estado e criação, sem conteúdo de produto. |
 | `account:reset-password --email` | Define senha provisória por prompt, marca `mustChangePassword` e revoga todas as sessões e chaves de acesso na mesma transação. |
 | `account:revoke-sessions --email` | Revoga todas as sessões e chaves de acesso. |

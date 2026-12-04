@@ -285,12 +285,19 @@ describe("portable export and restoration", () => {
     expect((JSON.parse(await download(used)) as PortableDocument).tasks).toHaveLength(starterCounts.tasks);
   });
 
-  it("creates the workspace in the language chosen for the account", async () => {
-    const [french, portuguese] = await Promise.all([accountFixture(false, "none", "fr"), accountFixture(false, "none", "pt-BR")]);
+  it("creates the workspace in the language and time zone chosen for the account", async () => {
+    const [french, portuguese] = await Promise.all([
+      accountFixture(false, "none", { locale: "fr", timezone: "Europe/Paris" }),
+      accountFixture(false, "none", { locale: "pt-BR", timezone: "America/Manaus" }),
+    ]);
     // Any route can be the first access.
     expect((await nav(french)).projects.map(({ name }) => name)).toEqual([starterTexts.fr.project.name]);
-    expect(await payload(await french("GET", "/me"))).toMatchObject({ preferences: { locale: "fr" } });
-    expect(await payload(await portuguese("PATCH", "/preferences", { theme: "dark" }))).toMatchObject({ locale: "pt-BR", theme: "dark" });
+    expect(await payload(await french("GET", "/me"))).toMatchObject({ preferences: { locale: "fr", timezone: "Europe/Paris" } });
+    const paris = Temporal.Now.plainDateISO("Europe/Paris").toString();
+    expect((await payload<{ today: Task[] }>(await french("GET", "/views/today"))).today.map(({ dueDate }) => dueDate)).toEqual([paris, paris]);
+    expect((await inspect(french, await download(portuguese), randomUUID())).destinationEmpty).toBe(true);
+    expect(await payload(await portuguese("PATCH", "/preferences", { theme: "dark" })))
+      .toMatchObject({ locale: "pt-BR", timezone: "America/Manaus", theme: "dark" });
     expect((await nav(portuguese)).projects.map(({ name }) => name)).toEqual([starterTexts["pt-BR"].project.name]);
   });
 

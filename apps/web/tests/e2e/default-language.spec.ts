@@ -22,22 +22,25 @@ test.describe("browser in an unsupported language", () => {
   test("asks for the language before creating the workspace", async ({ page, isMobile }) => {
     await page.goto("/sign-in");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    const open = page.getByRole("button", { name: "Use in this browser without an account" });
-    await open.click();
+    await page.getByRole("button", { name: "Use in this browser without an account" }).click();
     const dialog = page.getByRole("dialog", { name: "Language" });
     await expect(dialog.getByRole("option")).toHaveCount(7);
     await expect(dialog.getByRole("option", { name: "English", exact: true })).toBeFocused();
     await page.screenshot({ path: `/tmp/feito-choose-language-${isMobile ? "mobile" : "desktop"}.png` });
-    // Closing the list creates nothing, and the next attempt asks again.
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(/sign-in/);
-    await open.click();
     await dialog.getByRole("option", { name: "Français", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Aujourd’hui", level: 1 })).toBeVisible();
     await expect(page.getByText(starterTexts.fr.welcome.title)).toBeVisible();
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  });
+
+  test("closing the list creates the workspace in English", async ({ page }) => {
+    await page.goto("/sign-in");
+    await page.getByRole("button", { name: "Use in this browser without an account" }).click();
+    await expect(page.getByRole("dialog", { name: "Language" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    await expect(page.getByText(starterTexts.en.welcome.title)).toBeVisible();
   });
 });
 

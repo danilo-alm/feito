@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { defaultPreferences } from "@feito/core/domain/preferences";
 import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
 import { parseDocument } from "@feito/core/portability/validate";
 import { handleLocal, newWorkspace, type Workspace } from "@feito/core/product/local-executor";
@@ -41,6 +42,21 @@ describe("conteúdo inicial", () => {
     if (locale !== "en") {
       const english = new Set(starterWorkspace("en").tasks.map(({ data }) => data.title));
       expect(workspace.tasks.filter(({ data }) => english.has(data.title))).toEqual([]);
+    }
+  });
+
+  it("usa o fuso do aparelho e o padrão quando ele é desconhecido", () => {
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions");
+    try {
+      const options = new Intl.DateTimeFormat("en").resolvedOptions();
+      zone.mockReturnValue({ ...options, timeZone: "Asia/Tokyo" });
+      const workspace = starterWorkspace("en");
+      expect(workspace.preferences.timezone).toBe("Asia/Tokyo");
+      expect(localDestinationIsEmpty(workspace)).toBe(true);
+      zone.mockReturnValue({ ...options, timeZone: "Etc/Unknown" });
+      expect(starterWorkspace("en").preferences.timezone).toBe(defaultPreferences.timezone);
+    } finally {
+      zone.mockRestore();
     }
   });
 

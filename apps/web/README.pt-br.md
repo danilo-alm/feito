@@ -13,7 +13,7 @@ Os comandos abaixo funcionam em Bash, Zsh e Fish e devem ser executados na raiz 
 
 ## Uso no navegador
 
-A interface abre no idioma do seu navegador quando o Feito o oferece ou, se não, em inglês. Um espaço local novo também usa esse idioma e, se o seu não estiver disponível, pede que você escolha um. Uma conta no servidor abre no idioma definido ao criá-la. Para trocar, vá em **Ajustes → Aparência → Idioma**. Idiomas escolhidos anteriormente são preservados.
+A interface abre no idioma do seu navegador quando o Feito o oferece ou, se não, em inglês. Um espaço local novo também usa esse idioma e, se o seu não estiver disponível, pede que você escolha um (fechar a lista escolhe inglês). O fuso horário vem do aparelho. Uma conta no servidor abre no idioma e no fuso horário definidos ao criá-la. Para trocar, vá em **Ajustes → Aparência → Idioma**. Idiomas escolhidos anteriormente são preservados.
 
 As descrições das tarefas aceitam Markdown: títulos, negrito, itálico, listas, links, citações, código e tabelas. Clique na descrição para editar a fonte; ao sair do campo, o texto volta a aparecer formatado. No detalhe, a descrição é salva ao sair do campo; na criação e na edição em linha, confirme o formulário. Listas com caixas de seleção são exibidas como parte do texto; clique na descrição para alterar seus marcadores. A formatação também aparece no desktop e nos detalhes de projetos compartilhados.
 
@@ -95,7 +95,7 @@ O cadastro é fechado: cada conta é criada pela linha de comando. Use o mesmo a
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email voce@example.org
 ```
 
-A conta abre em inglês. Para outro idioma, acrescente `--locale` com `pt-BR`, `pt-PT`, `es`, `fr`, `it` ou `de`.
+O comando também pergunta o idioma e o fuso horário da conta. Digite para filtrar a lista, mova com as setas e confirme com Enter. Para pular as listas, informe os dois, como em `--language pt-BR --timezone America/Sao_Paulo`.
 
 No caminho B, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml` neste e nos próximos comandos. Depois, abra o endereço configurado no navegador.
 

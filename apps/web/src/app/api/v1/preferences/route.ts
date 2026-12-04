@@ -12,6 +12,6 @@ export const PATCH = route("/api/v1/preferences", "update_preferences", async (r
   requireOrigin(request, identity.config.origin);
   return withSession(identity, request.headers, { allowProvisional: false }, async (session) => {
     const patch = await readJson(request, preferencesPatch);
-    return json(await updatePreferences({ db, keys, tenantId: session.tenantId, initialLocale: session.initialLocale }, patch));
+    return json(await updatePreferences({ db, keys, tenantId: session.tenantId, initial: session.initial }, patch));
   });
 });

@@ -23,7 +23,7 @@ Os instaladores ainda não têm assinatura de distribuição:
 
 ## Uso
 
-A interface abre no idioma do seu sistema quando o Feito o oferece ou, se não, em inglês. Um espaço local novo também usa esse idioma e, se o seu não estiver disponível, pede que você escolha um. Para trocar, vá em **Ajustes → Aparência → Idioma**. Idiomas escolhidos anteriormente são preservados.
+A interface abre no idioma do seu sistema quando o Feito o oferece ou, se não, em inglês. Um espaço local novo também usa esse idioma e, se o seu não estiver disponível, pede que você escolha um (fechar a lista escolhe inglês). O fuso horário vem do aparelho. Para trocar, vá em **Ajustes → Aparência → Idioma**. Idiomas escolhidos anteriormente são preservados.
 
 As descrições das tarefas aceitam Markdown, incluindo títulos, listas, links, código e tabelas. Clique na descrição formatada para editá-la. Ao sair do campo, a formatação reaparece. No detalhe, o campo é salvo ao perder o foco; ao criar uma tarefa ou editar em linha, confirme o formulário. O mesmo formato funciona no web e nos espaços locais sem conexão.
 

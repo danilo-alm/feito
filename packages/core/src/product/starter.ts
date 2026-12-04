@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { defaultLocale, referenceDate } from "../domain/preferences";
+import { defaultLocale, referenceDate, type InitialPreferences } from "../domain/preferences";
+import { deviceTimezone } from "../domain/timezones";
 import type { Project, Section, Task } from "../domain/product";
 import type { Locale } from "../types";
 import { locales } from "../validation/preferences";
@@ -36,7 +37,7 @@ function outline(locale: Locale) {
 
 /** Tasks and one project that show a new person how to use the app. `allocateId` returns a new UUID on each call. */
 export function starterContent(
-  inboxId: string, { locale, timezone }: { locale: Locale; timezone: string }, allocateId: () => string, now = Temporal.Now.instant(),
+  inboxId: string, { locale, timezone }: InitialPreferences, allocateId: () => string, now = Temporal.Now.instant(),
 ): StarterContent {
   const { inbox, project, sections } = outline(locale);
   const createdAt = now.toString();
@@ -96,10 +97,10 @@ export function isUntouchedStarter(content: StarterContent) {
     && untouchedSignatures.has(signature(content));
 }
 
-/** New local workspace in the given language, already with the initial content. */
+/** New local workspace in the given language and the time zone of the device, already with the initial content. */
 export function starterWorkspace(locale: Locale = defaultLocale): Workspace {
   const workspace = newWorkspace();
-  const preferences = { ...workspace.preferences, locale };
+  const preferences = { ...workspace.preferences, locale, timezone: deviceTimezone() ?? workspace.preferences.timezone };
   const content = starterContent(workspace.projects[0].id, { locale, timezone: preferences.timezone }, () => globalThis.crypto.randomUUID());
   return {
     ...workspace, preferences, projects: [...workspace.projects, ...content.projects], sections: content.sections, tasks: content.tasks,

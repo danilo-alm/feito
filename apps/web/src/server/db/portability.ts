@@ -57,7 +57,7 @@ async function inspectDestination(tx: Transaction, reader: ProductReader) {
   if (!preference) throw new Error("Preferências indisponíveis.");
   const settings = await readPreferenceRecord(reader, preference);
   const project = await readProjectRecord(reader, inbox);
-  if (settings.timezone !== defaultPreferences.timezone || settings.theme !== defaultPreferences.theme
+  if (settings.theme !== defaultPreferences.theme
     || project.data.archived || project.data.name !== inboxName
     || project.data.view.layout !== defaultsForView.layout || project.data.view.sortMode !== defaultsForView.sortMode
     || project.data.view.showCompleted !== defaultsForView.showCompleted) {

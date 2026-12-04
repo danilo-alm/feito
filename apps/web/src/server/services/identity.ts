@@ -1,4 +1,5 @@
 import "server-only";
+import type { InitialPreferences } from "@feito/core/domain/preferences";
 import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { APIError as BetterAuthError } from "better-auth/api";
 import type { AuthConfig } from "@/server/crypto/config";
@@ -10,8 +11,11 @@ import { account, mcpKey, session, user } from "@/server/db/schema";
 import { ApiError, invalidCredentials, unauthenticated, weakPassword } from "@/server/errors";
 import { validNewPassword } from "@/validation/account";
 
-type IdentityUser = Pick<typeof user.$inferSelect, "id" | "email" | "tenantId" | "mustChangePassword" | "initialLocale">;
-export type IdentitySession = IdentityUser & { sessionId: string };
+type IdentityUser = Pick<typeof user.$inferSelect, "id" | "email" | "tenantId" | "mustChangePassword">;
+/** Preferences chosen for the account when it was created. */
+export const initialOf = (row: Pick<typeof user.$inferSelect, "initialLocale" | "initialTimezone">): InitialPreferences =>
+  ({ locale: row.initialLocale, timezone: row.initialTimezone });
+export type IdentitySession = IdentityUser & { sessionId: string; initial: InitialPreferences };
 export type IdentityStore = { db: Database; config: AuthConfig };
 
 export function publicIdentity(identity: IdentityUser) {
@@ -93,8 +97,8 @@ export async function withSession<T>(
     if (current.mustChangePassword && !options.allowProvisional) {
       throw new ApiError(403, "PASSWORD_CHANGE_REQUIRED", "Altere a senha para continuar.");
     }
-    const { id, email, tenantId, mustChangePassword, initialLocale } = current;
-    return run({ id, email, tenantId, mustChangePassword, initialLocale, sessionId: valid.id }, tx);
+    const { id, email, tenantId, mustChangePassword } = current;
+    return run({ id, email, tenantId, mustChangePassword, initial: initialOf(current), sessionId: valid.id }, tx);
   });
 }
 

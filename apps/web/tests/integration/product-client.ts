@@ -47,7 +47,7 @@ import * as postponed from "@/app/api/v1/views/postponed/route";
 import * as taskHistory from "@/app/api/v1/tasks/[id]/history/route";
 import * as search from "@/app/api/v1/search/route";
 import * as preferences from "@/app/api/v1/preferences/route";
-import type { Locale } from "@feito/core/types";
+import type { InitialPreferences } from "@feito/core/domain/preferences";
 import * as me from "@/app/api/v1/me/route";
 import * as download from "@/app/api/v1/export/route";
 import * as preview from "@/app/api/v1/import/preview/route";
@@ -184,11 +184,11 @@ export async function failure(response: Response, status: number, code: string) 
 }
 
 /** Accounts start with only the Inbox. `"none"` keeps the first access of a new account, which creates the initial content. */
-export async function accountFixture(provisional = false, workspace: "empty" | "none" = "empty", locale?: Locale) {
+export async function accountFixture(provisional = false, workspace: "empty" | "none" = "empty", initial?: InitialPreferences) {
   const email = `${randomUUID()}@example.test`;
   const password = randomBytes(24).toString("base64url");
   const store = { db: admin.db, config: runtime.identity.config };
-  const id = await createAccount(store, email, password, locale);
+  const id = await createAccount(store, email, password, initial);
   const [identity] = await admin.db.select({ tenantId: user.tenantId }).from(user).where(eq(user.id, id));
   if (workspace === "empty") await bootstrapWorkspace(runtime.db, runtime.keys, identity.tenantId, 0, async () => undefined);
   const response = await send("POST", "/auth/login", undefined, { email, password });

@@ -26,13 +26,11 @@ function LanguageList({ value, onSelect }: { value?: Locale; onSelect: (locale: 
   </div>;
 }
 
-/** Pergunta o idioma de um espaço novo quando o do navegador ou do sistema não é suportado. */
-export function LanguageDialog({ open, onClose, onSelect }: {
-  open: boolean; onClose: () => void; onSelect: (locale: Locale) => void;
-}) {
+/** Pergunta o idioma de um espaço novo quando o do navegador ou do sistema não é suportado. Fechar sem escolher vale o padrão. */
+export function LanguageDialog({ open, onSelect }: { open: boolean; onSelect: (locale: Locale) => void }) {
   const t = useT();
-  return <Dialog open={open} onClose={onClose} title={t("Idioma")} width={360}>
-    <LanguageList onSelect={(locale) => { onClose(); onSelect(locale); }} />
+  return <Dialog open={open} onClose={() => onSelect(DEFAULT_LOCALE)} title={t("Idioma")} width={360}>
+    <LanguageList onSelect={onSelect} />
   </Dialog>;
 }
 

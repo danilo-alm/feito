@@ -28,4 +28,13 @@ test.describe("sistema em idioma não oferecido", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "it");
     await expect(page.getByRole("heading", { name: "Oggi", level: 1 })).toBeVisible();
   });
+
+  test("fechar a lista cria o espaço em inglês", async ({ page }) => {
+    await mockDesktop(page, null);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("dialog", { name: "Language" }).getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
 });

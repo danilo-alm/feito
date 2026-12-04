@@ -1,0 +1,1 @@
+ALTER TABLE "identity"."user" ADD COLUMN "initial_timezone" text DEFAULT 'America/Maceio' NOT NULL;

@@ -126,9 +126,9 @@ export async function readTaskView<T>(access: ProductAccess, scope: TaskViewScop
 }
 
 async function loadTaskView<T>(access: ProductAccess, scope: TaskViewScope, run: (view: TaskView) => Promise<T>) {
-  const { db, keys, tenantId, initialLocale } = access;
+  const { db, keys, tenantId, initial } = access;
   const start = performance.now();
-  await ensureWorkspace({ db, keys, tenantId, initialLocale });
+  await ensureWorkspace({ db, keys, tenantId, initial });
   const metrics = { taskCandidates: 0, tasksDecoded: 0, taskCipherBytes: 0, taskDecodeMs: 0 };
 
   const response = await withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
@@ -165,9 +165,9 @@ async function loadTaskView<T>(access: ProductAccess, scope: TaskViewScope, run:
 }
 
 /** Completion dates are encrypted, so a report decrypts the tasks and occurrences it covers and filters them in memory. */
-export async function readHistory({ db, keys, tenantId, initialLocale }: ProductAccess, taskId?: string): Promise<HistoryView> {
+export async function readHistory({ db, keys, tenantId, initial }: ProductAccess, taskId?: string): Promise<HistoryView> {
   const start = performance.now();
-  await ensureWorkspace({ db, keys, tenantId, initialLocale });
+  await ensureWorkspace({ db, keys, tenantId, initial });
   const view = await withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
     const [preference] = await tx.select().from(preferences);
     if (!preference) throw new Error("Preferências indisponíveis.");

@@ -39,10 +39,8 @@ export function LoginForm() {
   const [choosingLanguage, setChoosingLanguage] = useState(false);
 
   const openLocal = async (locale = knownLocale()) => {
-    if (!locale) {
-      setChoosingLanguage(true);
-      return;
-    }
+    setChoosingLanguage(!locale);
+    if (!locale) return;
     setBusy(true);
     setError(null);
     try {
@@ -102,7 +100,7 @@ export function LoginForm() {
       </form>
       <button type="button" className="btn" disabled={busy} style={{ justifyContent: "center" }}
         onClick={() => void openLocal()}>{t("Usar neste navegador, sem conta")}</button>
-      <LanguageDialog open={choosingLanguage} onClose={() => setChoosingLanguage(false)} onSelect={(locale) => void openLocal(locale)} />
+      <LanguageDialog open={choosingLanguage} onSelect={(locale) => void openLocal(locale)} />
       {status.loaded && <Link href={safeNext(route)} className="text-btn" style={{ alignSelf: "center" }}>
         {status.space.kind === "account" ? t("Voltar à cópia neste navegador") : t("Voltar ao espaço sem conta")}
       </Link>}

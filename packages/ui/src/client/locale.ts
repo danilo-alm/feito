@@ -5,16 +5,7 @@ import { locales } from "@feito/core/validation/preferences";
 import english from "../i18n/en.json";
 
 export const DEFAULT_LOCALE: Locale = defaultLocale;
-// Cada idioma aparece com o próprio nome, para ser reconhecível em qualquer interface.
-export const languages: readonly { value: Locale; label: string }[] = [
-  { value: "pt-BR", label: "Português (Brasil)" },
-  { value: "pt-PT", label: "Português (Portugal)" },
-  { value: "en", label: "English" },
-  { value: "es", label: "Español" },
-  { value: "fr", label: "Français" },
-  { value: "it", label: "Italiano" },
-  { value: "de", label: "Deutsch" },
-];
+export { languages } from "@feito/core/domain/languages";
 // As chaves são os textos em pt-BR; uma chave ausente num catálogo cai no português.
 type Catalog = Readonly<Record<string, string>>;
 type DeferredLocale = Exclude<Locale, "pt-BR" | "en">;

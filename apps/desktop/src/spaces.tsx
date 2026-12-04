@@ -85,8 +85,8 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   };
 
   const createLocal = (locale = knownLocale()) => {
+    setChoosingLanguage(!locale);
     if (locale) void perform(() => desktop.createLocal(locale));
-    else setChoosingLanguage(true);
   };
 
   const deleteLocal = () => void perform(async () => {
@@ -243,7 +243,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
       {usage && confirm && <AttachmentStorage status={status} usage={usage} busy={busy} perform={run} confirm={confirm} />}
       {confirm && desktop.recoveryKey && <RecoveryKeyRow recoveryKey={desktop.recoveryKey} busy={busy} perform={run} confirm={confirm} />}
       {form}
-      <LanguageDialog open={choosingLanguage} onClose={() => setChoosingLanguage(false)} onSelect={(locale) => createLocal(locale)} />
+      <LanguageDialog open={choosingLanguage} onSelect={createLocal} />
     </>
   );
 }
