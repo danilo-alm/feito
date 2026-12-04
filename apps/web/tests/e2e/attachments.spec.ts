@@ -32,11 +32,16 @@ const shot = async (page: Page, name: string) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 };
 
-const loaded = (image: Locator) => expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(800);
+const loaded = (image: Locator, width: number) =>
+  expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(width);
+const THUMBNAIL = 320;
+const ORIGINAL = 800;
 
 test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api, isMobile }) => {
   const task = await api<TaskDetail>("POST", "/tasks", { title: `Anexos ${crypto.randomUUID()}` });
   const list = () => api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`);
+  const downloads: string[] = [];
+  page.on("request", (request) => { if (/\/attachments\/[^/]+\/content$/.test(request.url())) downloads.push(request.url()); });
   await page.goto(`/inbox?task=${task.id}`);
   const detail = page.getByRole("dialog", { name: task.title, exact: true });
   const section = detail.getByRole("region", { name: "Anexos", exact: true });
@@ -44,7 +49,7 @@ test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api
     await photo(page, "verde.png", "#54705f"), await photo(page, "azul.png", "#4d6a94"),
   ]);
   await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(2);
-  await loaded(section.getByRole("button", { name: "Abrir verde.png" }).locator("img"));
+  await loaded(section.getByRole("button", { name: "Abrir verde.png" }).locator("img"), THUMBNAIL);
   await choose(page, detail, "Anexar", isMobile ? "Arquivo" : "Arquivo do computador", {
     name: "orçamento da pintura.txt", mimeType: "text/plain", buffer: Buffer.from("R$ 800"),
   });
@@ -53,21 +58,25 @@ test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api
     .toEqual(["verde.png", "azul.png", "orçamento da pintura.txt"]);
   await shot(page, "detalhe");
 
+  // A lista mostra só as miniaturas. O original é baixado quando a foto abre.
+  expect(downloads).toEqual([]);
   await section.getByRole("button", { name: "Abrir verde.png" }).click();
   const viewer = page.getByRole("dialog", { name: "verde.png", exact: true });
   await expect(viewer.getByText("Foto 1 de 2")).toBeVisible();
   await page.keyboard.press("ArrowRight");
   const second = page.getByRole("dialog", { name: "azul.png", exact: true });
   await expect(second.getByText("Foto 2 de 2")).toBeVisible();
-  await loaded(second.getByRole("img", { name: "azul.png" }));
+  await loaded(second.getByRole("img", { name: "azul.png" }), ORIGINAL);
   await shot(page, "foto");
   await page.keyboard.press("Escape");
   await expect(second).toHaveCount(0);
   await expect(detail).toBeVisible();
 
   // Os anexos vêm do servidor, e não da memória da aba.
+  downloads.length = 0;
   await page.reload();
-  await loaded(section.getByRole("button", { name: "Abrir azul.png" }).locator("img"));
+  await loaded(section.getByRole("button", { name: "Abrir azul.png" }).locator("img"), THUMBNAIL);
+  expect(downloads).toEqual([]);
   const download = page.waitForEvent("download");
   await section.getByRole("button", { name: "Baixar orçamento da pintura.txt" }).click();
   const saved = await download;
@@ -78,6 +87,25 @@ test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api
   await page.getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(section.getByText("orçamento da pintura.txt")).toHaveCount(0);
   await expect.poll(async () => (await list()).attachments.length).toBe(2);
+});
+
+test("cria a miniatura que falta quando a foto é aberta", async ({ page, api, isMobile }) => {
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Miniatura ${crypto.randomUUID()}` });
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  const tile = detail.getByRole("button", { name: "Abrir sala.png" });
+  await page.route("**/api/v1/attachments/*/thumbnail", (route) => route.abort());
+  await choose(page, detail, isMobile ? "Anexar" : "Anexar arquivo", isMobile ? "Escolher da galeria" : "Foto",
+    await photo(page, "sala.png", "#54705f"));
+  await expect(tile.locator("svg")).toBeVisible();
+  await page.unroute("**/api/v1/attachments/*/thumbnail");
+  await tile.click();
+  const viewer = page.getByRole("dialog", { name: "sala.png", exact: true });
+  await loaded(viewer.getByRole("img", { name: "sala.png" }), ORIGINAL);
+  await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments[0].thumbnail)
+    .toMatch(/^\/9j\//);
+  await page.keyboard.press("Escape");
+  await loaded(tile.locator("img"), THUMBNAIL);
 });
 
 test("mostra o envio que falhou e repete sem duplicar", async ({ page, api, isMobile }) => {

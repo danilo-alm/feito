@@ -110,7 +110,7 @@ export async function uploadAttachment(
     return attachmentDto(await finishUpload(await reauthorize(), {
       id: input.id, taskId, objectKey, revision: 1,
       data: {
-        name: input.name, contentType, size, durationMs: playable ? input.durationMs : null,
+        name: input.name, contentType, size, durationMs: playable ? input.durationMs : null, thumbnail: null,
         createdAt: new Date().toISOString(), key: key.toString("base64"),
       },
     }));

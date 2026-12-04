@@ -137,7 +137,7 @@ impl WorkspaceStore {
     ) -> StoreResult<Connection> {
         let _initialization = self.lock_initialization()?;
         let db = self.open_locked(load_key)?;
-        db.execute_batch(attachments::TABLE)
+        attachments::create_table(&db)
             .and_then(|()| db.execute_batch(copies::TABLES))
             .map_err(|_| STORE_ERROR)?;
         Ok(db)

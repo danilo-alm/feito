@@ -33,6 +33,7 @@ import * as move from "@/app/api/v1/tasks/[id]/move/route";
 import * as recurrence from "@/app/api/v1/tasks/[id]/recurrence/route";
 import * as attachment from "@/app/api/v1/attachments/[id]/route";
 import * as attachmentContent from "@/app/api/v1/attachments/[id]/content/route";
+import * as attachmentThumbnail from "@/app/api/v1/attachments/[id]/thumbnail/route";
 import * as taskAttachments from "@/app/api/v1/tasks/[id]/attachments/route";
 import * as mcpKeys from "@/app/api/v1/mcp-keys/route";
 import * as mcpKey from "@/app/api/v1/mcp-keys/[id]/route";
@@ -100,6 +101,7 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/tasks/:id/attachments": taskAttachments,
   "/attachments/:id": attachment,
   "/attachments/:id/content": attachmentContent,
+  "/attachments/:id/thumbnail": attachmentThumbnail,
   "/views/today": today,
   "/views/upcoming": upcoming,
   "/search": search,

@@ -199,7 +199,7 @@ fn import_method(route: &str) -> Option<Method> {
     matches!(action, "preview" | "confirm").then_some(Method::POST)
 }
 
-/// The list and the removal carry JSON. File bytes use their own commands.
+/// The list, the thumbnail and the removal carry JSON. File bytes use their own commands.
 fn attachment_method(route: &str) -> Option<Method> {
     let is_list = route
         .strip_prefix(TASKS_PATH)
@@ -208,10 +208,11 @@ fn attachment_method(route: &str) -> Option<Method> {
     if is_list {
         return Some(Method::GET);
     }
-    route
-        .strip_prefix(ATTACHMENTS_PATH)
-        .is_some_and(is_uuid)
-        .then_some(Method::DELETE)
+    let item = route.strip_prefix(ATTACHMENTS_PATH)?;
+    if item.strip_suffix("/thumbnail").is_some_and(is_uuid) {
+        return Some(Method::PUT);
+    }
+    is_uuid(item).then_some(Method::DELETE)
 }
 
 fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'static str> {
@@ -420,7 +421,7 @@ pub async fn server_request(
     if body.is_some()
         && (method == Method::GET
             || is_project_share_route(url.path())
-            || attachment_method(url.path()).is_some())
+            || (method != Method::PUT && attachment_method(url.path()).is_some()))
     {
         return Err("Esta requisição ao servidor Feito não aceita um corpo.".into());
     }
@@ -929,9 +930,13 @@ mod tests {
         let item = format!("/api/v1/attachments/{id}");
         assert!(request_url(origin.clone(), &Method::GET, &list).is_ok());
         assert!(request_url(origin.clone(), &Method::DELETE, &item).is_ok());
+        let thumbnail = format!("{item}/thumbnail");
+        assert!(request_url(origin.clone(), &Method::PUT, &thumbnail).is_ok());
         for (method, path) in [
             (Method::POST, list.clone()),
             (Method::GET, item.clone()),
+            (Method::PUT, item.clone()),
+            (Method::GET, thumbnail),
             (Method::GET, format!("{item}/content")),
             (Method::GET, "/api/v1/tasks/../attachments".into()),
             (Method::GET, format!("{list}?all=1")),

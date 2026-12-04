@@ -132,6 +132,7 @@ A resposta com as alterações confirmadas atualiza registros e ordem sem exigir
 O banco guarda em `domain.task_attachments` o vínculo com a tarefa e um payload cifrado com a DEK da conta: nome, tipo, tamanho, duração e uma chave aleatória de 32 bytes por arquivo. O arquivo fica no Garage sob um UUID opaco.
 
 - **Formato do objeto.** Blocos de 64 KiB cifrados com AES-256-GCM pela chave do arquivo, cada um seguido da tag de 16 bytes. O nonce é o índice do bloco, seguro porque cada chave cifra um único objeto. O AAD inclui conta, anexo, índice e se o bloco é o último, o que detecta troca, reordenação e truncamento. Uma leitura com `Range` baixa e autentica só os blocos do intervalo. O app processa um bloco por vez e nunca entrega um bloco sem autenticar.
+- **Miniaturas.** O cliente reduz cada foto a um JPEG de 320 × 240, recortado como na lista, e o guarda no payload cifrado. Assim a lista chega com as miniaturas, sem ler o Garage, e o original só é baixado quando a foto é aberta. O servidor não decodifica imagens.
 - **Rotação.** `dek:rekey` recifra os payloads, com a chave do arquivo dentro, e não toca nos objetos. Um vazamento da chave de um arquivo só se resolve enviando o arquivo de novo.
 - **Consistência.** Antes do envio, o app registra o UUID do objeto em `domain.attachment_objects` com prazo de uma hora. Depois de gravar o objeto, cria o anexo e retira esse registro na mesma transação. Nenhuma transação fica aberta durante a transferência. Ao excluir um anexo, direto ou pela cascata da tarefa, um trigger põe o objeto nessa tabela na mesma transação.
 - **Limpeza.** A cada 5 minutos, o app remove do storage os objetos vencidos dessa tabela, com novas tentativas espaçadas de 1 minuto a 6 horas. Um envio cujo registro a limpeza já tomou não vira mais anexo.
@@ -139,7 +140,7 @@ O banco guarda em `domain.task_attachments` o vínculo com a tarefa e um payload
 
 #### Anexos no espaço local do desktop
 
-O espaço local do desktop guarda os arquivos na pasta `attachments` dos dados do app. O banco SQLCipher tem, em `native_attachments`, o vínculo com a tarefa, nome, tipo, tamanho e duração. No navegador, o espaço sem conta não tem anexos.
+O espaço local do desktop guarda os arquivos na pasta `attachments` dos dados do app. O banco SQLCipher tem, em `native_attachments`, o vínculo com a tarefa, nome, tipo, tamanho, duração e miniatura. No navegador, o espaço sem conta não tem anexos.
 
 - **Formato.** Cada arquivo é cifrado inteiro com XChaCha20-Poly1305 e nonce aleatório. A chave vem da chave do cofre do sistema por HKDF, com o ID do espaço, e o AAD é o ID do anexo. Cada espaço tem a própria pasta, com um nome que não revela endereço nem conta.
 - **Consistência.** O arquivo recebe o nome definitivo dentro da transação que grava o registro. Salvar o espaço sem uma tarefa remove os registros dela na mesma transação, e os arquivos logo depois.
@@ -151,7 +152,7 @@ O desktop guarda cópias dos anexos de cada conta no mesmo formato e na mesma pa
 
 - **Limite.** Um único limite vale para o computador, com 2 GB por padrão. Quando as cópias `stored` passam dele, saem as abertas há mais tempo e fica só o registro. Arquivos `pending` e os originais do espaço local não contam e não saem.
 - **Envio.** Um arquivo anexado sem conexão é enviado depois da sincronização da tarefa, com o ID criado no computador. Falhas de rede e respostas temporárias mantêm a fila. Uma recusa do servidor fica visível no anexo, e o arquivo continua aqui até ser excluído.
-- **Lista.** Com conexão, a resposta do servidor decide quais anexos existem, e as cópias dos excluídos saem.
+- **Lista.** Com conexão, a resposta do servidor decide quais anexos existem, e as cópias dos excluídos saem. As miniaturas ficam com os metadados e aparecem sem conexão, mesmo sem o arquivo aqui.
 - **Separação.** Remover uma conta ou uma tarefa apaga as cópias dela na mesma transação. Trocar o endereço ou a conta é bloqueado enquanto houver arquivos a enviar.
 
 #### Backup com anexos no desktop
@@ -159,7 +160,7 @@ O desktop guarda cópias dos anexos de cada conta no mesmo formato e na mesma pa
 Sem anexos, o backup do espaço local é o JSON descrito em [Exportação e importação](#7-exportação-e-importação). Com eles, é um ZIP com esse mesmo documento em `dados.json`, os arquivos em `anexos/` e o índice `anexos.json`, que liga cada arquivo à referência da tarefa no documento.
 
 - **Exportar.** O processo nativo decifra e grava um arquivo por vez em Downloads, sem compressão e sem cifra. Se um anexo não puder ser lido, o backup não é salvo e o erro diz qual foi.
-- **Restaurar.** A prévia confere o índice, as tarefas e os tamanhos. A confirmação grava as tarefas, confere o CRC de cada arquivo e o guarda com um ID novo. Se um deles falhar, o espaço volta ao estado anterior. Fechar o app no meio deixa a restauração incompleta. Nesse caso, exclua o espaço local e restaure de novo.
+- **Restaurar.** A prévia confere o índice, as tarefas e os tamanhos. A confirmação grava as tarefas, confere o CRC de cada arquivo e o guarda com um ID novo. As miniaturas não vão no ZIP e são criadas de novo. Se um deles falhar, o espaço volta ao estado anterior. Fechar o app no meio deixa a restauração incompleta. Nesse caso, exclua o espaço local e restaure de novo.
 
 ### Chave de recuperação do desktop
 

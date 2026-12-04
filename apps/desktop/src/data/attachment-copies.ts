@@ -19,6 +19,8 @@ type Actions = {
   find: { input: { spaceId: string; id: string }; result: AttachmentCopy | null };
   pending: { input: { spaceId: string }; result: AttachmentCopy[] };
   settle: { input: { spaceId: string; id: string; error: string | null }; result: boolean };
+  /** Guarda a miniatura que ainda falta. Devolve `null` quando o anexo não é conhecido. */
+  setThumbnail: { input: { spaceId: string; id: string; thumbnail: string }; result: AttachmentCopy | null };
   discardPending: { input: { spaceId: string; id: string }; result: boolean };
   remove: { input: { spaceId: string; id: string }; result: null };
   clear: { input: { spaceId: string }; result: null };
@@ -70,6 +72,11 @@ export function memoryCopies(): AttachmentCopies {
       const copy = copies.get(key(spaceId, id));
       if (copy) Object.assign(copy, { error, pending: copy.pending && error !== null });
       return !!copy;
+    },
+    setThumbnail({ spaceId, id, thumbnail }) {
+      const copy = copies.get(key(spaceId, id));
+      if (copy) copy.attachment = { ...copy.attachment, thumbnail: copy.attachment.thumbnail ?? thumbnail };
+      return copy ? view(copy) : null;
     },
     discardPending: ({ spaceId, id }) => !!copies.get(key(spaceId, id))?.pending && copies.delete(key(spaceId, id)),
     remove({ spaceId, id }) { copies.delete(key(spaceId, id)); return null; },

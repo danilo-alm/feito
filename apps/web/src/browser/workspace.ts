@@ -14,7 +14,7 @@ const loginPath = apiPrefix + "/auth/login";
 const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const passwordPath = apiPrefix + "/auth/password";
-const attachmentRoute = /^(?:\/tasks\/([^/]+)\/attachments|\/attachments\/[^/]+(?:\/content)?)$/;
+const attachmentRoute = /^(?:\/tasks\/([^/]+)\/attachments|\/attachments\/[^/]+(?:\/(?:content|thumbnail))?)$/;
 const remoteProduct = new RegExp(`^(?:/import/|/mcp-keys(?:/|$)|/projects/[^/]+/share$)|${attachmentRoute.source}`);
 // Cobre o prazo do servidor para receber um arquivo.
 const FILE_TIMEOUT = 300_000;

@@ -74,6 +74,7 @@ fn main() {
             workspace::attachments::save_local_attachment,
             workspace::attachments::read_local_attachment,
             workspace::attachments::delete_local_attachment,
+            workspace::attachments::set_local_thumbnail,
             workspace::backup::save_local_backup,
             workspace::copies::attachment_copies,
             workspace::copies::save_attachment_copy,

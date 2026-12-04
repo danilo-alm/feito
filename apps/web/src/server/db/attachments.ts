@@ -19,8 +19,8 @@ import { ensureWorkspace } from "./workspace";
 const uploadLease = sql`now() + interval '1 hour'`;
 
 export function attachmentDto({ id, taskId, revision, data }: Attachment): TaskAttachment {
-  const { name, contentType, size, durationMs, createdAt } = data;
-  return { id, taskId, name, contentType, kind: attachmentKind(contentType), size, durationMs, createdAt, revision };
+  const { name, contentType, size, durationMs, thumbnail, createdAt } = data;
+  return { id, taskId, name, contentType, kind: attachmentKind(contentType), size, durationMs, thumbnail, createdAt, revision };
 }
 
 const unavailableObject = () => new ApiError(503, "ATTACHMENTS_UNAVAILABLE", "O envio expirou. Tente novamente.");
@@ -126,22 +126,42 @@ export function abandonUpload({ db, tenantId }: ProductAccess, objectKey: string
     .set({ notBefore: sql`now() + interval '5 minutes'` }).where(eq(attachmentObjects.objectKey, objectKey)));
 }
 
-export async function renameAttachment({ db, keys, tenantId }: ProductAccess, id: string, name: string, revision: number) {
+/** Rewrites the metadata of an attachment. `change` answers with nothing when there is nothing to write. */
+async function editAttachment(
+  { db, keys, tenantId }: ProductAccess, id: string, change: (attachment: Attachment) => Partial<Attachment["data"]> | undefined,
+) {
   await ensureWorkspace(db, keys, tenantId);
   return withDekWrite(db, keys, tenantId, 1, (tx, version, dek, tenant) =>
     withProductReader(tx, keys, tenantId, async (reader) => {
       const attachment = await findAttachment(tx, reader, id);
       if (!attachment) throw notFound();
       await requireWritableTask(tx, reader, attachment.taskId);
-      requireRevision(attachment, revision, () => attachmentDto(attachment));
-      if (attachment.data.name === name) return attachment;
-      const next = { ...attachment, revision: revision + 1, data: { ...attachment.data, name } };
+      const data = change(attachment);
+      if (!data) return attachment;
+      const next = { ...attachment, revision: attachment.revision + 1, data: { ...attachment.data, ...data } };
       const { id: _id, taskId: _taskId, objectKey: _objectKey, ...encrypted } =
         productEncoder(tenantId, version, dek.key).attachment(next);
       await tx.update(taskAttachments).set(encrypted).where(eq(taskAttachments.id, id));
       await advanceRevision(tx, tenant);
       return next;
     }, { version, dek }));
+}
+
+export function renameAttachment(access: ProductAccess, id: string, name: string, revision: number) {
+  return editAttachment(access, id, (attachment) => {
+    requireRevision(attachment, revision, () => attachmentDto(attachment));
+    return attachment.data.name === name ? undefined : { name };
+  });
+}
+
+/** The file never changes, so the first thumbnail stays and repeating the request is harmless. */
+export function setAttachmentThumbnail(access: ProductAccess, id: string, thumbnail: string) {
+  return editAttachment(access, id, ({ data }) => {
+    if (attachmentKind(data.contentType) !== "image") {
+      throw new ApiError(422, "VALIDATION_FAILED", "Só imagens têm miniatura.");
+    }
+    return data.thumbnail ? undefined : { thumbnail };
+  });
 }
 
 /** The trigger on the table schedules the removal of the object. */

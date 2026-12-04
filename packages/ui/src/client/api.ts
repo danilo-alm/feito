@@ -238,6 +238,8 @@ export const api = {
       return new Blob([await response.arrayBuffer()], { type: contentType });
     },
     download: ({ id, name }: TaskAttachment) => download(`/attachments/${enc(id)}/content?download=1`, name),
+    setThumbnail: (id: string, thumbnail: string) =>
+      request<TaskAttachment>("PUT", `/attachments/${enc(id)}/thumbnail`, { thumbnail }),
     remove: (id: string) => request<void>("DELETE", `/attachments/${enc(id)}`),
   },
 

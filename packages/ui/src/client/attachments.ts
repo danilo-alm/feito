@@ -5,6 +5,7 @@ import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { ApiFailure, api } from "./api";
 import { intlLocale } from "./locale";
 import { beginProjection, cacheScope, getQueryData, onCacheClear, setQueryData, useQuery } from "./store";
+import { createThumbnail } from "./thumbnail";
 
 /** Arquivo escolhido ou gravado que ainda não foi enviado. O `id` será o do anexo. */
 export type PendingFile = { id: string; file: File; durationMs: number | null };
@@ -112,6 +113,25 @@ function audioDuration(file: File) {
   });
 }
 
+/** Guarda a miniatura de uma foto que ainda não tem. Sem ela, o anexo continua válido e a próxima abertura tenta de novo. */
+async function withThumbnail(attachment: TaskAttachment, image: Blob) {
+  if (attachment.kind !== "image" || attachment.thumbnail) return attachment;
+  const scope = cacheScope();
+  const thumbnail = await createThumbnail(image);
+  if (!thumbnail || scope !== cacheScope()) return attachment;
+  return api.attachments.setThumbnail(attachment.id, thumbnail).catch(() => attachment);
+}
+
+/** Cria a miniatura que falta a partir da foto que acabou de ser aberta. */
+export async function addMissingThumbnail(photo: TaskAttachment, image: Blob) {
+  const scope = cacheScope();
+  const saved = await withThumbnail(photo, image);
+  if (saved === photo || scope !== cacheScope()) return;
+  setQueryData<TaskAttachments>(attachmentsKey(photo.taskId), (page) => page && {
+    ...page, attachments: page.attachments.map((item) => item.id === photo.id ? { ...item, ...saved } : item),
+  });
+}
+
 async function send(taskId: string, id: string) {
   const upload = findUpload(taskId, id);
   if (upload?.status !== "waiting") return;
@@ -125,7 +145,7 @@ async function send(taskId: string, id: string) {
     const uploading = api.attachments.upload(
       taskId, { id, name: attachmentFileName(upload.file.name), file: upload.file, durationMs },
       { signal: controller.signal, onProgress: (progress) => patchUpload(taskId, id, { progress }) },
-    );
+    ).then((attachment) => withThumbnail(attachment, upload.file));
     const cancelled = new Promise<undefined>((resolve) => {
       controller.signal.addEventListener("abort", () => resolve(undefined), { once: true });
     });

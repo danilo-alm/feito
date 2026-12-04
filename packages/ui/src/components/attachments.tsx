@@ -6,7 +6,7 @@ import {
 import type { TaskAttachment, TaskDetail } from "@feito/core/types";
 import { api, ApiFailure, errorMessage, hasLocalAttachments } from "../client/api";
 import {
-  attachFiles, attachmentLimits, discardUpload, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, removeAttachment,
+  addMissingThumbnail, attachFiles, attachmentLimits, discardUpload, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, removeAttachment,
   retryUpload, useAttachmentContent, useAttachments, useUploads, type PendingFile, type Upload,
 } from "../client/attachments";
 import { useApp } from "./app";
@@ -226,22 +226,25 @@ function useAttachmentActions() {
   };
 }
 
+/** A lista nunca baixa a foto original: sem miniatura, mostra um ícone até ela ser aberta. */
+const Thumbnail = ({ photo: { thumbnail } }: { photo: TaskAttachment }) =>
+  thumbnail ? <img src={`data:image/jpeg;base64,${thumbnail}`} alt="" decoding="async" /> : <IconImage />;
+
 function PhotoTile({ photo, offline, onOpen }: { photo: TaskAttachment; offline?: boolean; onOpen: () => void }) {
   const t = useT();
   const state = useCopyState(photo, offline);
-  const { content, error } = useAttachmentContent(photo, state?.tone !== "missing");
-  const [broken, setBroken] = useState(false);
-  if (state?.tone === "missing" && !content) return (
-    <div className="at-photo at-missing" role="img" aria-label={`${photo.name}. ${state.text}`} data-tooltip={photo.name}>
-      <IconDownload /><span aria-hidden="true">{t("Não está aqui")}</span>
+  if (state?.tone === "missing") return (
+    <div className={`at-photo${photo.thumbnail ? "" : " at-missing"}`} role="img" aria-label={`${photo.name}. ${state.text}`}
+      data-tooltip={`${photo.name}. ${state.text}`}>
+      {photo.thumbnail ? <><Thumbnail photo={photo} /><span className="at-badge" aria-hidden="true"><IconDownload /></span></>
+        : <><IconDownload /><span aria-hidden="true">{t("Não está aqui")}</span></>}
     </div>
   );
   return (
     <button type="button" className="at-photo" aria-label={state ? `${t("Abrir {0}", [photo.name])}. ${state.text}` : t("Abrir {0}", [photo.name])}
       data-tooltip={state ? `${photo.name}. ${state.text}` : photo.name} onClick={onOpen}>
       {state && <span className={`at-badge ${state.tone}`} aria-hidden="true"><IconUpload /></span>}
-      {content && !broken ? <img src={content.url} alt="" decoding="async" onError={() => setBroken(true)} />
-        : !!(error || broken) && <IconImage />}
+      <Thumbnail photo={photo} />
     </button>
   );
 }
@@ -360,6 +363,7 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
   const { content, error, retry } = useAttachmentContent(photo);
   const [broken, setBroken] = useState<string | null>(null);
   const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (content) void addMissingThumbnail(photo, content.blob); }, [photo.id, content]);
   // Navegadores recentes devolvem uma Promise, que o efeito não pode repassar como limpeza.
   useEffect(() => { void current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [photo.id]);
   const remove = async () => {
@@ -399,15 +403,13 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
   );
 }
 
-/** Miniatura das fotos que já foram abertas; as demais não são baixadas só por causa da tira. */
 function StripPhoto({ photo, selected, buttonRef, onOpen }: {
   photo: TaskAttachment; selected: boolean; buttonRef?: React.Ref<HTMLButtonElement>; onOpen: () => void;
 }) {
   const t = useT();
-  const { content } = useAttachmentContent(photo, selected);
   return (
     <button type="button" ref={buttonRef} className="at-photo" aria-label={t("Abrir {0}", [photo.name])} aria-current={selected || undefined} onClick={onOpen}>
-      {content ? <img src={content.url} alt="" /> : <IconImage />}
+      <Thumbnail photo={photo} />
     </button>
   );
 }

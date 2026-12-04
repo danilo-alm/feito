@@ -64,7 +64,7 @@ test("envia, lista, renomeia e exclui um anexo, com metadados e conteúdo cifrad
   const audio = await attach(client, task.id, data, { name: "reunião.webm", type: "audio/webm;codecs=opus", duration: "1234" });
   expect(audio).toEqual({
     id: expect.any(String), taskId: task.id, name: "reunião.webm", contentType: "audio/webm", kind: "audio",
-    size: data.length, durationMs: 1234, createdAt: expect.any(String), revision: 1,
+    size: data.length, durationMs: 1234, thumbnail: null, createdAt: expect.any(String), revision: 1,
   });
   const file = await attach(client, task.id, Buffer.alloc(0), { name: "vazio.txt", type: "text/plain", duration: "9" });
   expect(file).toMatchObject({ kind: "file", size: 0, durationMs: null });
@@ -100,6 +100,30 @@ test("envia, lista, renomeia e exclui um anexo, com metadados e conteúdo cifrad
   expect(await cleanUp()).toBeGreaterThanOrEqual(1);
   expect(await stored(row.objectKey)).toBe(false);
   expect(await queue(client)).toEqual([]);
+});
+
+test("guarda a primeira miniatura de uma imagem, cifrada com os metadados", async () => {
+  const client = await accountFixture();
+  const task = await newTask(client, "Fotos");
+  const photo = await attach(client, task.id, randomBytes(64) as Buffer<ArrayBuffer>, { name: "sala.png", type: "image/png" });
+  const start = await revisionOf(client);
+  const put = (id: string, thumbnail: string) => client("PUT", `/attachments/${id}/thumbnail`, { thumbnail });
+  const thumbnail = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), randomBytes(300)]).toString("base64");
+
+  const saved = await payload<TaskAttachment>(await put(photo.id, thumbnail));
+  expect(saved).toEqual({ ...photo, thumbnail, revision: 2 });
+  expect(await payload(await put(photo.id, "/9j/AAAA"))).toEqual(saved);
+  expect((await list(client, task.id)).attachments).toEqual([saved]);
+  expect(await revisionOf(client)).toBe(start + 1);
+  expect((await rows(client))[0].ciphertext.toString("latin1")).not.toContain(thumbnail.slice(0, 40));
+
+  const file = await attach(client, task.id, Buffer.from("texto"), { name: "nota.txt", type: "text/plain" });
+  await failure(await put(file.id, thumbnail), 422, "VALIDATION_FAILED");
+  for (const invalid of ["iVBORw0KGgo=", "/9j/<svg>", `/9j/${"A".repeat(32_768)}`]) {
+    await failure(await put(photo.id, invalid), 422, "VALIDATION_FAILED");
+  }
+  await failure(await put(photo.id.replace(/^.{8}/, "00000000"), thumbnail), 404, "NOT_FOUND");
+  await failure(await (await accountFixture())("PUT", `/attachments/${photo.id}/thumbnail`, { thumbnail }), 404, "NOT_FOUND");
 });
 
 test("entrega o conteúdo com Range e só exibe tipos da lista permitida", async () => {
@@ -293,7 +317,7 @@ test("a limpeza preserva envios em andamento e vence os abandonados", async () =
   await expect(finishUpload(access, {
     id, taskId: task.id, objectKey: started.objectKey, revision: 1,
     data: {
-      name: "a", contentType: "text/plain", size: 1, durationMs: null, createdAt: new Date().toISOString(),
+      name: "a", contentType: "text/plain", size: 1, durationMs: null, thumbnail: null, createdAt: new Date().toISOString(),
       key: randomBytes(32).toString("base64"),
     },
   })).rejects.toMatchObject({ status: 503, code: "ATTACHMENTS_UNAVAILABLE" });

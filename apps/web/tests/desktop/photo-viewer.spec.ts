@@ -13,7 +13,7 @@ for (const viewport of [{ width: 1000, height: 700 }, { width: 390, height: 700 
     const task = created.body as TaskDetail;
     const photos = ["frente.png", "fundos.png"].map((name, index): StoredAttachment => ({
       id: `00000000-0000-4000-8000-00000000000${index}`, taskId: task.id, name, contentType: "image/png",
-      size: 1_400_000, durationMs: null, createdAt: `2026-01-01T00:00:0${index}.000Z`,
+      size: 1_400_000, durationMs: null, thumbnail: null, createdAt: `2026-01-01T00:00:0${index}.000Z`,
     }));
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
     await page.addInitScript((photos) => {

@@ -102,6 +102,8 @@ export type TaskAttachment = {
   size: number;
   /** Duration informed by the client for audio and video, or null. */
   durationMs: number | null;
+  /** Small JPEG of an image in base64, made by the client, or null until it arrives. */
+  thumbnail: string | null;
   createdAt: string;
   revision: number;
   /** Only in the desktop app, for server attachments. The API never sends it. */

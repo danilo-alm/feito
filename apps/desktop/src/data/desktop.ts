@@ -8,10 +8,11 @@ import {
 import { openBackup, type Backup } from "@feito/core/portability/backup";
 import { exportLocalWorkspace } from "@feito/core/portability/local";
 import { ApiError, notFound } from "@feito/core/product/errors";
-import { maxAttachmentsPerTask } from "@feito/core/domain/attachments";
+import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
+import { createThumbnail } from "@feito/ui/client/thumbnail";
 import { withCopy, type AttachmentCopies } from "./attachment-copies";
 import {
-  attachmentDto, attachmentLimit, localAttachments, maxBytes as maxFileBytes, newAttachment,
+  attachmentDto, attachmentLimit, localAttachments, maxBytes as maxFileBytes, newAttachment, thumbnailInput,
   type AttachmentFiles, type StoredAttachment,
 } from "./attachments";
 
@@ -131,7 +132,7 @@ const loginPath = apiPrefix + "/auth/login";
 const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const shareRoute = /^\/projects\/([^/]+)\/share$/;
-const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content))?(?:\?download=1)?$/;
+const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content|thumbnail))?(?:\?download=1)?$/;
 const mcpKeysRoute = /^\/mcp-keys(?:\/([^/?]+))?$/;
 const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
 const backupRoute = /^\/import\/(preview|confirm)$/;
@@ -655,6 +656,24 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     return Response.json(withCopy({ attachment: waiting, stored: true, pending: true, error: null }), { status: 201 });
   }
 
+  const sendThumbnail = (server: Connected, id: string, thumbnail: string) => requestRemote(server, attachmentLogin, () =>
+    bridge.request(server.origin, "PUT", `${apiPrefix}/attachments/${id}/thumbnail`, { thumbnail }));
+
+  /** O anexo que ainda não foi enviado guarda a miniatura aqui e a envia depois do arquivo. */
+  async function setServerThumbnail(server: Connected, id: string, init: RequestInit) {
+    const { copies } = bridge;
+    const spaceId = remoteSpaceId(server);
+    const { thumbnail } = thumbnailInput(init);
+    const keep = () => copies?.run("setThumbnail", { spaceId, id, thumbnail });
+    if ((await copies?.run("find", { spaceId, id }))?.pending) {
+      const copy = await keep();
+      if (copy) return Response.json(withCopy(copy));
+    }
+    const reply = await sendThumbnail(server, id, thumbnail);
+    if (reply.ok) await keep();
+    return reply;
+  }
+
   async function removeServerAttachment(server: Connected, id: string, path: string) {
     const { copies } = bridge;
     const spaceId = remoteSpaceId(server);
@@ -669,6 +688,7 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
     const path = `${apiPrefix}/${kind}/${id}${action ? `/${action}` : ""}`;
     if (method === "GET") return action === "content" ? readServerAttachment(server, id) : listAttachments(server, id, path);
     if (method === "POST" && kind === "tasks") return addServerAttachment(server, id, init);
+    if (method === "PUT" && action === "thumbnail") return setServerThumbnail(server, id, init);
     if (method === "DELETE" && kind === "attachments") return removeServerAttachment(server, id, path);
     throw notFound();
   }
@@ -695,6 +715,11 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
       const kept = await copies.run("settle", {
         spaceId, id: attachment.id, error: reply.ok ? null : failure?.message ?? "O servidor recusou o anexo.",
       });
+      if (reply.ok && kept) {
+        // Sem a miniatura no servidor, abrir a foto a envia de novo.
+        const thumbnail = (await copies.run("find", { spaceId, id: attachment.id }))?.attachment.thumbnail;
+        if (thumbnail) await sendThumbnail(server, attachment.id, thumbnail);
+      }
       // Excluído aqui enquanto o envio terminava.
       if (reply.ok && !kept) {
         await requestRemote(server, attachmentLogin, () =>
@@ -812,8 +837,13 @@ export function createDesktop(bridge: Bridge, onRemoteChange: () => void, onWork
   async function restoreAttachments({ tasks, attachments }: Backup, spaceId: string, restored: Workspace) {
     const ids = new Map(tasks.map(({ id }, index) => [id, restored.tasks[index].id]));
     for (const { file, taskId, ...attachment } of attachments) {
-      const saved = await bridge.files?.save(spaceId, { ...attachment, id: crypto.randomUUID(), taskId: ids.get(taskId)! }, await file());
+      const id = crypto.randomUUID();
+      const contents = await file();
+      const saved = await bridge.files?.save(spaceId, { ...attachment, id, taskId: ids.get(taskId)!, thumbnail: null }, contents);
       if (saved !== "stored") throw new Error("O anexo não foi guardado.");
+      // O backup não leva miniaturas.
+      const thumbnail = attachmentKind(attachment.contentType) === "image" ? await createThumbnail(contents) : null;
+      if (thumbnail) await bridge.files?.setThumbnail(spaceId, id, thumbnail);
     }
   }
 

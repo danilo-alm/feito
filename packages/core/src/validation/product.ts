@@ -104,6 +104,9 @@ export const attachmentDuration = z.number().int().min(0).max(7 * 24 * 60 * 60 *
 export const attachmentUpload = z.strictObject({
   id: entityId, name: attachmentName, durationMs: attachmentDuration.nullable().default(null),
 });
+/** JPEG in base64. It travels in the attachment list, so it must stay small. */
+export const attachmentThumbnail = z.base64().startsWith("/9j/").max(32_768);
+export const attachmentThumbnailInput = z.strictObject({ thumbnail: attachmentThumbnail });
 export const renameAttachmentInput = z.strictObject({ name: attachmentName, revision });
 
 export const nameInput = z.strictObject({ name });

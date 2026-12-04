@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tauri::ipc::{InvokeResponseBody, Request, Response};
 
-use super::attachments::{blocking, decoded_header, INVALID, WRITE_ERROR};
+use super::attachments::{blocking, decoded_header, valid_thumbnail, INVALID, WRITE_ERROR};
 use super::*;
 use crate::server::{is_uuid, raw_body, MAX_ATTACHMENT_BYTES};
 
@@ -71,6 +71,12 @@ pub enum CopyAction {
         space_id: String,
         id: String,
         error: Option<String>,
+    },
+    /// Keeps the first thumbnail of a known attachment.
+    SetThumbnail {
+        space_id: String,
+        id: String,
+        thumbnail: String,
     },
     DiscardPending {
         space_id: String,
@@ -380,6 +386,27 @@ impl WorkspaceStore {
                 removed.extend(evict(&tx).map_err(failed)?);
                 json!(found == 1)
             }
+            CopyAction::SetThumbnail {
+                space_id,
+                id,
+                thumbnail,
+            } => {
+                if !valid_thumbnail(&thumbnail) {
+                    return Err(INVALID);
+                }
+                let found = tx
+                    .query_row(
+                        "UPDATE attachment_copies SET document = json_set(
+                             document, '$.thumbnail', coalesce(document ->> '$.thumbnail', ?3))
+                         WHERE space_id = ?1 AND id = ?2
+                         RETURNING document, state, error",
+                        [&space_id, &id, &thumbnail],
+                        copy,
+                    )
+                    .optional()
+                    .map_err(failed)?;
+                json!(found)
+            }
             CopyAction::DiscardPending { space_id, id } => {
                 removed = delete("AND state = 'pending'", &space_id, &id)?;
                 json!(!removed.is_empty())
@@ -412,7 +439,7 @@ impl WorkspaceStore {
     }
 
     /// Keeps the bytes of an attachment. Answers `false` when the limit or the account refuses
-    /// the copy. A pending file is always kept.
+    /// the copy. A pending file is always kept. The thumbnail already known stays.
     fn save_copy(
         &self,
         space_id: &str,
@@ -444,7 +471,8 @@ impl WorkspaceStore {
         tx.execute(
             "INSERT INTO attachment_copies (space_id, id, task_id, document, size, state, used_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-             ON CONFLICT (space_id, id) DO UPDATE SET document = excluded.document,
+             ON CONFLICT (space_id, id) DO UPDATE SET document = json_set(
+                     excluded.document, '$.thumbnail', document ->> '$.thumbnail'),
                  size = excluded.size, state = excluded.state, used_at = excluded.used_at,
                  error = NULL",
             params![
@@ -732,6 +760,21 @@ mod tests {
             ),
             json!([])
         );
+    }
+
+    #[test]
+    fn keeps_the_first_thumbnail_when_the_file_is_saved_again() {
+        let (_directory, store) = store();
+        let set = |id: &str, thumbnail: &str| json!({ "action": "setThumbnail", "spaceId": HOME, "id": id, "thumbnail": thumbnail });
+        save(&store, HOME, FIRST, 4, true);
+        run(&store, set(FIRST, "/9j/AAAA"));
+        save(&store, HOME, FIRST, 4, false);
+        let copy = run(&store, set(FIRST, "/9j/BBBB"));
+        assert_eq!(copy["attachment"]["thumbnail"], "/9j/AAAA");
+        assert_eq!(copy["attachment"]["size"], 4);
+        assert_eq!(run(&store, set(SECOND, "/9j/AAAA")), Value::Null);
+        let invalid = serde_json::from_value(set(FIRST, "texto")).unwrap();
+        assert_eq!(store.run_copy_action(invalid, key), Err(INVALID));
     }
 
     #[test]

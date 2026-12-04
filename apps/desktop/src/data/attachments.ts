@@ -1,7 +1,7 @@
 import { attachmentKind, attachmentUploadFields, maxAttachmentsPerTask, normalizeContentType } from "@feito/core/domain/attachments";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
-import { attachmentUpload } from "@feito/core/validation/product";
+import { attachmentThumbnailInput, attachmentUpload } from "@feito/core/validation/product";
 import type { Workspace } from "./local";
 
 /** Dados do anexo gravados no banco deste computador. */
@@ -13,6 +13,8 @@ export type AttachmentFiles = {
   save(spaceId: string, attachment: StoredAttachment, file: Blob): Promise<"stored" | "task-missing" | "id-in-use">;
   /** Os bytes do arquivo, ou `null` quando o anexo não existe. */
   read(spaceId: string, id: string): Promise<ArrayBuffer | null>;
+  /** Só para imagens que ainda não têm miniatura. Devolve o anexo, ou `null` quando ele não existe. */
+  setThumbnail(spaceId: string, id: string, thumbnail: string): Promise<StoredAttachment | null>;
   remove(spaceId: string, id: string): Promise<boolean>;
 };
 
@@ -46,9 +48,15 @@ export function newAttachment(taskId: string, init: RequestInit, maxBytes: numbe
     attachment: {
       id, taskId, name, contentType, size: file.size,
       durationMs: ["audio", "video"].includes(attachmentKind(contentType)) ? durationMs : null,
-      createdAt: new Date().toISOString(),
+      thumbnail: null, createdAt: new Date().toISOString(),
     },
   };
+}
+
+export function thumbnailInput({ body }: RequestInit) {
+  const input = attachmentThumbnailInput.safeParse(typeof body === "string" ? JSON.parse(body) : undefined);
+  if (!input.success) throw new ApiError(422, "VALIDATION_FAILED", "Revise os campos enviados.");
+  return input.data;
 }
 
 /** Responde às rotas de anexos do espaço local, com o mesmo contrato do servidor. */
@@ -60,6 +68,11 @@ export async function localAttachments(
       const bytes = await files.read(spaceId, id);
       if (!bytes) throw notFound();
       return new Response(bytes);
+    }
+    if (action === "thumbnail" && method === "PUT") {
+      const attachment = await files.setThumbnail(spaceId, id, thumbnailInput(init).thumbnail);
+      if (!attachment) throw notFound();
+      return Response.json(attachmentDto(attachment));
     }
     if (!action && method === "DELETE") {
       if (!await files.remove(spaceId, id)) throw notFound();
@@ -106,6 +119,12 @@ export function memoryFiles(hasTask: (spaceId: string, taskId: string) => boolea
       return "stored";
     },
     read: async (spaceId, id) => await stored.get(key(spaceId, id))?.file.arrayBuffer() ?? null,
+    async setThumbnail(spaceId, id, thumbnail) {
+      const item = stored.get(key(spaceId, id));
+      if (!item || attachmentKind(item.attachment.contentType) !== "image") return null;
+      item.attachment = { ...item.attachment, thumbnail: item.attachment.thumbnail ?? thumbnail };
+      return item.attachment;
+    },
     remove: async (spaceId, id) => stored.delete(key(spaceId, id)),
   };
 }

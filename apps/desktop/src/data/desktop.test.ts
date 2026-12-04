@@ -303,13 +303,19 @@ describe("sincronização do desktop", () => {
       }
       const item = /^\/api\/v1\/attachments\/([^/]+)$/.exec(path);
       if (item && method === "DELETE") return { status: files.delete(item[1]) ? 204 : 404, body: null };
+      const thumbnail = /^\/api\/v1\/attachments\/([^/]+)\/thumbnail$/.exec(path);
+      if (thumbnail && method === "PUT") {
+        const file = files.get(thumbnail[1])!;
+        file.attachment = { ...file.attachment, ...args[3] as { thumbnail: string }, revision: 2 };
+        return { status: 200, body: file.attachment };
+      }
       return request(...args);
     };
     server.bridge.uploadAttachment = async (_origin, taskId, file, { id, name, contentType }) => {
       if (!state.online) throw new Error("Sem internet");
       if (state.refuse) return state.refuse;
       const attachment: TaskAttachment = {
-        id, taskId, name: decodeURIComponent(name), contentType, kind: "file", size: file.size, durationMs: null,
+        id, taskId, name: decodeURIComponent(name), contentType, kind: "file", size: file.size, durationMs: null, thumbnail: null,
         createdAt: "2026-01-01T00:00:00.000Z", revision: 1,
       };
       files.set(id, { attachment, bytes: await file.arrayBuffer() });
@@ -344,7 +350,7 @@ describe("sincronização do desktop", () => {
     const [seen, unseen] = [crypto.randomUUID(), crypto.randomUUID()];
     for (const id of [seen, unseen]) {
       files.set(id, { bytes: new TextEncoder().encode("texto").buffer as ArrayBuffer, attachment: {
-        id, taskId: task.id, name: "a.txt", contentType: "text/plain", kind: "file", size: 5, durationMs: null,
+        id, taskId: task.id, name: "a.txt", contentType: "text/plain", kind: "file", size: 5, durationMs: null, thumbnail: null,
         createdAt: "2026-01-01T00:00:00.000Z", revision: 1,
       } });
     }
@@ -394,6 +400,52 @@ describe("sincronização do desktop", () => {
     expect(await client.sendUnsent(origin)).toEqual({ changes: 0, uploads: 0 });
     expect([...files.keys()]).toEqual([id]);
     expect((await attachmentsOf(client, task.id)).attachments).toMatchObject([{ id, copy: { stored: true, pending: false } }]);
+  });
+
+  const photo = (client: ReturnType<typeof createDesktop>, taskId: string, id: string) =>
+    client.fetch(`/api/v1/tasks/${taskId}/attachments`, {
+      method: "POST", body: new Blob(["foto"]), headers: { "X-Attachment-Id": id, "X-File-Name": "a.png", "Content-Type": "image/png" },
+    });
+  const setThumbnail = (client: ReturnType<typeof createDesktop>, id: string, thumbnail = "/9j/AAAA") =>
+    client.fetch(`/api/v1/attachments/${id}/thumbnail`, { method: "PUT", body: JSON.stringify({ thumbnail }) });
+
+  it("guarda a miniatura da foto no espaço local e recusa a que não é de imagem", async () => {
+    const server = testBridge();
+    server.bridge.files = memoryFiles(() => true);
+    const client = createDesktop(server.bridge, vi.fn());
+    const task = await (await createTask(client, "Local")).json() as TaskDetail;
+    const [image, text] = [crypto.randomUUID(), crypto.randomUUID()];
+    await photo(client, task.id, image);
+    await attach(client, task.id, "texto", text);
+    expect(await (await setThumbnail(client, image)).json()).toMatchObject({ id: image, kind: "image", thumbnail: "/9j/AAAA" });
+    expect((await setThumbnail(client, text)).status).toBe(404);
+    expect((await setThumbnail(client, image, "texto")).status).toBe(422);
+    expect((await attachmentsOf(client, task.id)).attachments.map(({ thumbnail }) => thumbnail)).toEqual(["/9j/AAAA", null]);
+  });
+
+  it("mostra a miniatura sem conexão e a envia depois da foto", async () => {
+    const { server, files, state, setOnline } = attachmentServer();
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    const task = await (await createTask(client, "Fotos")).json() as TaskDetail;
+    await client.sync();
+    const [sent, waiting] = [crypto.randomUUID(), crypto.randomUUID()];
+    await photo(client, task.id, sent);
+    expect((await setThumbnail(client, sent)).status).toBe(200);
+    expect(files.get(sent)!.attachment.thumbnail).toBe("/9j/AAAA");
+    await attachmentsOf(client, task.id);
+
+    setOnline(false);
+    await photo(client, task.id, waiting);
+    expect(await (await setThumbnail(client, waiting, "/9j/BBBB")).json()).toMatchObject({ thumbnail: "/9j/BBBB", copy: { pending: true } });
+    const offline = (await attachmentsOf(client, task.id)).attachments;
+    expect(new Map(offline.map(({ id, thumbnail }) => [id, thumbnail]))).toEqual(new Map([[sent, "/9j/AAAA"], [waiting, "/9j/BBBB"]]));
+
+    setOnline(true);
+    expect(await client.sendUnsent(origin)).toEqual({ changes: 0, uploads: 0 });
+    expect(files.get(waiting)!.attachment.thumbnail).toBe("/9j/BBBB");
+    expect(state.downloads).toBe(0);
   });
 
   it("mantém no computador o anexo que o servidor recusou e não repete o envio", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { attachmentDuration, attachmentName, instant } from "@feito/core/validation/product";
+import { attachmentDuration, attachmentName, attachmentThumbnail, instant } from "@feito/core/validation/product";
 
 /** Encrypted metadata. `key` is the key of this file's object, in base64. */
 export const attachmentPayload = z.strictObject({
@@ -7,6 +7,7 @@ export const attachmentPayload = z.strictObject({
   contentType: z.string(),
   size: z.number().int().nonnegative(),
   durationMs: attachmentDuration.nullable(),
+  thumbnail: attachmentThumbnail.nullable().default(null),
   createdAt: instant,
   key: z.base64().length(44),
 });

@@ -368,6 +368,7 @@ type TaskAttachment = {
   kind: "image" | "audio" | "video" | "file";  // decidido no servidor pelo tipo
   size: number;                                // bytes do arquivo original
   durationMs: number | null;                   // só áudio e vídeo, informado no envio
+  thumbnail: string | null;                    // JPEG pequeno em base64, só de imagens
   createdAt: string; revision: number;
 };
 ```
@@ -377,6 +378,7 @@ type TaskAttachment = {
 | `GET /api/v1/tasks/{id}/attachments` | Vazio. | `200 { attachments: TaskAttachment[], maxBytes, maxPerTask }`, do mais antigo ao mais novo. |
 | `POST /api/v1/tasks/{id}/attachments` | O arquivo cru no corpo e os cabeçalhos abaixo. | `201 TaskAttachment`. |
 | `PATCH /api/v1/attachments/{id}` | `{ name, revision }` | `200 TaskAttachment`. Um nome igual ao atual não muda a revisão. |
+| `PUT /api/v1/attachments/{id}/thumbnail` | `{ thumbnail }` | `200 TaskAttachment`. A primeira miniatura fica; repetir não muda a revisão. |
 | `DELETE /api/v1/attachments/{id}` | Vazio. | `204`. |
 | `GET /api/v1/attachments/{id}/content` | `Range` opcional com um intervalo. `?download=1` força o download. | `200` ou `206` com o arquivo. |
 
@@ -392,10 +394,11 @@ Regras:
 
 - O tamanho máximo vem de `ATTACHMENT_MAX_BYTES` (50 MiB por padrão, até 200 MiB), com `413 ATTACHMENT_TOO_LARGE`. Cada tarefa guarda até 50 anexos, com `422 ATTACHMENT_LIMIT`.
 - O envio precisa terminar em até 4min45s e não pode ficar 30 segundos sem receber dados: `408 UPLOAD_TIMEOUT`. Um corpo incompleto ou diferente do tamanho declarado devolve `400 UPLOAD_INTERRUPTED`. Em todos os casos nenhum anexo é criado.
+- O cliente cria a miniatura depois do envio e a manda como JPEG em base64, com até 32.768 caracteres. Outro formato, ou um anexo que não é imagem, devolve `422 VALIDATION_FAILED`. A lista traz as miniaturas, e a interface só pede `content` quando a foto é aberta. Se a miniatura faltar, a lista mostra um ícone, e abrir a foto cria a que falta.
 - Com o storage fora do ar, envio e conteúdo devolvem `503 ATTACHMENTS_UNAVAILABLE`. Listar, renomear e excluir continuam funcionando.
 - JPEG, PNG, GIF, WebP, AVIF e os formatos comuns de áudio e vídeo saem `inline`, com o próprio tipo. O resto, inclusive SVG, HTML e PDF, tem `kind: "file"` e sai como `application/octet-stream` com `Content-Disposition: attachment`. Todas as respostas têm `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` e `Cache-Control: private, no-store`.
 - Um intervalo fora do arquivo devolve `416 RANGE_NOT_SATISFIABLE` com `Content-Range: bytes */tamanho`. Vários intervalos ou um valor inválido são ignorados e a resposta é o arquivo inteiro. O Next.js remove `Content-Length` das respostas: use `size` para mostrar progresso.
-- Enviar, renomear ou excluir avança a revisão do produto. Tarefa concluída aceita anexos. Projeto arquivado devolve `409 PROJECT_ARCHIVED` nas escritas. Recurso de outra conta, ou já excluído, devolve `404 NOT_FOUND`.
+- Enviar, renomear, guardar a miniatura ou excluir avança a revisão do produto. Tarefa concluída aceita anexos. Projeto arquivado devolve `409 PROJECT_ARCHIVED` nas escritas. Recurso de outra conta, ou já excluído, devolve `404 NOT_FOUND`.
 - Anexos ficam fora da exportação e restauração em JSON, da sincronização do desktop e do navegador, dos links públicos e de “Duplicar tarefa”. No navegador, o arquivo só abre com conexão. O backup do espaço local do desktop leva os anexos em um [ZIP](01-architecture-and-stack.md#backup-com-anexos-no-desktop). O desktop guarda [cópias cifradas](01-architecture-and-stack.md#cópias-dos-anexos-do-servidor-no-desktop) e envia depois o que foi anexado sem conexão, com o mesmo ID. No desktop, o espaço local atende estas rotas com arquivos do próprio computador, sem `PATCH`. [Anexos no espaço local](01-architecture-and-stack.md#anexos-no-espaço-local-do-desktop)
 
 ### 3.6 Mover, reordenar e criar subtarefa

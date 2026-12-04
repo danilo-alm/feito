@@ -8,7 +8,7 @@ use std::{
 use chacha20poly1305::{aead::AeadInPlace, Tag};
 use hkdf::Hkdf;
 use percent_encoding::percent_decode_str;
-use rusqlite::{params, Transaction, TransactionBehavior};
+use rusqlite::{params, Row, Transaction, TransactionBehavior};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tauri::ipc::{InvokeResponseBody, Request, Response};
@@ -17,7 +17,7 @@ use super::*;
 use crate::server::{is_uuid, raw_body, MAX_ATTACHMENT_BYTES};
 
 pub(super) const DIRECTORY: &str = "attachments";
-pub(super) const TABLE: &str = "CREATE TABLE IF NOT EXISTS native_attachments (
+const TABLE: &str = "CREATE TABLE IF NOT EXISTS native_attachments (
     space_id TEXT NOT NULL,
     id TEXT NOT NULL,
     task_id TEXT NOT NULL,
@@ -26,8 +26,11 @@ pub(super) const TABLE: &str = "CREATE TABLE IF NOT EXISTS native_attachments (
     size INTEGER NOT NULL CHECK (size >= 0),
     duration_ms INTEGER CHECK (duration_ms >= 0),
     created_at TEXT NOT NULL,
+    thumbnail TEXT,
     PRIMARY KEY (space_id, id)
 ) STRICT, WITHOUT ROWID;";
+/// The list carries every thumbnail, so they must stay small.
+const MAX_THUMBNAIL_BYTES: usize = 32 * 1024;
 const FILE_HEADER: &[u8; 8] = b"FEITOAT1";
 const TAG_BYTES: usize = 16;
 /// Long enough for any write still in progress in another process.
@@ -46,6 +49,8 @@ pub struct LocalAttachment {
     pub(super) size: u64,
     pub(super) duration_ms: Option<u64>,
     pub(super) created_at: String,
+    /// Small JPEG of an image, in base64.
+    pub(super) thumbnail: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -53,6 +58,42 @@ pub(super) enum Saved {
     Stored,
     TaskMissing,
     IdInUse,
+}
+
+/// Also adds the thumbnail to a table created before it existed.
+pub(super) fn create_table(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(TABLE)?;
+    let current: bool = db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('native_attachments')
+         WHERE name = 'thumbnail')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !current {
+        db.execute_batch("ALTER TABLE native_attachments ADD COLUMN thumbnail TEXT")?;
+    }
+    Ok(())
+}
+
+fn attachment_row(row: &Row) -> rusqlite::Result<LocalAttachment> {
+    Ok(LocalAttachment {
+        id: row.get(0)?,
+        task_id: row.get(1)?,
+        name: row.get(2)?,
+        content_type: row.get(3)?,
+        size: row.get(4)?,
+        duration_ms: row.get(5)?,
+        created_at: row.get(6)?,
+        thumbnail: row.get(7)?,
+    })
+}
+
+pub(super) fn valid_thumbnail(thumbnail: &str) -> bool {
+    thumbnail.len() <= MAX_THUMBNAIL_BYTES
+        && thumbnail.starts_with("/9j/")
+        && thumbnail
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte))
 }
 
 fn space_folder(space_id: &str) -> String {
@@ -185,24 +226,14 @@ impl WorkspaceStore {
         let db = self.open_relational(load_key)?;
         let mut query = db
             .prepare(
-                "SELECT id, task_id, name, content_type, size, duration_ms, created_at
+                "SELECT id, task_id, name, content_type, size, duration_ms, created_at, thumbnail
                  FROM native_attachments
                  WHERE space_id = ?1 AND (?2 IS NULL OR task_id = ?2)
                  ORDER BY created_at, id",
             )
             .map_err(|_| STORE_ERROR)?;
         let rows = query
-            .query_map(params![space_id, task_id], |row| {
-                Ok(LocalAttachment {
-                    id: row.get(0)?,
-                    task_id: row.get(1)?,
-                    name: row.get(2)?,
-                    content_type: row.get(3)?,
-                    size: row.get(4)?,
-                    duration_ms: row.get(5)?,
-                    created_at: row.get(6)?,
-                })
-            })
+            .query_map(params![space_id, task_id], attachment_row)
             .map_err(|_| STORE_ERROR)?;
         rows.collect::<Result<_, _>>().map_err(|_| STORE_ERROR)
     }
@@ -236,8 +267,8 @@ impl WorkspaceStore {
         let inserted = tx
             .execute(
                 "INSERT INTO native_attachments
-                 (space_id, id, task_id, name, content_type, size, duration_ms, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT DO NOTHING",
+                 (space_id, id, task_id, name, content_type, size, duration_ms, created_at, thumbnail)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT DO NOTHING",
                 params![
                     space_id,
                     attachment.id,
@@ -246,7 +277,8 @@ impl WorkspaceStore {
                     attachment.content_type,
                     attachment.size,
                     attachment.duration_ms,
-                    attachment.created_at
+                    attachment.created_at,
+                    attachment.thumbnail
                 ],
             )
             .map_err(|_| STORE_ERROR)?;
@@ -278,6 +310,26 @@ impl WorkspaceStore {
         };
         let contents = self.read_sealed(space_id, id, size, &load_key)?;
         Ok(Some(contents))
+    }
+
+    /// The file never changes, so the first thumbnail stays.
+    fn set_thumbnail(
+        &self,
+        space_id: &str,
+        id: &str,
+        thumbnail: &str,
+        load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
+    ) -> StoreResult<Option<LocalAttachment>> {
+        self.open_relational(load_key)?
+            .query_row(
+                "UPDATE native_attachments SET thumbnail = coalesce(thumbnail, ?3)
+                 WHERE space_id = ?1 AND id = ?2 AND content_type LIKE 'image/%'
+                 RETURNING id, task_id, name, content_type, size, duration_ms, created_at, thumbnail",
+                [space_id, id, thumbnail],
+                attachment_row,
+            )
+            .optional()
+            .map_err(|_| STORE_ERROR)
     }
 
     fn delete_attachment(
@@ -432,6 +484,24 @@ pub async fn read_local_attachment(
 }
 
 #[tauri::command]
+pub async fn set_local_thumbnail(
+    store: State<'_, WorkspaceStore>,
+    space_id: String,
+    id: String,
+    thumbnail: String,
+) -> Result<Option<LocalAttachment>, String> {
+    if !is_uuid(&id) || !valid_thumbnail(&thumbnail) {
+        return Err(INVALID.into());
+    }
+    blocking(&store, move |store| {
+        store.set_thumbnail(&space_id, &id, &thumbnail, |can_create| {
+            store.storage_key(can_create)
+        })
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn delete_local_attachment(
     store: State<'_, WorkspaceStore>,
     space_id: String,
@@ -493,6 +563,7 @@ pub(super) mod tests {
             size: size as u64,
             duration_ms: None,
             created_at: "2026-01-01T00:00:00.000Z".into(),
+            thumbnail: None,
         }
     }
 
@@ -553,6 +624,35 @@ pub(super) mod tests {
             [attachment(FIRST, "task", 16), attachment(SECOND, "task", 0)]
         );
         assert_eq!(reopened.open_attachment("outro", FIRST, key).unwrap(), None);
+    }
+
+    #[test]
+    fn keeps_the_first_thumbnail_and_adds_the_column_to_an_older_table() {
+        let (_directory, store) = store_with(&["task"]);
+        save(&store, FIRST, "task", b"pdf");
+        let mut photo = attachment(SECOND, "task", 4);
+        photo.content_type = "image/png".into();
+        store
+            .save_attachment("inbox", &photo, b"foto".to_vec(), key)
+            .unwrap();
+        store
+            .open_relational(key)
+            .unwrap()
+            .execute_batch("ALTER TABLE native_attachments DROP COLUMN thumbnail")
+            .unwrap();
+
+        photo.thumbnail = Some("/9j/AAAA".into());
+        let set = |id, thumbnail| store.set_thumbnail("inbox", id, thumbnail, key).unwrap();
+        assert_eq!(set(SECOND, "/9j/AAAA"), Some(photo.clone()));
+        assert_eq!(set(SECOND, "/9j/BBBB"), Some(photo.clone()));
+        assert_eq!(set(FIRST, "/9j/AAAA"), None);
+        assert_eq!(
+            store.list_attachments("inbox", Some("task"), key).unwrap(),
+            [attachment(FIRST, "task", 3), photo]
+        );
+        assert!(valid_thumbnail("/9j/AA+/=="));
+        assert!(!valid_thumbnail("iVBORw0KGgo="));
+        assert!(!valid_thumbnail("/9j/\"><script>"));
     }
 
     #[test]

@@ -13,6 +13,7 @@ fn main() {
             "save_local_attachment",
             "read_local_attachment",
             "delete_local_attachment",
+            "set_local_thumbnail",
             "attachment_copies",
             "save_attachment_copy",
             "read_attachment_copy",
