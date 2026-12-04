@@ -220,8 +220,15 @@ export function invalidate(match: (key: string) => boolean = () => true, { retai
   return Promise.all(reads);
 }
 
+const cleaners = new Set<() => void>();
+/** Dados em memória fora do cache de leituras que também pertencem ao espaço aberto. */
+export function onCacheClear(clean: () => void) {
+  cleaners.add(clean);
+}
+
 export function clearCache() {
   scope++;
+  for (const clean of cleaners) clean();
   for (const entry of cache.values()) entry.seq++;
   cache.clear();
   pending.clear();

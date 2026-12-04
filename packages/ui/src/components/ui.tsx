@@ -564,9 +564,11 @@ export function useContextMenu(enabled = true) {
 
 /** Botão que abre um menu de ações (popover no desktop, folha no celular). */
 export function MenuButton({
-  label, items, children, className = "icon-btn", title, tooltip, contextMenu,
+  label, items, children, className = "icon-btn", title, tooltip, contextMenu, note,
 }: {
   label: string;
+  /** Observação abaixo das opções. */
+  note?: string;
   /** Dica nativa do botão no hover. */
   tooltip?: string;
   items: () => MenuItem[];
@@ -614,11 +616,13 @@ export function MenuButton({
             <div className="menu" role="menu" aria-label={title ?? label}>
               <MenuEntries items={list} onClose={close} large />
             </div>
+            {note && <p className="menu-note">{note}</p>}
           </div>
         </Dialog>
       ) : (
         <Popover anchor={anchor} point={point} open={open} onClose={close} label={title ?? label} role="menu" align={point ? "start" : "end"}>
           <MenuList items={list} onClose={close} />
+          {note && <p className="menu-note">{note}</p>}
         </Popover>
       )}
     </>

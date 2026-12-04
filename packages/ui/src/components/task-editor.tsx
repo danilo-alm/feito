@@ -5,6 +5,7 @@ import { useT } from "./language";
 // (no lugar de "Adicionar tarefa") e ao diálogo de adicionar (Q, botão da barra lateral e celular).
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { api } from "../client/api";
+import { attachFiles, hasAttachmentStorage, type PendingFile } from "../client/attachments";
 import { composerText, recoverDraft, registerComposer, type DraftText } from "../client/composer";
 import { tagColor } from "../client/colors";
 import { dateLabel, dayOfMonth, dueTone } from "../client/dates";
@@ -14,9 +15,10 @@ import { cacheScope, getQueryData, useQuery } from "../client/store";
 import { createTask, editTask, type MutationContext } from "../client/task-mutations";
 import type { EditTask, Frequency, Label, Priority, ProjectPage, TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
+import { AttachButton, AttachmentTray, DropOverlay, useAcceptFiles, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import { revealInColumn } from "./column-scroll";
 import {
-  DueIcon, IconCalendar, IconCheck, IconChevronDown, IconClock, IconFlag, IconInbox, IconPlus, IconRepeat, IconSub, IconTag, IconX,
+  DueIcon, IconCalendar, IconCheck, IconChevronDown, IconClock, IconFlag, IconInbox, IconPaperclip, IconPlus, IconRepeat, IconSub, IconTag, IconX,
 } from "./icons";
 import { TaskDescription } from "./task-description";
 import { ProjectGlyph } from "./project-style";
@@ -33,6 +35,8 @@ export type TaskDraft = {
   labelIds: string[];
   projectId: string;
   sectionId: string | null;
+  /** Só na criação: enviados depois que a tarefa existe. */
+  files?: PendingFile[];
 };
 
 type Pop = "more" | "date" | "time" | "repeat" | "priority" | "labels" | "dest" | null;
@@ -58,10 +62,10 @@ export function sectionNameOf(projectId: string, sectionId: string | null) {
 }
 
 /** Cria a tarefa e, quando pedido, a posiciona antes ou depois de uma irmã. */
-export function createFromDraft(draft: TaskDraft, place: { parentId?: string | null; beforeId?: string; afterId?: string }, context: MutationContext) {
+export async function createFromDraft(draft: TaskDraft, place: { parentId?: string | null; beforeId?: string; afterId?: string }, context: MutationContext) {
   const { reference } = context;
   const parentId = place.parentId ?? null;
-  return createTask(context, {
+  const task = await createTask(context, {
     title: draft.title,
     description: draft.description.trim() ? draft.description : undefined,
     ...(parentId ? { parentId } : { projectId: draft.projectId, sectionId: draft.sectionId }),
@@ -73,6 +77,8 @@ export function createFromDraft(draft: TaskDraft, place: { parentId?: string | n
     beforeId: place.beforeId,
     afterId: place.afterId,
   });
+  if (draft.files?.length) attachFiles(task.id, draft.files);
+  return task;
 }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item));
@@ -132,6 +138,10 @@ export function TaskEditor({
   const descTouched = useRef(false);
   const loadingDescription = lateDescription === null;
   const inline = variant === "inline";
+  const attachable = useAttachmentsEnabled() && resetOnSubmit && hasAttachmentStorage();
+  const addFiles = useAcceptFiles((files) => setDraft((current) => ({ ...current, files: [...current.files ?? [], ...files] })));
+  const files = draft.files ?? [];
+  const fileDrop = useFileDrop(attachable, addFiles);
   const latest = useRef(draft);
   latest.current = draft;
 
@@ -193,10 +203,14 @@ export function TaskEditor({
       const sent: DraftText = { title: draft.title, description: draft.description };
       descTouched.current = false;
       latest.current = { ...latest.current, title: "", description: "" };
-      set({ title: "", description: "" });
+      set({ title: "", description: "", files: undefined });
       title.current?.focus();
       const ok = await onSubmit({ ...draft, title: text }).catch(() => false);
-      if (!ok && scope === cacheScope()) recoverDraft(sent);
+      if (!ok && scope === cacheScope()) {
+        recoverDraft(sent);
+        // Volta ao editor, se ele continua aberto, junto do que já foi escolhido para a próxima tarefa.
+        if (draft.files) setDraft((current) => ({ ...current, files: [...draft.files!, ...current.files ?? []] }));
+      }
       return;
     }
     setBusy(true);
@@ -247,6 +261,11 @@ export function TaskEditor({
         draft.priority < 4, t("Prioridade"), `p${draft.priority}`)}
       {draft.labelIds.length > 0 && chip("labels", <><IconTag style={{ color: tagColor(draft.labelIds[0]) }} />
         {draft.labelIds.map((labelId) => labels.find((label) => label.id === labelId)?.name ?? t("Etiqueta")).join(", ")}</>, true, t("Etiquetas"))}
+      {attachable && (
+        <AttachButton className={`pill${files.length ? " on" : ""}`} label={t("Anexar")} onFiles={addFiles}>
+          <IconPaperclip />{files.length === 1 ? t("1 anexo") : files.length ? t("{0} anexos", [files.length]) : t("Anexar")}
+        </AttachButton>
+      )}
       {inline && !lockDestination && destination}
     </div>
   );
@@ -254,8 +273,10 @@ export function TaskEditor({
   return (
     <form className={`t-editor te-${variant}`} data-flip={flipKey} aria-label={submitLabel}
       onSubmit={(event) => { event.preventDefault(); void submit(); }}
+      {...fileDrop.dropProps}
       onKeyDown={(event) => {
-        if (inline && event.key === "Escape") {
+        // Eventos de diálogos abertos pelo editor também passam por aqui.
+        if (inline && event.key === "Escape" && event.currentTarget.contains(event.target as Node)) {
           event.preventDefault();
           onCancel();
         }
@@ -273,6 +294,10 @@ export function TaskEditor({
             void submit();
           }
         }} />
+      {files.length > 0 && (
+        <AttachmentTray files={files} onRemove={(id) => set({ files: files.filter((item) => item.id !== id) })} />
+      )}
+      {fileDrop.dragging && <DropOverlay target={draft.title} />}
       {inline ? (
         <div className="te-bar">
           {chips}

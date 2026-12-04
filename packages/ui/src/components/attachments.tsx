@@ -1,0 +1,435 @@
+"use client";
+
+import {
+  useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode,
+} from "react";
+import type { TaskAttachment, TaskDetail } from "@feito/core/types";
+import { api, ApiFailure, errorMessage } from "../client/api";
+import {
+  attachFiles, attachmentLimits, discardUpload, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, removeAttachment,
+  retryUpload, useAttachmentContent, useAttachments, useUploads, type PendingFile, type Upload,
+} from "../client/attachments";
+import { useApp } from "./app";
+import { AudioPlayer } from "./audio-player";
+import { AudioRecorderDialog } from "./audio-recorder";
+import {
+  IconCamera, IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconFileUp, IconImage, IconMic, IconMore, IconPaperclip,
+  IconTrash, IconUpload, IconX,
+} from "./icons";
+import { useT } from "./language";
+import { Dialog, MenuButton, useIsMobile, useToast, type MenuItem } from "./ui";
+
+const PHOTOS_SHOWN = 6;
+// Áudios pequenos abrem com a tarefa para mostrar a forma de onda.
+const EAGER_AUDIO_BYTES = 2 * 1024 * 1024;
+
+const pendingFiles = (files: Iterable<File>): PendingFile[] =>
+  [...files].map((file) => ({ id: crypto.randomUUID(), file, durationMs: null }));
+
+/** Só contas têm anexos: o espaço deste aparelho não tem armazenamento de arquivos nem e-mail. */
+export const useAttachmentsEnabled = () => !!useApp().me.user.email;
+
+/** Avisa quando um envio falha com a tarefa fechada e antes de sair com envios em andamento. */
+export function UploadNotices() {
+  const t = useT();
+  const app = useApp();
+  const toast = useToast();
+  useEffect(() => onUploadFailure((upload) => {
+    if (upload.error instanceof ApiFailure && ["UNAUTHENTICATED", "WORKSPACE_CHANGED"].includes(upload.error.code)) return;
+    toast(t("Não foi possível enviar “{0}”.", [upload.file.name]), {
+      bad: true, action: { label: t("Abrir tarefa"), onClick: () => app.openTask(upload.taskId) },
+    });
+  }), [app, t, toast]);
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent) => { if (hasActiveUploads()) event.preventDefault(); };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, []);
+  return null;
+}
+
+/** Botão "Anexar": escolhe arquivos, fotos ou grava um áudio. */
+export function AttachButton({ onFiles, className, label, children }: {
+  onFiles: (files: PendingFile[]) => void; className: string; label: string; children: ReactNode;
+}) {
+  const t = useT();
+  const mobile = useIsMobile();
+  const [recording, setRecording] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const photo = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const { maxBytes } = attachmentLimits();
+  const record: MenuItem = { label: t("Gravar áudio"), icon: <IconMic />, onSelect: () => setRecording(true) };
+  const input = (ref: typeof file, options: { accept?: string; capture?: "environment" }) => (
+    <input ref={ref} type="file" hidden multiple={!options.capture} {...options}
+      onChange={(event) => {
+        const files = pendingFiles(event.target.files ?? []);
+        // Permite escolher o mesmo arquivo de novo.
+        event.target.value = "";
+        if (files.length) onFiles(files);
+      }} />
+  );
+  return (
+    <>
+      <MenuButton className={className} label={label} title={t("Anexar")} note={t("Até {0} por arquivo.", [formatBytes(maxBytes)])}
+        items={() => mobile ? [
+          { label: t("Tirar foto"), icon: <IconCamera />, onSelect: () => camera.current?.click() },
+          { label: t("Escolher da galeria"), icon: <IconImage />, onSelect: () => photo.current?.click() },
+          record,
+          { label: t("Arquivo"), icon: <IconFile />, onSelect: () => file.current?.click() },
+        ] : [
+          { label: t("Arquivo do computador"), icon: <IconFileUp />, onSelect: () => file.current?.click() },
+          { label: t("Foto"), icon: <IconImage />, onSelect: () => photo.current?.click() },
+          record,
+        ]}>{children}</MenuButton>
+      {input(file, {})}
+      {input(photo, { accept: "image/*" })}
+      {input(camera, { accept: "image/*", capture: "environment" })}
+      <AudioRecorderDialog open={recording} maxBytes={maxBytes} onClose={() => setRecording(false)}
+        onRecorded={(recorded) => onFiles([recorded])} onPickFile={() => file.current?.click()} />
+    </>
+  );
+}
+
+/** Soltar e colar arquivos na área. Diálogos abertos por cima dela não contam. */
+export function useFileDrop(enabled: boolean, onFiles: (files: PendingFile[]) => void) {
+  const [dragging, setDragging] = useState(0);
+  const inside = (event: { currentTarget: Element; target: EventTarget }) => event.currentTarget.contains(event.target as Node);
+  const accepts = (event: DragEvent) => enabled && inside(event) && event.dataTransfer.types.includes("Files");
+  return {
+    dragging: enabled && dragging > 0,
+    dropProps: {
+      onDragOver: (event: DragEvent<HTMLElement>) => {
+        if (!accepts(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDragging(Math.max(1, event.dataTransfer.items.length));
+      },
+      onDragLeave: (event: DragEvent<HTMLElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(0);
+      },
+      onDrop: (event: DragEvent<HTMLElement>) => {
+        setDragging(0);
+        if (!accepts(event)) return;
+        event.preventDefault();
+        // Pastas chegam como arquivos vazios e sem tipo.
+        const items = [...event.dataTransfer.items];
+        const files = [...event.dataTransfer.files].filter((_, index) => !items[index]?.webkitGetAsEntry?.()?.isDirectory);
+        if (files.length) onFiles(pendingFiles(files));
+      },
+      onPaste: (event: ClipboardEvent<HTMLElement>) => {
+        // Planilhas e editores copiam texto junto com uma imagem dele: nesse caso vale o texto.
+        if (!enabled || !inside(event) || !event.clipboardData.files.length || event.clipboardData.types.includes("text/plain")) return;
+        event.preventDefault();
+        onFiles(pendingFiles(event.clipboardData.files));
+      },
+    },
+  };
+}
+
+export function DropOverlay({ target }: { target: string }) {
+  const t = useT();
+  return (
+    <div className="at-drop" aria-hidden="true">
+      <div><IconUpload /><strong>{t("Solte para anexar")}</strong><span>{target}</span></div>
+    </div>
+  );
+}
+
+// ---------- Detalhe da tarefa ----------
+
+export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: "desktop" | "mobile" }) {
+  const t = useT();
+  const query = useAttachments(task.id);
+  const uploads = useUploads(task.id);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [allPhotos, setAllPhotos] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const newest = uploads.at(-1)?.id;
+  // No celular, a lista costuma estar abaixo da parte visível quando o arquivo é escolhido.
+  useEffect(() => { if (newest && variant === "mobile") section.current?.scrollIntoView({ block: "end" }); }, [newest, variant]);
+  const page = query.data;
+  const add = (files: PendingFile[]) => attachFiles(task.id, files);
+  if (page && !page.available) return null;
+
+  const attachments = page?.attachments ?? [];
+  const photos = attachments.filter(({ kind }) => kind === "image");
+  const shown = allPhotos ? photos : photos.slice(0, PHOTOS_SHOWN);
+  const total = attachments.length;
+  const failed = !page && !!query.error;
+  if (!total && !uploads.length && !failed) {
+    return variant === "mobile" ? null : (
+      <div className="at-empty">
+        <AttachButton onFiles={add} className="add-task" label={t("Anexar arquivo")}>
+          <span className="plus"><IconPaperclip /></span>{t("Anexar arquivo")}
+        </AttachButton>
+      </div>
+    );
+  }
+  return (
+    <section ref={section} className={`at at-${variant}`} aria-label={t("Anexos")}>
+      <div className="at-h">
+        <h3>{t("Anexos")}</h3>
+        {total > 0 && <span className="sub">{total}</span>}
+        {variant === "desktop" && (
+          <AttachButton onFiles={add} className="btn ghost at-add" label={t("Anexar")}><IconPaperclip />{t("Anexar")}</AttachButton>
+        )}
+      </div>
+      {failed && (
+        <div className="at-row at-bad" role="alert">
+          <span className="at-text"><strong>{t("Não foi possível carregar os anexos.")}</strong><span>{errorMessage(query.error)}</span></span>
+          <button type="button" className="btn" disabled={query.loading} onClick={() => void query.reload()}>{t("Tentar de novo")}</button>
+        </div>
+      )}
+      {photos.length > 0 && (
+        <div className="at-photos">
+          {shown.map((photo) => <PhotoTile key={photo.id} photo={photo} onOpen={() => setViewing(photo.id)} />)}
+          {shown.length < photos.length && (
+            <button type="button" className="at-photo at-more" onClick={() => setAllPhotos(true)}
+              aria-label={t("Mostrar mais {0} fotos", [photos.length - shown.length])}>+{photos.length - shown.length}</button>
+          )}
+        </div>
+      )}
+      {attachments.map((attachment) => attachment.kind === "image" ? null : attachment.kind === "audio"
+        ? <AudioItem key={attachment.id} attachment={attachment} />
+        : <FileItem key={attachment.id} attachment={attachment} />)}
+      {uploads.map((upload) => <UploadItem key={upload.id} upload={upload} />)}
+      <PhotoViewer photos={photos} id={viewing} onChange={setViewing} />
+    </section>
+  );
+}
+
+function useAttachmentActions() {
+  const t = useT();
+  const app = useApp();
+  return {
+    download: (attachment: TaskAttachment) => app.run(() => api.attachments.download(attachment), {
+      success: (saved) => saved ? t("“{0}” salvo em Downloads", [saved]) : "",
+    }),
+    remove: async (attachment: TaskAttachment) => {
+      const ok = await app.confirm({
+        title: t("Excluir “{0}”?", [attachment.name]), body: t("A exclusão é permanente e não dá para desfazer."),
+        confirmLabel: t("Excluir"), danger: true,
+      });
+      if (ok) await app.run(() => removeAttachment(attachment));
+      return ok;
+    },
+  };
+}
+
+function PhotoTile({ photo, onOpen }: { photo: TaskAttachment; onOpen: () => void }) {
+  const t = useT();
+  const { content, error } = useAttachmentContent(photo);
+  const [broken, setBroken] = useState(false);
+  return (
+    <button type="button" className="at-photo" aria-label={t("Abrir {0}", [photo.name])} data-tooltip={photo.name} onClick={onOpen}>
+      {content && !broken ? <img src={content.url} alt="" decoding="async" onError={() => setBroken(true)} />
+        : !!(error || broken) && <IconImage />}
+    </button>
+  );
+}
+
+function AudioItem({ attachment }: { attachment: TaskAttachment }) {
+  const t = useT();
+  const toast = useToast();
+  const actions = useAttachmentActions();
+  const [wanted, setWanted] = useState(attachment.size <= EAGER_AUDIO_BYTES);
+  const { content, error, retry } = useAttachmentContent(attachment, wanted);
+  const requested = useRef(false);
+  const title = attachment.name.replace(/\.[^.]{1,5}$/, "");
+  useEffect(() => {
+    if (!error || !requested.current) return;
+    requested.current = false;
+    toast(errorMessage(error), { bad: true });
+  }, [error, toast]);
+  return (
+    <div className="at-row at-audio">
+      <div className="at-audio-h">
+        <strong title={attachment.name}>{title}</strong>
+        <MenuButton label={t("Ações de {0}", [attachment.name])} items={() => [
+          { label: t("Baixar"), icon: <IconDownload />, onSelect: () => void actions.download(attachment) },
+          "separator",
+          { label: t("Excluir"), icon: <IconTrash />, danger: true, onSelect: () => void actions.remove(attachment) },
+        ]}><IconMore /></MenuButton>
+      </div>
+      <AudioPlayer content={content} durationMs={attachment.durationMs} label={title} loading={wanted && !content && !error}
+        onNeedContent={() => {
+          requested.current = true;
+          if (error) retry();
+          setWanted(true);
+        }} />
+    </div>
+  );
+}
+
+function FileItem({ attachment }: { attachment: TaskAttachment }) {
+  const t = useT();
+  const actions = useAttachmentActions();
+  const extension = /\.([a-z0-9]{1,5})$/i.exec(attachment.name)?.[1].toUpperCase();
+  return (
+    <div className="at-row">
+      <span className="at-ic" aria-hidden="true"><IconFile /></span>
+      <span className="at-text">
+        <strong title={attachment.name}>{attachment.name}</strong>
+        <span>{[extension, formatBytes(attachment.size), attachment.durationMs && formatDuration(attachment.durationMs)].filter(Boolean).join(" · ")}</span>
+      </span>
+      <button type="button" className="icon-btn" aria-label={t("Baixar {0}", [attachment.name])} data-tooltip={t("Baixar")}
+        onClick={() => void actions.download(attachment)}><IconDownload /></button>
+      <button type="button" className="icon-btn" aria-label={t("Excluir {0}", [attachment.name])} data-tooltip={t("Excluir")}
+        onClick={() => void actions.remove(attachment)}><IconTrash /></button>
+    </div>
+  );
+}
+
+function UploadItem({ upload }: { upload: Upload }) {
+  const t = useT();
+  const { file, status, progress } = upload;
+  const bad = status === "failed" || status === "rejected";
+  const percent = progress === undefined ? undefined : Math.round(progress * 100);
+  const tooLarge = upload.error instanceof ApiFailure && upload.error.code === "ATTACHMENT_TOO_LARGE";
+  return (
+    <div className={`at-row${bad ? " at-bad" : ""}`} role={bad ? "alert" : undefined}>
+      <span className="at-ic" aria-hidden="true">{file.type.startsWith("image/") ? <IconImage /> : file.type.startsWith("audio/") ? <IconMic /> : <IconFile />}</span>
+      <span className="at-text">
+        <strong title={file.name}>{file.name}</strong>
+        <span>{tooLarge ? t("Tem {0}. O limite é {1} por arquivo.", [formatBytes(file.size), formatBytes(attachmentLimits().maxBytes)])
+          : bad ? errorMessage(upload.error)
+            : status === "waiting" ? t("Na fila") : percent === undefined ? t("Enviando…") : t("Enviando, {0}%", [percent])}</span>
+        {status === "sending" && (
+          <span className={`at-progress${percent === undefined ? " unknown" : ""}`} role="progressbar" aria-label={t("Envio de {0}", [file.name])}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{ transform: `scaleX(${progress ?? 0.3})` }} /></span>
+        )}
+      </span>
+      {status === "failed" && <button type="button" className="btn" onClick={() => retryUpload(upload)}>{t("Tentar de novo")}</button>}
+      <button type="button" className="icon-btn" aria-label={bad ? t("Remover {0}", [file.name]) : t("Cancelar envio de {0}", [file.name])}
+        onClick={() => discardUpload(upload)}><IconX /></button>
+    </div>
+  );
+}
+
+// ---------- Foto ampliada ----------
+
+function PhotoViewer({ photos, id, onChange }: { photos: TaskAttachment[]; id: string | null; onChange: (id: string | null) => void }) {
+  const t = useT();
+  const index = photos.findIndex((photo) => photo.id === id);
+  const photo = photos[index];
+  const step = (offset: number) => {
+    const next = photos[index + offset];
+    if (next) onChange(next.id);
+  };
+  return (
+    <Dialog open={!!photo} onClose={() => onChange(null)} title={photo?.name ?? t("Foto")} className="photo-viewer" hideHeader
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.contains(event.target as Node)) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        step(event.key === "ArrowLeft" ? -1 : 1);
+      }}>
+      {photo && <OpenPhoto photo={photo} index={index} photos={photos} onChange={onChange} step={step} />}
+    </Dialog>
+  );
+}
+
+function OpenPhoto({ photo, index, photos, onChange, step }: {
+  photo: TaskAttachment; index: number; photos: TaskAttachment[]; onChange: (id: string | null) => void; step: (offset: number) => void;
+}) {
+  const t = useT();
+  const actions = useAttachmentActions();
+  const { content, error, retry } = useAttachmentContent(photo);
+  const [broken, setBroken] = useState<string | null>(null);
+  const current = useRef<HTMLButtonElement>(null);
+  // Navegadores recentes devolvem uma Promise, que o efeito não pode repassar como limpeza.
+  useEffect(() => { void current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [photo.id]);
+  const remove = async () => {
+    const neighbor = photos[index + 1] ?? photos[index - 1];
+    if (await actions.remove(photo)) onChange(neighbor?.id ?? null);
+  };
+  return (
+    <>
+      <div className="pv-h">
+        <div className="at-text"><strong>{photo.name}</strong><span>{t("Foto {0} de {1}", [index + 1, photos.length])} · {formatBytes(photo.size)}</span></div>
+        <button type="button" className="icon-btn" aria-label={t("Baixar {0}", [photo.name])} data-tooltip={t("Baixar")}
+          onClick={() => void actions.download(photo)}><IconDownload /></button>
+        <button type="button" className="icon-btn" aria-label={t("Excluir {0}", [photo.name])} data-tooltip={t("Excluir")}
+          onClick={() => void remove()}><IconTrash /></button>
+        <button type="button" className="icon-btn" aria-label={t("Fechar (Esc)")} data-autofocus onClick={() => onChange(null)}><IconX /></button>
+      </div>
+      <div className="pv-stage">
+        {error ? (
+          <div className="pv-message" role="alert">{errorMessage(error)}<button type="button" className="btn" onClick={retry}>{t("Tentar de novo")}</button></div>
+        ) : broken === photo.id ? <div className="pv-message" role="alert">{t("Não dá para mostrar esta foto aqui. Baixe o arquivo para abrir.")}</div>
+          : content ? <img src={content.url} alt={photo.name} onError={() => setBroken(photo.id)} />
+            : <div className="spinner" role="status" aria-label={t("Carregando")} />}
+        {photos.length > 1 && (
+          <>
+            <button type="button" className="icon-btn pv-nav prev" aria-label={t("Foto anterior")} disabled={index === 0} onClick={() => step(-1)}><IconChevronLeft /></button>
+            <button type="button" className="icon-btn pv-nav next" aria-label={t("Próxima foto")} disabled={index === photos.length - 1} onClick={() => step(1)}><IconChevronRight /></button>
+          </>
+        )}
+      </div>
+      {photos.length > 1 && (
+        <div className="pv-strip">
+          {photos.map((item) => <StripPhoto key={item.id} photo={item} selected={item.id === photo.id} buttonRef={item.id === photo.id ? current : undefined}
+            onOpen={() => onChange(item.id)} />)}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Miniatura das fotos que já foram abertas; as demais não são baixadas só por causa da tira. */
+function StripPhoto({ photo, selected, buttonRef, onOpen }: {
+  photo: TaskAttachment; selected: boolean; buttonRef?: React.Ref<HTMLButtonElement>; onOpen: () => void;
+}) {
+  const t = useT();
+  const { content } = useAttachmentContent(photo, selected);
+  return (
+    <button type="button" ref={buttonRef} className="at-photo" aria-label={t("Abrir {0}", [photo.name])} aria-current={selected || undefined} onClick={onOpen}>
+      {content ? <img src={content.url} alt="" /> : <IconImage />}
+    </button>
+  );
+}
+
+// ---------- Criação de tarefa ----------
+
+/** Arquivos escolhidos antes de a tarefa existir. São enviados depois que ela é criada. */
+export function AttachmentTray({ files, onRemove }: { files: readonly PendingFile[]; onRemove: (id: string) => void }) {
+  const t = useT();
+  return (
+    <ul className="at-tray" aria-label={t("Anexos desta tarefa")}>
+      {files.map((pending) => <TrayItem key={pending.id} pending={pending} onRemove={() => onRemove(pending.id)} />)}
+    </ul>
+  );
+}
+
+function TrayItem({ pending: { file, durationMs }, onRemove }: { pending: PendingFile; onRemove: () => void }) {
+  const t = useT();
+  const image = file.type.startsWith("image/");
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!image) return;
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file, image]);
+  return (
+    <li>
+      {url ? <img src={url} alt="" onError={() => setUrl(undefined)} /> : file.type.startsWith("audio/") ? <IconMic /> : <IconFile />}
+      <span className="at-text"><strong title={file.name}>{file.name}</strong><span>{durationMs === null ? formatBytes(file.size) : formatDuration(durationMs)}</span></span>
+      <button type="button" className="icon-btn" aria-label={t("Remover {0}", [file.name])} onClick={onRemove}><IconX /></button>
+    </li>
+  );
+}
+
+/** Separa os arquivos que passam do limite antes de entrarem no rascunho. */
+export function useAcceptFiles(onAccept: (files: PendingFile[]) => void) {
+  const t = useT();
+  const toast = useToast();
+  return (files: PendingFile[]) => {
+    const { maxBytes } = attachmentLimits();
+    const accepted = files.filter(({ file }) => file.size <= maxBytes);
+    const large = files.find(({ file }) => file.size > maxBytes);
+    if (large) toast(t("“{0}” passa do limite de {1} por arquivo.", [large.file.name, formatBytes(maxBytes)]), { bad: true });
+    if (accepted.length) onAccept(accepted);
+  };
+}

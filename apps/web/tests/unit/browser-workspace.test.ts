@@ -140,6 +140,49 @@ describe("espaços no navegador", () => {
     expect(options.network).not.toHaveBeenCalled();
   });
 
+  it("leva a tarefa ao servidor antes de enviar o anexo dela e cancela o envio a pedido", async () => {
+    const { storage } = memoryStorage();
+    const remote = server();
+    const uploads: { path: string; synced: number; init: RequestInit }[] = [];
+    let hold = false;
+    const client = createBrowserWorkspace({
+      storage,
+      network: async (url, request) => {
+        if (!url.endsWith("/attachments")) return remote.network(url, request);
+        uploads.push({ path: url, synced: remote.appliedCounts.get(accountA.id) ?? 0, init: request });
+        if (!hold) return Response.json({ id: "anexo" }, { status: 201 });
+        return new Promise((_, reject) => request.signal!.addEventListener("abort", () => reject(new TypeError("Cancelado"))));
+      },
+    });
+    await login(client);
+    await client.sync();
+    const task = await (await add(client, "Com anexo")).json() as { id: string };
+    const path = `/api/v1/tasks/${task.id}/attachments`;
+    const body = new Blob(["bytes"]);
+    expect((await client.fetch(path, { method: "POST", body })).status).toBe(201);
+    expect(uploads).toMatchObject([{ path, synced: 1 }]);
+    expect(uploads[0].init.body).toBe(body);
+    expect(new Headers(uploads[0].init.headers).get("X-Feito-Account")).toBe(accountA.id);
+
+    hold = true;
+    const controller = new AbortController();
+    const sending = client.fetch(path, { method: "POST", body, signal: controller.signal });
+    await vi.waitFor(() => expect(uploads).toHaveLength(2));
+    controller.abort();
+    expect((await sending).status).toBe(503);
+  });
+
+  it("não envia anexos do espaço sem conta", async () => {
+    const network = vi.fn(async () => new Response(null, { status: 401 }));
+    const client = createBrowserWorkspace({ storage: memoryStorage().storage, network });
+    await client.openLocal();
+    const task = await (await add(client, "Local")).json() as { id: string };
+    network.mockClear();
+    const reply = await client.fetch(`/api/v1/tasks/${task.id}/attachments`, { method: "POST", body: new Blob(["bytes"]) });
+    expect(reply.status).toBe(422);
+    expect(network).not.toHaveBeenCalled();
+  });
+
   it("retoma o mesmo ID e a mesma autoria depois de perder a resposta de uma gravação", async () => {
     const persisted = memoryStorage();
     const remote = server();

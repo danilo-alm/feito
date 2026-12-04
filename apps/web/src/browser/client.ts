@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { clearDownloadUrls, configureApi } from "@feito/ui/client/api";
+import { clearDownloadUrls, configureApi, type ApiInit } from "@feito/ui/client/api";
 import { registerTagOrder } from "@feito/ui/client/colors";
 import { clearComposer } from "@feito/ui/client/composer";
 import { closeEditor } from "@feito/ui/client/editor-store";
@@ -32,7 +32,37 @@ function clearMemory() {
   applyTheme("system", false);
 }
 
+/** Só XMLHttpRequest informa o andamento de um envio. */
+function network(url: string, init: ApiInit): Promise<Response> {
+  const { onProgress, ...request } = init;
+  if (!onProgress) return fetch(url, request);
+  return new Promise((resolve, reject) => {
+    const { signal } = request;
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    const fail = () => {
+      signal?.removeEventListener("abort", abort);
+      reject(new TypeError("Network request failed"));
+    };
+    if (signal?.aborted) return fail();
+    signal?.addEventListener("abort", abort, { once: true });
+    xhr.open(request.method ?? "GET", url);
+    new Headers(request.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable && event.total) onProgress(event.loaded / event.total); };
+    xhr.onerror = fail;
+    xhr.onabort = fail;
+    xhr.onload = () => {
+      signal?.removeEventListener("abort", abort);
+      resolve(new Response(xhr.responseText, {
+        status: xhr.status, headers: { "Content-Type": xhr.getResponseHeader("Content-Type") ?? "application/json" },
+      }));
+    };
+    xhr.send(request.body as XMLHttpRequestBodyInit | null | undefined);
+  });
+}
+
 export const workspace = createBrowserWorkspace({
+  network,
   storage: createBrowserSqliteStorage(process.env.FEITO_SQLITE_WORKER!),
   exclusive: async (name, run) => await (navigator.locks ? navigator.locks.request("feito:browser:" + name, run) : run()),
   changed: signalChange,

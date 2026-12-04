@@ -4,7 +4,8 @@ import type {
   CompleteResponse, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
   Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PublicProjectPage, ReopenResponse,
-  SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskComment, TaskComments,
+  SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
+  TaskComment, TaskComments,
   TaskDetail, TaskMutation,
   TodayView, UndoCompletionInput, UndoCompletionResponse, UpcomingView,
 } from "@feito/core/types";
@@ -23,9 +24,12 @@ export class ApiFailure extends Error {
   }
 }
 
+/** `onProgress` recebe a fração enviada, de 0 a 1. O transporte que não mede o envio a ignora. */
+export type ApiInit = RequestInit & { onProgress?: (fraction: number) => void };
+
 type Config = {
   base: string;
-  fetch: (input: string, init: RequestInit) => Promise<Response>;
+  fetch: (input: string, init: ApiInit) => Promise<Response>;
   onAuthFailure?: (code: "UNAUTHENTICATED" | "PASSWORD_CHANGE_REQUIRED") => void;
   /** Grava um download fora do navegador e informa o nome usado. Sem ele, o navegador baixa o arquivo. */
   saveFile?: (name: string, file: Blob) => Promise<string>;
@@ -42,13 +46,12 @@ export function configureApi(next: Partial<Config>) {
 
 const AUTH_PATHS = new Set(["/auth/login", "/auth/password", "/auth/session"]);
 
-async function send(method: string, path: string, init: { body?: BodyInit; headers?: HeadersInit } = {}) {
+async function send(method: string, path: string, init: Pick<ApiInit, "body" | "headers" | "signal" | "onProgress"> = {}) {
   let response: Response;
   try {
     response = await config.fetch(config.base + path, {
+      ...init,
       method,
-      body: init.body,
-      headers: init.headers,
       credentials: "same-origin",
       cache: "no-store",
     });
@@ -201,6 +204,29 @@ export const api = {
     edit: (id: string, revision: number, body: string) =>
       request<TaskComment>("PATCH", `/comments/${enc(id)}`, { revision, body }),
     remove: (id: string, revision: number) => request<void>("DELETE", `/comments/${enc(id)}${query({ revision })}`),
+  },
+
+  attachments: {
+    list: (taskId: string) => request<TaskAttachments>("GET", `/tasks/${enc(taskId)}/attachments`),
+    /** Repetir o envio com o mesmo `id` não duplica o anexo. */
+    upload: async (taskId: string, upload: { id: string; name: string; file: Blob; durationMs: number | null },
+      options: Pick<ApiInit, "signal" | "onProgress"> = {}) => {
+      const response = await send("POST", `/tasks/${enc(taskId)}/attachments`, {
+        ...options, body: upload.file, headers: {
+          "Content-Type": upload.file.type || "application/octet-stream",
+          "X-Attachment-Id": upload.id,
+          "X-File-Name": enc(upload.name),
+          ...(upload.durationMs !== null && { "X-Attachment-Duration-Ms": String(upload.durationMs) }),
+        },
+      });
+      return await response.json() as TaskAttachment;
+    },
+    content: async ({ id, contentType }: TaskAttachment) => {
+      const response = await send("GET", `/attachments/${enc(id)}/content`);
+      return new Blob([await response.arrayBuffer()], { type: contentType });
+    },
+    download: ({ id, name }: TaskAttachment) => download(`/attachments/${enc(id)}/content?download=1`, name),
+    remove: (id: string) => request<void>("DELETE", `/attachments/${enc(id)}`),
   },
 
   labels: {

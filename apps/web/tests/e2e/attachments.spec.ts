@@ -1,0 +1,179 @@
+import { readFile } from "node:fs/promises";
+import type { Locator, Page } from "@playwright/test";
+import type { TaskAttachments, TaskDetail } from "@feito/core/types";
+import { expect, test } from "./fixtures";
+
+test.skip(({ browserName }) => browserName !== "chromium", "O microfone sintético só existe no Chromium");
+
+/** Foto sintética desenhada pelo próprio navegador. */
+async function photo(page: Page, name: string, color: string) {
+  const data = await page.evaluate((fill) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 800, height: 600 });
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = fill;
+    context.fillRect(0, 0, 800, 600);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, color);
+  return { name, mimeType: "image/png", buffer: Buffer.from(data, "base64") };
+}
+
+async function choose(page: Page, scope: Locator, button: string, item: string, files: Parameters<Locator["setInputFiles"]>[0]) {
+  await scope.getByRole("button", { name: button, exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+  await (await chooser).setFiles(files);
+}
+
+const shot = async (page: Page, name: string) => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({ path: test.info().outputPath(`${name}-${colorScheme}.png`) });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+};
+
+const loaded = (image: Locator) => expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(800);
+
+test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api, isMobile }) => {
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Anexos ${crypto.randomUUID()}` });
+  const list = () => api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`);
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  const section = detail.getByRole("region", { name: "Anexos", exact: true });
+  await choose(page, detail, isMobile ? "Anexar" : "Anexar arquivo", isMobile ? "Escolher da galeria" : "Foto", [
+    await photo(page, "verde.png", "#54705f"), await photo(page, "azul.png", "#4d6a94"),
+  ]);
+  await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(2);
+  await loaded(section.getByRole("button", { name: "Abrir verde.png" }).locator("img"));
+  await choose(page, detail, "Anexar", isMobile ? "Arquivo" : "Arquivo do computador", {
+    name: "orçamento da pintura.txt", mimeType: "text/plain", buffer: Buffer.from("R$ 800"),
+  });
+  await expect(section.getByText("orçamento da pintura.txt")).toBeVisible();
+  await expect.poll(async () => (await list()).attachments.map(({ name }) => name))
+    .toEqual(["verde.png", "azul.png", "orçamento da pintura.txt"]);
+  await shot(page, "detalhe");
+
+  await section.getByRole("button", { name: "Abrir verde.png" }).click();
+  const viewer = page.getByRole("dialog", { name: "verde.png", exact: true });
+  await expect(viewer.getByText("Foto 1 de 2")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  const second = page.getByRole("dialog", { name: "azul.png", exact: true });
+  await expect(second.getByText("Foto 2 de 2")).toBeVisible();
+  await loaded(second.getByRole("img", { name: "azul.png" }));
+  await shot(page, "foto");
+  await page.keyboard.press("Escape");
+  await expect(second).toHaveCount(0);
+  await expect(detail).toBeVisible();
+
+  // Os anexos vêm do servidor, e não da memória da aba.
+  await page.reload();
+  await loaded(section.getByRole("button", { name: "Abrir azul.png" }).locator("img"));
+  const download = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Baixar orçamento da pintura.txt" }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe("orçamento da pintura.txt");
+  expect(await readFile(await saved.path(), "utf8")).toBe("R$ 800");
+
+  await section.getByRole("button", { name: "Excluir orçamento da pintura.txt" }).click();
+  await page.getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(section.getByText("orçamento da pintura.txt")).toHaveCount(0);
+  await expect.poll(async () => (await list()).attachments.length).toBe(2);
+});
+
+test("mostra o envio que falhou e repete sem duplicar", async ({ page, api, isMobile }) => {
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Falha ${crypto.randomUUID()}` });
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  const section = detail.getByRole("region", { name: "Anexos", exact: true });
+  const url = `**/api/v1/tasks/${task.id}/attachments`;
+  await page.route(url, (route) => route.request().method() === "POST" ? route.abort() : route.fallback());
+  await choose(page, detail, isMobile ? "Anexar" : "Anexar arquivo", isMobile ? "Arquivo" : "Arquivo do computador", {
+    name: "nota.txt", mimeType: "text/plain", buffer: Buffer.from("nota"),
+  });
+  await expect(section.getByRole("button", { name: "Tentar de novo" })).toBeInViewport({ ratio: 1 });
+  await shot(page, "falha");
+  await page.unroute(url);
+  await section.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(section.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+  await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments.length).toBe(1);
+});
+
+test("grava um áudio, escolhe o microfone, ouve e anexa", async ({ page, api, isMobile }) => {
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Áudio ${crypto.randomUUID()}` });
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  await detail.getByRole("button", { name: isMobile ? "Anexar" : "Anexar arquivo", exact: true }).click();
+  await shot(page, "menu");
+  await page.getByRole("menuitem", { name: "Gravar áudio" }).click();
+  const recorder = page.getByRole("dialog", { name: "Gravar áudio", exact: true });
+  await recorder.getByRole("button", { name: /^Microfone/ }).click();
+  const devices = page.getByRole("listbox", { name: "Microfone" });
+  await devices.getByRole("option", { name: /Fake Audio Input 1/ }).click();
+  await expect(recorder.getByRole("button", { name: /^Microfone/ })).toContainText("Fake Audio Input 1");
+  await shot(page, "microfone");
+  await recorder.getByRole("button", { name: "Começar a gravar" }).click();
+  await expect(recorder.getByRole("timer")).toHaveText("0:02", { timeout: 6_000 });
+  // Esc não joga a gravação fora.
+  await page.keyboard.press("Escape");
+  await expect(recorder.getByRole("heading", { name: "Gravando" })).toBeVisible();
+  await shot(page, "gravando");
+  await recorder.getByRole("button", { name: "Parar" }).click();
+  await recorder.getByLabel("Nome").fill("Ideia da sala");
+  await shot(page, "revisao");
+  await recorder.getByRole("button", { name: "Anexar áudio" }).click();
+  await expect(recorder).toHaveCount(0);
+
+  const section = detail.getByRole("region", { name: "Anexos", exact: true });
+  await expect(section.getByText(/^Ideia da sala\./)).toBeVisible();
+  await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments)
+    .toMatchObject([{ kind: "audio", durationMs: expect.any(Number) }]);
+  await page.reload();
+  await section.getByRole("button", { name: /^Ouvir / }).click();
+  await expect(section.getByRole("button", { name: /^Pausar / })).toBeVisible();
+  await expect.poll(() => section.getByRole("slider").inputValue().then(Number)).toBeGreaterThan(0);
+  await shot(page, "player");
+});
+
+test("explica o microfone bloqueado e oferece enviar um arquivo", async ({ page, api, isMobile }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+  });
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Bloqueado ${crypto.randomUUID()}` });
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  await detail.getByRole("button", { name: isMobile ? "Anexar" : "Anexar arquivo", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Gravar áudio" }).click();
+  const recorder = page.getByRole("dialog", { name: "Gravar áudio", exact: true });
+  await expect(recorder.getByRole("alert")).toContainText("O Feito não tem acesso ao microfone");
+  await shot(page, "bloqueado");
+  const chooser = page.waitForEvent("filechooser");
+  await recorder.getByRole("button", { name: "Enviar um arquivo" }).click();
+  await chooser;
+});
+
+test("envia os anexos escolhidos ao adicionar a tarefa", async ({ page, api, isMobile }) => {
+  const title = `Com anexos ${crypto.randomUUID()}`;
+  await page.goto("/inbox");
+  await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
+  if (isMobile) await page.locator("button[aria-label='Adicionar tarefa']").click();
+  else await page.keyboard.press("q");
+  const composer = page.getByRole("dialog", { name: "Adicionar tarefa" });
+  await composer.getByLabel("Título da tarefa").fill(title);
+  await choose(page, composer, "Anexar", isMobile ? "Escolher da galeria" : "Foto", await photo(page, "sala.png", "#54705f"));
+  await choose(page, composer, "Anexar", isMobile ? "Arquivo" : "Arquivo do computador", {
+    name: "medidas.txt", mimeType: "text/plain", buffer: Buffer.from("3 x 4"),
+  });
+  const tray = composer.getByRole("list", { name: "Anexos desta tarefa" });
+  await expect(tray.getByRole("listitem")).toHaveCount(2);
+  await shot(page, "adicionar");
+  await composer.getByLabel("Título da tarefa").press("Enter");
+  const created = page.locator("[data-task-id]").filter({ hasText: title });
+  await expect(created).toBeVisible();
+  // A linha otimista troca de ID quando a criação é confirmada.
+  await expect.poll(async () => {
+    const id = await created.getAttribute("data-task-id");
+    const page = await api<TaskAttachments>("GET", `/tasks/${id}/attachments`).catch(() => null);
+    return page?.attachments.map(({ name }) => name);
+  })
+    .toEqual(["sala.png", "medidas.txt"]);
+});

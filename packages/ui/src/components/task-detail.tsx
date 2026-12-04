@@ -11,10 +11,12 @@ import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
 import type { EditTask, Frequency, Label, TaskDetail as Detail } from "@feito/core/types";
+import { attachFiles, useAttachments } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
+import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import {
   DueIcon, IconCalendar, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconExternal, IconFlag, IconInbox, IconLink,
-  IconMenu, IconMore, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
+  IconMenu, IconMore, IconPaperclip, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { DatePicker, LabelPicker, PRIORITY_NAMES, PriorityMenu, RepeatMenu, TimePicker } from "./pickers";
@@ -88,6 +90,11 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
       onClose();
     }
   }, [query.error, onClose, toast, t]);
+
+  const hasAttachments = useAttachmentsEnabled();
+  const attachmentsQuery = useAttachments(hasAttachments ? loadedTask?.id ?? null : null);
+  const canAttach = !!loadedTask && hasAttachments && attachmentsQuery.data?.available !== false;
+  const fileDrop = useFileDrop(canAttach, (files) => { if (loadedTask) attachFiles(loadedTask.id, files); });
 
   const completed = task?.status === "completed";
   const project = task && (task.projectId === (app.nav?.inbox.projectId ?? app.me.inboxProjectId)
@@ -301,6 +308,11 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
                 : <IconTag />}
               {current.labels.length ? labelNames : t("Etiquetas")}
             </button>
+            {canAttach && (
+              <AttachButton className="pill" label={t("Anexar")} onFiles={(files) => attachFiles(current.id, files)}>
+                <IconPaperclip />{t("Anexar")}
+              </AttachButton>
+            )}
           </div>
         </div>
         {(!completed || current.children.length > 0) && (
@@ -322,6 +334,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             {current.recurrence && <p className="hint">{t("Tarefas recorrentes não recebem subtarefas.")}</p>}
           </section>
         )}
+        {hasAttachments && <TaskAttachments key={`attachments:${current.id}`} task={current} variant="mobile" />}
         <TaskComments key={`comments:${current.id}`} task={current} variant="mobile" />
         <CommentComposer key={`composer:${current.id}`} taskId={current.id} />
       </div>
@@ -364,6 +377,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           <div className="td-list td-list-empty">{subtaskRows(task)}</div>
         )}
         {task.recurrence && <p className="hint td-hint">{t("Tarefas recorrentes não recebem subtarefas.")}</p>}
+        {hasAttachments && <TaskAttachments key={`attachments:${task.id}`} task={task} variant="desktop" />}
         <TaskComments key={task.id} task={task} variant="desktop" />
       </div>
       <aside className="d-side" aria-label={t("Detalhes da tarefa")}>
@@ -447,8 +461,9 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")} data-autofocus><IconX /></button>
         </div>
       </div>
-      <div className="task-detail-body" inert={switching} aria-busy={switching || undefined}>
+      <div className="task-detail-body" inert={switching} aria-busy={switching || undefined} {...fileDrop.dropProps}>
         {body}
+        {fileDrop.dragging && <DropOverlay target={task?.title ?? ""} />}
       </div>
       {task && !switching && (
         <>

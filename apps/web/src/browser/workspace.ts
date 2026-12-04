@@ -6,7 +6,7 @@ import {
   type ReplicaUpdate,
 } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
-import { ApiFailure } from "@feito/ui/client/api";
+import { ApiFailure, type ApiInit } from "@feito/ui/client/api";
 import { accountReplica, localSpace, type BrowserRecord, type BrowserSummary, type BrowserStorage, type BrowserUpdate } from "./storage";
 
 const apiPrefix = "/api/v1";
@@ -14,7 +14,10 @@ const loginPath = apiPrefix + "/auth/login";
 const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const passwordPath = apiPrefix + "/auth/password";
-const remoteProduct = /^(?:\/import\/|\/projects\/[^/]+\/share$)/;
+const attachmentRoute = /^(?:\/tasks\/([^/]+)\/attachments|\/attachments\/[^/]+(?:\/content)?)$/;
+const remoteProduct = new RegExp(`^(?:/import/|/projects/[^/]+/share$)|${attachmentRoute.source}`);
+// Cobre o prazo do servidor para receber um arquivo.
+const FILE_TIMEOUT = 300_000;
 
 type Sync = "local" | "syncing" | "current" | "offline" | "login" | "error";
 export type BrowserStatus = {
@@ -34,7 +37,7 @@ export type BrowserStatus = {
 
 type Options = {
   storage: BrowserStorage;
-  network?: (url: string, init: RequestInit) => Promise<Response>;
+  network?: (url: string, init: ApiInit) => Promise<Response>;
   exclusive?: <T>(name: string, run: () => Promise<T>) => Promise<T>;
   changed?: () => void;
   onData?: () => void;
@@ -130,9 +133,9 @@ export function createBrowserWorkspace({
     throw new ApiFailure(409, "REVISION_CONFLICT", "Os dados mudaram em outra aba. Tente de novo.");
   }
 
-  async function request(path: string, init: RequestInit = {}) {
+  async function request(path: string, init: ApiInit = {}, limit = 30_000) {
     try {
-      const timeout = AbortSignal.timeout?.(30_000);
+      const timeout = AbortSignal.timeout?.(limit);
       const signal = init.signal && timeout && AbortSignal.any
         ? AbortSignal.any([init.signal, timeout]) : init.signal ?? timeout;
       return await network(path, {
@@ -149,13 +152,14 @@ export function createBrowserWorkspace({
     return matches(record, epoch);
   }
 
-  async function accountRequest(epoch: string, path: string, init: RequestInit = {}) {
+  async function accountRequest(epoch: string, path: string, init: ApiInit = {}, limit?: number) {
     const record = await readBound(epoch);
     const space = record.selection.space;
     if (space.kind !== "account") throw signedOut();
     const headers = new Headers(init.headers);
     headers.set("X-Feito-Account", space.user.id);
-    const reply = await request(path, { ...init, headers, signal: activeRequests.signal });
+    const signal = init.signal && AbortSignal.any ? AbortSignal.any([init.signal, activeRequests.signal]) : activeRequests.signal;
+    const reply = await request(path, { ...init, headers, signal }, limit);
     await readBound(epoch);
     return reply;
   }
@@ -368,7 +372,19 @@ export function createBrowserWorkspace({
     if (status.epoch === epoch) void sync({ force: true });
   }
 
-  async function fetch(input: string, init: RequestInit) {
+  /** Um anexo só pode ser enviado depois que a tarefa dele chegou ao servidor. */
+  async function syncTask(epoch: string, taskId: string) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const replica = accountReplica(await readBound(epoch));
+      if (!replica || replica.confirmed.tasks.some(({ id }) => id === taskId)) return;
+      // A sincronização em andamento pode ter começado antes da criação da tarefa.
+      await sync({ force: true });
+      if (status.sync === "offline") throw new ApiFailure(503, "NETWORK_ERROR", "Sem conexão com o servidor. Tente de novo.");
+    }
+    throw new ApiFailure(409, "SYNC_PENDING", "Sincronize a tarefa com o servidor para anexar arquivos.");
+  }
+
+  async function fetch(input: string, init: ApiInit) {
     const { epoch } = status;
     try {
       if (input.startsWith(apiPrefix + "/public/")) return await request(input, init);
@@ -406,11 +422,13 @@ export function createBrowserWorkspace({
       if (!account && !local) throw noWorkspace();
       if (remoteProduct.test(pathname) && !isLocalPortability(pathname, !!local)) {
         if (!account) throw unavailableAction();
-        if (status.sync === "login" || status.sync === "offline") throw unavailableAction();
+        const attachment = attachmentRoute.exec(pathname);
+        if (status.sync === "login" || (status.sync === "offline" && !attachment)) throw unavailableAction();
         if (pathname.startsWith("/import/") && account.pending.length) {
           throw new ApiFailure(409, "SYNC_PENDING", "Sincronize as alterações pendentes antes de importar.");
         }
-        const reply = await accountRequest(epoch, input, init);
+        if (attachment?.[1] && method === "POST") await syncTask(epoch, attachment[1]);
+        const reply = await accountRequest(epoch, input, init, attachment ? FILE_TIMEOUT : undefined);
         if (reply.status === 401 || reply.status === 403 || reply.status === 409) {
           const error = await reply.clone().json().catch(() => undefined);
           if (["UNAUTHENTICATED", "PASSWORD_CHANGE_REQUIRED", "DESKTOP_ACCOUNT_CHANGED"].includes(error?.error?.code)) {

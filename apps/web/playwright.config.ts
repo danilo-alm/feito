@@ -51,7 +51,13 @@ export default defineConfig({
     // Movimento reduzido: sem animações, a suíte fica rápida e determinística. O motion.spec.ts liga o
     // movimento de volta para validar saída animada e interrupções (docs/04-motion-and-interaction.md).
     reducedMotion: "reduce",
-    launchOptions: { args: spki && browser === "chromium" ? [`--ignore-certificate-errors-spki-list=${spki}`] : [] },
+    launchOptions: {
+      args: browser === "chromium" ? [
+        // Microfone sintético e permitido, para a gravação de áudio.
+        "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+        ...(spki ? [`--ignore-certificate-errors-spki-list=${spki}`] : []),
+      ] : [],
+    },
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },

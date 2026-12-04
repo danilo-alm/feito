@@ -11,6 +11,7 @@ import { registerTagOrder } from "../client/colors";
 import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../client/composer";
 import { closeEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
+import { UploadNotices } from "./attachments";
 import { customAccentTokens } from "../client/accent-colors";
 import { isFeitoTheme, systemColorScheme } from "../client/themes";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
@@ -391,6 +392,7 @@ export function AppShell({
       <ConfirmDialog state={confirmState} onDone={(result) => { confirmState?.resolve(result); setConfirmState(null); }} />
       <PromptDialog state={promptState} onDone={(result) => { promptState?.resolve(result); setPromptState(null); }} />
       <FailedDraftsDialog />
+      <UploadNotices />
     </AppContext.Provider>
   );
 }
