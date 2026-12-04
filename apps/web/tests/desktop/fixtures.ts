@@ -30,7 +30,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         unregisterCallback: () => undefined,
         async invoke(command: string, args?: {
           generation: number | null; value: Document; path?: string; body?: { email: string; name?: string }; origin?: string;
-          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude;
+          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string };
         }) {
           switch (command) {
             case "read_workspace": return structuredClone(stored);
@@ -76,6 +76,16 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
             }
             case "start_product_events": return ++callbackId;
             case "stop_product_events": return;
+            // Nenhum anexo guardado neste computador.
+            case "list_local_attachments": return [];
+            case "attachment_copies":
+              switch (args?.request?.action) {
+                case "list":
+                case "reconcile":
+                case "pending": return [];
+                case "usage": return { limit: 2 * 1024 ** 3, free: null, local: 0, spaces: [] };
+                default: throw new Error(`Ação inesperada: ${args?.request?.action}`);
+              }
             case "start_mcp":
             case "stop_mcp": return;
             case "mcp_clients": return {

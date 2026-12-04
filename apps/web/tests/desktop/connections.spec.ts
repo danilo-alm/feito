@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 for (const narrow of [false, true]) {
-  test(`edita a conexão com ações por ícone em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
+  test(`pausa a sincronização e edita a conexão na página do servidor em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
     if (narrow) await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: narrow ? "dark" : "light" });
     const workspace = newPortugueseWorkspace();
@@ -15,26 +15,32 @@ for (const narrow of [false, true]) {
     await page.getByRole("tab", { name: "Aparência" }).focus();
     await page.keyboard.press("End");
     await expect(page.getByRole("tab", { name: "Espaços de trabalho" })).toHaveAttribute("aria-selected", "true");
-    const edit = page.getByRole("button", { name: "Editar conexão", exact: true });
+    const row = page.getByRole("button", { name: /^feito\.example/ });
+    const back = page.getByRole("button", { name: "Espaços de trabalho", exact: true });
+    await row.focus();
+    await row.press("Enter");
+    await expect(page.getByRole("heading", { name: "feito.example" })).toBeVisible();
+    await expect(back).toBeFocused();
+    await back.press("Enter");
+    await expect(row).toBeFocused();
+    await row.click();
+
+    const edit = page.getByRole("button", { name: "Conexão Endereço, e-mail e senha" });
     const sync = page.getByRole("button", { name: "Sincronizar agora", exact: true });
-    const logout = page.getByRole("button", { name: "Encerrar sessão", exact: true });
-    const pause = page.getByRole("button", { name: "Pausar sincronização", exact: true });
-    const resume = page.getByRole("button", { name: "Retomar sincronização", exact: true });
+    const syncing = page.getByRole("switch", { name: "Sincronizar" });
     await expect(sync).toBeEnabled();
-    for (const button of [edit, pause, sync, logout]) {
-      await expect(button).toHaveText("");
-      await button.focus();
-      await expect(page.getByRole("tooltip")).toHaveText((await button.getAttribute("aria-label"))!);
-    }
-    await pause.focus();
-    await pause.press("Enter");
-    await expect(resume).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Sair da conta/ })).toBeVisible();
+    await expect(syncing).toBeChecked();
+    await syncing.focus();
+    await syncing.press("Enter");
+    await expect(syncing).not.toBeChecked();
+    await expect(syncing).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sincronização pausada" })).toBeVisible();
     await expect(page.locator(".sync-status")).toHaveAttribute("data-sync", "paused");
     await expect(sync).toHaveCount(0);
     await page.screenshot({ path: `/tmp/feito-sync-paused-${narrow ? "narrow" : "wide"}.png`, fullPage: true });
-    await resume.click();
-    await expect(pause).toBeFocused();
+    await syncing.click();
+    await expect(syncing).toBeChecked();
     await expect(page.locator(".sync-status")).toHaveAttribute("data-sync", "current");
     await expect(sync).toBeEnabled();
     await edit.click();
@@ -58,8 +64,8 @@ for (const narrow of [false, true]) {
     await form.getByLabel("Senha", { exact: true }).fill("nova senha sintética");
     await form.getByRole("button", { name: "Salvar conexão" }).click();
     await expect(form).toHaveCount(0);
-    await expect(page.getByText("novo.example", { exact: false })).toBeVisible();
-    await expect(page.getByText("feito.example", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^novo\.example/ })).toBeVisible();
+    await expect(row).toHaveCount(0);
     await page.screenshot({ path: `/tmp/feito-connections-${narrow ? "narrow" : "wide"}.png`, fullPage: true });
   });
 }
