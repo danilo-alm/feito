@@ -7,6 +7,7 @@ import { walkTaskTree } from "../domain/task-tree";
 import type { Preferences } from "../types";
 import type { MutationHistory } from "./port";
 import type { Workspace } from "./local-workspace";
+import type { SnapshotChanges } from "./replica";
 
 /** Records written whole and IDs removed. */
 export type RecordChanges<T> = { upsert: T[]; remove: string[] };
@@ -182,4 +183,57 @@ export function mergeTouched(left: TouchedRecords | undefined, right: TouchedRec
     if (ids) merged[key] = ids;
   }
   return merged;
+}
+
+export function touchedFromSnapshotChanges(changes: SnapshotChanges): TouchedRecords {
+  const touched: TouchedRecords = {};
+  if (changes.preferences) touched.preferences = true;
+  const projects = changes.projects && unique([...changes.projects.upsert.map(({ id }) => id), ...changes.projects.remove]);
+  const sections = changes.sections && unique([...changes.sections.upsert.map(({ id }) => id), ...changes.sections.remove]);
+  const tasks = changes.tasks && unique([...changes.tasks.upsert.map(({ id }) => id), ...changes.tasks.remove]);
+  const labels = changes.labels && unique([...changes.labels.upsert.map(({ id }) => id), ...changes.labels.remove]);
+  const taskLabels = unique([
+    ...(changes.taskLabels?.map(([id]) => id) ?? []),
+    ...(changes.tasks?.remove ?? []),
+  ]);
+  const occurrences = unique([
+    ...(changes.occurrences?.map(([id]) => id) ?? []),
+    ...(changes.tasks?.remove ?? []),
+  ]);
+  const comments = changes.comments && unique([...changes.comments.upsert.map(({ id }) => id), ...changes.comments.remove]);
+  const focusSessions = changes.focusSessions && unique([
+    ...changes.focusSessions.upsert.map(({ id }) => id),
+    ...changes.focusSessions.remove,
+  ]);
+  if (projects) touched.projects = projects;
+  if (sections) touched.sections = sections;
+  if (tasks) touched.tasks = tasks;
+  if (labels) touched.labels = labels;
+  if (taskLabels) touched.taskLabels = taskLabels;
+  if (occurrences) touched.occurrences = occurrences;
+  if (comments) touched.comments = comments;
+  if (focusSessions) touched.focusSessions = focusSessions;
+  return touched;
+}
+
+/** Converts a full `Workspace` snapshot into the JSON payload expected by `apply-snapshot.sql` with `replace: true`. */
+export function snapshotPayloadForWorkspace(workspace: Workspace) {
+  const occurrences = new Map<string, CompletedOccurrence[]>();
+  for (const occurrence of workspace.occurrences) {
+    const list = occurrences.get(occurrence.taskId);
+    if (list) list.push(occurrence);
+    else occurrences.set(occurrence.taskId, [occurrence]);
+  }
+  return {
+    replace: true,
+    preferences: workspace.preferences,
+    projects: { upsert: workspace.projects, remove: [] as string[] },
+    sections: { upsert: workspace.sections, remove: [] as string[] },
+    tasks: { upsert: workspace.tasks, remove: [] as string[] },
+    labels: { upsert: workspace.labels, remove: [] as string[] },
+    taskLabels: workspace.taskLabels,
+    occurrences: [...occurrences],
+    comments: { upsert: workspace.comments, remove: [] as string[] },
+    focusSessions: { upsert: workspace.focusSessions, remove: [] as string[] },
+  };
 }

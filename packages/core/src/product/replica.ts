@@ -23,7 +23,7 @@ export type Replica = {
 };
 
 type TableChanges<Row> = { upsert: Row[]; remove: string[] };
-type SnapshotChanges = {
+export type SnapshotChanges = {
   preferences?: Workspace["preferences"];
   projects?: TableChanges<Workspace["projects"][number]>;
   sections?: TableChanges<Workspace["sections"][number]>;

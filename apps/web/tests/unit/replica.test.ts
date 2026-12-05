@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { describe, expect, it, vi } from "vitest";
 import { handleLocal, newWorkspace, type Workspace } from "@feito/core/product/local-executor";
 import {
-  canSync, claimOperation, downloadReplica, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
-  type Operation, type Replica, type SyncReply, type SyncRequest,
+  canSync, claimOperation, downloadReplica, executeQueued, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
+  type Operation, type Replica, type SnapshotChanges, type SyncReply, type SyncRequest,
 } from "@feito/core/product/replica";
+import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browser/sqlite/storage";
 
 const user = { id: "395e9c59-e425-4554-872c-86d9dfcdaeca", email: "ana@feito.test" };
 const other = { id: "f31dfa86-5de4-40e0-881c-ec0d72ba9fc3", email: "bea@feito.test" };
@@ -343,5 +346,218 @@ describe("synchronizeReplica", () => {
     const { request, reconcile } = harness(() => ok({ outcome: "applied" }), () => snapshot(null, 1, other));
     expect(await rejects(synchronizeReplica(replica(), { request, reconcile, claim: async () => undefined })))
       .toMatchObject({ state: "login", identityChanged: true });
+  });
+});
+
+describe("reconciliação em SQL contra o oráculo em memória", () => {
+  const sqliteRoot = new URL("../../../../packages/core/sqlite/", import.meta.url);
+  const readSql = (file: string) => readFileSync(new URL(file, sqliteRoot), "utf8");
+  const migrations = [
+    "001-initial.sql", "002-import-layer.sql", "003-save-profile.sql", "004-read-profile.sql",
+    "005-manual-order.sql", "006-agenda-layouts.sql", "007-parent-projects.sql", "008-task-comments.sql",
+    "009-appearance.sql", "010-accent-colors.sql", "011-more-accent-colors.sql", "012-custom-accent.sql",
+    "013-sync-pause.sql", "014-sent-operations.sql", "015-theme-names.sql", "016-focus-sessions.sql",
+    "017-touched.sql",
+  ].map((file) => readSql("migrations/" + file));
+  const queries = Object.fromEntries(
+    Object.entries(queryFiles).map(([key, file]) => [key, readSql("queries/" + file)]),
+  ) as Parameters<typeof createSqliteStorage>[1];
+
+  const byId = <T extends { id: string }>(items: readonly T[]) => [...items].sort((a, b) => a.id.localeCompare(b.id));
+  const normalizeWorkspace = (state: Workspace) => ({
+    preferences: state.preferences,
+    projects: byId(state.projects).map((project) => ({
+      ...project,
+      data: { ...project.data, defaultSectionName: project.data.defaultSectionName ?? null },
+    })),
+    sections: byId(state.sections),
+    tasks: byId(state.tasks),
+    labels: byId(state.labels),
+    taskLabels: [...state.taskLabels].sort(([a], [b]) => a.localeCompare(b)),
+    occurrences: [...state.occurrences].sort((a, b) => `${a.taskId}:${a.occurrenceId}`.localeCompare(`${b.taskId}:${b.occurrenceId}`)),
+    comments: byId(state.comments),
+    focusSessions: byId(state.focusSessions),
+  });
+
+  /** Deterministic PRNG (Mulberry32) so randomized sequences stay reproducible. */
+  function prng(seed: number) {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function snapshotDiff(before: Workspace, after: Workspace): SnapshotChanges {
+    const tableDiff = <T extends { id: string }>(prev: readonly T[], next: readonly T[]) => {
+      const prevMap = new Map(prev.map((item) => [item.id, item]));
+      const nextMap = new Map(next.map((item) => [item.id, item]));
+      const upsert = next.filter((item) => JSON.stringify(prevMap.get(item.id)) !== JSON.stringify(item));
+      const remove = prev.filter((item) => !nextMap.has(item.id)).map((item) => item.id);
+      return upsert.length || remove.length ? { upsert, remove } : undefined;
+    };
+    const prevLinks = new Map(before.taskLabels);
+    const nextLinks = new Map(after.taskLabels);
+    const taskLabels: [string, string[]][] = [];
+    for (const id of new Set([...prevLinks.keys(), ...nextLinks.keys()])) {
+      if (JSON.stringify(prevLinks.get(id) ?? []) !== JSON.stringify(nextLinks.get(id) ?? [])) {
+        taskLabels.push([id, nextLinks.get(id) ?? []]);
+      }
+    }
+    const groupOcc = (list: Workspace["occurrences"]) => {
+      const map = new Map<string, Workspace["occurrences"]>();
+      for (const occ of list) map.set(occ.taskId, [...(map.get(occ.taskId) ?? []), occ]);
+      return map;
+    };
+    const prevOcc = groupOcc(before.occurrences);
+    const nextOcc = groupOcc(after.occurrences);
+    const occurrences: [string, Workspace["occurrences"]][] = [];
+    for (const id of new Set([...prevOcc.keys(), ...nextOcc.keys()])) {
+      if (JSON.stringify(prevOcc.get(id) ?? []) !== JSON.stringify(nextOcc.get(id) ?? [])) {
+        occurrences.push([id, nextOcc.get(id) ?? []]);
+      }
+    }
+    return {
+      ...(JSON.stringify(before.preferences) !== JSON.stringify(after.preferences) ? { preferences: after.preferences } : {}),
+      projects: tableDiff(before.projects, after.projects),
+      sections: tableDiff(before.sections, after.sections),
+      tasks: tableDiff(before.tasks, after.tasks),
+      labels: tableDiff(before.labels, after.labels),
+      ...(taskLabels.length ? { taskLabels } : {}),
+      ...(occurrences.length ? { occurrences } : {}),
+      comments: tableDiff(before.comments, after.comments),
+      focusSessions: tableDiff(before.focusSessions, after.focusSessions),
+    };
+  }
+
+  it("produz o mesmo confirmed, working e fila que reconcileReplica para sequências aleatórias, merge, rejeição e snapshot completo", async () => {
+    const sqlite = await sqlite3InitModule();
+    const db = new sqlite.oo1.DB(":memory:", "ct");
+    try {
+      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+      const store = createSqliteStorage(db, queries);
+      const rand = prng(20261205);
+      const pick = <T>(items: readonly T[]) => items[Math.floor(rand() * items.length)];
+      const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+      // Seed initial server state with projects, labels and tasks.
+      let server = newWorkspace();
+      let idSeq = 1;
+      const runOn = async (ws: Workspace, method: string, path: string, body?: unknown, generatedIds?: string[]) => {
+        const res = await handleLocal(ws, { method, path, body, authoredAt, generatedIds, replay: true });
+        expect(res.status, `${method} ${path}`).toBeLessThan(400);
+        return res;
+      };
+      const proj = (await runOn(server, "POST", "/projects", { name: "Casa" }, [uuid(idSeq++)]));
+      server = proj.workspace;
+      const projId = (proj.body as { id: string }).id;
+      const lbl = (await runOn(server, "POST", "/labels", { name: "tag" }, [uuid(idSeq++)]));
+      server = lbl.workspace;
+      const labelId = (lbl.body as { id: string }).id;
+      for (let i = 0; i < 6; i++) {
+        server = (await runOn(server, "POST", "/tasks", {
+          title: `Base ${i}`, projectId: projId, labelIds: i % 2 === 0 ? [labelId] : [],
+        }, [uuid(idSeq++)])).workspace;
+      }
+
+      let oracle: Replica = { user, cursor: 1, confirmed: server, working: server, pending: [] };
+      let generation = 1;
+      store.importProfile({
+        selection: { generation, epoch: "epoch", spaceId: "remote", currentServerId: "remote", discoverSession: false },
+        remotes: [{ id: "remote", origin: "https://feito.test", ...oracle }],
+      });
+
+      const assertParity = (step: string) => {
+        const profile = JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true])));
+        const sqlReplica = profile.remotes[0] as Replica;
+        expect(sqlReplica.cursor, `${step}: cursor`).toBe(oracle.cursor);
+        expect(normalizeWorkspace(sqlReplica.confirmed), `${step}: confirmed`).toEqual(normalizeWorkspace(oracle.confirmed));
+        expect(normalizeWorkspace(sqlReplica.working), `${step}: working`).toEqual(normalizeWorkspace(oracle.working));
+        expect(sqlReplica.pending.map(({ id, method, path, body }) => ({ id, method, path, body })), `${step}: pending`)
+          .toEqual(oracle.pending.map(({ id, method, path, body }) => ({ id, method, path, body })));
+        expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
+      };
+
+      const applyLocal = async (method: string, path: string, body?: unknown, generatedIds?: string[]) => {
+        const id = uuid(idSeq++);
+        const req = { id, method, path, body, authoredAt, generatedIds };
+        const sqlOutcome = await store.executeMutation({ spaceId: "remote", epoch: "epoch", generation }, req);
+        expect(typeof sqlOutcome).toBe("object");
+        const memOutcome = await executeQueued(oracle, req);
+        expect((sqlOutcome as { status: number }).status).toBe(memOutcome.result.status);
+        if (memOutcome.result.status < 400) {
+          generation++;
+          oracle = memOutcome.replica;
+        }
+      };
+
+      // Round 1: random local operations including consecutive edits absorbed by findMerge.
+      for (let step = 0; step < 18; step++) {
+        const activeTasks = oracle.working.tasks.filter((task) => task.data.completedAt === null);
+        const roll = rand();
+        if (roll < 0.25 || !activeTasks.length) {
+          await applyLocal("POST", "/tasks", { title: `Nova ${step}`, projectId: projId }, [uuid(idSeq++)]);
+        } else if (roll < 0.55) {
+          const target = pick(activeTasks);
+          await applyLocal("PATCH", `/tasks/${target.id}`, { revision: target.revision, title: `Editada ${step}` });
+          // Immediate second edit on the same task exercises findMerge + merged touched IDs.
+          if (rand() < 0.5) {
+            const latest = oracle.working.tasks.find((t) => t.id === target.id)!;
+            await applyLocal("PATCH", `/tasks/${target.id}`, { revision: latest.revision, title: `Absorvida ${step}` });
+          }
+        } else if (roll < 0.7) {
+          const target = pick(activeTasks);
+          await applyLocal("POST", `/tasks/${target.id}/comments`, { body: `Nota ${step}` }, [uuid(idSeq++)]);
+        } else if (roll < 0.85) {
+          const target = pick(activeTasks);
+          await applyLocal("PATCH", `/tasks/${target.id}`, { revision: target.revision, priority: 1 + (step % 4) });
+        } else {
+          await applyLocal("PATCH", "/preferences", { theme: step % 2 === 0 ? "dark" : "light" });
+        }
+      }
+      assertParity("after random local batch");
+
+      // Round 2: partial acknowledgement (first half of queue) + concurrent server delta that deletes a task
+      // targeted by one of the remaining pending operations (causing a rejected replay!).
+      const ackCount = Math.floor(oracle.pending.length / 2);
+      const acked = oracle.pending.slice(0, ackCount);
+      const beforeServer = server;
+      for (const op of acked) {
+        const res = await handleLocal(server, { ...op, replay: true });
+        if (res.status < 400) server = res.workspace;
+      }
+      // Server concurrently deletes one task that a remaining pending operation edits (if any), plus adds a task.
+      const remainingPatch = oracle.pending.slice(ackCount).find((op) => op.method === "PATCH" && op.path.startsWith("/tasks/"));
+      if (remainingPatch) {
+        const victimId = remainingPatch.path.slice("/tasks/".length);
+        const victim = server.tasks.find((t) => t.id === victimId);
+        if (victim) {
+          server = (await runOn(server, "DELETE", `/tasks/${victim.id}?revision=${victim.revision}&withChildren=true`)).workspace;
+        }
+      }
+      server = (await runOn(server, "POST", "/tasks", { title: "Remota concorrente", projectId: projId }, [uuid(idSeq++)])).workspace;
+
+      const delta = snapshotDiff(beforeServer, server);
+      const removedIds = acked.map((op) => op.id);
+      const update1 = { remote: { user, cursor: 2, workspace: null, changes: delta }, fromCursor: 1, removed: new Set(removedIds) };
+      oracle = await reconcileReplica(oracle, update1);
+      const sqlRec1 = await store.reconcileReplica({ spaceId: "remote", epoch: "epoch" }, { ...update1, removed: removedIds });
+      expect(sqlRec1).toEqual({ applied: true, generation: generation + 1 });
+      generation++;
+      assertParity("after partial ack + concurrent delta + rejected replay");
+
+      // Round 3: full snapshot replacement with remaining pending operations still in the queue.
+      server = (await runOn(server, "PATCH", "/preferences", { theme: "system" })).workspace;
+      const update2 = { remote: { user, cursor: 5, workspace: server }, fromCursor: 2 };
+      oracle = await reconcileReplica(oracle, update2);
+      const sqlRec2 = await store.reconcileReplica({ spaceId: "remote", epoch: "epoch" }, update2);
+      expect(sqlRec2).toEqual({ applied: true, generation: generation + 1 });
+      generation++;
+      assertParity("after full snapshot reconciliation");
+    } finally {
+      db.close();
+    }
   });
 });

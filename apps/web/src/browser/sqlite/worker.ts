@@ -1,6 +1,7 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { queueEntries } from "@feito/core/product/queue-entries";
-import { accountReplica, type BrowserClaim } from "../storage";
+import { ReplicaSyncError } from "@feito/core/product/replica";
+import { accountReplica, type BrowserClaim, type BrowserReconcileResult, type BrowserReconcileUpdate } from "../storage";
 import { createProfileStorage } from "./profile-storage";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "./storage";
 import { createSqliteProduct } from "./product";
@@ -46,6 +47,27 @@ async function open() {
         const claim = before.spaceId ? scoped.claimOperation({ spaceId: before.spaceId, epoch }, done) : undefined;
         return { operation: claim?.operation, advanced: !!claim?.advanced, summary: storage.summary() ?? before };
       },
+      async reconcile(epoch: string, update: BrowserReconcileUpdate): Promise<BrowserReconcileResult> {
+        const before = storage.summary();
+        if (!before?.spaceId || before.selection.epoch !== epoch || before.selection.space.kind !== "account") {
+          return { conflict: true };
+        }
+        try {
+          const outcome = await scoped.reconcileReplica({ spaceId: before.spaceId, epoch }, update);
+          if (outcome === "conflict") return { conflict: true };
+          return { applied: outcome.applied, summary: storage.summary() ?? before };
+        } catch (error) {
+          if (error instanceof ReplicaSyncError) {
+            return {
+              syncError: {
+                state: error.state, message: error.message,
+                blocked: error.blocked, identityChanged: error.identityChanged,
+              },
+            };
+          }
+          throw error;
+        }
+      },
     };
   } catch (error) {
     db.close();
@@ -54,28 +76,32 @@ async function open() {
 }
 
 let opening: ReturnType<typeof open> | undefined;
-self.addEventListener("message", async ({ data }: MessageEvent<StorageRequest>) => {
-  const { id, action } = data;
-  let response: StorageResponse;
-  try {
-    const storage = await (opening ??= open().catch((error: unknown) => {
-      opening = undefined;
-      throw error;
-    }));
-    const value = await retryBusy<StorageValue | undefined>(() => {
-      switch (action) {
-        case "read": return storage.read();
-        case "summary": return storage.summary();
-        case "queue": return storage.queue();
-        case "claim": return storage.claim(data.epoch, data.done);
-        case "commit": return storage.commit(data.generation, data.update);
-        case "product": return storage.product(data.request);
-      }
-    });
-    if (value === undefined) throw new Error("Missing SQLite workspace selection");
-    response = { id, value };
-  } catch {
-    response = { id, error: "Não foi possível acessar o armazenamento SQLite do Feito." };
-  }
-  postMessage(response);
+let serialized = Promise.resolve();
+self.addEventListener("message", ({ data }: MessageEvent<StorageRequest>) => {
+  serialized = serialized.then(async () => {
+    const { id, action } = data;
+    let response: StorageResponse;
+    try {
+      const storage = await (opening ??= open().catch((error: unknown) => {
+        opening = undefined;
+        throw error;
+      }));
+      const value = await retryBusy<StorageValue | undefined>(() => {
+        switch (action) {
+          case "read": return storage.read();
+          case "summary": return storage.summary();
+          case "queue": return storage.queue();
+          case "claim": return storage.claim(data.epoch, data.done);
+          case "reconcile": return storage.reconcile(data.epoch, data.update);
+          case "commit": return storage.commit(data.generation, data.update);
+          case "product": return storage.product(data.request);
+        }
+      });
+      if (value === undefined) throw new Error("Missing SQLite workspace selection");
+      response = { id, value };
+    } catch {
+      response = { id, error: "Não foi possível acessar o armazenamento SQLite do Feito." };
+    }
+    postMessage(response);
+  });
 });

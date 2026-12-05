@@ -1,5 +1,7 @@
 import type { QueueEntry } from "@feito/core/product/queue-entries";
-import type { BrowserClaim, BrowserRecord, BrowserStorage, BrowserSummary, BrowserProductResult } from "../storage";
+import type {
+  BrowserClaim, BrowserReconcileResult, BrowserRecord, BrowserStorage, BrowserSummary, BrowserProductResult,
+} from "../storage";
 import type { StorageRequest, StorageResponse, StorageValue } from "./protocol";
 
 export function createBrowserSqliteStorage(url: string): BrowserStorage {
@@ -60,6 +62,7 @@ export function createBrowserSqliteStorage(url: string): BrowserStorage {
     product: async (product) => await request({ id: sequence++, action: "product", request: product }) as BrowserProductResult,
     queue: async () => await request({ id: sequence++, action: "queue" }) as QueueEntry[],
     claim: async (epoch, done) => await request({ id: sequence++, action: "claim", epoch, done }) as BrowserClaim,
+    reconcile: async (epoch, update) => await request({ id: sequence++, action: "reconcile", epoch, update }) as BrowserReconcileResult,
     read: async () => await request({ id: sequence++, action: "read" }) as BrowserRecord,
     commit: async (generation, update) => await request({ id: sequence++, action: "commit", generation, update }) as boolean,
   };

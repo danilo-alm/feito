@@ -1,6 +1,6 @@
 import type { Workspace } from "@feito/core/product/local-executor";
 import type { QueueEntry } from "@feito/core/product/queue-entries";
-import type { Operation, Replica } from "@feito/core/product/replica";
+import type { Operation, Replica, ReplicaUpdate } from "@feito/core/product/replica";
 import type { ImportResult, User } from "@feito/core/types";
 
 export type Space = { kind: "none" } | { kind: "local" } | { kind: "account"; user: User };
@@ -44,12 +44,19 @@ export type BrowserProductResult = {
 /** `advanced` says whether marking the operation as sent created a new generation. */
 export type BrowserClaim = { operation?: Operation; advanced: boolean; summary: BrowserSummary };
 
+export type BrowserReconcileUpdate = Omit<ReplicaUpdate, "removed"> & { removed?: readonly string[] };
+export type BrowserReconcileResult =
+  | { applied: boolean; summary: BrowserSummary }
+  | { conflict: true }
+  | { syncError: { state: "login" | "offline" | "error"; message: string; blocked?: string; identityChanged?: boolean } };
+
 export type BrowserStorage = {
   read(): Promise<BrowserRecord>;
   summary?(): Promise<BrowserSummary>;
   product?(request: BrowserProductRequest): Promise<BrowserProductResult>;
   queue?(): Promise<QueueEntry[]>;
   claim?(epoch: string, done: readonly string[]): Promise<BrowserClaim>;
+  reconcile?(epoch: string, update: BrowserReconcileUpdate): Promise<BrowserReconcileResult>;
   commit(generation: number, update: BrowserUpdate): Promise<boolean>;
 };
 

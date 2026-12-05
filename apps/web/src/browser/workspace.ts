@@ -197,14 +197,30 @@ export function createBrowserWorkspace({
 
   async function reconcile(epoch: string, update: ReplicaUpdate) {
     let applied = false;
-    await transact(async (record) => {
-      matches(record, epoch);
-      const replica = accountReplica(record);
-      if (!replica) throw noWorkspace();
-      const data = await reconcileReplica(replica, update);
-      applied = data !== replica;
-      return { value: undefined, update: applied ? { data } : undefined };
-    });
+    if (storage.reconcile) {
+      const outcome = await storage.reconcile(epoch, {
+        ...update,
+        removed: update.removed ? [...update.removed] : undefined,
+      });
+      if ("conflict" in outcome) throw signedOut();
+      if ("syncError" in outcome) {
+        throw new ReplicaSyncError(outcome.syncError.state, outcome.syncError.message, {
+          blocked: outcome.syncError.blocked,
+          identityChanged: outcome.syncError.identityChanged,
+        });
+      }
+      applied = outcome.applied;
+      observe(outcome.summary, false);
+    } else {
+      await transact(async (record) => {
+        matches(record, epoch);
+        const replica = accountReplica(record);
+        if (!replica) throw noWorkspace();
+        const data = await reconcileReplica(replica, update);
+        applied = data !== replica;
+        return { value: undefined, update: applied ? { data } : undefined };
+      });
+    }
     if (applied && status.epoch === epoch) onData();
   }
 

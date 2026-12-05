@@ -1,13 +1,17 @@
 import type { Database, SqlValue } from "@sqlite.org/sqlite-wasm";
 import type { FocusSession } from "@feito/core/domain/focus";
 import type { Project, Task, TaskComment } from "@feito/core/domain/product";
-import { mergeTouched, touchedRecords, type TouchedRecords } from "@feito/core/product/changeset";
+import {
+  mergeTouched, snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type TouchedRecords,
+} from "@feito/core/product/changeset";
 import { notFound } from "@feito/core/product/errors";
 import {
   handleLocal, handleScopedLocal, type LocalRequest, type LocalStore, type RevisionCollection, type Workspace,
 } from "@feito/core/product/local-executor";
 import { buildScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
-import { amendedRecord, planQueueUpdate, queuedOperation, type Operation } from "@feito/core/product/replica";
+import {
+  amendedRecord, planQueueUpdate, queuedOperation, ReplicaSyncError, type Operation, type ReplicaUpdate,
+} from "@feito/core/product/replica";
 import type {
   SQLiteChangesCommit, SQLiteChangesResult, SQLiteClaim, SQLiteCommit, SQLiteProfile, SQLiteSelection, SQLiteTitleEdit,
 } from "@feito/core/product/sqlite-batches";
@@ -36,6 +40,8 @@ export const queryFiles = {
   taskComments: "task-comments.sql",
   focusSessions: "focus-sessions.sql",
   setOperationTouched: "set-operation-touched.sql",
+  applySnapshot: "apply-snapshot.sql",
+  copyTouched: "copy-touched.sql",
 } as const;
 
 type Queries = Record<keyof typeof queryFiles, string>;
@@ -83,14 +89,19 @@ function splitStatements(script: string) {
 
 export function createSqliteStorage(db: Database, sql: Queries) {
   const applyStatements = splitStatements(sql.applyChanges);
+  const applySnapshotStatements = splitStatements(sql.applySnapshot);
+  const copyTouchedStatements = splitStatements(sql.copyTouched);
 
   function generation({ spaceId, epoch }: Omit<SQLiteSelection, "generation">) {
     return db.selectValue(sql.selection, [spaceId, epoch]);
   }
 
-  function createScopedStore(selection: SQLiteSelection, layer: "working" | "confirmed" = "working"): LocalStore {
+  function createScopedStore(
+    selection: SQLiteSelection, layer: "working" | "confirmed" = "working", inTransaction = false,
+  ): LocalStore {
+    const runRead = <T>(fn: () => T) => inTransaction ? fn() : db.transaction("DEFERRED", fn);
     const assertCurrent = () => {
-      if (generation(selection) !== selection.generation) throw new StaleSelectionError();
+      if (!inTransaction && generation(selection) !== selection.generation) throw new StaleSelectionError();
     };
     const readPreferences = (): Preferences => {
       const row = db.selectObject(
@@ -112,7 +123,7 @@ export function createSqliteStorage(db: Database, sql: Queries) {
     };
     return {
       async loadScope(scope, now) {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const json = db.selectValue(sql.loadScope, [selection.spaceId, layer, JSON.stringify(scope)]);
           if (typeof json !== "string") throw new StaleSelectionError();
@@ -120,7 +131,7 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         });
       },
       async revisionOf(collection, id) {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const value = db.selectValue(
             `SELECT revision FROM ${revisionTables[collection]} WHERE space_id = ?1 AND layer = ?2 AND id = ?3`,
@@ -130,7 +141,7 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         });
       },
       async me() {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const inboxProjectId = db.selectValue(
             "SELECT id FROM projects WHERE space_id = ?1 AND layer = ?2 AND is_inbox = 1",
@@ -141,13 +152,13 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         });
       },
       async preferences() {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           return readPreferences();
         });
       },
       async readComments(taskId) {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const json = db.selectValue(sql.taskComments, [selection.spaceId, layer, taskId]);
           if (typeof json !== "string") throw notFound();
@@ -157,7 +168,7 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         });
       },
       async loadCommentContext(target, now) {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const json = db.selectValue(sql.commentContext, [
             selection.spaceId, layer, "taskId" in target ? target.taskId : null, "commentId" in target ? target.commentId : null,
@@ -169,14 +180,14 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         });
       },
       async readFocusSessions() {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const json = db.selectValue(sql.focusSessions, [selection.spaceId, layer]);
           return typeof json === "string" ? JSON.parse(json) as FocusSession[] : [];
         });
       },
       async loadFocusContext(sessionId, now) {
-        return db.transaction("DEFERRED", () => {
+        return runRead(() => {
           assertCurrent();
           const json = db.selectValue(sql.focusSessions, [selection.spaceId, layer]);
           const sessions = typeof json === "string" ? JSON.parse(json) as FocusSession[] : [];
@@ -381,6 +392,140 @@ export function createSqliteStorage(db: Database, sql: Queries) {
       const commit = storage.commitChanges({ selection, changes: result.changes, queue, touched });
       if (typeof commit === "string") return commit;
       return { status: result.status, body: result.body };
+    },
+
+    /**
+     * Reconciles a remote replica in SQL without building full workspace documents:
+     * 1. Apply the server delta (or full snapshot) to `confirmed`.
+     * 2. Copy only touched rows from `confirmed` to `working` in pure SQL.
+     * 3. Replay remaining pending operations in order via `handleScopedLocal`, updating `touched`.
+     */
+    async reconcileReplica(
+      selection: Omit<SQLiteSelection, "generation">,
+      update: Omit<ReplicaUpdate, "removed"> & { removed?: readonly string[] },
+    ): Promise<{ applied: boolean; generation: number } | "conflict"> {
+      const { spaceId, epoch } = selection;
+      const { remote, fromCursor, notice } = update;
+      const removed = new Set(update.removed ?? []);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const currentGeneration = generation(selection);
+        if (typeof currentGeneration !== "number") {
+          db.exec("ROLLBACK");
+          return "conflict";
+        }
+        const meta = db.selectObject(
+          "SELECT s.account_id, s.account_email, r.cursor, r.notice FROM spaces AS s JOIN replica_state AS r ON r.space_id = s.id WHERE s.id = ?1 AND s.kind = 'remote'",
+          [spaceId],
+        );
+        if (!meta) {
+          db.exec("ROLLBACK");
+          return "conflict";
+        }
+        const accountId = String(meta.account_id);
+        const accountEmail = String(meta.account_email);
+        const currentCursor = Number(meta.cursor);
+        if (remote && remote.user.id !== accountId) {
+          throw new ReplicaSyncError("login", "Entre com a conta vinculada a este espaço.", { identityChanged: true });
+        }
+        const cursor = remote?.cursor ?? currentCursor;
+        let changes = remote?.changes;
+        if (remote && fromCursor !== undefined && fromCursor !== currentCursor
+          && (changes || cursor < currentCursor)) {
+          if (cursor !== currentCursor) {
+            throw new ReplicaSyncError("error", "A cópia local avançou durante a sincronização. Tente novamente.");
+          }
+          changes = undefined;
+        }
+        if (cursor === currentCursor && !remote?.workspace && !changes && !removed.size
+          && (!remote || remote.user.email === accountEmail)) {
+          db.exec("ROLLBACK");
+          return { applied: false, generation: currentGeneration };
+        }
+        if (!remote?.workspace && !changes && cursor !== currentCursor) {
+          throw new Error("O servidor retornou uma cópia incompleta.");
+        }
+
+        const queueRows = db.selectObjects(
+          "SELECT id, method, path, authored_at, body, generated_ids, sent, touched FROM pending_operations WHERE space_id = ?1 ORDER BY sequence",
+          [spaceId],
+        );
+
+        // Step 1: update `confirmed`.
+        if (remote?.workspace) {
+          const payload = JSON.stringify(snapshotPayloadForWorkspace(remote.workspace));
+          for (const statement of applySnapshotStatements) {
+            db.exec({ sql: statement, bind: [spaceId, "confirmed", payload] });
+          }
+        } else if (changes) {
+          const payload = JSON.stringify(changes);
+          for (const statement of applySnapshotStatements) {
+            db.exec({ sql: statement, bind: [spaceId, "confirmed", payload] });
+          }
+        }
+
+        // Step 2: reset affected rows in `working` from `confirmed` in pure SQL.
+        const copyAll = Boolean(remote?.workspace) || queueRows.some((row) => typeof row.touched !== "string");
+        let touchedArg: string;
+        if (copyAll) {
+          touchedArg = JSON.stringify({ all: true });
+        } else {
+          let merged: TouchedRecords = changes ? touchedFromSnapshotChanges(changes) : {};
+          for (const row of queueRows) {
+            merged = mergeTouched(merged, JSON.parse(String(row.touched)) as TouchedRecords);
+          }
+          touchedArg = JSON.stringify(merged);
+        }
+        for (const statement of copyTouchedStatements) {
+          db.exec({ sql: statement, bind: [spaceId, touchedArg] });
+        }
+
+        // Delete acknowledged operations before replaying the remaining queue.
+        if (removed.size) {
+          db.exec({
+            sql: "DELETE FROM pending_operations WHERE space_id = ?1 AND id IN (SELECT value FROM json_each(?2))",
+            bind: [spaceId, JSON.stringify([...removed])],
+          });
+        }
+
+        // Step 3: replay remaining pending operations in order via scoped writes.
+        const remaining = queueRows.filter((row) => !removed.has(String(row.id))).map(readOperation);
+        const scopedStore = createScopedStore({ spaceId, epoch, generation: currentGeneration }, "working", true);
+        for (const operation of remaining) {
+          const replay = await handleScopedLocal(scopedStore, {
+            ...operation, replay: true, revision: currentGeneration,
+          });
+          if (replay.status < 400) {
+            const changesJson = JSON.stringify(replay.changes);
+            for (const statement of applyStatements) {
+              db.exec({ sql: statement, bind: [spaceId, "working", changesJson] });
+            }
+            db.exec({
+              sql: sql.setOperationTouched,
+              bind: [spaceId, operation.id, JSON.stringify(touchedRecords(replay.changes))],
+            });
+          } else {
+            db.exec({ sql: sql.setOperationTouched, bind: [spaceId, operation.id, "{}"] });
+          }
+        }
+
+        // Update replica metadata and advance generation.
+        const nextNotice = notice ?? (typeof meta.notice === "string" ? meta.notice : null);
+        db.exec({
+          sql: "UPDATE replica_state SET cursor = ?2, notice = ?3 WHERE space_id = ?1",
+          bind: [spaceId, cursor, nextNotice],
+        });
+        if (remote && remote.user.email !== accountEmail) {
+          db.exec({ sql: "UPDATE spaces SET account_email = ?2 WHERE id = ?1", bind: [spaceId, remote.user.email] });
+        }
+        const nextGeneration = db.selectValue(sql.advanceGeneration, [spaceId, epoch, currentGeneration]);
+        if (typeof nextGeneration !== "number") throw new Error("Invalid workspace generation");
+        db.exec("COMMIT");
+        return { applied: true, generation: nextGeneration };
+      } catch (error) {
+        try { db.exec("ROLLBACK"); } catch { /* already rolled back */ }
+        throw error;
+      }
     },
 
     commitTitle({ selection, taskId, revision, title, operation, amend = false }: SQLiteTitleEdit): SQLiteCommit {
