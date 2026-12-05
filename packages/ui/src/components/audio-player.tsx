@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatDuration } from "../client/attachments";
 import { IconPause, IconPlay } from "./icons";
 import { useT } from "./language";
@@ -41,6 +41,7 @@ export function AudioPlayer({ content, durationMs, label, loading, onNeedContent
 }) {
   const t = useT();
   const audio = useRef<HTMLAudioElement>(null);
+  const played = useRef<HTMLDivElement>(null);
   const wanted = useRef(false);
   const [active, setActive] = useState(false);
   const [position, setPosition] = useState(0);
@@ -81,7 +82,25 @@ export function AudioPlayer({ content, durationMs, label, loading, onNeedContent
       onNeedContent?.();
     }
   };
-  const fraction = duration ? Math.min(1, position / duration) : 0;
+
+  // `timeupdate` chega poucas vezes por segundo; o destaque lê a posição do áudio a cada quadro.
+  useLayoutEffect(() => {
+    const paint = () => {
+      const fraction = duration ? Math.min(1, (audio.current?.currentTime ?? 0) * 1000 / duration) : 0;
+      if (played.current) played.current.style.clipPath = `inset(0 ${(1 - fraction) * 100}% 0 0)`;
+    };
+    paint();
+    if (!active) return;
+    let frame = requestAnimationFrame(function tick() {
+      paint();
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, duration, position]);
+
+  const bars = Array.from({ length: BARS }, (_, index) => (
+    <i key={index} style={{ height: peaks ? `${Math.max(10, peaks[index] * 100)}%` : undefined }} />
+  ));
 
   return (
     <div className="at-player">
@@ -98,12 +117,8 @@ export function AudioPlayer({ content, durationMs, label, loading, onNeedContent
         {active ? <IconPause /> : <IconPlay />}
       </button>
       <div className="at-wave">
-        <div className="at-bars" aria-hidden="true">
-          {Array.from({ length: BARS }, (_, index) => (
-            <i key={index} className={(index + 0.5) / BARS <= fraction ? "on" : undefined}
-              style={{ height: peaks ? `${Math.max(10, peaks[index] * 100)}%` : undefined }} />
-          ))}
-        </div>
+        <div className="at-bars" aria-hidden="true">{bars}</div>
+        <div ref={played} className="at-bars played" aria-hidden="true">{bars}</div>
         <input type="range" min={0} max={Math.round(duration ?? 0)} step={1000} value={Math.min(Math.round(position), Math.round(duration ?? 0))}
           disabled={!content || !duration} aria-label={t("Posição em {0}", [label])} aria-valuetext={formatDuration(position)}
           onChange={(event) => {

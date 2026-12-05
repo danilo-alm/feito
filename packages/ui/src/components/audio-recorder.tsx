@@ -1,13 +1,63 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { attachmentFileName, formatDuration, type PendingFile } from "../client/attachments";
 import { useAudioRecorder, type RecorderFailure } from "../client/audio-recorder";
 import { intlLocale } from "../client/locale";
 import { AudioPlayer } from "./audio-player";
 import { IconCheck, IconChevronDown, IconMic, IconMicOff, IconPause, IconPlay, IconX } from "./icons";
 import { useT } from "./language";
+import { prefersReducedMotion } from "./motion";
 import { Dialog, Popover } from "./ui";
+
+const WAVE_BARS = 44;
+const BAR_MS = 80;
+
+/**
+ * Onda da gravação. Desenha direto no DOM a cada quadro: a faixa desliza sem parar e a barra que entra pela
+ * direita acompanha a voz. Com movimento reduzido, a faixa avança uma barra por vez.
+ */
+function RecordingWave({ active, readLevel }: { active: boolean; readLevel: () => number }) {
+  const strip = useRef<HTMLDivElement>(null);
+  // Uma barra além das visíveis: enquanto a última entra, a primeira sai.
+  const wave = useRef({ levels: Array<number>(WAVE_BARS + 1).fill(0), progress: 0 });
+
+  useEffect(() => {
+    const node = strip.current;
+    if (!active || !node) return;
+    const bars = [...node.children] as HTMLElement[];
+    const { current } = wave;
+    const last = WAVE_BARS;
+    const stepped = prefersReducedMotion();
+    const draw = (progress: number) => {
+      node.style.transform = `translateX(calc((100% + 3px) * ${(1 - progress) / WAVE_BARS}))`;
+      bars.forEach((bar, index) => { bar.style.height = `${current.levels[index] * 100}%`; });
+    };
+    let previous = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      // Um quadro muito atrasado, como na volta de outra aba, não faz a onda saltar.
+      current.progress += Math.min(BAR_MS, Math.max(0, now - previous)) / BAR_MS;
+      previous = now;
+      const level = Math.max(0.04, readLevel());
+      current.levels[last] += (level - current.levels[last]) * 0.35;
+      const complete = current.progress >= 1;
+      if (stepped && complete) draw(1);
+      if (complete) {
+        current.levels = [...current.levels.slice(1), level];
+        current.progress -= 1;
+      }
+      if (!stepped) draw(current.progress);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, readLevel]);
+
+  return (
+    <div className="rec-wave" aria-hidden="true">
+      <div ref={strip}>{Array.from({ length: WAVE_BARS + 1 }, (_, index) => <i key={index} />)}</div>
+    </div>
+  );
+}
 
 type RecorderProps = { maxBytes: number; onClose: () => void; onRecorded: (file: PendingFile) => void; onPickFile: () => void };
 
@@ -26,7 +76,7 @@ export function AudioRecorderDialog({ open, onClose, ...props }: RecorderProps &
 function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: RecorderProps & { onHold: (holding: boolean) => void }) {
   const t = useT();
   const recorder = useAudioRecorder(maxBytes);
-  const { phase, recording, levels } = recorder;
+  const { phase, recording } = recorder;
   const [name, setName] = useState("");
   const [choosing, setChoosing] = useState(false);
   const choice = useRef<HTMLButtonElement>(null);
@@ -59,9 +109,7 @@ function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: Recorde
           <span className="rec-device">{deviceName}</span>
         </div>
         <span className="rec-time" role="timer" aria-label={t("Tempo gravado")}>{formatDuration(recorder.elapsed)}</span>
-        <div className="rec-wave" aria-hidden="true">
-          {levels.map((level, index) => <i key={index} style={{ height: `${Math.max(4, level * 100)}%` }} />)}
-        </div>
+        <RecordingWave active={phase === "recording"} readLevel={recorder.readLevel} />
         <div className="rec-actions">
           {phase === "paused"
             ? <button type="button" className="btn" onClick={recorder.resume}><IconPlay />{t("Continuar")}</button>
@@ -141,7 +189,7 @@ function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: Recorde
         </Popover>
       </div>
       <div className="rec-test">
-        <div className="rec-level" aria-hidden="true"><i style={{ transform: `scaleX(${levels.at(-1) ?? 0})` }} /></div>
+        <div className="rec-level" aria-hidden="true"><i style={{ transform: `scaleX(${recorder.level})` }} /></div>
         <p className="hint">{phase === "starting" ? t("Abrindo o microfone…") : t("Fale algo para testar o nível. O microfone escolhido fica salvo neste aparelho.")}</p>
       </div>
       <button type="button" className="btn primary rec-start" data-autofocus disabled={phase !== "ready"} onClick={start}>

@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const MICROPHONE_KEY = "feito:microphone";
-const LEVELS = 44;
 const TICK_MS = 80;
 // Voz fica clara nesta taxa, e uma hora de gravação ocupa perto de 30 MB.
 const BITS_PER_SECOND = 64_000;
@@ -56,13 +55,14 @@ export function useAudioRecorder(maxBytes: number) {
   const [choice, setChoice] = useState(savedMicrophone);
   const [deviceId, setDeviceId] = useState(choice);
   const [devices, setDevices] = useState<{ id: string; label: string }[]>([]);
-  const [levels, setLevels] = useState<number[]>([]);
+  const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [recording, setRecording] = useState<Recording>();
   const [attempt, setAttempt] = useState(0);
   const stream = useRef<MediaStream>(undefined);
   const recorder = useRef<MediaRecorder>(undefined);
   const discarded = useRef(false);
+  const meter = useRef<() => number>(undefined);
   const clock = useRef({ total: 0, since: 0 });
 
   const time = () => clock.current.total + (clock.current.since ? performance.now() - clock.current.since : 0);
@@ -78,7 +78,7 @@ export function useAudioRecorder(maxBytes: number) {
     let timer: ReturnType<typeof setInterval> | undefined;
     let opened: MediaStream | undefined;
     setPhase("starting");
-    setLevels([]);
+    setLevel(0);
 
     const list = async () => {
       const found = await navigator.mediaDevices.enumerateDevices().catch(() => []);
@@ -104,14 +104,17 @@ export function useAudioRecorder(maxBytes: number) {
         analyser.fftSize = 1024;
         context.createMediaStreamSource(opened).connect(analyser);
         const samples = new Float32Array(analyser.fftSize);
-        timer = setInterval(() => {
+        const measure = () => {
           analyser.getFloatTimeDomainData(samples);
           let sum = 0;
           for (const sample of samples) sum += sample * sample;
           // Raiz do volume: a voz baixa também move as barras.
-          const level = Math.min(1, Math.sqrt(Math.sqrt(sum / samples.length) * 2.5));
-          if (recorder.current?.state !== "paused") setLevels((current) => [...current.slice(1 - LEVELS), level]);
-          if (recorder.current?.state === "recording") setElapsed(time());
+          return Math.min(1, Math.sqrt(Math.sqrt(sum / samples.length) * 2.5));
+        };
+        meter.current = measure;
+        timer = setInterval(() => {
+          if (!recorder.current) setLevel(measure());
+          else if (recorder.current.state === "recording") setElapsed(time());
         }, TICK_MS);
       } catch { /* Sem o medidor, a gravação continua funcionando. */ }
     }).catch((error: unknown) => {
@@ -122,6 +125,7 @@ export function useAudioRecorder(maxBytes: number) {
     return () => {
       active = false;
       clearInterval(timer);
+      meter.current = undefined;
       navigator.mediaDevices.removeEventListener?.("devicechange", list);
       if (recorder.current && recorder.current.state !== "inactive") {
         discarded.current = true;
@@ -171,13 +175,14 @@ export function useAudioRecorder(maxBytes: number) {
     recorder.current = next;
     clock.current = { total: 0, since: performance.now() };
     setElapsed(0);
-    setLevels([]);
     next.start(1000);
     setPhase("recording");
   };
 
   return {
-    phase, devices, deviceId, levels, elapsed, recording, start,
+    phase, devices, deviceId, level, elapsed, recording, start,
+    /** Volume neste instante, de 0 a 1, para desenhar a onda a cada quadro. */
+    readLevel: useCallback(() => meter.current?.() ?? 0, []),
     selectDevice: (id: string) => { saveMicrophone(id); setChoice(id); setDeviceId(id); setAttempt((value) => value + 1); },
     pause: () => {
       if (recorder.current?.state !== "recording") return;
