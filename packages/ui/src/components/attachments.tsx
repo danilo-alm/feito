@@ -13,9 +13,10 @@ import { useApp } from "./app";
 import { AudioPlayer } from "./audio-player";
 import { AudioRecorderDialog } from "./audio-recorder";
 import {
-  IconCamera, IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconFileUp, IconImage, IconMic, IconMore, IconPaperclip,
-  IconTrash, IconUpload, IconX,
+  IconActualSize, IconCamera, IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconFileUp, IconFitScreen, IconImage, IconMic, IconMore,
+  IconPaperclip, IconTrash, IconUpload, IconX, IconZoomIn, IconZoomOut,
 } from "./icons";
+import { usePhotoZoom } from "./photo-zoom";
 import { translateMessage } from "../client/locale";
 import { useT } from "./language";
 import { Dialog, MenuButton, useIsMobile, useToast, type MenuItem } from "./ui";
@@ -236,20 +237,28 @@ const Thumbnail = ({ photo: { thumbnail } }: { photo: TaskAttachment }) =>
 
 function PhotoTile({ photo, offline, onOpen }: { photo: TaskAttachment; offline?: boolean; onOpen: () => void }) {
   const t = useT();
+  const actions = useAttachmentActions();
   const state = useCopyState(photo, offline);
-  if (state?.tone === "missing") return (
+  const tile = state?.tone === "missing" ? (
     <div className={`at-photo${photo.thumbnail ? "" : " at-missing"}`} role="img" aria-label={`${photo.name}. ${state.text}`}
       data-tooltip={`${photo.name}. ${state.text}`}>
       {photo.thumbnail ? <><Thumbnail photo={photo} /><span className="at-badge" aria-hidden="true"><IconDownload /></span></>
         : <><IconDownload /><span aria-hidden="true">{t("Não está aqui")}</span></>}
     </div>
-  );
-  return (
+  ) : (
     <button type="button" className="at-photo" aria-label={state ? `${t("Abrir {0}", [photo.name])}. ${state.text}` : t("Abrir {0}", [photo.name])}
       data-tooltip={state ? `${photo.name}. ${state.text}` : photo.name} onClick={onOpen}>
       {state && <span className={`at-badge ${state.tone}`} aria-hidden="true"><IconUpload /></span>}
       <Thumbnail photo={photo} />
     </button>
+  );
+  // O X aparece ao passar o mouse ou com o foco do teclado; no toque, exclui-se pela foto ampliada.
+  return (
+    <div className="at-photo-cell">
+      {tile}
+      <button type="button" className="at-photo-x" aria-label={t("Excluir {0}", [photo.name])} data-tooltip={t("Excluir")}
+        onClick={() => void actions.remove(photo)}><IconX /></button>
+    </div>
   );
 }
 
@@ -367,6 +376,9 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
   const { content, error, retry } = useAttachmentContent(photo);
   const [broken, setBroken] = useState<string | null>(null);
   const current = useRef<HTMLButtonElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const zoom = usePhotoZoom(canvas, image, photo.id);
   useEffect(() => { if (content) void addMissingThumbnail(photo, content.blob); }, [photo.id, content]);
   // Navegadores recentes devolvem uma Promise, que o efeito não pode repassar como limpeza.
   useEffect(() => { void current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [photo.id]);
@@ -374,8 +386,10 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
     const neighbor = photos[index + 1] ?? photos[index - 1];
     if (await actions.remove(photo)) onChange(neighbor?.id ?? null);
   };
+  const shown = content && !error && broken !== photo.id;
+  const { scale, x, y } = zoom.view;
   return (
-    <>
+    <div className="pv" onKeyDown={(event) => { if (event.currentTarget.contains(event.target as Node)) zoom.onKeyDown(event); }}>
       <div className="pv-h">
         <div className="at-text"><strong>{photo.name}</strong><span>{t("Foto {0} de {1}", [index + 1, photos.length])} · {formatBytes(photo.size)}</span></div>
         <button type="button" className="icon-btn" aria-label={t("Baixar {0}", [photo.name])} data-tooltip={t("Baixar")}
@@ -385,16 +399,35 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
         <button type="button" className="icon-btn" aria-label={t("Fechar (Esc)")} data-autofocus onClick={() => onChange(null)}><IconX /></button>
       </div>
       <div className="pv-stage">
+        <div ref={canvas} className="pv-canvas" tabIndex={-1} data-zoomed={zoom.zoomed || undefined} data-dragging={zoom.dragging || undefined}
+          {...zoom.canvasProps}>
+          {shown && <img ref={image} src={content.url} alt={photo.name} draggable={false} data-animate={zoom.animate || undefined}
+            style={{ transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})` }} onLoad={zoom.onImageLoad} onError={() => setBroken(photo.id)} />}
+        </div>
         {error ? (
           <div className="pv-message" role="alert">{errorMessage(error)}<button type="button" className="btn" onClick={retry}>{t("Tentar de novo")}</button></div>
         ) : broken === photo.id ? <div className="pv-message" role="alert">{t("Não dá para mostrar esta foto aqui. Baixe o arquivo para abrir.")}</div>
-          : content ? <img src={content.url} alt={photo.name} onError={() => setBroken(photo.id)} />
-            : <div className="spinner" role="status" aria-label={t("Carregando")} />}
+          : !content && <div className="spinner" role="status" aria-label={t("Carregando")} />}
         {photos.length > 1 && (
           <>
             <button type="button" className="icon-btn pv-nav prev" aria-label={t("Foto anterior")} disabled={index === 0} onClick={() => step(-1)}><IconChevronLeft /></button>
             <button type="button" className="icon-btn pv-nav next" aria-label={t("Próxima foto")} disabled={index === photos.length - 1} onClick={() => step(1)}><IconChevronRight /></button>
           </>
+        )}
+        {shown && zoom.ready && (
+          // aria-disabled mantém o foco no botão quando a ação o desativa, e os atalhos continuam valendo.
+          <div className="pv-tools" role="toolbar" aria-label={t("Zoom")}>
+            <button type="button" className="icon-btn" aria-label={t("Diminuir zoom")} data-tooltip={`${t("Diminuir zoom")} (−)`} aria-keyshortcuts="-"
+              aria-disabled={!zoom.zoomed} onClick={zoom.zoomOut}><IconZoomOut /></button>
+            <span className="pv-level">{zoom.percent}%</span>
+            <button type="button" className="icon-btn" aria-label={t("Aumentar zoom")} data-tooltip={`${t("Aumentar zoom")} (+)`} aria-keyshortcuts="+"
+              aria-disabled={!zoom.canZoomIn} onClick={zoom.zoomIn}><IconZoomIn /></button>
+            <span className="pv-sep" aria-hidden="true" />
+            <button type="button" className="icon-btn" aria-label={t("Ajustar à tela")} data-tooltip={`${t("Ajustar à tela")} (0)`} aria-keyshortcuts="0"
+              aria-disabled={!zoom.zoomed} onClick={zoom.fit}><IconFitScreen /></button>
+            <button type="button" className="icon-btn" aria-label={t("Tamanho real")} data-tooltip={t("Tamanho real")}
+              aria-disabled={zoom.percent === 100} onClick={zoom.actualSize}><IconActualSize /></button>
+          </div>
         )}
       </div>
       {photos.length > 1 && (
@@ -403,7 +436,7 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
             onOpen={() => onChange(item.id)} />)}
         </div>
       )}
-    </>
+    </div>
   );
 }
 

@@ -22,6 +22,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
     let recoveryCode = lostKey?.code;
     let stored = initial;
     const attachments = new Map<string, StoredAttachment>();
+    const attachmentBytes = new Map<string, ArrayBuffer>();
     type Document = NonNullable<typeof initial>["value"];
     const working = (value: Document) => value.server?.working ?? (value.active === "local" ? value.local : undefined);
     let callbackId = 0;
@@ -115,8 +116,14 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
               const spaceId = decodeURIComponent(options!.headers!["x-space-id"]);
               const attachment = JSON.parse(decodeURIComponent(options!.headers!["x-attachment"])) as StoredAttachment;
               attachments.set(`${spaceId}:${attachment.id}`, attachment);
+              attachmentBytes.set(`${spaceId}:${attachment.id}`, (args as unknown as Uint8Array).slice().buffer);
               return "stored";
             }
+            case "read_local_attachment": return attachmentBytes.get(`${args?.spaceId}:${args?.id}`) ?? null;
+            case "delete_local_attachment":
+              attachments.delete(`${args?.spaceId}:${args?.id}`);
+              attachmentBytes.delete(`${args?.spaceId}:${args?.id}`);
+              return;
             case "set_local_thumbnail": {
               const key = `${args?.spaceId}:${args?.id}`;
               const attachment = attachments.get(key);
