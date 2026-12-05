@@ -1,1 +1,0 @@
-ALTER TABLE "identity"."user" ADD COLUMN "initial_locale" text DEFAULT 'en' NOT NULL;
