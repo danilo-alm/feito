@@ -25,6 +25,8 @@ pub mod attachments;
 pub mod backup;
 pub mod copies;
 mod legacy;
+#[cfg(all(test, feature = "sqlite-proof"))]
+mod product_benchmark;
 pub mod recovery;
 mod relational;
 mod title;

@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { KeyConfig } from "@/server/crypto/config";
@@ -43,6 +44,16 @@ export async function useDek<T>(
   }
 }
 
+const decryptionMeasurement = process.env.NODE_ENV === "test"
+  ? new AsyncLocalStorage<{ count: number }>() : undefined;
+
+export async function measureProductDecryptions<T>(run: () => Promise<T>) {
+  if (!decryptionMeasurement) throw new Error("Product decryption measurement is only available in tests");
+  const measurement = { count: 0 };
+  const value = await decryptionMeasurement.run(measurement, run);
+  return { value, decryptions: measurement.count };
+}
+
 export type ProductReader = <T>(row: Ciphertext & { dekVersion: number }, ctx: PayloadContext, schema: z.ZodType<T>) => Promise<T>;
 
 export async function withProductReader<T>(
@@ -50,8 +61,10 @@ export async function withProductReader<T>(
   active?: { version: number; dek: OpenDek },
 ) {
   const byVersion = new Map<number, Promise<OpenDek>>();
+  const measurement = decryptionMeasurement?.getStore();
   try {
     return await run(async (row, ctx, schema) => {
+      if (measurement) measurement.count++;
       if (active && row.dekVersion === active.version) return decodeProduct(active.dek, ctx, row, schema);
       let opened = byVersion.get(row.dekVersion);
       if (!opened) {

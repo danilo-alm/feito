@@ -6,6 +6,12 @@ workerUrl.searchParams.set("vfs", mode);
 const tab = crypto.randomUUID();
 let sequence = 0;
 
+function timeoutFor(command, fallback) {
+  if (command === "setupProduct") return 300_000;
+  if (command === "productSample") return 180_000;
+  return fallback;
+}
+
 function connection() {
   const worker = new Worker(workerUrl, { type: "module" });
   const waiting = new Map();
@@ -16,11 +22,12 @@ function connection() {
   };
   return {
     async send(command, args) {
-      const id = tab + ":" + sequence++;
+      const current = sequence++;
+      const id = command === "productSample" ? current : tab + ":" + current;
       try {
         return await new Promise((resolve, reject) => {
           waiting.set(id, { resolve, reject });
-          worker.postMessage({ id, command, args });
+          worker.postMessage(command === "productSample" ? { id, action: "product", request: args } : { id, command, args });
         });
       } finally {
         waiting.delete(id);
@@ -93,7 +100,7 @@ function electOwner() {
     try {
       return await new Promise((resolve, reject) => {
         waiting.set(id, resolve);
-        timer = setTimeout(() => reject(new Error("No SQLite owner responded")), 10_000);
+        timer = setTimeout(() => reject(new Error("No SQLite owner responded")), timeoutFor(command, 10_000));
         interval = setInterval(send, 250);
         send();
       });
@@ -111,7 +118,7 @@ window.run = async (command, args) => {
   try {
     const reply = await Promise.race([
       send(command, args),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("SQLite request timed out")), 15_000); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("SQLite request timed out")), timeoutFor(command, 15_000)); }),
     ]);
     if (reply.error) throw new Error(reply.error);
     return reply;

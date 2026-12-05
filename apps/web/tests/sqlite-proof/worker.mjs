@@ -39,7 +39,21 @@ async function withBusyRetry(run) {
   }
 }
 
+let executeProduct;
+let productSamples = [];
+const jsonBytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
+
 const commands = {
+  async setupProduct(db, { size, mode }) {
+    const { prepareProductBenchmark } = await import("./product-benchmark.mjs");
+    migrateSqlite(db, libVersion, migrations);
+    productSamples = [];
+    executeProduct = prepareProductBenchmark(db, queries, size, mode);
+    return true;
+  },
+  productSamples() {
+    return productSamples.splice(0);
+  },
   setupRelational(db) {
     // The schema in this fixture shares a proof file with the small benchmark tables.
     db.transaction("immediate", () => {
@@ -104,9 +118,17 @@ const commands = {
   },
 };
 
-self.onmessage = async ({ data: { id, command, args } }) => {
+self.onmessage = async ({ data }) => {
+  const { id, command, args } = data;
   const start = performance.now();
   try {
+    if (data.action === "product") {
+      const { value, ...measurement } = await withBusyRetry(() => executeProduct(data.request));
+      const reply = { id, value };
+      productSamples.push({ ...measurement, workerBytes: jsonBytes(data) + jsonBytes(reply) });
+      self.postMessage(reply);
+      return;
+    }
     const result = await withBusyRetry((db) => commands[command](db, args));
     self.postMessage({ id, result, ms: performance.now() - start });
   } catch (error) {

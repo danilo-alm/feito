@@ -7,7 +7,7 @@ const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const sqlite = dirname(import.meta.resolve("@sqlite.org/sqlite-wasm/sqlite3.wasm"));
 export const vendorNames = ["index.mjs", "sqlite3-opfs-async-proxy.js", "sqlite3.wasm"];
 
-export async function sqliteProofAssets({ benchmark = false } = {}) {
+export async function sqliteProofAssets({ benchmark = false, product = false } = {}) {
   const queryDirectory = new URL("queries/", common);
   const queries = await Promise.all((await readdir(queryDirectory)).map(async (file) =>
     [file, await readFile(new URL(file, queryDirectory), "utf8")],
@@ -22,6 +22,10 @@ export async function sqliteProofAssets({ benchmark = false } = {}) {
     entryPoints: {
       storage: fileURLToPath(new URL("../../src/browser/sqlite/storage.ts", import.meta.url)),
       legacy: fileURLToPath(new URL("../../src/browser/sqlite/legacy.ts", import.meta.url)),
+      ...(product ? {
+        "product-benchmark": fileURLToPath(new URL("./product-benchmark.ts", import.meta.url)),
+        "product-scenarios": fileURLToPath(new URL("./product-scenarios.ts", import.meta.url)),
+      } : {}),
       ...(benchmark ? { benchmark: fileURLToPath(new URL("./indexeddb-benchmark.ts", import.meta.url)) } : {}),
     },
     bundle: true,
