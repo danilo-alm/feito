@@ -3,13 +3,15 @@ import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } f
 import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
+import { configureFocusAlerts } from "@feito/ui/client/focus";
+import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { applyAppearance } from "@feito/ui/client/appearance";
 import { AppProviders, AppShell, useApp } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { Spinner } from "@feito/ui/components/ui";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
-import { Browse, Completed, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { Browse, Completed, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
@@ -35,6 +37,7 @@ const routes: Record<string, ReactNode> = {
   "/inbox": <Inbox />,
   "/upcoming": <Upcoming />,
   "/completed": <Completed />,
+  "/focus": <Focus />,
   "/search": <Search />,
   "/browse": <Browse />,
   "/settings": <DesktopSettings />,
@@ -159,6 +162,17 @@ if (titlebar) {
 }
 configureApi({ fetch: desktop.fetch, saveFile: saveDownload, saveBackup: saveOpenBackup, localAttachments: true });
 restoreMcp();
+// O WebView não entrega a API Notification da web: os avisos do foco passam pelo sistema.
+configureFocusAlerts({
+  notify: async ({ title, body }) => {
+    if (!await isPermissionGranted()) return false;
+    sendNotification({ title, body });
+    return true;
+  },
+  requestPermission: async () => {
+    if (!await isPermissionGranted()) await requestPermission();
+  },
+});
 document.addEventListener("contextmenu", (event) => event.preventDefault(), { capture: true });
 
 function DesktopApp() {

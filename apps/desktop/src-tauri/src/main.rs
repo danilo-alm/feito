@@ -22,6 +22,7 @@ fn main() {
         return;
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let directory = app.path().app_local_data_dir()?;
             let service = app.config().identifier.clone();
