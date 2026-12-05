@@ -24,6 +24,7 @@ import {
 import {
   attachmentContext, commentContext, context, occurrenceContext, productEncoder, taskContext,
 } from "./product-encoder";
+import { loadScopedProduct } from "./product-scope";
 import { withDekWrite, withProductReader, type OpenDek, type ProductReader } from "./product-crypto";
 import {
   completedOccurrences, labels, preferences, projects, projectShares, sections, taskAttachments, taskComments, taskLabels, tasks,
@@ -143,7 +144,8 @@ async function loadProduct(tx: Transaction, reader: ProductReader) {
 
 const readOnlySnapshot = { isolationLevel: "repeatable read", accessMode: "read only" } as const;
 
-async function readSnapshot({ db, keys, tenantId, desktopOperation }: ProductAccess, occurrence?: OccurrenceReference) {
+async function readSnapshot({ db, keys, tenantId, desktopOperation }: ProductAccess, scope: MutationScope) {
+  const { occurrence } = scope;
   return withTenant(db, tenantId, async (tx) => {
     if (desktopOperation) {
       const replay = await readDesktopReceipt(tx, desktopOperation);
@@ -163,7 +165,9 @@ async function readSnapshot({ db, keys, tenantId, desktopOperation }: ProductAcc
       ))
       : [];
     const snapshot = await withProductReader(tx, keys, tenantId, async (reader) => {
-      const { product } = await loadProduct(tx, reader);
+      const product = scope.all
+        ? (await loadProduct(tx, reader)).product
+        : await loadScopedProduct(tx, reader, tenantId, scope);
       return {
         product,
         previousCompletion: occurrenceRow ? await readOccurrenceRecord(reader, occurrenceRow) : undefined,
@@ -286,7 +290,7 @@ export async function readDesktopSnapshot(
 
 export async function readProduct<T>(access: ProductAccess, select: (product: Product) => T) {
   await ensureWorkspace(access);
-  return select((await readSnapshot(access)).product);
+  return select((await readSnapshot(access, { all: true })).product);
 }
 
 type Change<T> = { id: string; previous?: T; next: T };
@@ -406,7 +410,7 @@ export async function mutateProduct<T>(
   const { db, keys, tenantId, initial, desktopOperation } = access;
   await ensureWorkspace({ db, keys, tenantId, initial });
   for (;;) {
-    const { product: original, revision, recorded, previousCompletion, clocks, reusedOccurrence } = await readSnapshot(access, scope.occurrence);
+    const { product: original, revision, recorded, previousCompletion, clocks, reusedOccurrence } = await readSnapshot(access, scope);
     const draft = copyProduct(original);
     if (desktopOperation) {
       draft.now = Temporal.Instant.from(desktopOperation.authoredAt);
