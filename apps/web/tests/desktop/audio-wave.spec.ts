@@ -15,6 +15,27 @@ const distinctFrames = (target: Locator, property: "transform" | "clipPath") => 
   return values.size;
 }, property);
 
+/**
+ * Fração dos quadros rápidos em que a faixa andou. Um quadro de 80 ms ou mais avança uma barra inteira e volta à
+ * mesma posição, então só os quadros curtos mostram se o movimento é contínuo: aos saltos, a faixa anda em um de cada cinco.
+ */
+const movingShare = (target: Locator) => target.evaluate(async (node) => {
+  let fast = 0;
+  let moved = 0;
+  let [previous, last] = [performance.now(), getComputedStyle(node).transform];
+  const until = previous + 6_000;
+  while (fast < 30 && performance.now() < until) {
+    const now = await new Promise<number>(requestAnimationFrame);
+    const value = getComputedStyle(node).transform;
+    if (now - previous < 40) {
+      fast += 1;
+      if (value !== last) moved += 1;
+    }
+    [previous, last] = [now, value];
+  }
+  return { fast, share: fast ? moved / fast : 0 };
+});
+
 async function openRecorder(page: Page) {
   await page.getByRole("button", { name: /^(Anexar|Anexar arquivo)$/ }).click();
   await page.getByRole("menuitem", { name: "Gravar áudio" }).click();
@@ -33,15 +54,26 @@ async function openTaskWithRecorder(page: Page) {
   return openRecorder(page);
 }
 
-/** O rótulo do dispositivo falso muda entre builds do Chromium, então a lista vem do teste. */
+/** O rótulo do dispositivo falso muda entre builds do Chromium, então a lista vem do teste desde o carregamento. */
+async function fakeMicrophones(page: Page) {
+  await page.addInitScript(() => {
+    const original = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    navigator.mediaDevices.enumerateDevices = async () => {
+      const inputs = (window as unknown as { microphones?: { deviceId: string; label: string }[] }).microphones;
+      return inputs ? inputs.map((input) => ({ kind: "audioinput", ...input })) as MediaDeviceInfo[] : original();
+    };
+  });
+}
+
 async function setMicrophones(page: Page, microphones: { deviceId: string; label: string }[]) {
   await page.evaluate((inputs) => {
-    navigator.mediaDevices.enumerateDevices = async () => inputs.map((input) => ({ kind: "audioinput", ...input })) as MediaDeviceInfo[];
+    Object.assign(window, { microphones: inputs });
     navigator.mediaDevices.dispatchEvent(new Event("devicechange"));
   }, microphones);
 }
 
 test("identifica o microfone padrão no menu em janelas largas e estreitas", async ({ page }) => {
+  await fakeMicrophones(page);
   const recorder = await openTaskWithRecorder(page);
   const choice = recorder.getByRole("button", { name: /^Microfone/ });
   const menu = page.getByRole("listbox", { name: "Microfone" });
@@ -79,10 +111,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(recorder.getByRole("timer")).toHaveText("0:04", { timeout: 8_000 });
 
     const strip = recorder.locator(".rec-wave > div");
-    const moved = await distinctFrames(strip, "transform");
-    if (reducedMotion === "reduce") expect(moved).toBe(1);
-    // Aos saltos, a faixa fica sempre na mesma posição. Com a máquina ocupada, um quadro dura quase uma barra e poucas posições mudam.
-    else expect(moved).toBeGreaterThan(4);
+    if (reducedMotion === "reduce") expect(await distinctFrames(strip, "transform")).toBe(1);
+    else {
+      const { fast, share } = await movingShare(strip);
+      // Sem quadros curtos, a máquina não permite distinguir os dois movimentos: a medida fica registrada no relatório.
+      if (fast >= 5) expect(share).toBeGreaterThan(0.8);
+      else info.annotations.push({ type: "skip", description: `Onda contínua não medida: só ${fast} quadros rápidos.` });
+    }
     await page.screenshot({ path: info.outputPath("gravando.png") });
 
     await recorder.getByRole("button", { name: "Pausar" }).click();
