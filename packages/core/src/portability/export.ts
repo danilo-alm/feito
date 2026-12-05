@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import {
   byPosition, childrenByParent, compareComments, isActive, type CompletedOccurrence, type Product, type TaskComment,
 } from "../domain/product";
+import { compareFocusSessions, type FocusSession } from "../domain/focus";
 import { walkTaskTree } from "../domain/task-tree";
 import type { Preferences } from "../types";
 import { documentType, schemaVersion, type PortableDocument } from "./document";
@@ -15,6 +16,7 @@ const occurrenceKey = (taskId: string, occurrenceId: string) => `${taskId}/${occ
 
 export function exportDocument(
   product: Product, settings: Preferences, occurrences: readonly CompletedOccurrence[], comments: readonly TaskComment[] = [],
+  focusSessions: readonly FocusSession[] = [],
 ) {
   const projects = [...product.projects.values()].sort((a, b) =>
     Number(b.isInbox) - Number(a.isInbox) || Temporal.Instant.compare(a.data.createdAt, b.data.createdAt)
@@ -79,6 +81,13 @@ export function exportDocument(
     comments: comments.filter((comment) => taskIds.has(comment.taskId))
       .sort((a, b) => taskOrder.get(a.taskId)! - taskOrder.get(b.taskId)! || compareComments(a, b))
       .map(({ taskId, data: { body, createdAt, editedAt } }) => ({ taskId: taskIds.get(taskId)!, body, createdAt, editedAt })),
+    focusSessions: [...focusSessions].sort(compareFocusSessions).reverse().map(({ data: { scope, ...data } }) => {
+      const planned = scope.kind === "tasks" ? scope.taskIds.flatMap((id) => taskIds.get(id) ?? []) : [];
+      const portableScope = scope.kind === "tasks" && planned.length ? { kind: "tasks" as const, taskIds: planned }
+        : scope.kind === "project" && projectIds.has(scope.projectId)
+          ? { kind: "project" as const, projectId: projectIds.get(scope.projectId)! } : { kind: "free" as const };
+      return { scope: portableScope, ...data };
+    }),
   };
   return { document, referenceDate: product.referenceDate, taskIds };
 }

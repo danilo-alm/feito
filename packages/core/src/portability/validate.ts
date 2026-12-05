@@ -151,12 +151,19 @@ function validateReferences(document: PortableDocument) {
     commentCounts.set(comment.taskId, count);
     if (count === maxCommentsPerTask + 1) report(path, "A tarefa excede o limite de comentários.");
   }
+  for (const [index, { scope }] of document.focusSessions.entries()) {
+    const path = `focusSessions.${index}.scope`;
+    if (scope.kind === "project" && !projects.has(scope.projectId)) report(`${path}.projectId`, "Projeto ausente do documento.");
+    if (scope.kind !== "tasks") continue;
+    if (new Set(scope.taskIds).size !== scope.taskIds.length) report(`${path}.taskIds`, "Tarefa repetida no plano.");
+    if (scope.taskIds.some((id) => !tasks.has(id))) report(`${path}.taskIds`, "Tarefa ausente do documento.");
+  }
   return errors;
 }
 
 const collectionLimits = {
   projects: 10_000, sections: 20_000, tasks: 30_000, labels: 20_000, taskLabels: 100_000, occurrences: 50_000,
-  comments: 100_000,
+  comments: 100_000, focusSessions: 50_000,
 } as const;
 const envelope = portableDocument.extend({
   projects: z.array(z.unknown()).max(collectionLimits.projects),
@@ -166,6 +173,7 @@ const envelope = portableDocument.extend({
   taskLabels: z.array(z.unknown()).max(collectionLimits.taskLabels),
   occurrences: z.array(z.unknown()).max(collectionLimits.occurrences),
   comments: z.array(z.unknown()).max(collectionLimits.comments),
+  focusSessions: z.array(z.unknown()).max(collectionLimits.focusSessions),
 });
 
 function validationIssues(error: z.ZodError, path?: string): ImportIssue[] {
@@ -220,6 +228,7 @@ export function parseDocument(bytes: Uint8Array): ParsedDocument {
     taskLabels: parseRows(header.taskLabels, portableDocument.shape.taskLabels.element, "taskLabels", errors),
     occurrences: parseRows(header.occurrences, portableDocument.shape.occurrences.element, "occurrences", errors),
     comments: parseRows(header.comments, portableDocument.shape.comments.element, "comments", errors),
+    focusSessions: parseRows(header.focusSessions, portableDocument.shape.focusSessions.element, "focusSessions", errors),
   };
   const issues = errors.length ? errors : validateReferences(document);
   return issues.length

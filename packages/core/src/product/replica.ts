@@ -32,6 +32,7 @@ type SnapshotChanges = {
   taskLabels?: Workspace["taskLabels"];
   occurrences?: [string, Workspace["occurrences"]][];
   comments?: TableChanges<NonNullable<Workspace["comments"]>[number]>;
+  focusSessions?: TableChanges<Workspace["focusSessions"][number]>;
 };
 type Snapshot = { cursor: number; workspace: Workspace | null; user: User; changes?: SnapshotChanges };
 
@@ -80,6 +81,9 @@ export function canSync(method: string, path: string) {
   if ((method === "PATCH" || method === "DELETE") && /^\/(tasks|projects|sections|labels)\/[^/]+$/.test(pathname)) return true;
   if (method === "POST" && /^\/tasks\/[^/]+\/(complete|reopen|undo-completion|move|duplicate|comments)$/.test(pathname)) return true;
   if ((method === "PATCH" || method === "DELETE") && /^\/comments\/[^/]+$/.test(pathname)) return true;
+  if (method === "POST" && pathname === "/focus-sessions") return true;
+  if ((method === "PATCH" || method === "DELETE") && /^\/focus-sessions\/[^/]+$/.test(pathname)) return true;
+  if (method === "POST" && /^\/focus-sessions\/[^/]+\/(pause|resume|next|end)$/.test(pathname)) return true;
   if ((method === "PUT" || method === "DELETE") && /^\/tasks\/[^/]+\/recurrence$/.test(pathname)) return true;
   if (method === "POST" && /^\/projects\/[^/]+\/(archive|unarchive|sections|move)$/.test(pathname)) return true;
   if (method === "POST" && /^\/(sections|labels)\/[^/]+\/move$/.test(pathname)) return true;
@@ -140,7 +144,7 @@ export function claimOperation<T extends Replica>(replica: T, done: ReadonlySet<
 function isWorkspace(value: unknown): value is Workspace {
   const workspace = value as Workspace | null;
   return !!workspace?.preferences && [workspace.projects, workspace.sections, workspace.tasks, workspace.labels,
-    workspace.taskLabels, workspace.occurrences].every(Array.isArray)
+    workspace.taskLabels, workspace.occurrences, workspace.focusSessions].every(Array.isArray)
     && (workspace.comments === undefined || Array.isArray(workspace.comments));
 }
 
@@ -170,6 +174,7 @@ function applySnapshotChanges(workspace: Workspace, changes: SnapshotChanges): W
     ],
     // Deleting a task removes its comments on the server without listing them.
     comments: applyTableChanges(workspace.comments ?? [], changes.comments).filter(({ taskId }) => ids.has(taskId)),
+    focusSessions: applyTableChanges(workspace.focusSessions, changes.focusSessions),
   };
 }
 

@@ -6,6 +6,7 @@ import { ApiError, notFound } from "./errors";
 import { inboxProject, taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
 import { preferencesPatch } from "../validation/preferences";
+import { editFocusInput, focusCommandInput, focusHistoryQuery, startFocusInput } from "../validation/focus";
 import {
   completedQuery, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, labelTasksQuery, nameInput, projectListQuery,
@@ -14,13 +15,14 @@ import {
 } from "../validation/product";
 import { createAgendaService } from "./agenda";
 import { createCommentsService } from "./comments";
+import { createFocusService } from "./focus";
 import { createHistoryService } from "./history";
 import { createLabelsService } from "./labels";
 import type { ProductPort, TaskAccess } from "./port";
 import { createProjectsService } from "./projects";
 import { createTasksService } from "./tasks";
 import {
-  asProduct, mutateComments, mutateProduct, readComments, readHistory, readProductSummary, readProjectView, readTaskDetail, readTaskView,
+  asProduct, mutateComments, mutateFocus, mutateProduct, readComments, readFocusSessions, readHistory, readProductSummary, readProjectView, readTaskDetail, readTaskView,
   type ProductAccess, type Workspace,
 } from "./local-workspace";
 
@@ -42,6 +44,12 @@ const {
 } = createTasksService(product);
 const { createComment, deleteComment, editComment, listComments } = createCommentsService<ProductAccess>({
   allocateId: product.allocateId, readComments, mutateComments,
+});
+
+const {
+  commandFocus, deleteFocus, editFocus, getCurrentFocus, getFocusHistory, getFocusSession, startFocus,
+} = createFocusService<ProductAccess>({
+  allocateId: product.allocateId, readFocusSessions, mutateFocus, readHistory, readTaskView,
 });
 
 export { newWorkspace, type Workspace } from "./local-workspace";
@@ -295,6 +303,32 @@ async function commentRoute({ access, method, url, body }: RouteRequest, id: str
   throw notFound();
 }
 
+async function focusRoute({ access, method, url, body }: RouteRequest, idText?: string, action?: string) {
+  const query = Object.fromEntries(url.searchParams);
+  if (!idText) {
+    if (method === "GET") {
+      const { from, to } = parse(focusHistoryQuery, query);
+      return json(await getFocusHistory(access, from, to));
+    }
+    if (method === "POST") return json(await startFocus(access, parse(startFocusInput, body)), 201);
+  }
+  if (idText === "current" && !action && method === "GET") return json(await getCurrentFocus(access));
+  const id = idFrom(idText);
+  if (!action) {
+    if (method === "GET") return json(await getFocusSession(access, id));
+    if (method === "PATCH") return json(await editFocus(access, id, parse(editFocusInput, body)));
+    if (method === "DELETE") {
+      await deleteFocus(access, id, parse(deleteQuery, query).revision);
+      return json(null, 204);
+    }
+  }
+  if (method === "POST" && (action === "pause" || action === "resume" || action === "next")) {
+    return json(await commandFocus(access, id, action, parse(focusCommandInput, body).segment));
+  }
+  if (method === "POST" && action === "end") return json(await commandFocus(access, id, "end"));
+  throw notFound();
+}
+
 async function handleRoute(request: RouteRequest) {
   const { access, session, method, url, body } = request;
   const [root, id, action, extra] = url.pathname.slice(1).split("/");
@@ -304,6 +338,7 @@ async function handleRoute(request: RouteRequest) {
   if (root === "sections") return sectionRoute(request, idFrom(id), action);
   if (root === "labels") return labelRoute(request, id, action);
   if (root === "comments") return commentRoute(request, idFrom(id), action);
+  if (root === "focus-sessions") return focusRoute(request, id, action);
 
   switch (`${method} ${url.pathname}`) {
     case "GET /me": {
@@ -355,7 +390,7 @@ function replayBody(workspace: Workspace, url: URL, method: string, body: unknow
   const [collection, id] = url.pathname.slice(1).split("/");
   const entries = {
     tasks: workspace.tasks, projects: workspace.projects, sections: workspace.sections, labels: workspace.labels,
-    comments: workspace.comments ?? [],
+    comments: workspace.comments ?? [], "focus-sessions": workspace.focusSessions,
   };
   if (!Object.hasOwn(entries, collection)) return body;
   const record = entries[collection as keyof typeof entries].find((item) => item.id === id);

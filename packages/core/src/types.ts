@@ -1,4 +1,5 @@
 // Tipos de resposta da API /api/v1 (docs/02-backend-endpoints.md, seção 2).
+import type { FocusScope, FocusSegment, FocusSettings } from "./validation/focus";
 import type { ProjectColor, ProjectIcon } from "./validation/project-style";
 
 export type Priority = 1 | 2 | 3 | 4;
@@ -387,4 +388,52 @@ export type PublicProjectPage = {
   sections: { id: string; name: string; taskCount: number }[];
   groups: { sectionId: string | null; rootIds: string[] }[];
   tasks: PublicTask[];
+};
+
+// ---------- Sessões de foco ----------
+
+/** A focus session. The timer is derived from its phases with `focusState` (`@feito/core/domain/focus`). */
+export type FocusSession = {
+  id: string;
+  revision: number;
+  scope: FocusScope;
+  settings: FocusSettings;
+  startedAt: string;
+  endedAt: string | null;
+  segments: FocusSegment[];
+  note: string;
+};
+
+/** A task completed while the session ran. `planned` says whether it belongs to the session's plan. */
+export type FocusCompletion = {
+  taskId: string;
+  occurrenceId: string | null;
+  title: string;
+  projectId: string;
+  completedAt: string;
+  planned: boolean;
+  subtask: boolean;
+};
+
+export type FocusSessionSummary = FocusSession & { completions: FocusCompletion[] };
+
+/** One session with its plan. `session` is null when the current session was requested and none is running. */
+export type FocusSessionView = {
+  referenceDate: string;
+  timezone: string;
+  session: FocusSession | null;
+  projects: HistoryProject[];
+  /** Planned tasks that still exist, in plan order. A project plan lists its open root tasks. */
+  plan: TaskItem[];
+  completions: FocusCompletion[];
+};
+
+/** Sessions started between `from` and `to`, most recent first. */
+export type FocusHistory = {
+  referenceDate: string;
+  timezone: string;
+  from: string;
+  to: string;
+  projects: HistoryProject[];
+  sessions: FocusSessionSummary[];
 };

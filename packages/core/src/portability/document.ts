@@ -3,9 +3,11 @@ import { preferences } from "../validation/preferences";
 import {
   civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, postponements, priority, projectColor, projectIcon, projectView, recurrenceRule, title,
 } from "../validation/product";
+import { focusNote, focusSegment, focusSettings, maxFocusPlanTasks, maxFocusSegments } from "../validation/focus";
 
 export const documentType = "feito-data";
-export const schemaVersion = 2;
+/** Version 3 added focus sessions. Imports read only the current version. */
+export const schemaVersion = 3;
 const ref = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const portableDocument = z.strictObject({
@@ -36,6 +38,16 @@ export const portableDocument = z.strictObject({
   })),
   comments: z.array(z.strictObject({
     taskId: ref, body: commentBody, createdAt: instant, editedAt: instant.nullable(),
+  })),
+  /** A plan whose tasks or project are not in the document is exported as a free session. */
+  focusSessions: z.array(z.strictObject({
+    scope: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("tasks"), taskIds: z.array(ref).min(1).max(maxFocusPlanTasks) }),
+      z.strictObject({ kind: z.literal("project"), projectId: ref }),
+      z.strictObject({ kind: z.literal("free") }),
+    ]),
+    settings: focusSettings, startedAt: instant, endedAt: instant.nullable(),
+    segments: z.array(focusSegment).min(1).max(maxFocusSegments), note: focusNote,
   })),
 });
 

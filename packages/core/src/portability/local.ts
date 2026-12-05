@@ -9,14 +9,14 @@ import { exportDocument } from "./export";
 import { remapForImport } from "./remap";
 
 export function exportLocalWorkspace(workspace: Workspace) {
-  return exportDocument(asProduct(workspace), workspace.preferences, workspace.occurrences, workspace.comments);
+  return exportDocument(asProduct(workspace), workspace.preferences, workspace.occurrences, workspace.comments, workspace.focusSessions);
 }
 
 /** An empty workspace has only the Inbox, or also the initial content while nobody has changed it. */
 export function localDestinationIsEmpty(workspace: Workspace) {
   const inbox = workspace.projects.find((project) => project.isInbox);
   if (!inbox || workspace.labels.length || workspace.taskLabels.length || workspace.occurrences.length
-    || workspace.comments?.length) return false;
+    || workspace.comments?.length || workspace.focusSessions.length) return false;
   const projects = workspace.projects.filter((project) => !project.isInbox);
   const { sections, tasks } = workspace;
   if ((projects.length || sections.length || tasks.length) && !isUntouchedStarter({ projects, sections, tasks })) return false;

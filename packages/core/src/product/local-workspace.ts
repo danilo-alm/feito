@@ -5,8 +5,9 @@ import {
   countComments, inboxName, isActive, type CompletedOccurrence, type Label, type OccurrenceReference,
   type Product, type Project, type Section, type Task, type TaskComment,
 } from "../domain/product";
+import type { FocusSession } from "../domain/focus";
 import type {
-  CommentTarget, CommentWrite, CommentContext, HistoryView, MutationHistory, ProductCalendar, ProductProjection, ProductSummary,
+  CommentTarget, CommentWrite, CommentContext, FocusContext, FocusWrite, HistoryView, MutationHistory, ProductCalendar, ProductProjection, ProductSummary,
   TaskView, TaskViewScope,
 } from "./port";
 import { notFound } from "./errors";
@@ -22,6 +23,7 @@ export type Workspace = {
   occurrences: CompletedOccurrence[];
   /** Absent in workspaces saved before comments existed. */
   comments?: TaskComment[];
+  focusSessions: FocusSession[];
 };
 
 export function newWorkspace(): Workspace {
@@ -35,7 +37,7 @@ export function newWorkspace(): Workspace {
         view: { ...defaultsForView }, createdAt: Temporal.Now.instant().toString(),
       },
     }],
-    sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [],
+    sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
   };
 }
 
@@ -101,6 +103,7 @@ export async function mutateProduct<T>(
     tasks: Array.from(draft.tasks.values()), labels: Array.from(draft.labels.values()),
     taskLabels: Array.from(draft.taskLabels), occurrences,
     comments: (workspace.comments ?? []).filter((comment) => draft.tasks.has(comment.taskId)),
+    focusSessions: workspace.focusSessions,
   };
   return value;
 }
@@ -129,6 +132,31 @@ export async function mutateComments<T>(
   if ((upsert && !replayed) || remove) {
     const replaced = comments.filter(({ id }) => id !== upsert?.id && id !== remove?.id);
     access.workspace = { ...workspace, comments: upsert ? [...replaced, upsert] : replaced };
+  }
+  return value;
+}
+
+export async function readFocusSessions(access: ProductAccess) {
+  return access.workspace.focusSessions;
+}
+
+export async function mutateFocus<T>(
+  access: ProductAccess, sessionId: string | null, apply: (context: FocusContext) => FocusWrite<T>,
+): Promise<T> {
+  const workspace = access.workspace;
+  const sessions = workspace.focusSessions;
+  const session = sessionId === null ? undefined : sessions.find(({ id }) => id === sessionId);
+  if (sessionId !== null && !session) throw notFound();
+  const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+  const active = sessions.filter((item) => item.data.endedAt === null && item.id !== sessionId);
+  const { value, upsert = [], remove } = apply({ session, active, now: now.toString() });
+  // Replaying a start the server already confirmed keeps the confirmed session.
+  const written = upsert.filter((item) => !(item.revision === 1 && sessions.some(({ id }) => id === item.id)));
+  if (written.length < upsert.length) return value;
+  if (written.length || remove) {
+    const changed = new Map(written.map((item) => [item.id, item]));
+    const focusSessions = sessions.filter(({ id }) => id !== remove?.id && !changed.has(id));
+    access.workspace = { ...workspace, focusSessions: [...focusSessions, ...changed.values()] };
   }
   return value;
 }

@@ -1,3 +1,4 @@
+import type { FocusSession } from "../domain/focus";
 import type { CompletedOccurrence, OccurrenceReference, Product, Project, Task, TaskComment } from "../domain/product";
 import type { TaskChanges } from "../types";
 
@@ -80,3 +81,22 @@ export type CommentPort<Access> = {
   /** Missing tasks or comments raise NOT_FOUND. A write advances the product revision. */
   mutateComments<T>(access: Access, target: CommentTarget, apply: (context: CommentContext) => CommentWrite<T>): Promise<T>;
 };
+
+/** State read for one focus write. `session` is present when the write names a session. */
+export type FocusContext = {
+  session?: FocusSession;
+  /** Sessions still running, other than `session`. */
+  active: FocusSession[];
+  /** Instant of the write: the authoring time of a queued operation, otherwise now. */
+  now: string;
+};
+
+export type FocusWrite<T> = { value: T; upsert?: FocusSession[]; remove?: FocusSession };
+
+export type FocusPort<Access> = {
+  allocateId: (access: Access, slot: number) => string;
+  /** Every session of the account, in any order. */
+  readFocusSessions(access: Access): Promise<FocusSession[]>;
+  /** A missing session raises NOT_FOUND. A write advances the product revision. */
+  mutateFocus<T>(access: Access, sessionId: string | null, apply: (context: FocusContext) => FocusWrite<T>): Promise<T>;
+} & Pick<ProductPort<Access>, "readHistory" | "readTaskView">;

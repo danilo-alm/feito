@@ -26,7 +26,7 @@ export async function seedAndEdit(size: number) {
   }));
   const workspace: Workspace = {
     preferences: { timezone: "UTC", theme: "system" },
-    projects, sections: [], tasks, labels: [], taskLabels: [], occurrences: [],
+    projects, sections: [], tasks, labels: [], taskLabels: [], occurrences: [], focusSessions: [],
   };
   const user = { id: "legacy", email: "legacy@example.invalid" };
   const selected = {

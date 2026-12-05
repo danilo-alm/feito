@@ -9,12 +9,12 @@ import { defaultsForView } from "@feito/core/validation/product";
 function emptyDocument() {
   return {
     type: documentType,
-    schemaVersion: 2,
+    schemaVersion: 3,
     exportedAt: "2026-11-17T12:00:00Z",
     preferences: defaultPreferences,
     projects: [{ id: "inbox", isInbox: true, name: "Caixa de entrada", description: "", color: null, icon: "hash", archived: false,
       view: defaultsForView, createdAt: "1970-01-01T00:00:00Z" }],
-    sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [],
+    sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
   } satisfies PortableDocument;
 }
 
@@ -23,14 +23,16 @@ const parse = (value: unknown) => parseDocument(Buffer.from(JSON.stringify(value
 describe("portable document", () => {
   it("accepts only the current version and reports any other by path", () => {
     const file = emptyDocument();
-    expect(parse(file)).toEqual({ schemaVersion: 2, document: file, errors: [] });
-    for (const schemaVersion of [1, 3]) {
+    expect(parse(file)).toEqual({ schemaVersion: 3, document: file, errors: [] });
+    for (const schemaVersion of [1, 2, 4]) {
       expect(parse({ ...file, schemaVersion })).toMatchObject({
         schemaVersion, document: null, errors: [{ path: "schemaVersion" }],
       });
     }
     const { comments: _comments, ...withoutComments } = file;
     expect(parse(withoutComments).errors.map(({ path }) => path)).toEqual(["comments"]);
+    const { focusSessions: _focusSessions, ...withoutFocus } = file;
+    expect(parse(withoutFocus).errors.map(({ path }) => path)).toEqual(["focusSessions"]);
     expect(parse({ ...file, tenantId: randomUUID() }).document).toBeNull();
   });
 
@@ -91,7 +93,7 @@ describe("portable document", () => {
       workspace = result.workspace;
       return result.body as { id: string };
     };
-    expect(exportLocalWorkspace(workspace).document).toMatchObject({ schemaVersion: 2, comments: [] });
+    expect(exportLocalWorkspace(workspace).document).toMatchObject({ schemaVersion: 3, comments: [], focusSessions: [] });
     const task = await send("/tasks", { title: "Comentada" }, "2026-11-17T12:00:00Z");
     const later = await send(`/tasks/${task.id}/comments`, { body: "Segundo" }, "2026-11-17T12:10:00Z");
     await send(`/tasks/${task.id}/comments`, { body: "Primeiro" }, "2026-11-17T12:05:00Z");
@@ -115,6 +117,35 @@ describe("portable document", () => {
     expect(parse(broken).errors.map(({ path }) => path)).toEqual(["comments.1.body"]);
     expect(parse({ ...file, comments: [{ ...file.comments[0], taskId: "missing" }] }).errors.map(({ path }) => path))
       .toEqual(["comments.0.taskId"]);
+  });
+
+  it("keeps focus sessions and their plan through export and restore", async () => {
+    const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
+    const { exportLocalWorkspace, restoreLocalWorkspace } = await import("@feito/core/portability/local");
+    let workspace = newWorkspace();
+    const send = async (path: string, body: unknown, authoredAt: string, method = "POST") => {
+      const result = await handleLocal(workspace, { method, path, body, authoredAt });
+      workspace = result.workspace;
+      return result.body as { id: string };
+    };
+    const settings = { focusMinutes: 25, breakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4 };
+    const task = await send("/tasks", { title: "Planejada" }, "2026-11-17T11:00:00Z");
+    const session = await send("/focus-sessions", { scope: { kind: "tasks", taskIds: [task.id] }, settings }, "2026-11-17T12:00:00Z");
+    await send(`/focus-sessions/${session.id}/end`, undefined, "2026-11-17T12:30:00Z");
+    await send(`/focus-sessions/${session.id}`, { revision: 2, note: "Rendeu" }, "2026-11-17T12:31:00Z", "PATCH");
+
+    const file = exportLocalWorkspace(workspace).document;
+    expect(file.focusSessions).toEqual([expect.objectContaining({
+      scope: { kind: "tasks", taskIds: [file.tasks[0].id] }, startedAt: "2026-11-17T12:00:00Z",
+      endedAt: "2026-11-17T12:30:00Z", note: "Rendeu",
+    })]);
+    expect(parse(file).errors).toEqual([]);
+    const restored = restoreLocalWorkspace(newWorkspace(), file);
+    expect(restored.focusSessions).toEqual([expect.objectContaining({
+      revision: 1, data: expect.objectContaining({ scope: { kind: "tasks", taskIds: [restored.tasks[0].id] }, note: "Rendeu" }),
+    })]);
+    const broken = { ...file, focusSessions: [{ ...file.focusSessions[0], scope: { kind: "tasks", taskIds: ["missing"] } }] };
+    expect(parse(broken).errors.map(({ path }) => path)).toEqual([expect.stringMatching(/^focusSessions\.0\.scope/)]);
   });
 
   it("limits nesting and reported errors before validating relationships", () => {

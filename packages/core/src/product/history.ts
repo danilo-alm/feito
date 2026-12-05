@@ -11,7 +11,7 @@ const MAX_RANGE_DAYS = 31;
 const MIN_POSTPONEMENTS = 2;
 
 /** Every completion of the account: single tasks, subtasks and each occurrence of recurring tasks. */
-function* completions({ tasks, occurrences }: HistoryView): Generator<Omit<CompletedEntry, "date">> {
+export function* historyCompletions({ tasks, occurrences }: HistoryView): Generator<Omit<CompletedEntry, "date">> {
   for (const { id, projectId, data } of tasks.values()) {
     if (data.completedAt === null) continue;
     yield {
@@ -35,7 +35,7 @@ function* completedBetween(view: HistoryView, from: string, to: string): Generat
   // One day of slack covers every time zone, so only candidates pay for the date conversion.
   const earliest = Date.parse(from) - DAY;
   const latest = Date.parse(to) + 2 * DAY;
-  for (const entry of completions(view)) {
+  for (const entry of historyCompletions(view)) {
     const instant = Date.parse(entry.completedAt);
     if (instant < earliest || instant > latest) continue;
     const date = civil(entry.completedAt);

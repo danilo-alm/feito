@@ -1,4 +1,5 @@
 import type { CompletedOccurrence, Label, Project, Section, Task, TaskComment } from "../domain/product";
+import type { FocusSession } from "../domain/focus";
 import type { PortableDocument } from "./document";
 
 function mapIds(ids: string[], allocateId: () => string, preserveOrder = false) {
@@ -46,6 +47,14 @@ export function remapForImport(
     })),
     comments: document.comments.map(({ taskId, ...data }): TaskComment => ({
       id: allocateId(), taskId: taskIds.get(taskId)!, revision: 1, data,
+    })),
+    focusSessions: document.focusSessions.map(({ scope, ...data }): FocusSession => ({
+      id: allocateId(), revision: 1,
+      data: {
+        ...data,
+        scope: scope.kind === "tasks" ? { kind: "tasks", taskIds: scope.taskIds.map((id) => taskIds.get(id)!) }
+          : scope.kind === "project" ? { kind: "project", projectId: projectIds.get(scope.projectId)! } : scope,
+      },
     })),
   };
 }
