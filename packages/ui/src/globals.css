@@ -1004,15 +1004,13 @@ button.t-origin:hover{background:var(--hover)}
 .tabbar{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tab{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:10.5px;font-weight:500;color:var(--text-2);border-radius:22px;min-width:0;
   -webkit-tap-highlight-color:transparent;transition:color var(--dur-base) var(--ease-out)}
-.tab svg{width:20px;height:20px;transition:scale var(--dur-slow) var(--ease-spring)}
+.tab svg{width:20px;height:20px}
 .tab.on{color:var(--accent-text);font-weight:700}
-.tabbar.pressing .tab.on svg{scale:1.1}
-/* Bolha da aba escolhida: desliza com mola, cresce sob o dedo e se alonga conforme a velocidade do arraste. */
-.tab-bubble{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--tabs) - 1) * 2px) / var(--tabs));border-radius:22px;background:var(--accent-soft);pointer-events:none;
-  translate:var(--tab-x) 0;scale:1;transition:translate 520ms var(--ease-spring),scale 360ms var(--ease-spring),opacity var(--dur-base) var(--ease-out),background-color var(--dur-base) var(--ease-out),box-shadow var(--dur-base) var(--ease-out)}
-.tabbar.pressing .tab-bubble{scale:calc(1.14 * var(--tab-stretch)) calc(1.14 / var(--tab-stretch));background:color-mix(in srgb,var(--accent-soft) 80%,var(--surface-raised));box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 14%,transparent)}
-.tab-bubble.drag{transition:translate 70ms linear,scale 160ms var(--ease-out),opacity var(--dur-base) var(--ease-out),background-color var(--dur-base) var(--ease-out),box-shadow var(--dur-base) var(--ease-out)}
-.tab-bubble.off{opacity:0}
+/* Indicador da aba escolhida: desliza na troca de aba e acompanha o dedo no arraste. */
+.tab-indicator{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--tabs) - 1) * 2px) / var(--tabs));border-radius:22px;background:var(--accent-soft);pointer-events:none;
+  translate:var(--tab-x) 0;transition:translate var(--dur-slow) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
+.tab-indicator.drag{transition-duration:70ms,var(--dur-base)}
+.tab-indicator.off{opacity:0}
 .fab{position:absolute;right:16px;bottom:var(--pill-bottom,12px);width:54px;height:54px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:var(--pop-shadow);z-index:6;
   transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
 .fab svg{width:24px;height:24px;stroke-width:2.4}

@@ -3,7 +3,7 @@ import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Navegação" });
 const tab = (page: Page, name: string) => tabs(page).getByRole("link", { name });
-const bubble = (page: Page) => page.locator(".tab-bubble");
+const indicator = (page: Page) => page.locator(".tab-indicator");
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 /** Toque sintético na pílula: o navegador de teste não arrasta com o dedo, então os eventos de ponteiro vão direto. */
@@ -24,33 +24,36 @@ test.describe("pílula de abas no celular", () => {
     await page.goto("/#/today");
   });
 
-  test("a bolha fica sob a aba atual e cresce enquanto o dedo a segura", async ({ page }) => {
+  test("o indicador fica sob a aba atual e não muda enquanto o dedo a segura", async ({ page }) => {
     await expect(tab(page, "Hoje")).toHaveAttribute("aria-current", "page");
-    const resting = await box(bubble(page));
+    const resting = await box(indicator(page));
     expect(resting.x).toBeCloseTo((await box(tab(page, "Hoje"))).x, 0);
-    await touch(page, "pointerdown", tab(page, "Hoje"));
-    await expect.poll(async () => (await box(bubble(page))).width).toBeGreaterThan(resting.width);
-    await touch(page, "pointerup", tab(page, "Hoje"));
-    await expect.poll(async () => (await box(bubble(page))).width).toBeCloseTo(resting.width, 0);
+    for (const name of ["Hoje", "Navegar"]) {
+      await touch(page, "pointerdown", tab(page, name));
+      // Dois quadros bastam para o React aplicar o toque.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      expect(await box(indicator(page))).toEqual(resting);
+      await touch(page, "pointerup", tab(page, name));
+    }
   });
 
-  test("arrastar a bolha até outra aba navega até ela ao soltar", async ({ page }) => {
+  test("arrastar o indicador até outra aba navega até ela ao soltar", async ({ page }) => {
     await touch(page, "pointerdown", tab(page, "Hoje"));
     await touch(page, "pointermove", tab(page, "Em breve"));
     await touch(page, "pointermove", tab(page, "Navegar"));
     const target = await box(tab(page, "Navegar"));
-    const dragging = await box(bubble(page));
+    const dragging = await box(indicator(page));
     expect(dragging.x + dragging.width / 2).toBeCloseTo(target.x + target.width / 2, 0);
     await expect(page).toHaveURL(/#\/today$/);
     await touch(page, "pointerup", tab(page, "Navegar"));
     await expect(page).toHaveURL(/#\/browse$/);
     await expect(tab(page, "Navegar")).toHaveAttribute("aria-current", "page");
-    expect((await box(bubble(page))).x).toBeCloseTo(target.x, 0);
+    expect((await box(indicator(page))).x).toBeCloseTo(target.x, 0);
   });
 
-  test("tocar numa aba leva a bolha até ela", async ({ page }) => {
+  test("tocar numa aba leva o indicador até ela", async ({ page }) => {
     await tab(page, "Entrada").tap();
     await expect(page).toHaveURL(/#\/inbox$/);
-    expect((await box(bubble(page))).x).toBeCloseTo((await box(tab(page, "Entrada"))).x, 0);
+    expect((await box(indicator(page))).x).toBeCloseTo((await box(tab(page, "Entrada"))).x, 0);
   });
 });
