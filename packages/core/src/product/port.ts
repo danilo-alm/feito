@@ -1,6 +1,49 @@
 import type { FocusSession } from "../domain/focus";
-import type { CompletedOccurrence, OccurrenceReference, Product, Project, Task, TaskComment } from "../domain/product";
+import type { CompletedOccurrence, OccurrenceReference, Product, Project, Task, TaskComment, TaskGroup } from "../domain/product";
 import type { TaskChanges } from "../types";
+
+export type TaskSelector =
+  | { task: string }
+  | { family: string }
+  | { groupOf: string }
+  | { parentGroupOf: string }
+  | { group: TaskGroup }
+  | { inboxRoot: true }
+  | { sectionProjectRoot: string }
+  | { subtree: string }
+  | { ancestors: string }
+  | { section: string };
+
+export type IdCheck = { collection: "tasks" | "projects" | "sections" | "labels"; id: string };
+
+export type CountScope = {
+  activeByProject?: string[];
+  totalByProject?: string[];
+  bySection?: string[];
+  activeByLabel?: string[];
+};
+
+/**
+ * Records a product mutation needs before running. Relative selectors (group of a task,
+ * descendants, ancestors) are resolved by the storage in one round trip.
+ */
+export type MutationScope = {
+  /** Whole-document commands (such as source import) still load every table. */
+  all?: boolean;
+  tasks?: TaskSelector[];
+  /** Generated IDs checked against stored records to reject duplicates. */
+  ids?: IdCheck[];
+  /** Projects whose sections are all loaded. */
+  sectionsOf?: string[];
+  /** Sections whose parent project's sections are all loaded. */
+  sectionsOfSection?: string[];
+  /** Individual sections to load when present (e.g. validation or anchor checks). */
+  sections?: string[];
+  /** Labels whose `taskLabels` links are all loaded. */
+  labelLinks?: string[];
+  counts?: CountScope;
+  occurrence?: OccurrenceReference;
+};
 
 export type TaskField = "title" | "description" | "priority" | "schedule" | "placement" | "labels" | "completion";
 export type TaskAccess<Access> = Access & { receiveChanges?: (changes: TaskChanges) => void };
@@ -45,8 +88,8 @@ export type ProductPort<Access> = {
   allocateId: (access: Access, slot: number) => string;
   mutateProduct<T>(
     access: Access,
+    scope: MutationScope,
     apply: (draft: Product, original: Product, history: MutationHistory, revision: number) => T,
-    occurrence?: OccurrenceReference,
     options?: { removeOccurrence?: OccurrenceReference },
   ): Promise<T>;
   readProjectView(access: Access, id: string): Promise<{ product: Product; project: Project }>;

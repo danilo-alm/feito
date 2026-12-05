@@ -14,9 +14,19 @@ async function call(method: string, path: string, body?: unknown, extra: Partial
   const before = workspace;
   const result = await handleLocal(workspace, { method, path, body, authoredAt, ...extra });
   workspace = result.workspace;
-  // Every scenario also checks that the shared changeset matches the plan the server used to write.
+  // Every scenario also checks that the shared changeset matches the plan the server used to write,
+  // and that running the same command against the declared MutationScope produces the exact same result.
   const { original, current, completion, removeOccurrence, expected } = changesetOracle(before, workspace);
   expect(productChangeset(original, current, { completion }, { removeOccurrence })).toEqual(expected);
+  const strict = await handleLocal(before, {
+    method, path, body, authoredAt, ...extra,
+    generatedIds: extra.generatedIds ?? (result.generatedIds?.length ? result.generatedIds : undefined),
+    strict: true,
+  });
+  expect(strict.status).toBe(result.status);
+  expect(strict.body).toEqual(result.body);
+  expect(strict.changeset).toEqual(result.changeset);
+  expect(strict.workspace).toEqual(result.workspace);
   return result;
 }
 

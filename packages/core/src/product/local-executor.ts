@@ -13,6 +13,7 @@ import {
   orderMoveInput, projectMoveInput, projectPageQuery, projectViewPatch, revisionInput, searchInput, sectionMoveInput, setRecurrenceInput,
   taskDeleteQuery, taskMoveInput, todayQuery, undoTaskCompletionInput, upcomingQuery,
 } from "../validation/product";
+import type { ProductChangeset } from "./changeset";
 import { createAgendaService } from "./agenda";
 import { createCommentsService } from "./comments";
 import { createFocusService } from "./focus";
@@ -66,6 +67,8 @@ export type LocalRequest = {
   session?: Session;
   /** Record whose revision stays put: the change goes into an operation that has not been sent yet. */
   amends?: string;
+  /** Runs product mutations against a partial product built strictly from `MutationScope`. */
+  strict?: boolean;
 };
 
 export type LocalResult = {
@@ -74,6 +77,7 @@ export type LocalResult = {
   workspace: Workspace;
   operationBody?: unknown;
   generatedIds?: string[];
+  changeset?: ProductChangeset;
 };
 
 type RouteRequest = {
@@ -422,13 +426,16 @@ export async function handleLocal(workspace: Workspace, request: LocalRequest): 
     }
     const generatedIds: string[] = [];
     const access: TaskAccess<ProductAccess> = {
-      workspace, revision: request.revision ?? 0, authoredAt: request.authoredAt, amends: request.amends,
+      workspace, revision: request.revision ?? 0, authoredAt: request.authoredAt, amends: request.amends, strict: request.strict,
       allocateId: (slot) => generatedIds[slot] ??= supplied[slot] ?? globalThis.crypto.randomUUID(),
       receiveChanges: (value) => { changes = value; },
     };
     const response = await handleRoute({ access, session: request.session ?? localSession, method: request.method, url, body });
     const operationBody = isTaskCreation && generatedIds.length ? { ...asFields(body), id: generatedIds[0] } : body;
-    const metadata = { workspace: access.workspace, operationBody, generatedIds };
+    const metadata = {
+      workspace: access.workspace, operationBody, generatedIds,
+      ...(access.changeset ? { changeset: access.changeset } : {}),
+    };
     if (!changes || !request.taskChanges) return { ...response, ...metadata };
     return { ...json({ result: response.body, changes }, response.status === 204 ? 200 : response.status), ...metadata };
   } catch (error) {

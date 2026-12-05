@@ -4,6 +4,7 @@ import {
 } from "../domain/product";
 import { walkTaskTree } from "../domain/task-tree";
 import type { MutationHistory } from "./port";
+import type { Workspace } from "./local-workspace";
 
 /** Records written whole and IDs removed. */
 export type RecordChanges<T> = { upsert: T[]; remove: string[] };
@@ -62,5 +63,45 @@ export function productChangeset(
       ...history.completion && { insert: history.completion },
       ...options.removeOccurrence && { remove: options.removeOccurrence },
     },
+  };
+}
+
+function applyRecords<T extends { id: string }>(current: readonly T[], { upsert, remove }: RecordChanges<T>): T[] {
+  if (!upsert.length && !remove.length) return [...current];
+  const map = new Map(current.map((item) => [item.id, item]));
+  for (const id of remove) map.delete(id);
+  for (const item of upsert) map.set(item.id, item);
+  return Array.from(map.values());
+}
+
+/** Applies a product changeset to an in-memory workspace, including task cascades. */
+export function applyChangeset(workspace: Workspace, changes: ProductChangeset): Workspace {
+  const removedTasks = new Set(changes.tasks.remove);
+  const taskLabels = new Map(workspace.taskLabels);
+  for (const id of changes.taskLabels.remove) taskLabels.delete(id);
+  for (const id of removedTasks) taskLabels.delete(id);
+  for (const [id, ids] of changes.taskLabels.upsert) taskLabels.set(id, ids);
+
+  const removedOccurrence = changes.occurrences.remove;
+  const occurrences = workspace.occurrences.filter((record) =>
+    !removedTasks.has(record.taskId)
+    && !(removedOccurrence && record.taskId === removedOccurrence.taskId && record.occurrenceId === removedOccurrence.occurrenceId),
+  );
+  if (changes.occurrences.insert) occurrences.push(changes.occurrences.insert);
+
+  const comments = removedTasks.size
+    ? workspace.comments.filter((comment) => !removedTasks.has(comment.taskId))
+    : workspace.comments;
+
+  return {
+    preferences: workspace.preferences,
+    projects: applyRecords(workspace.projects, changes.projects),
+    sections: applyRecords(workspace.sections, changes.sections),
+    tasks: applyRecords(workspace.tasks, changes.tasks),
+    labels: applyRecords(workspace.labels, changes.labels),
+    taskLabels: Array.from(taskLabels),
+    occurrences,
+    comments,
+    focusSessions: workspace.focusSessions,
   };
 }

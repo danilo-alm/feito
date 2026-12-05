@@ -82,7 +82,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
 
   function createProject(access: Access, { parentId = null, ...details }: ProjectDetails & ParentChoice) {
     const id = allocateId(access, 0);
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, { ids: [{ collection: "projects", id }] }, (product, original) => {
       if (recordExists(product, product.projects, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
       const parent = validParent(product, parentId);
       const createdAt = product.now.toString();
@@ -97,7 +97,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
     access: Access, id: string, revision: number,
     { parentId, ...patch }: Partial<ProjectDetails & Pick<ProjectPayload, "defaultSectionName">> & ParentChoice,
   ) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, { counts: { activeByProject: [id] } }, (product, original) => {
       const current = visibleRecord(product.projects, id);
       protectInbox(current);
       writableProject(current);
@@ -111,7 +111,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   }
 
   function updateProjectView(access: Access, id: string, patch: Partial<ProjectView>) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, {}, (product, original) => {
       const current = writableProject(visibleRecord(product.projects, id));
       if (current.isInbox && patch.layout === "board") throw validation("layout", "Use Lista na Entrada.");
       if (!Object.keys(patch).length) return current.data.view;
@@ -122,7 +122,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   }
 
   function setProjectArchived(access: Access, id: string, revision: number, archived: boolean) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, { counts: { activeByProject: [id] } }, (product, original) => {
       const current = visibleRecord(product.projects, id);
       protectInbox(current);
       requireRevision(current, revision, () => projectSummary(product, current));
@@ -134,7 +134,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   }
 
   function moveProject(access: Access, id: string, { parentId, ...anchor }: ProjectMove) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, {}, (product, original) => {
       let project = writableProject(visibleRecord(product.projects, id));
       protectInbox(project);
       const parent = parentId === undefined ? projectParentId(product.projects, project) : validParent(product, parentId, project);
@@ -146,7 +146,9 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   }
 
   function deleteProject(access: Access, id: string, revision: number) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, {
+      sectionsOf: [id], counts: { activeByProject: [id], totalByProject: [id] },
+    }, (product, original) => {
       const project = visibleRecord(product.projects, id);
       protectInbox(project);
       requireRevision(project, revision, () => projectSummary(product, project));
@@ -190,7 +192,10 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
 
   function createSection(access: Access, projectId: string, details: NamedDetails, anchor: SectionAnchor) {
     const id = allocateId(access, 0);
-    return mutateProduct(access, (product, original) => {
+    const anchorId = anchor.afterSectionId ?? anchor.beforeSectionId;
+    return mutateProduct(access, {
+      ids: [{ collection: "sections", id }], sectionsOf: [projectId], ...(anchorId ? { sections: [anchorId] } : {}),
+    }, (product, original) => {
       if (recordExists(product, product.sections, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
       const project = writableProject(visibleRecord(product.projects, projectId));
       protectInbox(project);
@@ -207,7 +212,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   }
 
   function editSection(access: Access, id: string, revision: number, patch: Partial<NamedDetails>) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, { sections: [id], counts: { bySection: [id] } }, (product, original) => {
       const current = editableSection(product, id, revision);
       const section = nextRevision(original.sections, { ...current, data: { ...current.data, ...patch } });
       product.sections.set(id, section);
@@ -216,14 +221,19 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   }
 
   function moveSection(access: Access, id: string, revision: number, anchor: SectionAnchor) {
-    return mutateProduct(access, (product, original) => {
+    const anchorId = anchor.afterSectionId ?? anchor.beforeSectionId;
+    return mutateProduct(access, {
+      sectionsOfSection: [id], sections: anchorId ? [id, anchorId] : [id], counts: { bySection: [id] },
+    }, (product, original) => {
       const section = editableSection(product, id, revision);
       return { sectionIds: arrangeSections(product, original, section, anchor) };
     });
   }
 
   function deleteSection(access: Access, id: string, revision: number) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, {
+      sections: [id], tasks: [{ section: id }, { sectionProjectRoot: id }], counts: { bySection: [id] },
+    }, (product, original) => {
       const section = editableSection(product, id, revision);
       const rootGroup = { projectId: section.projectId, sectionId: null, parentId: null };
       const previousRoots = groupTasks(product, rootGroup);

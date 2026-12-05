@@ -1,6 +1,6 @@
 import "server-only";
 import { productChangeset, type ProductChangeset, type RecordChanges } from "@feito/core/product/changeset";
-import type { MutationHistory, TaskField } from "@feito/core/product/port";
+import type { MutationHistory, MutationScope, TaskField } from "@feito/core/product/port";
 import { Temporal } from "@js-temporal/polyfill";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { referenceDate } from "@feito/core/domain/preferences";
@@ -396,8 +396,8 @@ type MutationOutcome<T> = { value: T } | { error: ApiError };
 
 export async function mutateProduct<T>(
   access: ProductAccess,
+  scope: MutationScope,
   apply: (draft: Product, original: Product, history: MutationHistory, snapshotRevision: number) => T,
-  occurrence?: OccurrenceReference,
   options: {
     beforeCommit?: (tx: Transaction, outcome: MutationOutcome<T>) => Promise<void>;
     removeOccurrence?: OccurrenceReference;
@@ -406,7 +406,7 @@ export async function mutateProduct<T>(
   const { db, keys, tenantId, initial, desktopOperation } = access;
   await ensureWorkspace({ db, keys, tenantId, initial });
   for (;;) {
-    const { product: original, revision, recorded, previousCompletion, clocks, reusedOccurrence } = await readSnapshot(access, occurrence);
+    const { product: original, revision, recorded, previousCompletion, clocks, reusedOccurrence } = await readSnapshot(access, scope.occurrence);
     const draft = copyProduct(original);
     if (desktopOperation) {
       draft.now = Temporal.Instant.from(desktopOperation.authoredAt);

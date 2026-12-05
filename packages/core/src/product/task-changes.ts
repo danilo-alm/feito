@@ -1,5 +1,5 @@
 import type { TaskChanges, TaskState } from "../types";
-import { byPosition, childrenByParent, groupKey, type Product, type Task, type TaskGroup } from "../domain/product";
+import { byPosition, childrenByParent, groupKey, requireCoverage, type Product, type Task, type TaskGroup } from "../domain/product";
 import { taskItem } from "./product-dto";
 
 export function taskChanges(before: Product, after: Product, revision: number): TaskChanges {
@@ -43,6 +43,7 @@ export function taskChanges(before: Product, after: Product, revision: number): 
   }
 
   if (groups.size) {
+    for (const key of groups.keys()) requireCoverage(after, "groups", key);
     for (const task of [...after.tasks.values()].filter((item) => groups.has(groupKey(item))).sort(byPosition)) {
       groups.get(groupKey(task))!.orderedIds.push(task.id);
     }
@@ -51,6 +52,8 @@ export function taskChanges(before: Product, after: Product, revision: number): 
   const state = (product: Product, children: Map<string, Task[]>, id: string): TaskState | undefined => {
     const task = product.tasks.get(id);
     if (!task) return undefined;
+    // Brand-new tasks have no children yet; any pre-existing row needs its direct children loaded.
+    if (before.tasks.has(id)) requireCoverage(product, "children", id);
     return {
       ...taskItem(product, task, { origin: true, children: children.get(id) ?? [] }),
       ...(product === after && {

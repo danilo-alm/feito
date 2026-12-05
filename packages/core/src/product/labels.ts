@@ -23,7 +23,7 @@ export function createLabelsService<Access>({ allocateId, mutateProduct, readPro
 
   function createLabel(access: Access, name: string) {
     const id = allocateId(access, 0);
-    return mutateProduct(access, (product) => {
+    return mutateProduct(access, { ids: [{ collection: "labels", id }] }, (product) => {
       if (recordExists(product, product.labels, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
       uniqueName(product, name);
       const label = { id, revision: 1, data: { name } };
@@ -33,7 +33,7 @@ export function createLabelsService<Access>({ allocateId, mutateProduct, readPro
   }
 
   function renameLabel(access: Access, id: string, revision: number, name: string) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, { counts: { activeByLabel: [id] } }, (product, original) => {
       const label = visibleRecord(product.labels, id);
       requireRevision(label, revision, () => labelDto(product, label));
       uniqueName(product, name, id);
@@ -44,7 +44,7 @@ export function createLabelsService<Access>({ allocateId, mutateProduct, readPro
   }
 
   function moveLabel(access: Access, id: string, anchor: OrderAnchor) {
-    return mutateProduct(access, (product, original) => {
+    return mutateProduct(access, {}, (product, original) => {
       const label = visibleRecord(product.labels, id);
       const labelIds = placeInOrder([...product.labels.values()].sort(compareLabels), label, anchor, original.labels,
         (record) => product.labels.set(record.id, record));
@@ -53,7 +53,7 @@ export function createLabelsService<Access>({ allocateId, mutateProduct, readPro
   }
 
   function deleteLabel(access: Access, id: string, revision: number) {
-    return mutateProduct(access, (product) => {
+    return mutateProduct(access, { labelLinks: [id], counts: { activeByLabel: [id] } }, (product) => {
       const label = visibleRecord(product.labels, id);
       requireRevision(label, revision, () => labelDto(product, label));
       requireCoverage(product, "labelLinks", id);

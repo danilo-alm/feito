@@ -56,12 +56,12 @@ export async function confirmSourceImport(
   const input = readFiles(file);
 
   try {
-    return await mutateProduct(access, (product) => {
+    return await mutateProduct(access, { all: true }, (product) => {
       const result = planSourceImport(product, source, input);
       if (!result.plan) throw invalidImport(result.errors);
       const summary = sourceCounts(result.plan, newLabels(product, result.plan).size, result.target);
       return { operationId, summary, projectIds: applySourcePlan(product, result.plan, result.target, randomUUID) };
-    }, undefined, {
+    }, {
       // Precisa verificar o recibo novamente sob o bloqueio do tenant, inclusive
       // quando uma operação já registrada perdeu o destino antes da nova tentativa.
       async beforeCommit(tx, outcome) {

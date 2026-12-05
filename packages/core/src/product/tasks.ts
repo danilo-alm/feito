@@ -14,22 +14,22 @@ import { taskChanges } from "./task-changes";
 import {
   labelSelection, nextRevision, requireRevision, validateSection, validation, visibleRecord, writableProject, writableTask,
 } from "./product-rules";
-import type { ProductPort, TaskAccess, TaskField } from "./port";
+import type { MutationScope, ProductPort, TaskAccess, TaskField, TaskSelector } from "./port";
 
 export function createTasksService<Access>({
   allocateId, mutateProduct, readTaskDetail, requiresTaskRevision,
 }: Pick<ProductPort<Access>, "allocateId" | "mutateProduct" | "readTaskDetail" | "requiresTaskRevision">) {
   function mutateTasks<T>(
     access: TaskAccess<Access>,
-    apply: Parameters<typeof mutateProduct<T>>[1],
-    occurrence?: Parameters<typeof mutateProduct<T>>[2],
+    scope: MutationScope,
+    apply: Parameters<typeof mutateProduct<T>>[2],
     options?: Parameters<typeof mutateProduct<T>>[3],
   ) {
-    return mutateProduct(access, (draft, original, history, revision) => {
+    return mutateProduct(access, scope, (draft, original, history, revision) => {
       const value = apply(draft, original, history, revision);
       if (access.receiveChanges) access.receiveChanges(taskChanges(original, draft, revision));
       return value;
-    }, occurrence, options);
+    }, options);
   }
 
   function projectFor(product: Product, id: string) {
@@ -134,13 +134,25 @@ export function createTasksService<Access>({
   function createTask(access: TaskAccess<Access>, input: CreateTaskInput) {
     const id = allocateId(access, 0);
     const occurrenceId = input.recurrence ? allocateId(access, 1) : null;
-    return mutateTasks(access, (product, original) => insertTask(product, original, id, occurrenceId, input));
+    const scope: MutationScope = {
+      ids: [{ collection: "tasks", id }],
+      tasks: input.parentId
+        ? [{ family: input.parentId }]
+        : [input.projectId
+          ? { group: { projectId: input.projectId, sectionId: input.sectionId ?? null, parentId: null } }
+          : { inboxRoot: true }],
+      ...(!input.parentId && input.sectionId ? { sections: [input.sectionId] } : {}),
+    };
+    return mutateTasks(access, scope, (product, original) => insertTask(product, original, id, occurrenceId, input));
   }
 
   function duplicateTask(access: TaskAccess<Access>, sourceId: string) {
     const id = allocateId(access, 0);
     const occurrenceId = allocateId(access, 1);
-    return mutateTasks(access, (product, original) => {
+    return mutateTasks(access, {
+      ids: [{ collection: "tasks", id }],
+      tasks: [{ family: sourceId }, { groupOf: sourceId }],
+    }, (product, original) => {
       const source = loadedTask(product, sourceId);
       const { title, description, priority, dueDate, dueTime, recurrenceRule } = source.data;
       return insertTask(product, original, id, recurrenceRule ? occurrenceId : null, {
@@ -168,7 +180,21 @@ export function createTasksService<Access>({
 
   function editTask(access: TaskAccess<Access>, id: string, input: EditTaskInput) {
     const occurrenceId = input.recurrence ? allocateId(access, 0) : undefined;
-    return mutateTasks(access, (product, original, history) => {
+    const needsGroup = input.priority !== undefined || input.dueDate !== undefined || input.dueTime !== undefined
+      || input.recurrence !== undefined || input.destination !== undefined;
+    const tasks: TaskSelector[] = [{ family: id }];
+    if (needsGroup) tasks.push({ groupOf: id });
+    if (input.destination) {
+      tasks.push(
+        { subtree: id },
+        { group: { projectId: input.destination.projectId, sectionId: input.destination.sectionId, parentId: null } },
+      );
+    }
+    const scope: MutationScope = {
+      tasks,
+      ...(input.destination?.sectionId ? { sections: [input.destination.sectionId] } : {}),
+    };
+    return mutateTasks(access, scope, (product, original, history) => {
       const current = writableTask(loadedTask(product, id));
       const accepted = { ...input };
       const touched: TaskField[] = [];
@@ -230,7 +256,7 @@ export function createTasksService<Access>({
 
   function setRecurrence(access: TaskAccess<Access>, id: string, input: SetRecurrenceInput) {
     const occurrenceId = allocateId(access, 0);
-    return mutateTasks(access, (product, original) => {
+    return mutateTasks(access, { tasks: [{ family: id }, { groupOf: id }] }, (product, original) => {
       const task = writableTask(loadedTask(product, id));
       if (requiresTaskRevision(access)) taskRevision(product, task, input.revision);
       return taskDetail(product, saveTask(product, original, withRecurrence(product, task, occurrenceId, input)));
@@ -238,7 +264,7 @@ export function createTasksService<Access>({
   }
 
   function removeRecurrence(access: TaskAccess<Access>, id: string, revision: number) {
-    return mutateTasks(access, (product, original) => {
+    return mutateTasks(access, { tasks: [{ family: id }, { groupOf: id }] }, (product, original) => {
       const task = writableTask(loadedTask(product, id));
       if (requiresTaskRevision(access)) taskRevision(product, task, revision);
       if (!task.occurrenceId) return taskDetail(product, task);
@@ -249,7 +275,11 @@ export function createTasksService<Access>({
   function completeTask(access: TaskAccess<Access>, id: string, input: CompleteTaskInput) {
     const nextId = allocateId(access, 0);
     const occurrence = input.occurrenceId ? { taskId: id, occurrenceId: input.occurrenceId } : undefined;
-    return mutateTasks(access, (product, original, history) => {
+    const scope: MutationScope = {
+      tasks: occurrence ? [{ family: id }, { groupOf: id }] : [{ family: id }, { subtree: id }, { groupOf: id }],
+      ...(occurrence ? { occurrence } : {}),
+    };
+    return mutateTasks(access, scope, (product, original, history) => {
       const task = visibleRecord(product.tasks, id);
       if (history.recorded) {
         return { task: taskItem(product, task), completedChildIds: [], alreadyProcessed: true };
@@ -302,11 +332,11 @@ export function createTasksService<Access>({
         completedChildIds: activeChildren.map((child) => child.id),
         alreadyProcessed: false,
       };
-    }, occurrence);
+    });
   }
 
   function reopenTask(access: TaskAccess<Access>, id: string, revision: number) {
-    return mutateTasks(access, (product, original) => {
+    return mutateTasks(access, { tasks: [{ family: id }, { groupOf: id }, { ancestors: id }] }, (product, original) => {
       const task = loadedTask(product, id);
       if (requiresTaskRevision(access)) taskRevision(product, task, revision);
       if (task.occurrenceId || isActive(task)) throw validation("revision", "Só tarefas avulsas concluídas podem ser reabertas.");
@@ -318,7 +348,16 @@ export function createTasksService<Access>({
 
   function undoTaskCompletion(access: TaskAccess<Access>, id: string, input: UndoTaskCompletionInput) {
     const occurrence = input.occurrenceId ? { taskId: id, occurrenceId: input.occurrenceId } : undefined;
-    return mutateTasks(access, (product, original, history) => {
+    const scope: MutationScope = {
+      tasks: occurrence
+        ? [{ family: id }, { groupOf: id }]
+        : [
+          { family: id }, { subtree: id }, { groupOf: id }, { ancestors: id },
+          ...input.completedChildIds.map((childId): TaskSelector => ({ task: childId })),
+        ],
+      ...(occurrence ? { occurrence } : {}),
+    };
+    return mutateTasks(access, scope, (product, original, history) => {
       const task = loadedTask(product, id);
       if (requiresTaskRevision(access)) taskRevision(product, task, input.revision);
 
@@ -364,11 +403,11 @@ export function createTasksService<Access>({
       return {
         task: taskItem(product, reopened), reopenedChildIds: input.completedChildIds, reopenedParentId,
       };
-    }, occurrence, occurrence ? { removeOccurrence: occurrence } : {});
+    }, occurrence ? { removeOccurrence: occurrence } : {});
   }
 
   function deleteTask(access: TaskAccess<Access>, id: string, revision: number, withChildren?: boolean) {
-    return mutateTasks(access, (product) => {
+    return mutateTasks(access, { tasks: [{ family: id }, { subtree: id }, { groupOf: id }] }, (product) => {
       const task = loadedTask(product, id);
       if (requiresTaskRevision(access)) taskRevision(product, task, revision);
       const children = Array.from(taskDescendants(product, id), ({ task }) => task);
@@ -455,7 +494,19 @@ export function createTasksService<Access>({
   }
 
   function moveTask(access: TaskAccess<Access>, id: string, input: TaskMoveInput) {
-    return mutateTasks(access, (product, original) => {
+    const { target } = input;
+    let scope: MutationScope;
+    if (target.type === "promote") {
+      scope = { tasks: [{ family: id }, { groupOf: id }, { parentGroupOf: id }, { ancestors: id }] };
+    } else {
+      const anchorId = target.beforeId ?? target.afterId;
+      const tasks: TaskSelector[] = [{ family: id }, { subtree: id }, { groupOf: id }];
+      if (target.parentId) tasks.push({ family: target.parentId }, { ancestors: target.parentId });
+      else tasks.push({ group: { projectId: target.projectId, sectionId: target.sectionId, parentId: null } });
+      if (anchorId) tasks.push({ task: anchorId });
+      scope = { tasks, ...(target.sectionId ? { sections: [target.sectionId] } : {}) };
+    }
+    return mutateTasks(access, scope, (product, original) => {
       const task = writableTask(loadedTask(product, id));
       if (requiresTaskRevision(access)) taskRevision(product, task, input.revision);
       const groups = applyTaskMove(product, original, task, input.target);

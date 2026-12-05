@@ -2,13 +2,15 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { Preferences } from "../types";
 import { defaultPreferences, referenceDate } from "../domain/preferences";
 import {
-  countComments, fullScope, inboxName, isActive, type CompletedOccurrence, type Label, type OccurrenceReference,
-  type Product, type Project, type Section, type Task, type TaskComment,
+  childrenByParent, countComments, fullScope, groupKey, inboxName, isActive, sameGroup, type CompletedOccurrence,
+  type Label, type OccurrenceReference, type Product, type Project, type Section, type Task, type TaskComment, type TaskGroup,
 } from "../domain/product";
+import { walkTaskTree } from "../domain/task-tree";
 import type { FocusSession } from "../domain/focus";
+import { applyChangeset, productChangeset, type ProductChangeset } from "./changeset";
 import type {
-  CommentTarget, CommentWrite, CommentContext, FocusContext, FocusWrite, HistoryView, MutationHistory, ProductCalendar, ProductProjection, ProductSummary,
-  TaskView, TaskViewScope,
+  CommentTarget, CommentWrite, CommentContext, FocusContext, FocusWrite, HistoryView, MutationHistory, MutationScope,
+  ProductCalendar, ProductProjection, ProductSummary, TaskView, TaskViewScope,
 } from "./port";
 import { notFound } from "./errors";
 import { defaultsForView } from "../validation/product";
@@ -53,11 +55,204 @@ export function asProduct(workspace: Workspace, now = Temporal.Now.instant()): P
   };
 }
 
+function copyProduct(product: Product): Product {
+  return {
+    ...product,
+    projects: new Map(product.projects), sections: new Map(product.sections), tasks: new Map(product.tasks),
+    labels: new Map(product.labels), taskLabels: new Map(product.taskLabels),
+  };
+}
+
+/** Loads only the records declared by `scope`, with `coverage.all = false` so missing sets raise `ScopeMiss`. */
+export function loadScopedProduct(workspace: Workspace, scope: MutationScope, now = Temporal.Now.instant()): Product {
+  if (scope.all) return asProduct(workspace, now);
+  const { timezone } = workspace.preferences;
+  const allProjects = records(workspace.projects);
+  const allLabels = records(workspace.labels);
+  const allSections = records(workspace.sections);
+  const allTasks = records(workspace.tasks);
+  const allTaskLabels = new Map(workspace.taskLabels);
+  const byParent = childrenByParent(workspace.tasks);
+
+  const tasks = new Map<string, Task>();
+  const sections = new Map<string, Section>();
+  const taskLabels = new Map<string, string[]>();
+  const commentCounts = new Map<string, number>();
+  const existing = new Set<string>();
+  const coverage = {
+    all: false,
+    groups: new Set<string>(),
+    children: new Set<string>(),
+    subtrees: new Set<string>(),
+    sections: new Set<string>(),
+    sectionTasks: new Set<string>(),
+    labelLinks: new Set<string>(),
+    ids: new Set<string>(),
+  };
+  const counts = {
+    activeByProject: new Map<string, number>(),
+    totalByProject: new Map<string, number>(),
+    bySection: new Map<string, number>(),
+    activeByLabel: new Map<string, number>(),
+  };
+
+  const addTask = (task: Task) => { tasks.set(task.id, task); };
+  const addChildrenOf = (id: string) => {
+    coverage.children.add(id);
+    for (const child of byParent.get(id) ?? []) addTask(child);
+  };
+  const addGroup = (group: TaskGroup) => {
+    coverage.groups.add(groupKey(group));
+    if (group.parentId) coverage.children.add(group.parentId);
+    for (const task of workspace.tasks) {
+      if (!sameGroup(task, group)) continue;
+      addTask(task);
+      addChildrenOf(task.id);
+    }
+  };
+
+  for (const selector of scope.tasks ?? []) {
+    if ("task" in selector) {
+      const task = allTasks.get(selector.task);
+      if (task) addTask(task);
+    } else if ("family" in selector) {
+      coverage.children.add(selector.family);
+      const task = allTasks.get(selector.family);
+      if (!task) continue;
+      addTask(task);
+      coverage.groups.add(groupKey({ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }));
+      if (task.parentId) {
+        const parent = allTasks.get(task.parentId);
+        if (parent) {
+          addTask(parent);
+          if (parent.parentId) {
+            const grandparent = allTasks.get(parent.parentId);
+            if (grandparent) addTask(grandparent);
+          }
+        }
+      }
+      for (const child of byParent.get(task.id) ?? []) {
+        addTask(child);
+        addChildrenOf(child.id);
+      }
+    } else if ("groupOf" in selector) {
+      const task = allTasks.get(selector.groupOf);
+      if (task) addGroup({ projectId: task.projectId, sectionId: task.sectionId, parentId: task.parentId });
+    } else if ("parentGroupOf" in selector) {
+      const task = allTasks.get(selector.parentGroupOf);
+      const parent = task?.parentId ? allTasks.get(task.parentId) : undefined;
+      if (parent) addGroup({ projectId: parent.projectId, sectionId: parent.sectionId, parentId: parent.parentId });
+    } else if ("group" in selector) {
+      addGroup(selector.group);
+    } else if ("inboxRoot" in selector) {
+      const inbox = workspace.projects.find((project) => project.isInbox);
+      if (inbox) addGroup({ projectId: inbox.id, sectionId: null, parentId: null });
+    } else if ("sectionProjectRoot" in selector) {
+      const section = allSections.get(selector.sectionProjectRoot);
+      if (section) addGroup({ projectId: section.projectId, sectionId: null, parentId: null });
+    } else if ("subtree" in selector) {
+      coverage.subtrees.add(selector.subtree);
+      coverage.children.add(selector.subtree);
+      const root = allTasks.get(selector.subtree);
+      if (!root) continue;
+      addTask(root);
+      coverage.groups.add(groupKey({ projectId: root.projectId, sectionId: root.sectionId, parentId: root.id }));
+      for (const { task: child } of walkTaskTree(byParent.get(root.id) ?? [], (item) => byParent.get(item.id) ?? [])) {
+        addTask(child);
+        coverage.children.add(child.id);
+        coverage.groups.add(groupKey({ projectId: child.projectId, sectionId: child.sectionId, parentId: child.id }));
+      }
+    } else if ("ancestors" in selector) {
+      let current = allTasks.get(selector.ancestors);
+      const seen = new Set<string>();
+      while (current?.parentId && !seen.has(current.parentId)) {
+        seen.add(current.parentId);
+        const parent = allTasks.get(current.parentId);
+        if (!parent) break;
+        addTask(parent);
+        addChildrenOf(parent.id);
+        current = parent;
+      }
+    } else if ("section" in selector) {
+      coverage.sectionTasks.add(selector.section);
+      const section = allSections.get(selector.section);
+      if (section) coverage.groups.add(groupKey({ projectId: section.projectId, sectionId: section.id, parentId: null }));
+      for (const task of workspace.tasks) {
+        if (task.sectionId === selector.section) addTask(task);
+      }
+    }
+  }
+
+  for (const projectId of scope.sectionsOf ?? []) {
+    coverage.sections.add(projectId);
+    for (const section of workspace.sections) if (section.projectId === projectId) sections.set(section.id, section);
+  }
+  for (const sectionId of scope.sectionsOfSection ?? []) {
+    const section = allSections.get(sectionId);
+    if (!section) continue;
+    coverage.sections.add(section.projectId);
+    for (const other of workspace.sections) if (other.projectId === section.projectId) sections.set(other.id, other);
+  }
+  for (const sectionId of scope.sections ?? []) {
+    const section = allSections.get(sectionId);
+    if (section) sections.set(section.id, section);
+  }
+  for (const task of tasks.values()) {
+    if (!task.sectionId) continue;
+    const section = allSections.get(task.sectionId);
+    if (section) sections.set(section.id, section);
+  }
+
+  for (const taskId of tasks.keys()) {
+    const ids = allTaskLabels.get(taskId);
+    if (ids) taskLabels.set(taskId, ids);
+  }
+  for (const labelId of scope.labelLinks ?? []) {
+    coverage.labelLinks.add(labelId);
+    for (const [taskId, ids] of allTaskLabels) {
+      if (ids.includes(labelId)) taskLabels.set(taskId, ids);
+    }
+  }
+
+  for (const comment of workspace.comments) {
+    if (tasks.has(comment.taskId)) commentCounts.set(comment.taskId, (commentCounts.get(comment.taskId) ?? 0) + 1);
+  }
+
+  const collections = { tasks: allTasks, projects: allProjects, sections: allSections, labels: allLabels };
+  for (const { collection, id } of scope.ids ?? []) {
+    coverage.ids.add(id);
+    if (collections[collection].has(id)) existing.add(id);
+  }
+
+  for (const id of scope.counts?.activeByProject ?? []) {
+    counts.activeByProject.set(id, workspace.tasks.filter((task) => task.projectId === id && isActive(task)).length);
+  }
+  for (const id of scope.counts?.totalByProject ?? []) {
+    counts.totalByProject.set(id, workspace.tasks.filter((task) => task.projectId === id).length);
+  }
+  for (const id of scope.counts?.bySection ?? []) {
+    counts.bySection.set(id, workspace.tasks.filter((task) => task.sectionId === id).length);
+  }
+  for (const id of scope.counts?.activeByLabel ?? []) {
+    counts.activeByLabel.set(id, workspace.tasks.filter((task) =>
+      allTaskLabels.get(task.id)?.includes(id) && isActive(task) && allProjects.get(task.projectId)?.data.archived === false,
+    ).length);
+  }
+
+  return {
+    projects: allProjects, sections, tasks, labels: allLabels, taskLabels, commentCounts,
+    coverage, counts, existing, now, timezone, referenceDate: referenceDate(timezone, now),
+  };
+}
+
 export type ProductAccess = {
   workspace: Workspace;
   revision: number;
   authoredAt?: string;
   amends?: string;
+  /** Loads only `MutationScope` with `coverage.all = false` to verify every command's declared scope. */
+  strict?: boolean;
+  changeset?: ProductChangeset;
   allocateId: (slot: number) => string;
 };
 
@@ -75,35 +270,28 @@ function occurrenceMatches(record: OccurrenceReference, reference: OccurrenceRef
 // only after the whole callback (including its invariant checks) succeeds.
 export async function mutateProduct<T>(
   access: ProductAccess,
+  scope: MutationScope,
   apply: (draft: Product, original: Product, history: MutationHistory, revision: number) => T,
-  occurrence?: OccurrenceReference,
   options: { removeOccurrence?: OccurrenceReference } = {},
 ): Promise<T> {
   const workspace = access.workspace;
   const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
-  const original = asProduct(workspace, now);
-  const draft = asProduct(workspace, now);
+  const original = access.strict ? loadScopedProduct(workspace, scope, now) : asProduct(workspace, now);
+  const draft = copyProduct(original);
   if (access.amends) {
     holdRevision(original.projects, access.amends);
     holdRevision(original.sections, access.amends);
     holdRevision(original.tasks, access.amends);
     holdRevision(original.labels, access.amends);
   }
+  const occurrence = scope.occurrence;
   const previousCompletion = occurrence
     ? workspace.occurrences.find((record) => occurrenceMatches(record, occurrence)) : undefined;
   const history: MutationHistory = { recorded: previousCompletion !== undefined, previousCompletion };
   const value = apply(draft, original, history, access.revision);
-  const occurrences = workspace.occurrences.filter((record) => draft.tasks.has(record.taskId)
-    && !(options.removeOccurrence && occurrenceMatches(record, options.removeOccurrence)));
-  if (history.completion) occurrences.push(history.completion);
-  access.workspace = {
-    preferences: workspace.preferences,
-    projects: Array.from(draft.projects.values()), sections: Array.from(draft.sections.values()),
-    tasks: Array.from(draft.tasks.values()), labels: Array.from(draft.labels.values()),
-    taskLabels: Array.from(draft.taskLabels), occurrences,
-    comments: workspace.comments.filter((comment) => draft.tasks.has(comment.taskId)),
-    focusSessions: workspace.focusSessions,
-  };
+  const changes = productChangeset(original, draft, history, options);
+  access.changeset = changes;
+  access.workspace = applyChangeset(workspace, changes);
   return value;
 }
 

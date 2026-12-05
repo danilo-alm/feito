@@ -122,7 +122,7 @@ export async function localPortability({ method, path, init, workspace, imports,
     if (source && files) {
       const randomUUID = () => crypto.randomUUID();
       const access = { workspace, allocateId: randomUUID, revision: current.revision };
-      value = await mutateProduct(access, (product) => {
+      value = await mutateProduct(access, { all: true }, (product) => {
         const result = planSourceImport(product, source, files);
         if (!result.plan) throw invalidImport(result.errors);
         const summary = sourceCounts(result.plan, newLabels(product, result.plan).size, result.target);
