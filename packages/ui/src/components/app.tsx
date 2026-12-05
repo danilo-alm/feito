@@ -19,6 +19,7 @@ import { motionMs, useFlip } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
+import { FocusAlerts, FocusStartDialog, type FocusDefaults } from "./focus";
 import { ContextMenusProvider, Dialog, Spinner, ToastProvider, useToast, type ToastAction } from "./ui";
 
 // ---------- Contexto ----------
@@ -52,6 +53,8 @@ type AppContextValue = {
   openAdvancedSearch: (text: string) => void;
   openQuickAdd: (defaults?: QuickAddDefaults) => void;
   openTask: (id: string, order?: readonly string[]) => void;
+  /** “Começar foco”, filled with a task or a project. */
+  openFocus: (defaults?: FocusDefaults) => void;
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   prompt: (options: PromptOptions) => Promise<string | null>;
   run: <T>(action: () => Promise<T>, options?: RunOptions<T> & { revalidate?: Revalidate }) => Promise<T | undefined>;
@@ -186,6 +189,8 @@ export function AppShell({
   const [overlay, setOverlay] = useState<Overlay>({ quickAdd: null, task: null });
   const close = useCallback((key: keyof Overlay) => setOverlay((current) => ({ ...current, [key]: null })), []);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [focusDefaults, setFocusDefaults] = useState<FocusDefaults | null>(null);
+  const closeFocus = useCallback(() => setFocusDefaults(null), []);
   const searchPanel = useRef<HTMLDivElement>(null);
   const [advancedSearchText, setAdvancedSearchText] = useState<string>();
   const closeSearch = useCallback(() => setSearchOpen(false), []);
@@ -203,7 +208,7 @@ export function AppShell({
     if (!event.repeat && pathname !== `/projects/${project.id}`) router.push(`/projects/${project.id}`);
   });
 
-  // Atalhos globais: Q cria, / busca.
+  // Atalhos globais: Q cria, / busca, F começa uma sessão de foco.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -215,6 +220,9 @@ export function AppShell({
       } else if (event.key === "/") {
         event.preventDefault();
         if (!event.repeat) setSearchOpen(true);
+      } else if (event.key === "f" || event.key === "F") {
+        event.preventDefault();
+        if (!event.repeat) setFocusDefaults((current) => current ?? {});
       }
     };
     document.addEventListener("keydown", onKey);
@@ -304,6 +312,7 @@ export function AppShell({
     },
     openQuickAdd: (defaults = {}) => setOverlay((current) => ({ ...current, quickAdd: defaults })),
     openTask: (id, order = visibleTaskOrder(id)) => setOverlay((current) => ({ ...current, task: { id, order } })),
+    openFocus: (defaults = {}) => setFocusDefaults(defaults),
     confirm,
     prompt,
     run,
@@ -338,6 +347,8 @@ export function AppShell({
       <Dialog open={searchOpen} onClose={closeSearch} title={t("Buscar")} className="search-dialog" hideHeader width={740} panelRef={searchPanel} initialFocus={searchPanel}>
         {searchOpen && <SearchPanel panel={searchPanel} onClose={closeSearch} />}
       </Dialog>
+      <FocusStartDialog defaults={focusDefaults} onClose={closeFocus} />
+      <FocusAlerts />
       <ConfirmDialog state={confirmState} onDone={(result) => { confirmState?.resolve(result); setConfirmState(null); }} />
       <PromptDialog state={promptState} onDone={(result) => { promptState?.resolve(result); setPromptState(null); }} />
       <FailedDraftsDialog />

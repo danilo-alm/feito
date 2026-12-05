@@ -26,6 +26,7 @@ import { MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
 import { SidebarName, useSidebarResize } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
+import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
 
 export function PageTaskCount({ count, more = false }: { count: number; more?: boolean }) {
   const t = useT();
@@ -133,6 +134,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
       <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
       <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
       <NavLink href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} active={is("/completed")} />
+      <FocusNavItem active={is("/focus")} />
       <div className="side-divider" aria-hidden="true" />
       {/* Só projetos e etiquetas rolam: o topo e os Ajustes ficam sempre à vista. */}
       <div className="side-scroll">
@@ -285,7 +287,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
 }
 
 /** Rotas que pertencem à aba Navegar no celular. */
-const BROWSE_ROUTES = ["/browse", "/completed", "/search", "/projects", "/labels", "/settings"];
+const BROWSE_ROUTES = ["/browse", "/completed", "/focus", "/search", "/projects", "/labels", "/settings"];
 
 export function MobileChrome() {
   const t = useT();
@@ -339,6 +341,7 @@ export function BrowsePanel() {
           <span className="b-ico"><IconSearch /></span><span className="b-name">{t("Buscar")}</span>
         </button></li>
         <BrowseRow href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} />
+        <FocusBrowseRow />
         <BrowseRow href="/settings" icon={<IconGear />} label={t("Ajustes")} />
       </ul>
 
@@ -454,7 +457,7 @@ export function PageHeader({
           <span className="compact-title" aria-hidden={!titlebar.scrolled}><span>{label}</span></span>
         ) : null), titlebar.title)}
         {titlebar.tools && createPortal(<>
-          <div className="tools tb-tools-wide">{tools}</div>
+          <div className="tools tb-tools-wide">{sidebar && <FocusButton />}{tools}</div>
           <div className="tools tb-tools-compact">{mobileTools ?? tools}</div>
         </>, titlebar.tools)}
       </>
@@ -466,7 +469,7 @@ export function PageHeader({
         {sidebar && <SidebarToggle place="page" />}
         <div className="crumb">{crumb}</div>
         {compactTitle}
-        <div className="tools">{tools}</div>
+        <div className="tools">{sidebar && <FocusButton />}{tools}</div>
       </div>
       <div className={`m-top${scrolled ? " scrolled" : ""}${back ? "" : " no-back"}`}>
         {back ? <BackButton to={back} label={backLabel} /> : !sidebar && crumb}

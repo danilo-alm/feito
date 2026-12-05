@@ -1,7 +1,7 @@
 import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
-  Activity, CompletedPage, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
+  Activity, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
   McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PostponedPage, PublicProjectPage, ReopenResponse,
   SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
@@ -9,6 +9,7 @@ import type {
   TaskDetail, TaskHistory, TaskMutation,
   TodayView, UndoCompletionInput, UndoCompletionResponse, UpcomingView,
 } from "@feito/core/types";
+import type { EditFocusInput, StartFocusInput } from "@feito/core/validation/focus";
 
 import { cacheScope } from "./store";
 
@@ -217,6 +218,18 @@ export const api = {
     edit: (id: string, revision: number, body: string) =>
       request<TaskComment>("PATCH", `/comments/${enc(id)}`, { revision, body }),
     remove: (id: string, revision: number) => request<void>("DELETE", `/comments/${enc(id)}${query({ revision })}`),
+  },
+
+  /** Focus sessions. Timer commands name the phase the person saw (`segment`); `end` takes none. */
+  focus: {
+    current: () => request<FocusSessionView>("GET", "/focus-sessions/current"),
+    get: (id: string) => request<FocusSessionView>("GET", `/focus-sessions/${enc(id)}`),
+    history: (from: string, to: string) => request<FocusHistory>("GET", `/focus-sessions${query({ from, to })}`),
+    start: (input: StartFocusInput) => request<FocusSession>("POST", "/focus-sessions", input),
+    command: (id: string, action: "pause" | "resume" | "next" | "end", segment?: number) =>
+      request<FocusSession>("POST", `/focus-sessions/${enc(id)}/${action}`, action === "end" ? undefined : { segment }),
+    edit: (id: string, input: EditFocusInput) => request<FocusSession>("PATCH", `/focus-sessions/${enc(id)}`, input),
+    remove: (id: string, revision: number) => request<void>("DELETE", `/focus-sessions/${enc(id)}${query({ revision })}`),
   },
 
   attachments: {

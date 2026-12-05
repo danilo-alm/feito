@@ -15,7 +15,7 @@ import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
 import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import {
-  DueIcon, IconCalendar, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconExternal, IconFlag, IconInbox, IconLink,
+  DueIcon, IconCalendar, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconExternal, IconFocus, IconFlag, IconInbox, IconLink,
   IconMenu, IconMore, IconPaperclip, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
@@ -169,6 +169,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   };
 
   const menu = task && <MenuButton key={task.id} label={t("Ações da tarefa")} contextMenu={contextMenu} items={() => [
+    ...(task.status === "active" ? [{ label: t("Focar nesta tarefa"), icon: <IconFocus />, onSelect: () => actions.focus(task) }] : []),
     { label: t("Duplicar"), icon: <IconCopy />, onSelect: () => void actions.duplicate(task) },
     ...(app.browserTools ? [
       { label: t("Copiar link para a tarefa"), icon: <IconLink />, onSelect: () => void copyLink(task.id) },

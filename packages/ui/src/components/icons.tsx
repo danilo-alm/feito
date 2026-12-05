@@ -37,6 +37,7 @@ export const IconRepeat = make(<><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 
 export const IconPause = make(<path d="M9 5v14m6-14v14" />);
 export const IconPlay = make(<path d="m8 5 12 7-12 7z" />);
 export const IconSub = make(<><path d="M5 4v7a4 4 0 0 0 4 4h10" /><path d="M15 11l4 4-4 4" /></>);
+export const IconFocus = make(<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".8" /></>);
 export const IconClock = make(<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>);
 export const IconChevronDown = make(<path d="M6 9l6 6 6-6" />);
 export const IconChevronUp = make(<path d="M6 15l6-6 6 6" />);

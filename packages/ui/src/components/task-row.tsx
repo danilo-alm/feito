@@ -11,7 +11,7 @@ import type { Priority, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
 import {
   IconArrowDown, IconArrowUp, IconBan, IconCalendar, IconCalendarDay, IconCheck, IconChevronDown, IconCopy, IconEdit, IconFlag, IconGrip,
-  IconInsertAbove, IconInsertBelow, IconMore, IconMove, IconNextWeek, IconPromote, IconSofa, IconSub, IconSun,
+  IconInsertAbove, IconInsertBelow, IconFocus, IconMore, IconMove, IconNextWeek, IconPromote, IconSofa, IconSub, IconSun,
   IconTrash,
 } from "./icons";
 import { DatePicker, PRIORITY_NAMES } from "./pickers";
@@ -191,6 +191,7 @@ export function taskMenu({ task, actions, reference, edit, datePicker, insert, a
   if (arrange.length) items.push("separator");
   if (active) {
     items.push(
+      { label: t("Focar nesta tarefa"), icon: <IconFocus />, onSelect: () => actions.focus(task) },
       { label: t("Mover para…"), icon: <IconMove />, onSelect: () => actions.openMove(task) },
       { label: t("Duplicar"), icon: <IconCopy />, onSelect: () => void actions.duplicate(task) },
     );

@@ -123,7 +123,9 @@ export function useTaskActions() {
   const openMove = useCallback((task: TaskItem) => setMoving(task), []);
   const moveDialog = <MoveDialog task={moving} onClose={() => setMoving(null)} />;
 
-  return { complete, reopen, toggle, remove, reschedule, rescheduleMany, setPriority, duplicate, openMove, moveDialog };
+  const focus = useCallback((task: TaskItem) => app.openFocus({ tasks: [{ id: task.id, title: task.title }] }), [app]);
+
+  return { complete, reopen, toggle, remove, reschedule, rescheduleMany, setPriority, duplicate, focus, openMove, moveDialog };
 }
 
 /** “Mover para…”. Como no seletor de destino, um projeto que só tem a seção padrão é escolhido direto. */
