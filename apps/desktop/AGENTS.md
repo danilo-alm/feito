@@ -36,7 +36,7 @@ Use **Node.js 24**, **pnpm 10**, and **stable Rust**. See [package.json](package
 
 ## Persistence, sync, and security
 
-- Save the change and its corresponding queue together, through the same persistence command. Preserve SQLite generation tracking, authenticated page integrity and the legacy document migration, and key protection in the system vault.
+- Save the change and its corresponding queue together, through the same persistence command. Preserve SQLite generation tracking, authenticated page integrity, and key protection in the system vault.
 - Separate data and operations by workspace, HTTPS origin, and linked account. Check remote identity before sending the queue. Session expiration, workspace switching, or server unavailability must preserve pending operations.
 - Keep the `--mcp` process as a bridge. Without arguments, it calls the open app, and only the app reads and writes workspaces, through the same client routes as the interface. With a server address, it calls `/api/mcp` on that server, using the key in `FEITO_MCP_KEY`. The web server shares the tools in `packages/core/src/mcp/tools.ts`. The endpoint accepts only the current system user and stays off until the user turns it on. After changing a tool, run `pnpm test -u` to update `src/mcp/tools.json`, which is embedded in the executable.
 - Change the settings of an assistant only when the user chooses to connect or disconnect it. Touch only the `feito` entry, and leave a file that cannot be read unchanged.

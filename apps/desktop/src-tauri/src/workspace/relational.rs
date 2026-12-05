@@ -27,16 +27,12 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/015-theme-names.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/016-focus-sessions.sql"),
 ];
-const LEGACY_DATABASE: &str = "feito.sqlite3";
 const DATABASE: &str = "feito-relational.sqlite3";
 const RECOVERY_DIRECTORY: &str = "recovery";
 const READ_PROFILE: &str =
     include_str!("../../../../../packages/core/sqlite/queries/read-profile.sql");
 const SAVE_PROFILE: &str =
     include_str!("../../../../../packages/core/sqlite/queries/save-profile.sql");
-const IMPORT_PROFILE: &str =
-    include_str!("../../../../../packages/core/sqlite/queries/import-profile.sql");
-
 fn connect(path: &Path, root: &StoreKey) -> StoreResult<Connection> {
     let mut key = Zeroizing::new([0; 32]);
     Hkdf::<Sha256>::new(None, &root[..])
@@ -70,15 +66,6 @@ fn connect(path: &Path, root: &StoreKey) -> StoreResult<Connection> {
     )
     .map_err(|_| STORE_ERROR)?;
     Ok(db)
-}
-
-fn has_legacy_sessions(db: &Connection) -> StoreResult<bool> {
-    db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'session')",
-        [],
-        |row| row.get(0),
-    )
-    .map_err(|_| STORE_ERROR)
 }
 
 fn document(profile: Value) -> Option<VersionedWorkspace> {
@@ -120,7 +107,7 @@ fn document(profile: Value) -> Option<VersionedWorkspace> {
 }
 
 impl WorkspaceStore {
-    /// Serializes key creation, conversion and recovery across app processes.
+    /// Serializes key creation, migrations and recovery across app processes.
     pub(super) fn lock_initialization(&self) -> StoreResult<fs::File> {
         self.create_directory()?;
         let initialization = fs::OpenOptions::new()
@@ -180,13 +167,7 @@ impl WorkspaceStore {
             .map_err(|_| STORE_ERROR)?;
         // The files go first: without their records, the new database would discard them.
         // Journals move before their database, so none is left to apply to a new file.
-        // The legacy database precedes the current one: left alone, it would be imported into the
-        // new workspace.
-        let names = [LEGACY_DATABASE, DATABASE]
-            .into_iter()
-            .flat_map(|database| {
-                ["-journal", "-wal", "-shm", ""].map(|suffix| format!("{database}{suffix}"))
-            });
+        let names = ["-journal", "-wal", "-shm", ""].map(|suffix| format!("{DATABASE}{suffix}"));
         let mut moved = Vec::new();
         // The recovery code keeps opening the old files, so its file goes along.
         for name in std::iter::once(attachments::DIRECTORY.to_owned())
@@ -217,43 +198,12 @@ impl WorkspaceStore {
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<Connection> {
         let path = self.directory.join(DATABASE);
-        let legacy_path = self.directory.join(LEGACY_DATABASE);
-        let legacy = || -> StoreResult<Option<Connection>> {
-            if !legacy_path.try_exists().map_err(|_| STORE_ERROR)? {
-                return Ok(None);
-            }
-            Connection::open_with_flags(&legacy_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .map(Some)
-                .map_err(|_| STORE_ERROR)
-        };
-        let can_create = if path.try_exists().map_err(|_| STORE_ERROR)? {
-            false
-        } else if let Some(db) = legacy()? {
-            let workspace = workspace_record(&db)?.is_some();
-            let sessions: bool = has_legacy_sessions(&db)?
-                && db
-                    .query_row("SELECT EXISTS (SELECT 1 FROM session)", [], |row| {
-                        row.get(0)
-                    })
-                    .map_err(|_| STORE_ERROR)?;
-            !workspace && !sessions
-        } else {
-            true
-        };
-        let key = load_key(can_create)?;
+        let key = load_key(!path.try_exists().map_err(|_| STORE_ERROR)?)?;
         let mut db = connect(&path, &key)?;
         let version: usize = db
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(|_| STORE_ERROR)?;
-        if version == MIGRATIONS.len()
-            && db
-                .query_row(
-                    "SELECT EXISTS (SELECT 1 FROM native_migration)",
-                    [],
-                    |row| row.get::<_, bool>(0),
-                )
-                .map_err(|_| STORE_ERROR)?
-        {
+        if version == MIGRATIONS.len() {
             return Ok(db);
         }
         {
@@ -278,55 +228,11 @@ impl WorkspaceStore {
                 tx.execute_batch(sql).map_err(|_| STORE_ERROR)?;
             }
             if !remaining.is_empty() {
-                tx.pragma_update(None, "user_version", MIGRATIONS.len())
-                    .map_err(|_| STORE_ERROR)?;
-            }
-
-            if !remaining.is_empty() {
                 tx.execute_batch(
-                "CREATE TABLE IF NOT EXISTS native_migration (id INTEGER PRIMARY KEY CHECK (id = 1));
-                 CREATE TABLE IF NOT EXISTS native_sessions (origin TEXT PRIMARY KEY, cookie BLOB NOT NULL) STRICT;",
-                ).map_err(|_| STORE_ERROR)?;
-            }
-            let copied: bool = tx
-                .query_row(
-                    "SELECT EXISTS (SELECT 1 FROM native_migration)",
-                    [],
-                    |row| row.get(0),
+                    "CREATE TABLE IF NOT EXISTS native_sessions (origin TEXT PRIMARY KEY, cookie BLOB NOT NULL) STRICT;",
                 )
                 .map_err(|_| STORE_ERROR)?;
-            if !copied {
-                if let Some(legacy) = legacy()? {
-                    if let Some((generation, encrypted)) = workspace_record(&legacy)? {
-                        let plaintext = decrypt(&key, generation, &encrypted)?;
-                        let workspace =
-                            serde_json::from_slice(&plaintext).map_err(|_| DECRYPTION_ERROR)?;
-                        let profile = super::legacy::profile(workspace, generation)
-                            .ok_or(DECRYPTION_ERROR)?;
-                        tx.execute(IMPORT_PROFILE, [profile.to_string()])
-                            .map_err(|_| STORE_ERROR)?;
-                        // The previous file did not record what had been sent.
-                        tx.execute("UPDATE pending_operations SET sent = 1", [])
-                            .map_err(|_| STORE_ERROR)?;
-                    }
-                    if has_legacy_sessions(&legacy)? {
-                        let mut query = legacy
-                            .prepare("SELECT origin, encrypted FROM session")
-                            .map_err(|_| STORE_ERROR)?;
-                        let mut sessions = query.query([]).map_err(|_| STORE_ERROR)?;
-                        while let Some(session) = sessions.next().map_err(|_| STORE_ERROR)? {
-                            let origin: String = session.get(0).map_err(|_| STORE_ERROR)?;
-                            let encrypted: Vec<u8> = session.get(1).map_err(|_| STORE_ERROR)?;
-                            let cookie = open_sealed(&key, &session_aad(&origin), &encrypted)?;
-                            tx.execute(
-                                "INSERT INTO native_sessions (origin, cookie) VALUES (?1, ?2)",
-                                params![origin, &cookie[..]],
-                            )
-                            .map_err(|_| STORE_ERROR)?;
-                        }
-                    }
-                }
-                tx.execute("INSERT INTO native_migration VALUES (1)", [])
+                tx.pragma_update(None, "user_version", MIGRATIONS.len())
                     .map_err(|_| STORE_ERROR)?;
             }
             tx.commit().map_err(|_| STORE_ERROR)?;
@@ -511,17 +417,12 @@ mod tests {
     }
 
     #[test]
-    fn sets_aside_the_databases_when_the_key_is_gone_and_starts_empty() {
+    fn sets_aside_the_database_when_the_key_is_gone_and_starts_empty() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path();
         let store = store_at(path);
-        store.write(None, local_document(), key).unwrap();
-        // Converting the legacy file already created the first generation.
-        store
-            .write_relational(Some(1), local_document(), key)
-            .unwrap();
+        store.write_relational(None, local_document(), key).unwrap();
         fs::write(path.join("feito-relational.sqlite3-journal"), b"journal").unwrap();
-        let legacy = fs::read(path.join(LEGACY_DATABASE)).unwrap();
         let relational = fs::read(path.join(DATABASE)).unwrap();
         assert_eq!(
             store.read_relational(missing_key).err(),
@@ -531,10 +432,8 @@ mod tests {
         store.archive_unreadable(missing_key).unwrap();
 
         let archive = archived(path);
-        assert_eq!(fs::read(archive.join(LEGACY_DATABASE)).unwrap(), legacy);
         assert_eq!(fs::read(archive.join(DATABASE)).unwrap(), relational);
         assert!(archive.join("feito-relational.sqlite3-journal").exists());
-        assert!(!path.join(LEGACY_DATABASE).exists());
         assert!(!path.join(DATABASE).exists());
         assert!(!path.join("feito-relational.sqlite3-journal").exists());
         let fresh = store
@@ -552,18 +451,6 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(loaded.value["local"]["projects"][0]["id"], "inbox");
-    }
-
-    #[test]
-    fn sets_aside_a_legacy_only_workspace_whose_key_is_gone() {
-        let directory = tempfile::tempdir().unwrap();
-        let store = store_at(directory.path());
-        store.write(None, local_document(), key).unwrap();
-
-        store.archive_unreadable(missing_key).unwrap();
-
-        assert!(archived(directory.path()).join(LEGACY_DATABASE).exists());
-        assert!(store.read_relational(key).unwrap().is_none());
     }
 
     #[test]
@@ -736,34 +623,6 @@ mod tests {
     }
 
     #[test]
-    fn migrates_a_document_from_before_the_sqlite_session_table() {
-        let directory = tempfile::tempdir().unwrap();
-        let store = WorkspaceStore::new(
-            directory.path().to_path_buf(),
-            "app.feito.sqlite.test".into(),
-        );
-        store
-            .write(
-                None,
-                json!({ "version": 1, "active": "local", "local": workspace() }),
-                key,
-            )
-            .unwrap();
-        store
-            .open()
-            .unwrap()
-            .execute_batch("DROP TABLE session")
-            .unwrap();
-        let migrated = store.read_relational(key).unwrap().unwrap();
-        assert_eq!(migrated.value["local"]["projects"][0]["id"], "inbox");
-        let db = store.open_relational(key).unwrap();
-        let count: i64 = db
-            .query_row("SELECT count(*) FROM native_sessions", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(count, 0);
-    }
-
-    #[test]
     fn merges_a_title_into_the_unsent_operation_atomically() {
         let directory = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new(
@@ -834,55 +693,55 @@ mod tests {
     }
 
     #[test]
-    fn migrates_and_updates_the_native_profile_and_session_without_reopening_the_legacy_file() {
+    fn updates_and_reopens_the_native_profile_and_session() {
         let directory = tempfile::tempdir().unwrap();
-        let store = WorkspaceStore::new(
-            directory.path().to_path_buf(),
-            "app.feito.sqlite.test".into(),
-        );
+        let reopen = || WorkspaceStore::new_dev(directory.path().to_path_buf());
+        let store = reopen();
+        let load_key = |can_create| store.storage_key(can_create);
         let origin = "https://example.invalid";
-        let legacy = json!({ "version": 1, "active": "server", "local": workspace(),
+        let document = json!({ "version": 1, "active": "server", "local": workspace(),
             "server": {
                 "origin": origin, "user": { "id": "account", "email": "account@example.invalid" },
                 "confirmed": workspace(), "working": workspace(), "cursor": 7,
                 "pending": [{ "id": "operation", "method": "PATCH", "path": "/tasks/task",
-                    "body": { "title": "Legacy edit" }, "generatedIds": [], "authoredAt": "2026-11-22T00:00:00Z" }],
+                    "body": { "title": "Pending edit" }, "generatedIds": [], "authoredAt": "2026-11-22T00:00:00Z" }],
             },
         });
-        store.write(None, legacy, key).unwrap();
+        store.write_relational(None, document, load_key).unwrap();
         store
-            .write_session_with(origin, Some(b"synthetic-cookie"), key)
+            .write_session(origin, Some(b"synthetic-cookie"))
             .unwrap();
-        let source = directory.path().join("feito.sqlite3");
-        let before = fs::read(&source).unwrap();
-        let initial = store.read_relational(key).unwrap().unwrap();
+        let store = reopen();
+        let load_key = |can_create| store.storage_key(can_create);
+        let initial = store.read_relational(load_key).unwrap().unwrap();
         assert_eq!(initial.generation, 1);
         assert_eq!(initial.value["server"]["pending"][0]["id"], "operation");
-        assert_eq!(initial.value["server"]["pending"][0]["sent"], true);
         assert!(initial.value["server"].get("syncPaused").is_none());
-        let db = store.open_relational(key).unwrap();
-        let cookie: Vec<u8> = db
-            .query_row(
-                "SELECT cookie FROM native_sessions WHERE origin = ?1",
-                [origin],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(cookie, b"synthetic-cookie");
-        drop(db);
-        assert_eq!(fs::read(&source).unwrap(), before);
+        assert_eq!(
+            &store.read_session(origin).unwrap().unwrap()[..],
+            b"synthetic-cookie"
+        );
+        assert!(store
+            .read_session("https://other.invalid")
+            .unwrap()
+            .is_none());
+        assert!(!fs::read(directory.path().join(DATABASE))
+            .unwrap()
+            .windows(b"synthetic-cookie".len())
+            .any(|bytes| bytes == b"synthetic-cookie"));
 
         let mut next = initial.value;
         next["server"]["syncPaused"] = json!(true);
         next["server"]["pending"] = json!([]);
         next["server"]["cursor"] = json!(8);
         assert_eq!(
-            store.write_relational(Some(0), next.clone(), key).err(),
+            store
+                .write_relational(Some(0), next.clone(), load_key)
+                .err(),
             Some(SAVE_CONFLICT)
         );
-        store.write_relational(Some(1), next, key).unwrap();
-        fs::write(source, b"damaged legacy copy after migration").unwrap();
-        let loaded = store.read_relational(key).unwrap().unwrap();
+        store.write_relational(Some(1), next, load_key).unwrap();
+        let loaded = store.read_relational(load_key).unwrap().unwrap();
         assert_eq!(loaded.value["server"]["cursor"], 8);
         assert_eq!(loaded.value["server"]["pending"], json!([]));
         assert_eq!(loaded.value["server"]["syncPaused"], true);
@@ -892,9 +751,11 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("syncPaused");
-        store.write_relational(Some(2), resumed, key).unwrap();
-        let resumed = store.read_relational(key).unwrap().unwrap();
+        store.write_relational(Some(2), resumed, load_key).unwrap();
+        let resumed = store.read_relational(load_key).unwrap().unwrap();
         assert!(resumed.value["server"].get("syncPaused").is_none());
+        store.write_session(origin, None).unwrap();
+        assert!(reopen().read_session(origin).unwrap().is_none());
         assert_eq!(
             store.read_relational(|_| Ok(Zeroizing::new([9; 32]))).err(),
             Some(DECRYPTION_ERROR)

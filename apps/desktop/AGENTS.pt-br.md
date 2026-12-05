@@ -36,7 +36,7 @@ Use **Node.js 24**, **pnpm 10** e **Rust estável**. Consulte [package.json](pac
 
 ## Persistência, sincronização e segurança
 
-- Grave a alteração e a fila correspondente juntas, pelo mesmo comando de persistência. Preserve o controle de geração do SQLite, a autenticação das páginas e a migração do documento legado e a proteção da chave no cofre do sistema.
+- Grave a alteração e a fila correspondente juntas, pelo mesmo comando de persistência. Preserve o controle de geração do SQLite, a autenticação das páginas e a proteção da chave no cofre do sistema.
 - Separe os dados e as operações por espaço, origem HTTPS e conta vinculada. Confira a identidade remota antes de enviar a fila. Expiração de sessão, troca de espaço ou indisponibilidade do servidor preservam as operações pendentes.
 - Mantenha o processo `--mcp` como uma ponte. Sem argumentos, ele chama o app aberto, e só o app lê e grava os espaços, pelas mesmas rotas de cliente que a interface usa. Com o endereço de um servidor, ele chama `/api/mcp` nesse servidor, com a chave em `FEITO_MCP_KEY`. O servidor web usa as mesmas ferramentas, em `packages/core/src/mcp/tools.ts`. O endereço aceita apenas o usuário atual do sistema e fica desativado até o usuário ligar. Ao mudar uma ferramenta, rode `pnpm test -u` para atualizar `src/mcp/tools.json`, que é embutido no executável.
 - Altere a configuração de um assistente só quando o usuário escolher conectar ou desconectar. Mexa apenas na entrada `feito` e não altere um arquivo que não pôde ser lido.

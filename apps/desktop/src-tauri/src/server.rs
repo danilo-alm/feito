@@ -84,11 +84,7 @@ impl ServerSessions {
         tauri::async_runtime::spawn_blocking(move || {
             store
                 .write_session(&credential_origin, value.as_ref().map(|value| &value[..]))
-                .map_err(|_| SESSION_VAULT_ERROR)?;
-            if let Some(service) = store.credential_service() {
-                remove_legacy_session(service, &credential_origin);
-            }
-            Ok::<(), &'static str>(())
+                .map_err(|_| SESSION_VAULT_ERROR)
         })
         .await
         .map_err(|_| SESSION_VAULT_ERROR)??;
@@ -107,16 +103,11 @@ impl ServerSessions {
         let store = self.store.clone();
         let credential_origin = origin.to_owned();
         let cookie = tauri::async_runtime::spawn_blocking(move || {
-            match store
+            store
                 .read_session(&credential_origin)
                 .map_err(|_| SESSION_VAULT_ERROR)?
-            {
-                Some(secret) => cookie_header(&secret).map(Some),
-                None => match store.credential_service() {
-                    Some(service) => migrate_legacy_session(&store, service, &credential_origin),
-                    None => Ok(None),
-                },
-            }
+                .map(|secret| cookie_header(&secret))
+                .transpose()
         })
         .await
         .map_err(|_| SESSION_VAULT_ERROR)??;
@@ -258,38 +249,6 @@ fn new_client() -> Result<Client, &'static str> {
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|_| CONNECTION_ERROR)
-}
-
-/// Older versions kept each session in its own vault item, which made the system ask for access
-/// once per item. The vault now only holds the key; sessions are stored with the workspace.
-fn legacy_session_entry(service: &str, origin: &str) -> Result<keyring::Entry, &'static str> {
-    keyring::Entry::new(service, &format!("session-v1:{origin}")).map_err(|_| SESSION_VAULT_ERROR)
-}
-
-fn remove_legacy_session(service: &str, origin: &str) {
-    if let Ok(entry) = legacy_session_entry(service, origin) {
-        // Best effort: a leftover item is never read once the session is stored with the workspace.
-        let _ = entry.delete_credential();
-    }
-}
-
-fn migrate_legacy_session(
-    store: &WorkspaceStore,
-    service: &str,
-    origin: &str,
-) -> Result<Option<HeaderValue>, &'static str> {
-    let entry = legacy_session_entry(service, origin)?;
-    let secret = match entry.get_secret() {
-        Ok(secret) => Zeroizing::new(secret),
-        Err(keyring::Error::NoEntry) => return Ok(None),
-        Err(_) => return Err(SESSION_VAULT_ERROR),
-    };
-    let header = cookie_header(&secret)?;
-    store
-        .write_session(origin, Some(&secret))
-        .map_err(|_| SESSION_VAULT_ERROR)?;
-    let _ = entry.delete_credential();
-    Ok(Some(header))
 }
 
 fn cookie_header(value: &[u8]) -> Result<HeaderValue, &'static str> {

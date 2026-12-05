@@ -60,19 +60,8 @@ pub(super) enum Saved {
     IdInUse,
 }
 
-/// Also adds the thumbnail to a table created before it existed.
 pub(super) fn create_table(db: &Connection) -> rusqlite::Result<()> {
-    db.execute_batch(TABLE)?;
-    let current: bool = db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('native_attachments')
-         WHERE name = 'thumbnail')",
-        [],
-        |row| row.get(0),
-    )?;
-    if !current {
-        db.execute_batch("ALTER TABLE native_attachments ADD COLUMN thumbnail TEXT")?;
-    }
-    Ok(())
+    db.execute_batch(TABLE)
 }
 
 fn attachment_row(row: &Row) -> rusqlite::Result<LocalAttachment> {
@@ -627,7 +616,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn keeps_the_first_thumbnail_and_adds_the_column_to_an_older_table() {
+    fn keeps_the_first_thumbnail() {
         let (_directory, store) = store_with(&["task"]);
         save(&store, FIRST, "task", b"pdf");
         let mut photo = attachment(SECOND, "task", 4);
@@ -635,12 +624,6 @@ pub(super) mod tests {
         store
             .save_attachment("inbox", &photo, b"foto".to_vec(), key)
             .unwrap();
-        store
-            .open_relational(key)
-            .unwrap()
-            .execute_batch("ALTER TABLE native_attachments DROP COLUMN thumbnail")
-            .unwrap();
-
         photo.thumbnail = Some("/9j/AAAA".into());
         let set = |id, thumbnail| store.set_thumbnail("inbox", id, thumbnail, key).unwrap();
         assert_eq!(set(SECOND, "/9j/AAAA"), Some(photo.clone()));
