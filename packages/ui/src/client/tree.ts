@@ -144,7 +144,8 @@ export function originSlot(page: ProjectPage, activeId: string, tasks = taskMap(
 /**
  * Decide o que acontece ao soltar `activeId` na posição `index` das linhas visíveis da seção (`slotRows`),
  * no nível pedido pelo deslocamento horizontal (`wanted`). O nível fica entre o da linha de baixo e um abaixo
- * do da linha de cima; quando o pedido não é permitido (tarefa recorrente, pai concluído), sobe até um nível válido.
+ * do da linha de cima. Ao promover por arraste, avança até o fim do ramo que o destino dividiria.
+ * Quando o pedido não é permitido (tarefa recorrente, pai concluído), sobe até um nível válido.
  * Retorna o lugar a mostrar e o plano (`null` quando a soltura não muda nada).
  */
 export function resolveSlot(
@@ -156,6 +157,11 @@ export function resolveSlot(
   if (!active) return null;
   const rows = slotRows(page, sectionId, activeId, tasks, collapsed);
   index = Math.max(0, Math.min(index, rows.length));
+  const requestedDepth = Math.max(0, wanted);
+  if (active.parentId && requestedDepth < (rows[index]?.depth ?? 0)
+    && requestedDepth < Array.from(taskAncestors(active, tasks)).length) {
+    while (index < rows.length && rows[index].depth > requestedDepth) index++;
+  }
   const prev = rows[index - 1];
   const next = rows[index];
   const max = Math.min(prev ? prev.depth + 1 : 0, maxOverviewDepth);

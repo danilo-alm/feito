@@ -691,6 +691,7 @@ button.t-origin:hover{background:var(--hover)}
 .drag-hidden{display:none!important}
 .drop-gap{position:relative;height:0;transition:height var(--dur-base) var(--ease-out)}
 .drop-gap[data-open]{height:var(--drop-gap)}
+[data-drag-fast] :is(.drop-gap,.drop-gap>.ins){transition:none}
 .drop-gap>.ins{position:absolute;inset-inline:0;top:0;opacity:0;transition:opacity var(--dur-fast) var(--ease-out),margin-inline-start var(--dur-fast) var(--ease-out)}
 .drop-gap[data-open]>.ins{opacity:1}
 .column .drop-gap>.ins{top:-4px;inset-inline:2px}
@@ -1485,6 +1486,8 @@ h1.compact-title{font-size:inherit}
 .project-content>.board>.column>.col-h{min-height:40px;padding:8px 12px 4px}
 .col-body{display:flex;flex:1;flex-direction:column;min-height:0;position:relative;overflow:hidden auto;scrollbar-width:thin;padding:6px 6px 8px}
 .col-body>*{flex-shrink:0}
+html:has(.project-content .drag-overlay),
+.project-content:has(.drag-overlay),
 body:has(.drag-overlay) .col-body{overflow-anchor:none}
 .project-content>.board>.col-new-editor{align-self:flex-start;max-height:100%;overflow:hidden auto;padding:3px}
 .col-h{min-height:44px}

@@ -282,6 +282,128 @@ test("a Lista continua rolando a tela inteira", async ({ page }) => {
   await expect(page.locator(".col-body")).toHaveCount(0);
 });
 
+test("a prévia e o destino acompanham o ponteiro durante a rolagem da Lista", async ({ page }) => {
+  await openApp(page, async (write) => {
+    const project = await write("/projects", { name: "Lista longa" });
+    for (const name of ["Origem", "Destino"]) {
+      const section = await write(`/projects/${project.id}/sections`, { name });
+      for (const title of many(name, 25)) await write("/tasks", { title, projectId: project.id, sectionId: section.id });
+    }
+    return `/#/projects/${project.id}`;
+  });
+
+  const source = page.locator("[data-task-id]").filter({ hasText: "Origem 01" });
+  const start = await center(source);
+  const area = page.locator(".project-content");
+  const box = (await area.boundingBox())!;
+  const pointerY = box.y + box.height - 5;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, pointerY, { steps: 18 });
+
+  // O ponteiro fica parado enquanto as duas seções passam por ele.
+  await expect.poll(() => scrollTop(area)).toBeGreaterThan(0);
+  const overlay = page.locator(".drag-overlay");
+  const offset = async () => Math.abs((await center(overlay)).y - pointerY);
+  await expect.poll(offset).toBeLessThan(2);
+  const last = page.locator("[data-task-id]").filter({ hasText: "Destino 25" });
+  await expect(last.locator("+ .drop-gap[data-open]")).toHaveCount(1);
+  await expect.poll(offset).toBeLessThan(2);
+  await page.mouse.up();
+  await expect.poll(async () => (await sectionTasks(page, "Destino")).slice(-2)).toEqual(["Destino 25", "Origem 01"]);
+});
+
+test("com animações, um único espaço acompanha o ponteiro enquanto a Lista rola", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openApp(page, async (write) => {
+    const project = await write("/projects", { name: "Lista longa" });
+    for (const title of many("Item", 80)) await write("/tasks", { title, projectId: project.id });
+    return `/#/projects/${project.id}`;
+  });
+
+  const source = page.locator("[data-task-id]").filter({ hasText: "Item 04" });
+  const start = await center(source);
+  const row = (await source.boundingBox())!.height;
+  const area = page.locator(".project-content");
+  const box = (await area.boundingBox())!;
+  const pointerY = box.y + box.height - 10;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, pointerY, { steps: 18 });
+  await expect.poll(() => scrollTop(area)).toBeGreaterThan(100);
+
+  // Em cada quadro da rolagem: quanto há de espaço aberto e a que distância do ponteiro ele está.
+  const frames = await page.evaluate(async (y) => {
+    const samples: { opened: number; distance: number }[] = [];
+    for (let i = 0; i < 40; i++) {
+      await new Promise(requestAnimationFrame);
+      const gaps = Array.from(document.querySelectorAll(".drop-gap"), (gap) => gap.getBoundingClientRect());
+      const target = document.querySelector(".drop-gap[data-open]")!.getBoundingClientRect();
+      samples.push({
+        opened: gaps.reduce((sum, gap) => sum + gap.height, 0),
+        distance: Math.abs(target.top + target.height / 2 - y),
+      });
+    }
+    return samples;
+  }, pointerY);
+  expect(await scrollTop(area)).toBeLessThan(await overflow(area));
+  expect(Math.min(...frames.map((frame) => frame.opened))).toBeGreaterThan(row - 2);
+  // Meia linha, mais o que a tela rola em um quadro.
+  expect(Math.max(...frames.map((frame) => frame.distance))).toBeLessThan(row * 0.9);
+  await page.mouse.up();
+});
+
+test("a roda do mouse move a Lista e o espaço no mesmo instante durante o arraste", async ({ page }) => {
+  await openApp(page, async (write) => {
+    const project = await write("/projects", { name: "Lista longa" });
+    for (const title of many("Item", 80)) await write("/tasks", { title, projectId: project.id });
+    return `/#/projects/${project.id}`;
+  });
+
+  const source = page.locator("[data-task-id]").filter({ hasText: "Item 04" });
+  const start = await center(source);
+  const row = (await source.boundingBox())!.height;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, 400, { steps: 8 });
+  await expect(page.locator(".drop-gap[data-open]")).toHaveCount(1);
+
+  // Mede logo depois de cada evento, antes de o navegador desenhar ou avisar da rolagem.
+  const steps = await page.evaluate(({ x, y }) => [150, 150, 150, -200].map((deltaY) => {
+    const area = document.querySelector(".project-content")!;
+    const before = area.scrollTop;
+    document.elementFromPoint(x, y)!.dispatchEvent(new WheelEvent("wheel", { deltaY, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    const gap = document.querySelector(".drop-gap[data-open]")!.getBoundingClientRect();
+    return { scrolled: Math.round(area.scrollTop - before), distance: Math.abs(gap.top + gap.height / 2 - y) };
+  }), { x: start.x, y: 400 });
+  expect(steps.map((step) => step.scrolled)).toEqual([150, 150, 150, -200]);
+  expect(Math.max(...steps.map((step) => step.distance))).toBeLessThan(row * 0.6);
+  await page.mouse.up();
+});
+
+test("o espaço fica centrado na prévia mesmo quando a tarefa é pega pela borda", async ({ page }) => {
+  await openApp(page, async (write) => {
+    const project = await write("/projects", { name: "Lista curta" });
+    for (const title of many("Item", 12)) await write("/tasks", { title, projectId: project.id });
+    return `/#/projects/${project.id}`;
+  });
+
+  const source = page.locator("[data-task-id]").filter({ hasText: "Item 04" });
+  const box = (await source.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const grabbed = box.y + 4;
+  await page.mouse.move(x, grabbed);
+  await page.mouse.down();
+  await page.mouse.move(x, grabbed + 12, { steps: 4 });
+  const gap = page.locator(".drop-gap[data-open]");
+  const distance = async () => Math.abs((await center(gap)).y - (await center(page.locator(".drag-overlay"))).y);
+  for (const rows of [1.3, 1.6, 2.3, 2.6, -1.3]) {
+    await page.mouse.move(x, grabbed + rows * box.height, { steps: 6 });
+    await expect.poll(distance).toBeLessThan(box.height * 0.6);
+  }
+  await page.mouse.up();
+});
+
 test.describe("no celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -344,6 +466,19 @@ test.describe("no celular", () => {
       expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
     });
   }
+
+  test("as colunas encaixam com respiro da borda esquerda", async ({ page }) => {
+    await openProject(page);
+    const left = async (name: string) => Math.round((await column(page, name).boundingBox())!.x);
+    await expect(card(page, "Comprar 01")).toBeVisible();
+    // A primeira coluna é a das tarefas sem seção.
+    await expect.poll(async () => Math.round((await page.locator(".board>.column").first().boundingBox())!.x)).toBe(16);
+    await page.screenshot({ path: test.info().outputPath("celular-respiro.png") });
+    await page.getByRole("tab", { name: /^Resolver/ }).tap();
+    await expect.poll(() => left("Resolver")).toBe(16);
+    await page.getByRole("tab", { name: /^Comprar/ }).tap();
+    await expect.poll(() => left("Comprar")).toBe(16);
+  });
 
   test("as abas das colunas continuam levando de uma coluna a outra", async ({ page }) => {
     await openProject(page);

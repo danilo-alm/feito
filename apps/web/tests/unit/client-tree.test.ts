@@ -163,6 +163,27 @@ describe("drop slots", () => {
     }
   });
 
+  it("promotes a subtask in the middle without splitting the remaining branch", () => {
+    const page = fixture();
+    taskMap(page).get("c")!.childIds = ["first", "d", "last"];
+    page.tasks.push(task("first", "plan", { parentId: "c" }),
+      task("last", "plan", { parentId: "c", childIds: ["nested"] }),
+      task("nested", "plan", { parentId: "last" }));
+    const { sectionId, index, depth } = originSlot(page, "d")!;
+
+    expect(resolveSlot(page, "d", sectionId, index, depth)?.plan).toBeNull();
+    const result = resolveSlot(page, "d", sectionId, index, -1);
+    expect(result).toMatchObject({
+      slot: { afterId: "nested", depth: 0 },
+      plan: { valid: true, steps: [{ type: "position", parentId: null, afterId: "c" }] },
+    });
+    if (!result?.plan?.valid) throw new Error("Expected a valid move");
+    const moved = applyStep(page, "d", result.plan.steps[0]);
+    expect(moved.groups.find((group) => group.sectionId === "plan")?.rootIds).toEqual(["a", "c", "d", "e"]);
+    expect(taskMap(moved).get("c")?.childIds).toEqual(["first", "last"]);
+    expect(taskMap(moved).get("last")?.childIds).toEqual(["nested"]);
+  });
+
   it("falls back to an allowed level for recurring tasks and refuses when none fits", () => {
     const parent = fixture();
     parent.tasks.find((item) => item.id === "a")!.recurrence = { frequency: "daily" };

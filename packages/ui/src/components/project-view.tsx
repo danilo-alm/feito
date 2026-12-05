@@ -6,6 +6,7 @@ import {
   DndContext, DragOverlay, MeasuringStrategy, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable,
   useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
 } from "@dnd-kit/core";
+import { flushSync } from "react-dom";
 import { useRouter } from "../navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { api, ApiFailure, errorMessage } from "../client/api";
@@ -73,6 +74,8 @@ type DragState = {
    * então ela só sai do fluxo, trocada pelo espaço aberto, depois dessa medida.
    */
   live: boolean;
+  /** Distância vertical entre o centro da tarefa e o ponto em que ela foi pega. */
+  grabY: number;
 };
 
 export function ProjectView({ projectId, sharing }: { projectId: string; sharing?: ProjectSharing }) {
@@ -135,15 +138,61 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   useTouchScrollGuard();
   useColumnAutoScroll(drag?.startY ?? null);
   const dragging = !!drag;
-  // A rolagem de uma coluna muda as posições sem o ponteiro andar: recalcula onde a tarefa vai cair.
+  const gapMotion = useRef({ timer: 0, changedAt: 0 });
+  // Quando as linhas passam mais rápido que a animação, o espaço troca de lugar na hora.
+  const skipGapMotion = useCallback(() => {
+    const content = projectContent.current;
+    content?.setAttribute("data-drag-fast", "");
+    window.clearTimeout(gapMotion.current.timer);
+    gapMotion.current.timer = window.setTimeout(() => content?.removeAttribute("data-drag-fast"), 120);
+  }, []);
+  // A rolagem muda as posições sem o ponteiro andar, inclusive quando a Lista rola no documento.
   useEffect(() => {
     if (!dragging) return;
+    const content = projectContent.current;
+    const update = () => {
+      const move = lastMove.current;
+      if (move) flushSync(() => moveRef.current(move));
+    };
+    const follow = () => {
+      skipGapMotion();
+      update();
+    };
     const onScroll = (event: Event) => {
-      if (isColumnBody(event.target) && lastMove.current) moveRef.current(lastMove.current);
+      if (event.target === document || (event.target instanceof Element && content?.contains(event.target))) follow();
+    };
+    // O navegador pode desenhar a rolagem da roda ou do trackpad antes de avisar a página, e o espaço ficaria para trás.
+    // Durante o arraste, a própria página rola, para as linhas e o espaço andarem no mesmo quadro.
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || !event.cancelable || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      if (!target || !content?.contains(target)) return;
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight : 1;
+      for (let node: Element | null = target; node; node = node.parentElement) {
+        const root = node === document.scrollingElement;
+        if (!root && !/auto|scroll/.test(getComputedStyle(node).overflowY)) continue;
+        const before = node.scrollTop;
+        node.scrollTop += event.deltaY * unit;
+        if (node.scrollTop === before) continue;
+        event.preventDefault();
+        follow();
+        return;
+      }
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [dragging]);
+    document.addEventListener("wheel", onWheel, { passive: false });
+    // A biblioteca só avisa do movimento depois de desenhar a prévia; aqui o espaço muda junto com ela.
+    document.addEventListener("pointermove", update, { capture: true, passive: true });
+    document.addEventListener("touchmove", update, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      document.removeEventListener("wheel", onWheel);
+      document.removeEventListener("pointermove", update, { capture: true });
+      document.removeEventListener("touchmove", update, { capture: true });
+      window.clearTimeout(gapMotion.current.timer);
+      content?.removeAttribute("data-drag-fast");
+    };
+  }, [dragging, skipGapMotion]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } }),
@@ -219,37 +268,57 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     const origin = originSlot(page, id, tasks, collapsedDuringDrag);
     if (!task || !origin) return;
     const node = groupNode(task.sectionId)?.querySelector<HTMLElement>(`[data-task-id="${id}"]`);
-    const height = node ? node.getBoundingClientRect().height + (parseFloat(getComputedStyle(node).marginBottom) || 0) : 0;
+    const box = node?.getBoundingClientRect();
+    const height = node && box ? box.height + (parseFloat(getComputedStyle(node).marginBottom) || 0) : 0;
     const left = groupNode(task.sectionId)?.getBoundingClientRect().left ?? 0;
     const result = resolveSlot(page, id, origin.sectionId, origin.index, origin.depth, collapsedDuringDrag);
     setDrag({
       activeId: id, depth: origin.depth, offset: startX(event) - left, startY: startY(event), gap: height,
+      grabY: box ? startY(event) - (box.top + box.height / 2) : 0,
       slot: result?.slot ?? null, plan: result?.plan ?? null, live: false,
     });
   };
   const onDragMove = (event: DragMoveEvent) => {
     lastMove.current = event;
-    const overId = event.over ? String(event.over.id) : null;
-    if (!drag || !overId?.startsWith("group:")) return;
-    const raw = overId.slice(6);
-    const sectionId = raw === "none" ? null : raw;
-    const group = groupNode(sectionId);
-    if (!group) return;
-    // Mede as linhas no DOM agora: o espaço aberto e a rolagem automática mudam as posições a cada passo.
+    if (!drag) return;
+    const x = pointerX(event);
     const y = pointerY(event);
+    // Durante a rolagem, o evento da biblioteca ainda pode apontar para a seção anterior.
+    const underPointer = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-group]");
+    const overId = event.over ? String(event.over.id) : "";
+    const group = underPointer && projectContent.current?.contains(underPointer) ? underPointer
+      : overId.startsWith("group:") ? groupNode(overId.slice(6)) : null;
+    if (!group) return;
+    const raw = group.dataset.dropGroup!;
+    const sectionId = raw === "none" ? null : raw;
+    // Mede como se nenhum espaço estivesse aberto: as posições não dependem da animação nem do destino anterior,
+    // e o espaço escolhido é o que fica centrado na prévia, por onde quer que ela tenha sido pega.
+    const flow = board ? group : projectContent.current ?? group;
+    const spacers = (drag.live ? Array.from(flow.querySelectorAll(".drop-gap"))
+      : dragActive ? Array.from(taskBranch(dragActive, tasks), ({ task }) => flow.querySelector(`[data-task-id="${task.id}"]`)) : [])
+      .flatMap((node) => node?.getBoundingClientRect() ?? []).filter((rect) => rect.height > 0);
+    const nodes = new Map(Array.from(group.querySelectorAll<HTMLElement>("[data-task-id]"))
+      .filter((node) => !node.closest("[inert]")).map((node) => [node.dataset.taskId, node]));
     let index = 0;
     for (const row of slotRows(page, sectionId, drag.activeId, tasks, collapsedDuringDrag)) {
-      const rect = group.querySelector(`[data-task-id="${row.id}"]`)?.getBoundingClientRect();
-      if (rect && rect.top + rect.height / 2 < y) index++;
+      const rect = nodes.get(row.id)?.getBoundingClientRect();
+      if (!rect) continue;
+      const opened = spacers.reduce((sum, spacer) => spacer.top < rect.top ? sum + spacer.height : sum, 0);
+      if (rect.top - opened + (rect.height + drag.gap) / 2 < y - drag.grabY) index++;
     }
     // Entrar no primeiro nível exige um movimento mais claro, especialmente por toque.
-    const deltaX = pointerX(event) - group.getBoundingClientRect().left - drag.offset;
+    const deltaX = x - group.getBoundingClientRect().left - drag.offset;
     const nestThreshold = event.activatorEvent.type === "touchstart" ? TOUCH_NEST_THRESHOLD : MOUSE_NEST_THRESHOLD;
     const shift = deltaX >= nestThreshold
       ? 1 + Math.floor((deltaX - nestThreshold) / INDENT_STEP)
       : Math.min(0, Math.round(deltaX / INDENT_STEP));
     const result = resolveSlot(page, drag.activeId, sectionId, index, drag.depth + shift, collapsedDuringDrag);
     if (!result) return;
+    if (drag.slot?.sectionId !== result.slot.sectionId || drag.slot?.afterId !== result.slot.afterId) {
+      const now = performance.now();
+      if (now - gapMotion.current.changedAt < motionMs("base")) skipGapMotion();
+      gapMotion.current.changedAt = now;
+    }
     setDrag((current) => {
       if (!current) return current;
       if (current.live && JSON.stringify([current.slot, current.plan]) === JSON.stringify([result.slot, result.plan])) return current;
@@ -472,6 +541,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         </div>
         {calendar && <CalendarLayout page={page} actions={actions} archived={archived} mobile={mobile} />}
         {!calendar && <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragMove={onDragMove}
+          onDragOver={(event) => { if (lastMove.current) onDragMove(event); }}
           autoScroll={{ threshold: { x: 0.1, y: 0.1 }, acceleration: 8, layoutShiftCompensation: false,
             canScroll: (element) => !isColumnBody(element) }}
           measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
@@ -486,8 +556,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
             ? <BoardLayout page={page} collapsed={collapsed} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />
             : <ListLayout page={page} collapsed={collapsed} filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
-              dropGap={dropGap} dragging={!!drag} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
-          <DragOverlay dropAnimation={null}>
+              dropGap={dropGap} dragging={drag?.live ?? false} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
+          <DragOverlay dropAnimation={null} style={{ pointerEvents: "none" }}>
             {dragActive && (
               <div className="drag-overlay" style={{ width: board ? 280 : table ? 320 : undefined }}>
                 <TaskRow task={dragActive} actions={actions} variant={board ? "card" : "row"} noMenu extraClass="is-dragging" style={{ paddingLeft: 10 }} />
@@ -858,6 +928,7 @@ function ListLayout({ page, collapsed, filterEmpty, tasks, renderTask, targetSec
           const over = targetSection === group.sectionId;
           const section = page.sections.find((item) => item.id === group.sectionId);
           const title = section?.name ?? project.defaultSectionName;
+          // Só abre a seção vazia depois que a prévia mediu a linha de origem.
           if (group.sectionId === null && !title && !project.isInbox && !dragging && page.sections.length
             && !active.length && !done.length) {
             return <GroupDrop key="none" sectionId={null} className="list-group" label={t("Tarefas do projeto")}><span /></GroupDrop>;
