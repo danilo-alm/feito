@@ -103,7 +103,7 @@ function testBridge(serverOrigin = origin) {
     loseResponse: () => { loseNextResponse = true; },
     expireSession: () => { connectedUser = undefined; },
     taskCount: () => workspace.tasks.length,
-    comments: () => workspace.comments ?? [],
+    comments: () => workspace.comments,
   };
 }
 

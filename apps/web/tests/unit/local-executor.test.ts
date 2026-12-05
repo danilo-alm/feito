@@ -553,13 +553,11 @@ describe("executor local: comentários", () => {
     const other = await create("/tasks", { title: "Outra" });
     await create(`/tasks/${other.id}/comments`, { body: "Fica" });
     await call("DELETE", `/tasks/${parent.id}?revision=${taskRevision(parent.id)}&withChildren=true`);
-    expect(workspace.comments?.map(({ data }) => data.body)).toEqual(["Fica"]);
+    expect(workspace.comments.map(({ data }) => data.body)).toEqual(["Fica"]);
   });
 
-  it("aceita espaços salvos antes dos comentários e repete a criação com o mesmo identificador", async () => {
+  it("repete a criação de comentário com o mesmo identificador", async () => {
     const task = await create("/tasks", { title: "Antiga" });
-    const { comments: _comments, ...legacy } = workspace;
-    workspace = legacy;
     expect(await comments(task.id)).toEqual([]);
     expect(await commentCount(task.id)).toBe(0);
 

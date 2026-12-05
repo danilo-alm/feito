@@ -33,7 +33,7 @@ function indexNames({ confirmed, working }: Replica) {
     for (const list of [workspace.projects, workspace.sections, workspace.labels]) {
       for (const record of list) names.set(record.id, record.data.name);
     }
-    for (const comment of workspace.comments ?? []) commentTasks.set(comment.id, comment.taskId);
+    for (const comment of workspace.comments) commentTasks.set(comment.id, comment.taskId);
   }
   return { names, commentTasks };
 }

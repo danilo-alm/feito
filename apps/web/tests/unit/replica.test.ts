@@ -197,28 +197,23 @@ describe("reconcileReplica", () => {
     const [task] = withTask.working.tasks;
     const withComment = await queued(withTask, `/tasks/${task.id}/comments`, { body: "Primeiro" });
     const confirmed = withComment.working;
-    const [comment] = confirmed.comments!;
+    const [comment] = confirmed.comments;
     const base = replica({ confirmed, working: confirmed });
     const edited = { ...comment, revision: 2, data: { ...comment.data, body: "Editado" } };
     const added = { ...comment, id: user.id, data: { ...comment.data, body: "Do servidor" } };
     const next = await reconcileReplica(base, {
       remote: snapshot(null, 2, user, { comments: { upsert: [edited, added], remove: [] } }), fromCursor: 1,
     });
-    expect(next.confirmed.comments!.map(({ data }) => data.body)).toEqual(["Editado", "Do servidor"]);
+    expect(next.confirmed.comments.map(({ data }) => data.body)).toEqual(["Editado", "Do servidor"]);
     const removed = await reconcileReplica(next, {
       remote: snapshot(null, 3, user, { comments: { upsert: [], remove: [user.id] } }), fromCursor: 2,
     });
-    expect(removed.confirmed.comments!.map(({ id }) => id)).toEqual([comment.id]);
+    expect(removed.confirmed.comments.map(({ id }) => id)).toEqual([comment.id]);
     const deleted = await reconcileReplica(removed, {
       remote: snapshot(null, 4, user, { tasks: { upsert: [], remove: [task.id] } }), fromCursor: 3,
     });
     expect(deleted.confirmed.comments).toEqual([]);
 
-    // Baselines from servers without comments keep the pending comment in the working copy.
-    const { comments: _comments, ...legacy } = withTask.working;
-    const pending = await reconcileReplica(withComment, { remote: snapshot(legacy, 5) });
-    expect(pending.confirmed.comments).toBeUndefined();
-    expect(pending.working.comments!.map(({ id }) => id)).toEqual([comment.id]);
   });
 
   it("não reaplica um delta quando outra aba já gravou a mesma revisão", async () => {

@@ -16,7 +16,7 @@ export function exportLocalWorkspace(workspace: Workspace) {
 export function localDestinationIsEmpty(workspace: Workspace) {
   const inbox = workspace.projects.find((project) => project.isInbox);
   if (!inbox || workspace.labels.length || workspace.taskLabels.length || workspace.occurrences.length
-    || workspace.comments?.length || workspace.focusSessions.length) return false;
+    || workspace.comments.length || workspace.focusSessions.length) return false;
   const projects = workspace.projects.filter((project) => !project.isInbox);
   const { sections, tasks } = workspace;
   if ((projects.length || sections.length || tasks.length) && !isUntouchedStarter({ projects, sections, tasks })) return false;

@@ -31,7 +31,7 @@ type SnapshotChanges = {
   labels?: TableChanges<Workspace["labels"][number]>;
   taskLabels?: Workspace["taskLabels"];
   occurrences?: [string, Workspace["occurrences"]][];
-  comments?: TableChanges<NonNullable<Workspace["comments"]>[number]>;
+  comments?: TableChanges<Workspace["comments"][number]>;
   focusSessions?: TableChanges<Workspace["focusSessions"][number]>;
 };
 type Snapshot = { cursor: number; workspace: Workspace | null; user: User; changes?: SnapshotChanges };
@@ -144,8 +144,7 @@ export function claimOperation<T extends Replica>(replica: T, done: ReadonlySet<
 function isWorkspace(value: unknown): value is Workspace {
   const workspace = value as Workspace | null;
   return !!workspace?.preferences && [workspace.projects, workspace.sections, workspace.tasks, workspace.labels,
-    workspace.taskLabels, workspace.occurrences, workspace.focusSessions].every(Array.isArray)
-    && (workspace.comments === undefined || Array.isArray(workspace.comments));
+    workspace.taskLabels, workspace.occurrences, workspace.comments, workspace.focusSessions].every(Array.isArray);
 }
 
 function applyTableChanges<Row extends { id: string }>(rows: Row[], changes?: TableChanges<Row>) {
@@ -173,7 +172,7 @@ function applySnapshotChanges(workspace: Workspace, changes: SnapshotChanges): W
       ...[...replacedOccurrences].flatMap(([id, rows]) => ids.has(id) ? rows : []),
     ],
     // Deleting a task removes its comments on the server without listing them.
-    comments: applyTableChanges(workspace.comments ?? [], changes.comments).filter(({ taskId }) => ids.has(taskId)),
+    comments: applyTableChanges(workspace.comments, changes.comments).filter(({ taskId }) => ids.has(taskId)),
     focusSessions: applyTableChanges(workspace.focusSessions, changes.focusSessions),
   };
 }

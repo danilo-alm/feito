@@ -634,7 +634,7 @@ it("keeps the parent project across saves, reads, project context and the upgrad
   }
 });
 
-it("stores comments in each layer, removes them with their task and reads documents saved without them", async () => {
+it("stores comments in each layer, removes them with their task", async () => {
   const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
@@ -645,7 +645,7 @@ it("stores comments in each layer, removes them with their task and reads docume
     const send = async (method: string, path: string, body?: unknown) => {
       const result = await handleLocal(workspace, { method, path, body, authoredAt: "2026-11-22T00:00:00Z" });
       workspace = result.workspace;
-      return result.body as { id: string; revision: number };
+      return result.body as { id: string; revision: number; projectId: string };
     };
     const task = await send("POST", "/tasks", { title: "Commented" });
     const other = await send("POST", "/tasks", { title: "Other" });
@@ -656,10 +656,13 @@ it("stores comments in each layer, removes them with their task and reads docume
     store.importProfile({ selection, local: { id: "local", workspace }, remotes: [] });
 
     const readWorkspace = () => JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true]))).local.workspace;
-    expect(readWorkspace().comments).toEqual(expect.arrayContaining(workspace.comments!));
+    expect(readWorkspace().comments).toEqual(expect.arrayContaining(workspace.comments));
     expect(readWorkspace().comments).toHaveLength(2);
     const detail = await store.taskDetail({ ...selection, generation: 1 }, task.id);
     expect(detail).toMatchObject({ status: 200, body: { commentCount: 1 } });
+    const projectPath = `/projects/${task.projectId}`;
+    const project = await handleLocal(workspace, { method: "GET", path: projectPath });
+    expect(await store.projectDetail(selection, task.projectId, projectPath)).toEqual({ status: 200, body: project.body });
     const listed = await handleLocal(readWorkspace(), { method: "GET", path: `/tasks/${task.id}/comments` });
     expect(listed.body).toMatchObject({ comments: [{ id: comment.id, revision: 2, body: "Edited", editedAt: expect.any(String) }] });
 
@@ -672,17 +675,14 @@ it("stores comments in each layer, removes them with their task and reads docume
     expect(readWorkspace().comments.map(({ data }: { data: { body: string } }) => data.body)).toEqual(["Elsewhere"]);
     expect(db.selectValue("SELECT count(*) FROM task_comments")).toBe(1);
 
-    const { comments: _comments, ...legacy } = workspace;
-    save(legacy);
-    expect(readWorkspace().comments).toEqual([]);
-    expect(() => save({ ...legacy, comments: {} })).toThrow(/Invalid workspace document/);
+    expect(() => save({ ...workspace, comments: {} })).toThrow(/Invalid workspace document/);
     expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
   } finally {
     db.close();
   }
 });
 
-it("stores focus sessions in each layer, updates and removes them and reads documents saved without them", async () => {
+it("stores focus sessions in each layer, updates and removes them", async () => {
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
@@ -693,7 +693,7 @@ it("stores focus sessions in each layer, updates and removes them and reads docu
       const result = await handleLocal(workspace, { method, path, body, authoredAt });
       expect(result.status).toBeLessThan(400);
       workspace = result.workspace;
-      return result.body as { id: string; revision: number };
+      return result.body as { id: string; revision: number; projectId: string };
     };
     const settings = { focusMinutes: 25, breakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4 };
     const first = await send("POST", "/focus-sessions", { scope: { kind: "free" }, settings });
@@ -720,10 +720,7 @@ it("stores focus sessions in each layer, updates and removes them and reads docu
     ]);
     expect(db.selectValue("SELECT count(*) FROM focus_sessions")).toBe(1);
 
-    const { focusSessions: _sessions, ...legacy } = workspace;
-    save(legacy);
-    expect(readWorkspace().focusSessions).toEqual([]);
-    expect(() => save({ ...legacy, focusSessions: {} })).toThrow(/Invalid workspace document/);
+    expect(() => save({ ...workspace, focusSessions: {} })).toThrow(/Invalid workspace document/);
     expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
   } finally {
     db.close();

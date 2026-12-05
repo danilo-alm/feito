@@ -58,7 +58,15 @@ SELECT json_object(
         SELECT json_group_array(json_array(task_id, json(label_ids)))
         FROM (SELECT task_id, json_group_array(label_id) AS label_ids FROM links GROUP BY task_id)
     )),
-    'occurrences', json_array()
+    'occurrences', json_array(),
+    'comments', json((
+        SELECT json_group_array(json_object(
+            'id', comment.id, 'taskId', comment.task_id, 'revision', comment.revision,
+            'data', json_object('body', comment.body, 'createdAt', comment.created_at, 'editedAt', comment.edited_at)
+        ))
+        FROM related JOIN task_comments AS comment ON comment.space_id = related.space_id
+            AND comment.layer = related.layer AND comment.task_id = related.id
+    ))
 )
 FROM root AS project
 JOIN preferences ON preferences.space_id = project.space_id AND preferences.layer = project.layer

@@ -390,7 +390,7 @@ function replayBody(workspace: Workspace, url: URL, method: string, body: unknow
   const [collection, id] = url.pathname.slice(1).split("/");
   const entries = {
     tasks: workspace.tasks, projects: workspace.projects, sections: workspace.sections, labels: workspace.labels,
-    comments: workspace.comments ?? [], "focus-sessions": workspace.focusSessions,
+    comments: workspace.comments, "focus-sessions": workspace.focusSessions,
   };
   if (!Object.hasOwn(entries, collection)) return body;
   const record = entries[collection as keyof typeof entries].find((item) => item.id === id);

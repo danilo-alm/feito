@@ -21,8 +21,7 @@ export type Workspace = {
   labels: Label[];
   taskLabels: [string, string[]][];
   occurrences: CompletedOccurrence[];
-  /** Absent in workspaces saved before comments existed. */
-  comments?: TaskComment[];
+  comments: TaskComment[];
   focusSessions: FocusSession[];
 };
 
@@ -50,7 +49,7 @@ export function asProduct(workspace: Workspace, now = Temporal.Now.instant()): P
   return {
     projects: records(workspace.projects), sections: records(workspace.sections),
     tasks: records(workspace.tasks), labels: records(workspace.labels), taskLabels: new Map(workspace.taskLabels),
-    commentCounts: countComments(workspace.comments ?? []), now, timezone, referenceDate: referenceDate(timezone, now),
+    commentCounts: countComments(workspace.comments), now, timezone, referenceDate: referenceDate(timezone, now),
   };
 }
 
@@ -102,7 +101,7 @@ export async function mutateProduct<T>(
     projects: Array.from(draft.projects.values()), sections: Array.from(draft.sections.values()),
     tasks: Array.from(draft.tasks.values()), labels: Array.from(draft.labels.values()),
     taskLabels: Array.from(draft.taskLabels), occurrences,
-    comments: (workspace.comments ?? []).filter((comment) => draft.tasks.has(comment.taskId)),
+    comments: workspace.comments.filter((comment) => draft.tasks.has(comment.taskId)),
     focusSessions: workspace.focusSessions,
   };
   return value;
@@ -110,14 +109,14 @@ export async function mutateProduct<T>(
 
 export async function readComments(access: ProductAccess, taskId: string) {
   if (!access.workspace.tasks.some((task) => task.id === taskId)) throw notFound();
-  return (access.workspace.comments ?? []).filter((comment) => comment.taskId === taskId);
+  return access.workspace.comments.filter((comment) => comment.taskId === taskId);
 }
 
 export async function mutateComments<T>(
   access: ProductAccess, target: CommentTarget, apply: (context: CommentContext) => CommentWrite<T>,
 ): Promise<T> {
   const workspace = access.workspace;
-  const comments = workspace.comments ?? [];
+  const comments = workspace.comments;
   const comment = "commentId" in target ? comments.find(({ id }) => id === target.commentId) : undefined;
   const taskId = "taskId" in target ? target.taskId : comment?.taskId;
   const task = workspace.tasks.find(({ id }) => id === taskId);
