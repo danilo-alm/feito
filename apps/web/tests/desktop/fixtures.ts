@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from "@playwright/test";
 import { newWorkspace } from "../../../desktop/src/data/local";
+import type { StoredAttachment } from "../../../desktop/src/data/attachments";
 import type { Bridge } from "../../../desktop/src/data/desktop";
 import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
 
@@ -20,6 +21,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
     let locked = !!lostKey;
     let recoveryCode = lostKey?.code;
     let stored = initial;
+    const attachments = new Map<string, StoredAttachment>();
     type Document = NonNullable<typeof initial>["value"];
     const working = (value: Document) => value.server?.working ?? (value.active === "local" ? value.local : undefined);
     let callbackId = 0;
@@ -35,7 +37,8 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         async invoke(command: string, args?: {
           generation: number | null; value: Document; path?: string; body?: { email: string; name?: string }; origin?: string;
           selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string }; code?: string; id?: string;
-        }) {
+          spaceId?: string; taskId?: string; thumbnail?: string;
+        }, options?: { headers?: Record<string, string> }) {
           switch (command) {
             case "read_workspace":
               if (locked) throw { code: "key-missing", message: "A chave do Feito não foi encontrada no cofre do sistema." };
@@ -104,8 +107,24 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
             }
             case "start_product_events": return ++callbackId;
             case "stop_product_events": return;
-            // Nenhum anexo guardado neste computador.
-            case "list_local_attachments": return [];
+            case "list_local_attachments":
+              return [...attachments.entries()]
+                .filter(([key, attachment]) => key.startsWith(`${args?.spaceId}:`) && attachment.taskId === args?.taskId)
+                .map(([, attachment]) => attachment);
+            case "save_local_attachment": {
+              const spaceId = decodeURIComponent(options!.headers!["x-space-id"]);
+              const attachment = JSON.parse(decodeURIComponent(options!.headers!["x-attachment"])) as StoredAttachment;
+              attachments.set(`${spaceId}:${attachment.id}`, attachment);
+              return "stored";
+            }
+            case "set_local_thumbnail": {
+              const key = `${args?.spaceId}:${args?.id}`;
+              const attachment = attachments.get(key);
+              if (!attachment || !args?.thumbnail) return null;
+              const updated = { ...attachment, thumbnail: args.thumbnail };
+              attachments.set(key, updated);
+              return updated;
+            }
             case "attachment_copies":
               switch (args?.request?.action) {
                 case "list":

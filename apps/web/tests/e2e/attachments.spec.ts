@@ -17,6 +17,20 @@ async function photo(page: Page, name: string, color: string) {
   return { name, mimeType: "image/png", buffer: Buffer.from(data, "base64") };
 }
 
+async function paste(page: Page, image?: Awaited<ReturnType<typeof photo>>, text?: string) {
+  return page.evaluate(({ name, type, data, text }) => {
+    const clipboardData = new DataTransfer();
+    if (text) clipboardData.setData("text/plain", text);
+    if (name && data) {
+      const bytes = Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0));
+      clipboardData.items.add(new File([bytes], name, { type }));
+    }
+    const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true, composed: true });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+    return event.defaultPrevented;
+  }, { name: image?.name, type: image?.mimeType, data: image?.buffer.toString("base64"), text });
+}
+
 async function choose(page: Page, scope: Locator, button: string, item: string, files: Parameters<Locator["setInputFiles"]>[0]) {
   await scope.getByRole("button", { name: button, exact: true }).click();
   const chooser = page.waitForEvent("filechooser");
@@ -36,6 +50,55 @@ const loaded = (image: Locator, width: number) =>
   expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(width);
 const THUMBNAIL = 320;
 const ORIGINAL = 800;
+
+test("cola imagens no detalhe com o título, a descrição ou nenhum campo focado", async ({ page, api }) => {
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Colar imagem ${crypto.randomUUID()}` });
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  const title = detail.getByRole("textbox", { name: "Título", exact: true });
+  const description = detail.getByRole("textbox", { name: "Descrição", exact: true });
+  await title.focus();
+  expect(await paste(page, undefined, "Texto comum")).toBe(false);
+  expect(await paste(page, await photo(page, "titulo.png", "#54705f"), "Descrição alternativa da foto")).toBe(true);
+  await expect(title).toHaveValue(task.title);
+  await expect(title).toBeFocused();
+
+  await description.focus();
+  expect(await paste(page, await photo(page, "descricao.png", "#4d6a94"))).toBe(true);
+  await expect(description).toHaveValue("");
+  await expect(description).toBeFocused();
+
+  await description.evaluate((element) => element.blur());
+  await expect(page.locator("body")).toBeFocused();
+  expect(await paste(page, await photo(page, "sem-foco.png", "#a06657"))).toBe(true);
+
+  const section = detail.getByRole("region", { name: "Anexos", exact: true });
+  await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(3);
+  await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments.map(({ name }) => name))
+    .toEqual(["titulo.png", "descricao.png", "sem-foco.png"]);
+});
+
+test("guarda a imagem colada no editor inline e anexa após criar a tarefa", async ({ page, api }) => {
+  const { id: projectId } = await api<{ id: string }>("POST", "/projects", { name: "Projeto para colar imagem" });
+  const title = `Tarefa inline ${crypto.randomUUID()}`;
+  await page.goto(`/projects/${projectId}`);
+  await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().click();
+  const editor = page.getByRole("form", { name: "Adicionar tarefa", exact: true });
+  const field = editor.getByRole("textbox", { name: "Título da tarefa" });
+  await field.fill(title);
+  expect(await paste(page, await photo(page, "rascunho.png", "#54705f"), "Imagem copiada")).toBe(true);
+  await expect(editor.getByRole("list", { name: "Anexos desta tarefa" }).getByText("rascunho.png")).toBeVisible();
+  await expect(field).toHaveValue(title);
+  await field.press("Enter");
+
+  const created = page.locator("[data-task-id]").filter({ hasText: title });
+  await expect(created).toBeVisible();
+  await expect.poll(async () => {
+    const id = await created.getAttribute("data-task-id");
+    const result = await api<TaskAttachments>("GET", `/tasks/${id}/attachments`).catch(() => null);
+    return result?.attachments.map(({ name }) => name);
+  }).toEqual(["rascunho.png"]);
+});
 
 test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api, isMobile }) => {
   const task = await api<TaskDetail>("POST", "/tasks", { title: `Anexos ${crypto.randomUUID()}` });

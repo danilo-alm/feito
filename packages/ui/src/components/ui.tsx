@@ -74,7 +74,7 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
 const dialogStack: object[] = [];
 
 export function Dialog({
-  open, onClose, title, children, className, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown,
+  open, onClose, title, children, className, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown, onPaste,
 }: {
   open: boolean;
   onClose: () => void;
@@ -89,6 +89,7 @@ export function Dialog({
   width?: number;
   panelRef?: RefObject<HTMLDivElement | null>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  onPaste?: (event: ClipboardEvent) => void;
   /** No celular, abre a folha pela metade; arrastar a alça ou rolar o conteúdo para cima ocupa a tela. */
   expandable?: boolean;
 }) {
@@ -97,6 +98,10 @@ export function Dialog({
   const ref = panelRef ?? internalRef;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const paste = useEffectEvent((event: ClipboardEvent) => {
+    const target = event.target;
+    if (target === document.body || (target instanceof Node && ref.current?.contains(target))) onPaste?.(event);
+  });
   const mobile = useIsMobile();
   // Presença: o diálogo fica montado durante a saída (veja docs/04-motion-and-interaction.md).
   const { mounted, state } = usePresence(open, mobile ? { enter: "slow", exit: "base" } : { enter: "base", exit: "fast" });
@@ -113,9 +118,15 @@ export function Dialog({
         closeRef.current();
       }
     };
+    // Sem um campo focado, o evento de colar chega ao body.
+    const onClipboard = (event: ClipboardEvent) => {
+      if (dialogStack.at(-1) === token) paste(event);
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("paste", onClipboard);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("paste", onClipboard);
       dialogStack.splice(dialogStack.indexOf(token), 1);
     };
   }, [open]);

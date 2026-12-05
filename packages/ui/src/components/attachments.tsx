@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode,
+  useEffect, useRef, useState, type DragEvent, type ReactNode,
 } from "react";
 import type { TaskAttachment, TaskDetail } from "@feito/core/types";
 import { api, ApiFailure, errorMessage, hasLocalAttachments } from "../client/api";
@@ -99,6 +99,16 @@ export function useFileDrop(enabled: boolean, onFiles: (files: PendingFile[]) =>
   const accepts = (event: DragEvent) => enabled && inside(event) && event.dataTransfer.types.includes("Files");
   return {
     dragging: enabled && dragging > 0,
+    onPaste: (event: ClipboardEvent) => {
+      const clipboard = event.clipboardData;
+      if (!enabled || event.defaultPrevented || !clipboard) return;
+      const files = [...clipboard.files];
+      // Uma imagem pode vir junto de uma representação em texto ou HTML.
+      const pasted = clipboard.types.includes("text/plain") ? files.filter((file) => file.type.startsWith("image/")) : files;
+      if (!pasted.length) return;
+      event.preventDefault();
+      onFiles(pendingFiles(pasted));
+    },
     dropProps: {
       onDragOver: (event: DragEvent<HTMLElement>) => {
         if (!accepts(event)) return;
@@ -117,12 +127,6 @@ export function useFileDrop(enabled: boolean, onFiles: (files: PendingFile[]) =>
         const items = [...event.dataTransfer.items];
         const files = [...event.dataTransfer.files].filter((_, index) => !items[index]?.webkitGetAsEntry?.()?.isDirectory);
         if (files.length) onFiles(pendingFiles(files));
-      },
-      onPaste: (event: ClipboardEvent<HTMLElement>) => {
-        // Planilhas e editores copiam texto junto com uma imagem dele: nesse caso vale o texto.
-        if (!enabled || !inside(event) || !event.clipboardData.files.length || event.clipboardData.types.includes("text/plain")) return;
-        event.preventDefault();
-        onFiles(pendingFiles(event.clipboardData.files));
       },
     },
   };

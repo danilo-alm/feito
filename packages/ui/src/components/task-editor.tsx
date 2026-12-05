@@ -274,6 +274,9 @@ export function TaskEditor({
     <form className={`t-editor te-${variant}`} data-flip={flipKey} aria-label={submitLabel}
       onSubmit={(event) => { event.preventDefault(); void submit(); }}
       {...fileDrop.dropProps}
+      onPaste={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) fileDrop.onPaste(event.nativeEvent);
+      }}
       onKeyDown={(event) => {
         // Eventos de diálogos abertos pelo editor também passam por aqui.
         if (inline && event.key === "Escape" && event.currentTarget.contains(event.target as Node)) {

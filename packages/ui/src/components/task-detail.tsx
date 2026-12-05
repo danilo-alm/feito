@@ -452,7 +452,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
 
   return (
     <Dialog open={!!taskId} onClose={onClose} title={task?.title ?? t("Detalhe da tarefa")} wide hideHeader expandable
-      initialFocus={mobile ? titleArea : titleRef} panelRef={panel} onKeyDown={navigateWithArrows}>
+      initialFocus={mobile ? titleArea : titleRef} panelRef={panel} onKeyDown={navigateWithArrows}
+      onPaste={fileDrop.onPaste}>
       <div className="dialog-h task-detail-head" onContextMenu={contextMenu.onContextMenu}>
         <div className="crumb">
           {project?.inbox ? <IconInbox className="sm" /> : <ProjectGlyph id={task?.projectId} className="sm" />}
