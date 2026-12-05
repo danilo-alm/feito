@@ -1,6 +1,6 @@
 # Prova do SQLite offline no Feito
 
-O SQLite é o armazenamento padrão do Feito. No navegador, o worker usa OPFS. No desktop, o Tauri usa SQLCipher. Na primeira abertura, cada cliente copia a fonte legada para uma base separada, com espaço local, seleção, cursores e fila. A cópia ocorre dentro do cliente. Uma conta sem réplica local baixa o estado da API pelo protocolo normal.
+O SQLite é o armazenamento padrão do Feito. No navegador, o worker usa OPFS. No desktop, o Tauri usa SQLCipher. Uma conta sem réplica local baixa o estado da API pelo protocolo normal.
 
 ## Decisão provisória
 
@@ -13,7 +13,7 @@ O SQLite é o armazenamento padrão do Feito. No navegador, o worker usa OPFS. N
 - [Migrações compartilhadas](../packages/core/sqlite/migrations/) e [consultas parametrizadas](../packages/core/sqlite/queries/) usadas pelo worker e pelo Rust. O esquema exige SQLite 3.38 ou posterior. As migrações rodam em transação, com chaves estrangeiras ativas.
 - [Adaptador web](../apps/web/src/browser/sqlite/) e [adaptador Tauri](../apps/desktop/src-tauri/src/workspace/relational.rs). As mutações passam pelo executor compartilhado. SQLite grava entidades, metadados, operações pendentes e confirmação da revisão na mesma transação. A reconciliação reaproveita o protocolo existente e conserva o ID e a sequência das operações que permanecem na fila.
 - O detalhe de tarefa e a página de projeto usam consultas por escopo. A edição isolada de título envia o comando e a operação pendente por worker ou IPC, com tamanho independente da quantidade de tarefas. As demais mutações usam a camada normal do executor e comparam as linhas ao persistir. A persistência grava as linhas alteradas, ainda com reconstrução mais ampla em memória nesses fluxos.
-- A migração do IndexedDB materializa as camadas no OPFS. O SQLCipher autentica o blob de origem antes da cópia, deriva uma chave específica com HKDF a partir da raiz do cofre e cifra também as sessões migradas. A cópia é de uso único, preserva o arquivo original e reabre pelo caminho normal do aplicativo. [Testes web](../apps/web/tests/e2e/sqlite-product.spec.ts) · [Testes nativos](../apps/desktop/src-tauri/src/workspace/relational.rs)
+- No desktop, o SQLCipher usa uma chave derivada com HKDF da chave no cofre do sistema e cifra os dados do produto e as sessões na mesma base.
 - O build usa os mesmos caminhos estáticos do Next, com worker, proxy, esquema e WASM cobertos pela integridade do service worker. A imagem Docker inclui esses arquivos no build padrão. [Empacotamento web](../apps/web/scripts/build-sqlite.mjs) · [Dockerfile](../Dockerfile)
 
 ## Medições
@@ -32,14 +32,14 @@ Medições pontuais em macOS 27.2 arm64, Node 24.22.3, pnpm 10.34.9 e Rust 1.100
 | SQLCipher macOS arm64 | 10.000 | 0,43 | 0,43 | 0,07 | 352.256 |
 | SQLCipher macOS arm64 | 100.000 | 0,41 | 2,81 | 2,55 | 3.801.088 |
 
-O adaptador IndexedDB anterior foi medido na mesma origem e com as mesmas distribuições de tarefas e projetos. A edição inclui a leitura do registro, a alteração da tarefa e a confirmação da transação. O registro tem uma camada confirmada e outra de trabalho, com DTOs mais completos do que as tabelas da prova pequena. Os bytes abaixo medem o JSON serializado, enquanto o tamanho em disco do IndexedDB depende da implementação do navegador.
+A medição histórica do adaptador IndexedDB usou a mesma origem e as mesmas distribuições de tarefas e projetos. O script atual mede apenas SQLite. A edição inclui a leitura do registro, a alteração da tarefa e a confirmação da transação. O registro tem uma camada confirmada e outra de trabalho, com DTOs mais completos do que as tabelas da prova pequena. Os bytes abaixo medem o JSON serializado, enquanto o tamanho em disco do IndexedDB depende da implementação do navegador.
 
 | Tarefas | Editar e confirmar (ms) | Reabrir e consultar projeto (ms) | Projeto quente (ms) | Registro serializado (bytes) |
 | --- | ---: | ---: | ---: | ---: |
 | 10.000 | 11,00–11,41 | 5,50–6,20 | 5,79–5,80 | 5.598.419 |
 | 100.000 | 87,60–96,44 | 49,81–53,00 | 50,30–52,99 | 56.160.423 |
 
-O build com o adaptador de produto acrescentou 2.283.841 bytes de recursos SQLite ao pacote offline, sem compressão. O WASM e os dois módulos JS da distribuição ocupam 1.568.418 bytes. `EXPLAIN QUERY PLAN` mostra `proof_tasks_by_project` na prova pequena. No esquema relacional, detalhe, projeto e filhos usam a chave primária, `tasks_by_project` e `tasks_by_parent`, respectivamente. Os bytes de SQLite vêm da contagem de páginas no navegador ou do tamanho do arquivo no desktop. Continuam pendentes as medições de telas completas, heap, I/O físico do journal e a comparação com o documento legado cifrado.
+O build com o adaptador de produto acrescentou 2.283.841 bytes de recursos SQLite ao pacote offline, sem compressão. O WASM e os dois módulos JS da distribuição ocupam 1.568.418 bytes. `EXPLAIN QUERY PLAN` mostra `proof_tasks_by_project` na prova pequena. No esquema relacional, detalhe, projeto e filhos usam a chave primária, `tasks_by_project` e `tasks_by_parent`, respectivamente. Os bytes de SQLite vêm da contagem de páginas no navegador ou do tamanho do arquivo no desktop. Continuam pendentes as medições de telas completas, heap e I/O físico do journal.
 
 ## Gravação por escopo
 
@@ -197,11 +197,7 @@ No macOS arm64, o pacote Tauri com identificador próprio abriu, criou uma base 
 3. Para usar o adaptador na interface, execute `pnpm build` e `pnpm test:e2e sqlite-product.spec.ts offline-browser.spec.ts browser-session.spec.ts optimistic-tasks.spec.ts`, com o ambiente HTTPS descartável da [preparação do Playwright](../apps/web/tests/e2e/README.md). A prova anterior continua disponível com `FEITO_SQLITE_PROOF=opfs`. A variável `FEITO_E2E_BROWSER` seleciona Firefox ou WebKit com um perfil desktop. Para validar WebKit num perfil persistente, instale o motor com Playwright e execute `node apps/web/tests/sqlite-proof/webkit-product.mjs` com o build e o ambiente de teste carregados.
 4. Execute `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --features sqlite-proof`. Para instalar a variante isolada do macOS, use `pnpm --filter @feito/desktop exec tauri build --debug --bundles app --ci --no-sign --config '{"identifier":"app.feito.sqlite.qa","productName":"Feito SQLite QA"}'`. No Windows, o build padrão usa OpenSSL vendorizado.
 
-## Transição e recuperação
-
-Para atualizar, feche as outras abas e instâncias e abra novamente pelo mesmo navegador, perfil e endereço HTTPS. Para conferir a conversão, guarde uma cópia privada do perfil legado. A fonte com a fila e o cursor permite retomar o envio. A exportação portátil preserva os dados do produto.
-
-Abra o destino em separado. Após fechar e reabrir, confira projeções, espaços vinculados, seleção e operações candidatas a reenvio. Se a sessão nativa estiver expirada, reautentique com o ID da conta já vinculado antes de liberar a fila. Em caso de erro de quota, chave, abertura ou integridade, preserve os dois arquivos. Retome pelo perfil legado se a migração ainda não recebeu gravações. Depois da primeira gravação no SQLite, o destino passa a ser a fonte atual e precisa ser recuperado ou exportado. Após validar e liberar apenas o novo destino para gravação, descarte o armazenamento legado por ação explícita. No web, apague o IndexedDB legado da origem. No desktop, remova o arquivo antigo e seus artefatos de journal do perfil identificado, preservando a chave exigida pelo destino.
+## Recuperação
 
 A prova de banco cheio força `SQLITE_FULL` e verifica que tarefa e fila continuam intactas. `secure_delete = ON` trata as páginas afetadas pelo descarte no SQLite web. Journal de recuperação após interrupção e retenção física pelo navegador ou pela mídia ainda precisam de validação. Os cookies permanecem sob o controle do navegador.
 

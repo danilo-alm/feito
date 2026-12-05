@@ -1,7 +1,6 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 import { queueEntries } from "@feito/core/product/queue-entries";
 import { accountReplica, type BrowserClaim } from "../storage";
-import { readLegacyBrowserProfile } from "./legacy";
 import { createProfileStorage } from "./profile-storage";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "./storage";
 import { createSqliteProduct } from "./product";
@@ -30,10 +29,7 @@ async function open() {
     db.exec("PRAGMA busy_timeout = 150; PRAGMA synchronous = FULL;");
     await retryBusy(() => migrateSqlite(db, sqlite.version.libVersionNumber, sqliteMigrations));
     const storage = createProfileStorage(db, sqliteQueries, location.origin);
-    if (!await retryBusy(() => storage.summary())) {
-      const legacy = await readLegacyBrowserProfile(indexedDB, location.origin);
-      await retryBusy(() => storage.initialize(legacy));
-    }
+    if (!await retryBusy(() => storage.summary())) await retryBusy(() => storage.initialize());
     const scoped = createSqliteStorage(db, Object.fromEntries(
       Object.entries(queryFiles).map(([key, file]) => [key, sqliteQueries[file]]),
     ) as Parameters<typeof createSqliteStorage>[1]);

@@ -505,7 +505,7 @@ it("keeps the saved themes in the upgrade from version 14 and stores every theme
   }
 });
 
-it("migrates an account selected before its first server snapshot arrives", async () => {
+it("keeps an account selected before its first server snapshot arrives", async () => {
   const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
@@ -517,13 +517,16 @@ it("migrates an account selected before its first server snapshot arrives", asyn
       "import-profile.sql": readSql("queries/import-profile.sql"),
     }, "https://synthetic.invalid");
     const user = { id: "pending-download", email: "pending@example.invalid" };
-    store.initialize({
-      selection: { spaceId: "account:" + user.id, generation: 7, epoch: "pending", discoverSession: false },
-      accountWithoutReplica: { id: "account:" + user.id, origin: "https://synthetic.invalid", user },
-      remotes: [],
+    store.initialize();
+    expect(store.summary()).toMatchObject({
+      generation: 0, selection: { space: { kind: "none" }, discoverSession: true }, loaded: false, pending: 0,
     });
+    expect(store.commit(0, {
+      selection: { epoch: "pending", space: { kind: "account", user }, discoverSession: false },
+    })).toBe(true);
+    store.initialize();
     expect(store.read()).toEqual({
-      generation: 7,
+      generation: 1,
       selection: { epoch: "pending", space: { kind: "account", user }, discoverSession: false, revokeSession: undefined },
       data: undefined,
     });

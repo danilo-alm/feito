@@ -65,20 +65,6 @@ const commands = {
     });
     return true;
   },
-  importLegacyProfile(db, profile) {
-    migrateSqlite(db, libVersion, migrations);
-    createSqliteStorage(db, statements).importProfile(profile);
-    return true;
-  },
-  readRelationalQueue(db, selection) {
-    return createSqliteStorage(db, statements).readQueue(selection);
-  },
-  taskDetail(db, { selection, id }) {
-    return createSqliteStorage(db, statements).taskDetail(selection, id);
-  },
-  editTitle(db, { selection, taskId, input }) {
-    return createSqliteStorage(db, statements).editTitle(selection, taskId, input);
-  },
   readRelationalTask(db, { selection, id }) {
     return createSqliteStorage(db, statements).readTask(selection, id);
   },

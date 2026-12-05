@@ -19,7 +19,7 @@ assert(["both", "local", "queued"].includes(spaceFilter), "Supply both, local or
 const serviceWorker = await readFile(new URL("../../src/offline/service-worker.js", import.meta.url), "utf8");
 const shell = "<!doctype html><title>Feito SQLite proof</title>" +
   `<script type="module" src="/client.mjs?vfs=${vfs}"></script>`;
-const assets = new Map((await sqliteProofAssets({ benchmark: mode === "proof", product: mode === "product" })).map(([name, bytes]) => [
+const assets = new Map((await sqliteProofAssets({ product: mode === "product" })).map(([name, bytes]) => [
   "/" + name, [bytes, name.endsWith(".wasm") ? "application/wasm" : "text/javascript"],
 ]));
 assets.set("/proof-shell.html", [shell, "text/html"]);
@@ -177,21 +177,10 @@ try {
     await reopened.close();
     const relational = await openTab("/browser");
     assert.equal((await run(relational, "readRelationalTask", { selection: { ...selection, generation: 13 }, id: "task" })).result.title, "Relational edit");
-    const indexedDb = await relational.evaluate(async (size) => {
-      const benchmark = await import("/benchmark.mjs");
-      return benchmark.seedAndEdit(size);
-    }, size);
-    await relational.close();
-    const baseline = await openTab("/browser");
-    const indexedDbReads = await baseline.evaluate(async () => {
-      const benchmark = await import("/benchmark.mjs");
-      return { reopenMs: await benchmark.readProject(), warmProjectMs: await benchmark.readProject() };
-    });
     const vendorBytes = vendorNames.reduce((total, name) => total + assets.get("/" + name)[0].length, 0);
     console.log(JSON.stringify({
       engine, browser, vfs, tasks: size, ...setup.result, vendorBytes,
       initAndSeedMs: setup.ms, editMs: edits.map(({ ms }) => ms), reopenMs: cold.ms, warmProjectMs: warm.ms,
-      indexedDb: { ...indexedDb, ...indexedDbReads },
     }, null, 2));
   }
 } finally {

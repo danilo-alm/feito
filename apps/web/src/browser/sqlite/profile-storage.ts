@@ -73,14 +73,10 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
 
   return {
     read, summary, searchWorkspace, clearSearch,
-    initialize(legacy?: SQLiteProfile) {
+    initialize() {
       db.transaction("IMMEDIATE", () => {
         if (db.selectValue("SELECT 1 FROM selection WHERE id = 1") === 1) return;
-        if (legacy) {
-          db.exec({ sql: queries["import-profile.sql"], bind: [JSON.stringify(legacy)] });
-          // The previous storage did not record what had been sent.
-          db.exec("UPDATE pending_operations SET sent = 1");
-        } else save({ selection: { generation: 0, epoch: "", discoverSession: true } });
+        save({ selection: { generation: 0, epoch: "", discoverSession: true } });
       });
     },
     commit(generation: number, update: BrowserUpdate) {
