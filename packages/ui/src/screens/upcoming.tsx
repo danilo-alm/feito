@@ -109,7 +109,7 @@ export default function UpcomingPage() {
             const title = dayTitle(day.date);
             const over = loadOf(day.date)?.over;
             return (
-              <div key={day.date} id={`day-${day.date}`} hidden={filter.active && !day.tasks.length} style={{ scrollMarginTop: 80 }}>
+              <div key={day.date} id={`day-${day.date}`} hidden={filter.active && !day.tasks.length} style={{ scrollMarginTop: phone ? 16 : 80 }}>
                 <FlatGroup title={title} count={day.tasks.length || undefined} tasks={day.tasks} actions={actions} timeOnly
                   aside={<>
                     {!!over && <span className="day-over">{t("{0} acima do seu ritmo", [over])}</span>}

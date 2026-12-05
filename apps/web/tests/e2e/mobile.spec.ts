@@ -51,6 +51,34 @@ test.describe("celular", () => {
       .toEqual(["Listar móveis para doação", "Definir orçamento da reforma", "Escolher a cor da pintura do quarto"]);
   });
 
+  test("a barra do topo fica presa ao rolar em todas as telas", async ({ page, api }) => {
+    const seed = await seedProject(api, `Barra ${Date.now()}`);
+    await page.setViewportSize({ width: 390, height: 420 });
+    const bar = page.locator(".m-top");
+    const pinned = async (path: string) => {
+      await page.goto(path);
+      await expect(bar).toBeVisible();
+      await expect.poll(() => page.evaluate(() => {
+        scrollTo(0, document.documentElement.scrollHeight);
+        return scrollY;
+      }), path).toBeGreaterThan(60);
+      expect((await bar.boundingBox())!.y, path).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
+    };
+    for (const path of ["/upcoming", "/browse", "/settings#aparencia"]) await pinned(path);
+    for (const layout of ["list", "calendar"]) {
+      await api("PATCH", `/projects/${seed.id}/view`, { layout });
+      await pinned(`/projects/${seed.id}`);
+    }
+
+    // Escolher um dia em Em breve deixa o título do dia abaixo da barra.
+    await page.goto("/upcoming");
+    await page.locator(".day-btn").nth(1).click();
+    const day = page.locator('[id^="day-"]').nth(1);
+    await expect.poll(async () => Math.round((await day.boundingBox())!.y)).toBeLessThan(120);
+    expect((await day.boundingBox())!.y).toBeGreaterThanOrEqual((await bar.boundingBox())!.height - 1);
+  });
+
   test("tocar e segurar abre o menu da tarefa, sem o botão ⋯ na tela", async ({ page, api }) => {
     const seed = await seedProject(api, `Menu ${Date.now()}`);
     const title = "Listar móveis para doação";

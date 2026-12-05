@@ -1086,11 +1086,8 @@ button.t-origin:hover{background:var(--hover)}
 .set-back svg{width:18px;height:18px}
 .m-top .back-label{width:auto;display:inline-flex;align-items:center;gap:4px;padding:0 10px 0 8px;font-size:15px;font-weight:600}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
-  /* Sem área de rolagem no .app, a barra com o botão de voltar fica presa no topo da janela. */
-  .app:has(.settings){overflow:clip}
   .settings{gap:20px;padding-bottom:0}
   .settings .title,.set-panel>.set-group:first-child{scroll-margin-top:160px}
-  .set-group{scroll-margin-top:calc(var(--mobile-header-height) + 16px)}
   .set-panel{gap:20px}
   .set-panel .set-row>.set-icon{display:none}
   .set-panel .set-row>.set-text{flex-basis:120px}
@@ -1577,7 +1574,10 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .app>.side{display:none}
   .sidebar-resize{display:none}
   .main{height:auto;min-height:100dvh;overflow:visible}
-  .app{height:auto;min-height:100dvh;display:block}
+  /* clip em vez de hidden: o .app não vira área de rolagem, e a barra do topo fica presa na janela. */
+  .app{height:auto;min-height:100dvh;display:block;overflow:clip}
+  /* Âncoras e foco param abaixo da barra presa. */
+  html{scroll-padding-top:var(--mobile-header-height)}
   .topbar{display:none}
   .m-top{display:flex;position:sticky;top:0;z-index:20;background:var(--bg)}
   .m-top.scrolled{border-bottom:1px solid var(--line)}
