@@ -82,7 +82,9 @@ function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: Recorde
   const choice = useRef<HTMLButtonElement>(null);
   const label = useId();
   const device = recorder.devices.find(({ id }) => id === recorder.deviceId);
-  const deviceName = device ? device.label || t("Microfone") : t("Padrão do sistema");
+  const systemDefault = t("Padrão do sistema");
+  const deviceName = device ? device.label || t("Microfone") : systemDefault;
+  const defaultOptionLabel = recorder.defaultDeviceName ? `${systemDefault} (${recorder.defaultDeviceName})` : systemDefault;
   const defaultName = () => t("Gravação de {0}", [new Intl.DateTimeFormat(intlLocale(), {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   }).format(new Date())]);
@@ -164,7 +166,7 @@ function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: Recorde
     );
   }
 
-  const options = [{ id: "", label: t("Padrão do sistema") }, ...recorder.devices.map((item) => ({ ...item, label: item.label || t("Microfone") }))];
+  const options = [{ id: "", label: defaultOptionLabel }, ...recorder.devices.map((item) => ({ ...item, label: item.label || t("Microfone") }))];
   const closeChoice = () => { choice.current?.focus(); setChoosing(false); };
   return (
     <div className="rec">
@@ -173,7 +175,7 @@ function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: Recorde
         <span id={label}>{t("Microfone")}</span>
         <button type="button" ref={choice} className="input rec-choice" aria-haspopup="listbox" aria-expanded={choosing}
           aria-labelledby={`${label} ${label}-value`} onClick={() => setChoosing((value) => !value)}>
-          <IconMic /><span id={`${label}-value`}>{deviceName}</span><IconChevronDown />
+          <IconMic /><span id={`${label}-value`}>{recorder.deviceId ? deviceName : defaultOptionLabel}</span><IconChevronDown />
         </button>
         <Popover anchor={choice.current} open={choosing} onClose={closeChoice} label={t("Microfone")} width={320}>
           <div className="menu" role="listbox" aria-label={t("Microfone")}>

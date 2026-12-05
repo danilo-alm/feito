@@ -55,6 +55,7 @@ export function useAudioRecorder(maxBytes: number) {
   const [choice, setChoice] = useState(savedMicrophone);
   const [deviceId, setDeviceId] = useState(choice);
   const [devices, setDevices] = useState<{ id: string; label: string }[]>([]);
+  const [defaultDeviceName, setDefaultDeviceName] = useState("");
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [recording, setRecording] = useState<Recording>();
@@ -83,8 +84,11 @@ export function useAudioRecorder(maxBytes: number) {
     const list = async () => {
       const found = await navigator.mediaDevices.enumerateDevices().catch(() => []);
       if (!active) return;
-      setDevices(found.filter(({ kind, deviceId: id }) => kind === "audioinput" && id && id !== "default" && id !== "communications")
-        .map(({ deviceId: id, label }) => ({ id, label })));
+      const inputs = found.filter(({ kind, deviceId: id }) => kind === "audioinput" && id && id !== "communications");
+      const defaultInput = inputs.find(({ deviceId: id }) => id === "default");
+      // Chromium prefixes its default alias with a localized label. Other browsers list the default input first.
+      setDefaultDeviceName((defaultInput ? defaultInput.label.replace(/^.*? - /, "") : inputs[0]?.label ?? "").trim());
+      setDevices(inputs.filter(({ deviceId: id }) => id !== "default").map(({ deviceId: id, label }) => ({ id, label })));
     };
 
     void openMicrophone(choice).then(async (microphone) => {
@@ -180,7 +184,7 @@ export function useAudioRecorder(maxBytes: number) {
   };
 
   return {
-    phase, devices, deviceId, level, elapsed, recording, start,
+    phase, devices, deviceId, defaultDeviceName, level, elapsed, recording, start,
     /** Volume neste instante, de 0 a 1, para desenhar a onda a cada quadro. */
     readLevel: useCallback(() => meter.current?.() ?? 0, []),
     selectDevice: (id: string) => { saveMicrophone(id); setChoice(id); setDeviceId(id); setAttempt((value) => value + 1); },
