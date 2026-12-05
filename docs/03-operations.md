@@ -77,15 +77,9 @@ No acesso direto local, o limitador compartilha um bucket de origem. Atrás de u
 
 Para ler segredos de arquivos, use `APP_SECRETS_DIR` apontando para um diretório privado com um arquivo por variável secreta de cada processo. Retire do ambiente os valores correspondentes. A origem, a versão ativa e o nome do cabeçalho continuam no ambiente. O processo HTTP exige apenas as credenciais de domínio e autenticação. A migração e a CLI usam suas próprias credenciais. No modo de arquivos, aponte cada processo para seu próprio diretório de segredos.
 
-### Atualizar um banco da primeira revisão da Fase 1
+### Dados cifrados com a AAD da primeira revisão
 
-Após `pnpm db:migrate`, se o banco contiver dados cifrados pela primeira revisão, grave uma vez o UUID antes configurado em `FEITO_INSTALLATION_ID`. Use a conexão de migração e substitua o marcador pelo UUID original.
-
-```sql
-INSERT INTO crypto_ops.legacy_aad (binding) VALUES ('<UUID original>');
-```
-
-O valor fica vinculado ao banco e permite abrir os registros existentes. A aplicação lê a configuração atual somente pelas versões e valores das KEKs.
+A migração `0001_drop_legacy_aad` recusa a atualização se ainda houver chaves ou payloads cifrados com a AAD da primeira revisão da Fase 1. Nesse caso, ainda na versão anterior, rode a [rotação local](#rota%C3%A7%C3%A3o-local) com uma KEK nova (`kek:rewrap`, `dek:activate` e `dek:rekey` em cada tenant), que regrava chaves e payloads no formato atual, e repita `pnpm db:migrate`. O banco não é recriado.
 
 ## Docker em detalhe
 

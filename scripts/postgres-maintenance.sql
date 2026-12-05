@@ -22,5 +22,5 @@ GRANT USAGE ON SCHEMA identity, domain, crypto_ops, drizzle TO feito_backup;
 GRANT SELECT ON ALL TABLES IN SCHEMA identity, domain, crypto_ops, drizzle TO feito_backup;
 GRANT SELECT ON ALL SEQUENCES IN SCHEMA identity, domain, crypto_ops, drizzle TO feito_backup;
 
-GRANT UPDATE (kek_version, aad_version, nonce, tag, ciphertext) ON domain.tenant_keys TO feito_keys;
+GRANT UPDATE (kek_version, nonce, tag, ciphertext) ON domain.tenant_keys TO feito_keys;
 GRANT UPDATE (dek_version, payload_version, nonce, tag, ciphertext) ON domain.completed_occurrences TO feito_keys;

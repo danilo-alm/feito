@@ -58,7 +58,7 @@ export async function rewrapKek({ db, keys, tenantId }: ProductAccess) {
         await useDek(tx, keys, tenantId, version, async (dek) => {
           const envelope = { tenantId, version, kekVersion: keys.activeVersion };
           await tx.update(tenantKeys).set({
-            kekVersion: keys.activeVersion, aadVersion: 2, ...wrapDek(keys, envelope, dek.key),
+            kekVersion: keys.activeVersion, ...wrapDek(keys, envelope, dek.key),
           }).where(eq(tenantKeys.version, version));
         });
       }

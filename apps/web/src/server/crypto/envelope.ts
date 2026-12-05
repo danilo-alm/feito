@@ -39,8 +39,8 @@ function open(key: Buffer, sealed: Ciphertext, aad: readonly AadValue[]): Buffer
 
 type EnvelopeContext = { tenantId: string; version: number; kekVersion: number };
 
-function envelopeAad(envelope: EnvelopeContext, legacyBinding?: string) {
-  return ["feito:dek", ...(legacyBinding ? [legacyBinding] : []), envelope.tenantId, envelope.version, envelope.kekVersion];
+function envelopeAad(envelope: EnvelopeContext) {
+  return ["feito:dek", envelope.tenantId, envelope.version, envelope.kekVersion];
 }
 
 export function wrapDek(config: KeyConfig, envelope: EnvelopeContext, dek: Buffer) {
@@ -49,10 +49,10 @@ export function wrapDek(config: KeyConfig, envelope: EnvelopeContext, dek: Buffe
   return seal(kek, dek, envelopeAad(envelope));
 }
 
-export function unwrapDek(config: KeyConfig, envelope: EnvelopeContext & Ciphertext, legacyBinding?: string): Buffer {
+export function unwrapDek(config: KeyConfig, envelope: EnvelopeContext & Ciphertext): Buffer {
   const kek = config.keys.get(envelope.kekVersion);
   if (!kek || envelope.ciphertext.length !== 32) throw new CipherError();
-  return open(kek, envelope, envelopeAad(envelope, legacyBinding));
+  return open(kek, envelope, envelopeAad(envelope));
 }
 
 export type PayloadContext = {
@@ -65,9 +65,9 @@ export type PayloadContext = {
   links: readonly AadValue[];
 };
 
-function payloadAad(ctx: PayloadContext, legacyBinding?: string) {
+function payloadAad(ctx: PayloadContext) {
   return [
-    "feito:payload", ...(legacyBinding ? [legacyBinding] : []), ctx.tenantId, ctx.type, ctx.id,
+    "feito:payload", ctx.tenantId, ctx.type, ctx.id,
     ctx.dekVersion, ctx.payloadVersion, ctx.revision, ...ctx.links,
   ];
 }
@@ -82,9 +82,9 @@ export function sealPayload(dek: Buffer, ctx: PayloadContext, value: object) {
 }
 
 export function openPayload(
-  dek: Buffer, ctx: PayloadContext, sealed: Ciphertext, legacyBinding?: string,
+  dek: Buffer, ctx: PayloadContext, sealed: Ciphertext,
 ): unknown {
-  const bytes = open(dek, sealed, payloadAad(ctx, legacyBinding));
+  const bytes = open(dek, sealed, payloadAad(ctx));
   try {
     return JSON.parse(bytes.toString("utf8"));
   } catch {

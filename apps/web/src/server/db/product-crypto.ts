@@ -6,7 +6,7 @@ import type { KeyConfig } from "@/server/crypto/config";
 import { CipherError, MAX_INVOCATIONS, PAYLOAD_VERSION, openPayload, unwrapDek } from "@/server/crypto/envelope";
 import type { Ciphertext, PayloadContext } from "@/server/crypto/envelope";
 import type { Database, Transaction } from "./client";
-import { dekUsage, legacyAad, tenantKeys, tenants } from "./schema";
+import { dekUsage, tenantKeys, tenants } from "./schema";
 import { lockTenant, withTenant } from "./tenant";
 
 export class KeyBudgetError extends Error {}
@@ -18,19 +18,13 @@ export async function reserveKek(db: Database, version: number) {
   if (!result.rows[0]?.reserved) throw new KeyBudgetError();
 }
 
-export type OpenDek = { key: Buffer; legacyBinding: () => Promise<string> };
+export type OpenDek = { key: Buffer };
 
 async function openDek(tx: Transaction, keys: KeyConfig, tenantId: string, version: number): Promise<OpenDek> {
   const [envelope] = await tx.select().from(tenantKeys)
     .where(and(eq(tenantKeys.tenantId, tenantId), eq(tenantKeys.version, version)));
   if (!envelope) throw new CipherError();
-  let binding: Promise<string> | undefined;
-  const legacyBinding = () => binding ??= tx.select({ binding: legacyAad.binding }).from(legacyAad).then(([legacy]) => {
-    if (!legacy) throw new CipherError();
-    return legacy.binding;
-  });
-  const key = unwrapDek(keys, envelope, envelope.aadVersion === 1 ? await legacyBinding() : undefined);
-  return { key, legacyBinding };
+  return { key: unwrapDek(keys, envelope) };
 }
 
 export async function useDek<T>(
@@ -116,10 +110,8 @@ export async function withDekWrite<T>(
 export async function decodeProduct<T>(
   dek: OpenDek, ctx: PayloadContext, data: Ciphertext, schema: z.ZodType<T>,
 ) {
-  let binding: string | undefined;
-  if (ctx.payloadVersion === 1) binding = await dek.legacyBinding();
-  else if (ctx.payloadVersion !== PAYLOAD_VERSION) throw new CipherError();
-  const parsed = schema.safeParse(openPayload(dek.key, ctx, data, binding));
+  if (ctx.payloadVersion !== PAYLOAD_VERSION) throw new CipherError();
+  const parsed = schema.safeParse(openPayload(dek.key, ctx, data));
   if (!parsed.success) throw new CipherError();
   return parsed.data;
 }
