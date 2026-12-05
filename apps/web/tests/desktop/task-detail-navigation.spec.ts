@@ -116,3 +116,38 @@ for (const width of [1180, 390]) {
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test("anima a altura mesmo quando a troca chega no fim exato da animação anterior", async ({ page }) => {
+  const first = await handleLocal(newPortugueseWorkspace(), { method: "POST", path: "/tasks", body: { title: "Tarefa breve" } });
+  const second = await handleLocal(first.workspace, {
+    method: "POST", path: "/tasks", body: {
+      title: "Tarefa longa", description: Array.from({ length: 12 }, (_, index) => `Parágrafo ${index + 1}.`).join("\n\n"),
+    },
+  });
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: second.workspace } });
+  await page.goto("/#/inbox");
+  await page.getByRole("main").locator(".t-title").getByText("Tarefa breve", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const title = dialog.getByRole("textbox", { name: "Título", exact: true });
+  await expect(title).toHaveValue("Tarefa breve");
+  await expect(dialog.locator("..")).toHaveAttribute("data-state", "entered");
+  const shortHeight = await height(dialog);
+
+  // A animação já acabou, mas o evento `finish` só chega no quadro seguinte: a troca entra entre os dois.
+  const frames = await dialog.evaluate(async (node) => {
+    const resize = () => node.getAnimations().find(({ effect }) =>
+      effect instanceof KeyframeEffect && effect.getKeyframes().some((frame) => "height" in frame));
+    const press = (key: string) => node.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("ArrowDown");
+    while (!resize()) await new Promise(requestAnimationFrame);
+    const growing = resize()!;
+    growing.currentTime = Number(growing.effect!.getTiming().duration);
+    const tall = (node as HTMLElement).offsetHeight;
+    press("ArrowUp");
+    for (let turn = 0; turn < 20 && node.getAttribute("aria-label") !== "Tarefa breve"; turn += 1) await Promise.resolve();
+    const shrinking = resize();
+    return { tall, heights: (shrinking?.effect as KeyframeEffect | undefined)?.getKeyframes().map((frame) => frame.height) };
+  });
+  expect(frames.tall).toBeGreaterThan(shortHeight);
+  expect(frames.heights).toEqual([`${frames.tall}px`, `${shortHeight}px`]);
+});

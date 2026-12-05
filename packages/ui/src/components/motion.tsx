@@ -84,7 +84,8 @@ export function useContentResize(ref: RefObject<HTMLElement | null>, open: boole
     const previous = previousKey.current;
     previousKey.current = contentKey;
     if (!open || !node) return;
-    const from = animation.current ? node.offsetHeight : height.current;
+    // Já terminada, mas antes do `finish`, a animação não segura mais a altura: a caixa mede o conteúdo novo.
+    const from = animation.current?.playState === "running" ? node.offsetHeight : height.current;
     animation.current?.cancel();
     animation.current = null;
     const to = node.offsetHeight;
