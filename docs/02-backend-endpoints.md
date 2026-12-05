@@ -535,7 +535,7 @@ type SearchRequest = {
 
 | Método e rota | Fase | Entrada | Resposta |
 | --- | --- | --- | --- |
-| `GET /api/v1/export` | 4 | Vazio. | `200 application/json` com `Content-Disposition: attachment; filename="feito-dados-YYYY-MM-DD.json"`. Documento versionado com todos os dados de produto da conta, incluindo arquivados, concluídas, ocorrências e comentários, conforme o [contrato do formato](01-architecture-and-stack.md#7-exportação-e-importação). A exportação usa a versão 2, a única que a importação aceita. |
+| `GET /api/v1/export` | 4 | Vazio. | `200 application/json` com `Content-Disposition: attachment; filename="feito-dados-YYYY-MM-DD.json"`. Documento versionado com todos os dados de produto da conta, incluindo arquivados, concluídas, ocorrências, comentários e sessões de foco, conforme o [contrato do formato](01-architecture-and-stack.md#7-exportação-e-importação). A exportação usa a versão 3, a única que a importação aceita. |
 | `POST /api/v1/import/preview` | 4 | Corpo bruto `application/json` com o arquivo. Cabeçalho `X-Operation-Id` opcional (UUID). | `200 ImportPreview`. Se houver token, a resposta inclui `X-Operation-Id`. Arquivo grande demais: `413`. |
 | `POST /api/v1/import/confirm` | 4 | Corpo bruto com o mesmo arquivo e cabeçalhos `X-Preview-Token` e `X-Operation-Id` (UUID gerado pela interface). | `200 { operationId, summary }`. Repetir a mesma operação já registrada devolve o mesmo resumo. |
 | `GET /api/v1/import/operations/{operationId}` | 4 | Vazio. | `200 { operationId, status: "completed", summary }` ou `404`. Serve para recuperar o resultado se a resposta da confirmação se perder. |
@@ -619,8 +619,8 @@ Os modelos ficam em [`export-formats.ts`](../packages/core/src/domain/export-for
 
 As duas operações em `/api/v1/desktop-sync` exigem a sessão da conta. O envio exige o `Origin` da instalação, assim como as gravações do site.
 
-- **GET** devolve `{ cursor, user, workspace }`. A primeira leitura devolve a base da conta com projetos, seções, tarefas, etiquetas, vínculos, ocorrências concluídas, comentários e preferências. Quando `cursor` corresponde à revisão atual, `workspace` é nulo. Com `incremental=1` e um cursor anterior ainda coberto pelo diário, a resposta traz `changes` e `workspace: null`. Projetos, seções, tarefas, etiquetas e comentários usam `{ upsert, remove }`. Excluir uma tarefa remove os comentários dela sem listá-los em `comments.remove`. Cada par em `taskLabels` ou `occurrences` substitui os vínculos ou o histórico da tarefa correspondente, incluindo listas vazias. Uma lacuna, excesso de alterações ou cursor antigo aciona uma nova base completa.
-- **POST** recebe `{ id, userId?, authoredAt, method, path, body?, generatedIds? }`. `id` é o UUID persistido junto à operação local. O desktop e o navegador enviam o `userId` esperado para prevenir gravação em outra conta após nova autenticação. `path` é relativo a `/api/v1`. `generatedIds` preserva os IDs criados offline. O servidor aceita as mutações de tarefas, comentários, projetos, seções, etiquetas e preferências previstas no serviço e responde `{ outcome: "applied" }` ou `{ outcome: "ignored", message }`. Repetir a mesma operação retorna o recibo original. Reusar o ID com outro conteúdo retorna conflito.
+- **GET** devolve `{ cursor, user, workspace }`. A primeira leitura devolve a base da conta com projetos, seções, tarefas, etiquetas, vínculos, ocorrências concluídas, comentários, sessões de foco e preferências. Quando `cursor` corresponde à revisão atual, `workspace` é nulo. Com `incremental=1` e um cursor anterior ainda coberto pelo diário, a resposta traz `changes` e `workspace: null`. Projetos, seções, tarefas, etiquetas, comentários e sessões de foco (`focusSessions`) usam `{ upsert, remove }`. Excluir uma tarefa remove os comentários dela sem listá-los em `comments.remove`. Cada par em `taskLabels` ou `occurrences` substitui os vínculos ou o histórico da tarefa correspondente, incluindo listas vazias. Uma lacuna, excesso de alterações ou cursor antigo aciona uma nova base completa.
+- **POST** recebe `{ id, userId?, authoredAt, method, path, body?, generatedIds? }`. `id` é o UUID persistido junto à operação local. O desktop e o navegador enviam o `userId` esperado para prevenir gravação em outra conta após nova autenticação. `path` é relativo a `/api/v1`. `generatedIds` preserva os IDs criados offline. O servidor aceita as mutações de tarefas, comentários, sessões de foco, projetos, seções, etiquetas e preferências previstas no serviço e responde `{ outcome: "applied" }` ou `{ outcome: "ignored", message }`. Repetir a mesma operação retorna o recibo original. Reusar o ID com outro conteúdo retorna conflito.
 
 O diário guarda referências às entidades afetadas nas últimas 512 revisões. O limite por leitura incremental é de 1.000 referências. O servidor monta os dados canônicos e as exclusões usando o mesmo snapshot que fornece o cursor.
 
@@ -645,6 +645,47 @@ Um assistente usa a conta com uma chave de acesso, enviada em `Authorization: Be
 | `POST /api/mcp` | A chave em `Authorization` e uma mensagem JSON-RPC 2.0 do MCP, de até 256 KB. | `200` com a resposta em JSON, ou `202` sem corpo para notificações. |
 
 `/api/mcp` segue o transporte Streamable HTTP sem sessão nem fluxo de eventos. Atende `initialize`, `ping`, `tools/list` e `tools/call`. As ferramentas ficam em `packages/core/src/mcp/tools.ts`, são as mesmas do desktop e usam os serviços das rotas de produto. Não há ferramenta para excluir tarefas. Erros de uma ferramenta voltam em `result` com `isError: true`. Chave ausente, inválida ou revogada devolve `401 INVALID_MCP_KEY` com `WWW-Authenticate: Bearer`. A chave não vale nas rotas de `/api/v1`, exceto para revogar a si mesma, e a sessão do navegador não vale em `/api/mcp`. Um `Origin` diferente do da instalação é recusado.
+
+### 3.15 Sessões de foco
+
+Uma sessão de foco guarda o plano, os tempos do ciclo e as fases como segmentos. Cada aparelho calcula o cronômetro a partir desses dados, então o mesmo tempo aparece no celular e no computador. Nenhuma fase começa sozinha: quando uma fase atinge a duração, a sessão fica esperando um clique e mostra o tempo excedente só como informação. O tempo de foco de cada fase é limitado à duração dela, e uma fase de foco que chega à duração conta como um pomodoro. A conta tem no máximo uma sessão em andamento: começar outra encerra a anterior no instante em que a nova começa.
+
+| Método e rota | Entrada | Resposta |
+| --- | --- | --- |
+| `GET /api/v1/focus-sessions/current` | Vazio. | `200 FocusSessionView`, com `session: null` quando nada está em andamento. |
+| `GET /api/v1/focus-sessions?from=YYYY-MM-DD&to=YYYY-MM-DD` | Período de 1 a 31 dias, pela data civil do início no fuso da conta. | `200 FocusHistory`, da sessão mais recente para a mais antiga. |
+| `POST /api/v1/focus-sessions` | `{ scope, settings }` | `201 FocusSession`. |
+| `GET /api/v1/focus-sessions/{id}` | Vazio. | `200 FocusSessionView` da sessão. |
+| `PATCH /api/v1/focus-sessions/{id}` | `{ revision, note?, taskIds? }`, com ao menos um dos dois campos. `taskIds` só vale para um plano de tarefas. | `200 FocusSession`. |
+| `DELETE /api/v1/focus-sessions/{id}?revision=N` | Vazio. | `204`. As tarefas continuam concluídas. |
+| `POST /api/v1/focus-sessions/{id}/pause`, `resume` ou `next` | `{ segment }`, o índice da fase que a pessoa via. | `200 FocusSession`. `next` encerra a fase atual e começa a seguinte. |
+| `POST /api/v1/focus-sessions/{id}/end` | Vazio. | `200 FocusSession` encerrada. |
+
+Os comandos usam o instante em que foram feitos, que nas operações sincronizadas é o `authoredAt`. Um comando que já não se aplica, porque outro aparelho mudou a fase, a sessão terminou ou o comando é anterior ao início da fase, devolve `409 FOCUS_STATE_CHANGED`. Pela sincronização, ele vira `{ outcome: "ignored" }`. O plano e a nota usam a revisão da sessão.
+
+```ts
+type FocusSettings = { focusMinutes: number; breakMinutes: number; longBreakMinutes: number; longBreakEvery: number }; // 1-180, 1-60, 1-90, 2-12
+type FocusScope = { kind: "tasks"; taskIds: string[] } | { kind: "project"; projectId: string } | { kind: "free" };
+type FocusSegment = { phase: "focus" | "break" | "longBreak"; startedAt: string; endedAt: string | null; pausedAt: string | null; pausedMs: number };
+type FocusSession = {
+  id: string; revision: number; scope: FocusScope; settings: FocusSettings;
+  startedAt: string; endedAt: string | null; segments: FocusSegment[]; note: string;
+};
+type FocusCompletion = {
+  taskId: string; occurrenceId: string | null; title: string; projectId: string; completedAt: string;
+  planned: boolean; // tarefa do plano, subtarefa dela ou tarefa do projeto escolhido e dos subprojetos
+  subtask: boolean;
+};
+type FocusSessionView = {
+  referenceDate: string; timezone: string; session: FocusSession | null; projects: HistoryProject[];
+  plan: TaskItem[];                   // tarefas escolhidas, ou até 100 tarefas abertas do projeto
+  completions: FocusCompletion[];     // conclusões do histórico entre o início e o fim, da mais antiga à mais nova
+};
+type FocusHistory = { referenceDate: string; timezone: string; from: string; to: string; projects: HistoryProject[];
+  sessions: (FocusSession & { completions: FocusCompletion[] })[] };
+```
+
+O servidor guarda as sessões em `domain.focus_sessions`, com a carga cifrada, RLS e revisão. A coluna `active` fica em claro para que começar uma sessão encontre a que está em andamento sem decifrar o histórico. Gravar uma sessão avança `productRevision`, entra no diário de sincronização e participa da rotação de chaves, da exportação e da importação.
 
 ## 4. Comandos administrativos
 
@@ -671,6 +712,7 @@ Senhas nunca entram em argumentos, histórico de shell, logs ou arquivos.
 | Hoje | `GET /views/today` | `complete`, `reopen`, `PATCH` de data, `POST /tasks` com `dueDate` de hoje |
 | Em breve | `GET /views/upcoming`, `GET /views/activity` | `complete`, `PATCH` de data |
 | Concluídas | `GET /views/activity`, `GET /views/completed`, `GET /views/postponed` | `PATCH` de data |
+| Foco, barra lateral e “Começar foco” | `GET /focus-sessions/current`, `GET /focus-sessions?from&to`, `GET /focus-sessions/{id}`, `GET /views/today` para escolher tarefas | `POST /focus-sessions`, `pause`, `resume`, `next`, `end`, `PATCH` e `DELETE /focus-sessions/{id}` |
 | Caixa de entrada | `GET /me` e `GET /projects/{inboxProjectId}` | `POST /tasks`, `move`, `complete`, `reopen`, `PATCH /projects/{id}/view` |
 | Projeto em Lista ou Painel | `GET /projects/{id}`, `GET /views/activity`, `GET /views/completed` | `move`, `PATCH /projects/{id}/view`, seções, `complete`, `reopen`, `POST /tasks` |
 | Menu de visualização | estado de `project.view` | `PATCH /projects/{id}/view` e nova leitura do projeto |

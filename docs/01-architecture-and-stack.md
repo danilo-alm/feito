@@ -233,7 +233,7 @@ Usar IDs opacos para as referências e escopo `tenant_id` em cada chave de domí
 
 **Contrato do formato.** Incluir tipo de documento estável, `schemaVersion` inteiro, instante de exportação, preferências, projetos com indicação de Caixa de entrada, seções, tarefas, etiquetas, vínculos e ocorrências concluídas. Em tarefas, exportar estados, ordem, timestamps, agenda efetiva, âncora e regra, data nominal e ID de ocorrência corrente quando aplicáveis. Usar IDs de referência locais ao documento, sem vínculo com a identidade original, credenciais, chaves, sessões ou registros operacionais. Ao acrescentar uma entidade persistente do produto, ampliar a versão do formato. Durante o beta, a importação lê somente a versão atual. Importar qualquer outra versão retorna uma mensagem clara, antes da gravação.
 
-O formato publicado usa `type: "feito-data"`, `schemaVersion: 2` e referências locais de até 64 caracteres ASCII alfanuméricos, hífen ou sublinhado. IDs são únicos dentro do documento. Os instantes em UTC, datas civis, horários opcionais e enumerações seguem o [guia da API](02-backend-endpoints.md#2-objetos-de-resposta).
+O formato publicado usa `type: "feito-data"`, `schemaVersion: 3` e referências locais de até 64 caracteres ASCII alfanuméricos, hífen ou sublinhado. IDs são únicos dentro do documento. Os instantes em UTC, datas civis, horários opcionais e enumerações seguem o [guia da API](02-backend-endpoints.md#2-objetos-de-resposta).
 
 | Campo | Registros |
 | --- | --- |
@@ -246,6 +246,7 @@ O formato publicado usa `type: "feito-data"`, `schemaVersion: 2` e referências 
 | `taskLabels` | `taskId` e `labelId`. |
 | `occurrences` | `occurrenceId`, `taskId`, `nominalDate`, `dueDate`, `dueTime` e `completedAt`. |
 | `comments` | `taskId`, `body`, `createdAt` e `editedAt` (`null` sem edição), por tarefa e do mais antigo ao mais novo. Até 1.000 por tarefa. |
+| `focusSessions` | `scope` (`{ kind: "tasks", taskIds }`, `{ kind: "project", projectId }` ou `{ kind: "free" }`), `settings`, `startedAt`, `endedAt`, `segments` e `note`. Um plano cujas tarefas ou projeto não estão no documento é exportado como sessão livre. Até 50.000 sessões. |
 
 As posições são inteiros não negativos e únicos por grupo de irmãos ou, para seções, por projeto. O documento contém exatamente uma Caixa de entrada ativa, com nome fixo, layout Lista e sem seções. O arquivo preserva instantes de produto e preferências. As revisões de concorrência são inicializadas na conta de destino.
 
