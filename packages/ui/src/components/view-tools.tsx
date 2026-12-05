@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * Controles da visão atual (colunas da Tabela, navegação e período do Calendário) na barra superior.
+ * Controles da visão atual (colunas da Tabela, painel do calendário de Hoje e Em breve) na barra superior.
  * A tela cria o lugar com `useViewToolsSlot` e o põe nas ferramentas do PageHeader; a visão preenche com
  * `ViewTools`. Sem o lugar (celular), os controles ficam no topo da própria visão.
  */
