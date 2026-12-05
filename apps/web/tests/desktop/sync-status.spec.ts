@@ -9,7 +9,7 @@ for (const narrow of [false, true]) {
       origin: "https://feito.example", user: { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" },
       confirmed: workspace, working: workspace, pending: [], cursor: 0,
     } } });
-    await page.goto("/#/settings");
+    await page.goto("/#/settings#aparencia");
     const toggle = page.getByRole("switch", { name: "Mostrar indicador de sincronização", exact: true });
     const indicator = page.locator(".sync-status");
     await expect(toggle).toBeChecked();

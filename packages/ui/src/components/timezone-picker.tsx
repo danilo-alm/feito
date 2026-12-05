@@ -9,6 +9,8 @@ import { Dialog, Popover, useIsMobile } from "./ui";
 
 const describe = (id: string) => describeZone(id, new Date(), getLocale(), (region) => t(region));
 
+export const zoneCity = (id: string) => describe(id).city;
+
 let cache: Zone[] | null = null;
 let cacheLocale = getLocale();
 function allZones(extra: string) {

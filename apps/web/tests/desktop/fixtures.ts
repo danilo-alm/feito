@@ -150,3 +150,16 @@ export function newPortugueseWorkspace() {
   workspace.preferences.locale = "pt-BR";
   return workspace;
 }
+
+/** Abre uma seção dos Ajustes: aba em telas largas, linha da lista no celular. */
+export async function openSettingsSection(page: Page, name: string) {
+  await expect(page.locator(".settings")).toBeVisible();
+  if (page.viewportSize()!.width >= 600) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    return;
+  }
+  const back = page.locator(".back-label, .set-back").filter({ visible: true });
+  if (await back.count()) await back.click();
+  await page.locator(".set-list a").filter({ has: page.getByText(name, { exact: true }) }).click();
+  await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible();
+}

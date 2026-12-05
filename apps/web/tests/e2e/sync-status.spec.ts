@@ -2,7 +2,7 @@ import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 test("permite esconder o indicador e mantém a escolha ao recarregar", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/settings#aparencia");
   const toggle = page.getByRole("switch", { name: "Mostrar indicador de sincronização", exact: true });
   const indicator = page.locator(".sync-status");
   await expect(toggle).toBeChecked();

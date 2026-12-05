@@ -1,8 +1,8 @@
-import { expect, test } from "./fixtures";
+import { expect, test, openSettingsSection } from "./fixtures";
 
 test("cria uma chave de acesso, usa a conta por MCP e revoga a chave", async ({ page, api, request, baseURL }) => {
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "MCP" }).click();
+  await openSettingsSection(page, "MCP");
   await expect(page.getByText(`${new URL(baseURL!).origin}/api/mcp`)).toBeVisible();
   await page.getByRole("button", { name: "Criar chave" }).click();
   await page.getByLabel("Nome do assistente").fill("Assistente de teste");

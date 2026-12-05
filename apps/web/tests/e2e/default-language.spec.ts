@@ -50,7 +50,7 @@ test("opens in English in an English browser and preserves an explicit language 
   await expect(page.getByRole("heading", { name: "Sign in to Feito" })).toBeVisible();
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
-  await page.goto("/settings");
+  await page.goto("/settings#aparencia");
   await expect(page.getByRole("button", { name: "Language", exact: true })).toContainText("English");
   await page.screenshot({ path: `/tmp/feito-default-english-web-${isMobile ? "mobile" : "desktop"}.png`, fullPage: true });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });

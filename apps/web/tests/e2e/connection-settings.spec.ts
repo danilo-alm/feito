@@ -1,3 +1,4 @@
+import { openSettingsSection } from "./fixtures";
 import { expect, test } from "@playwright/test";
 import { newWorkspace } from "@feito/core/product/local-executor";
 
@@ -15,7 +16,7 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
       : { user, mustChangePassword: false } });
   });
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Conta", exact: true }).click();
+  await openSettingsSection(page, "Conta");
   const edit = page.getByRole("button", { name: "Editar conexão", exact: true });
   await expect(edit).toBeVisible();
   if (!isMobile) {

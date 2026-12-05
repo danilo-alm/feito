@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
 
 const code = "7K3M9QXT2WHB5RNZ8CDV4YEP6JFA";
 const grouped = "7K3M 9QXT 2WHB 5RNZ 8CDV 4YEP 6JFA";
@@ -10,7 +10,7 @@ test.use({ locale: "pt-BR" });
 test("cria uma chave de recuperação e avisa antes de trocá-la", async ({ page }) => {
   await mockDesktop(page, workspace());
   await page.goto("/#/settings");
-  await page.getByRole("tab", { name: "Espaços de trabalho" }).click();
+  await openSettingsSection(page, "Espaços de trabalho");
   await page.getByRole("button", { name: "Criar chave de recuperação" }).click();
   const dialog = page.getByRole("dialog", { name: "Guarde esta chave" });
   await expect(dialog.getByText(grouped)).toBeVisible();

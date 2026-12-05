@@ -1348,5 +1348,10 @@
   "agora para {0}": "now for {0}",
   "sem data": "no date",
   "Últimos meses": "Recent months",
-  "As tarefas diárias ficam fora da conta.": "Daily tasks are not counted."
+  "As tarefas diárias ficam fora da conta.": "Daily tasks are not counted.",
+  "Suas tarefas": "Your tasks",
+  "Conexões": "Connections",
+  "Importar, exportar e restaurar": "Import, export, and restore",
+  "Assistentes como o Claude": "Assistants like Claude",
+  "Neste dispositivo": "On this device"
 }

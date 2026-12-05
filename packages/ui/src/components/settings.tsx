@@ -13,23 +13,108 @@ import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type
 import { setAppearance, useAppearance } from "../client/appearance";
 import { chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, systemColorScheme, themeName, type ThemeName } from "../client/themes";
 import { refreshProjects, useApp } from "./app";
+import { PageHeader } from "./chrome";
+import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import {
-  IconCheck, IconChevronDown, IconChevronRight, IconClock, IconHash, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
+  IconArchive, IconCheck, IconChevronDown, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { PickerGrid } from "./project-style";
-import { TimezonePicker } from "./timezone-picker";
-import { Dialog, Popover, ReadFallback } from "./ui";
+import { TimezonePicker, zoneCity } from "./timezone-picker";
+import { Dialog, Popover, ReadFallback, useIsMobile } from "./ui";
 
 // Ajustes em grupos de linhas: ícone, nome e explicação à esquerda, controle à direita.
 // O web e o desktop montam a página com os mesmos grupos; o desktop acrescenta os espaços de trabalho.
 
-export type SettingsTab = { id: string; label: string; content: ReactNode; anchors?: readonly string[] };
+type SettingsSection = { id: string; label: string; content: ReactNode; anchors?: readonly string[]; icon: ReactNode; hint?: ReactNode; value?: ReactNode };
 const TAB_KEY = "feito:settings-tab";
 
-/** Ajustes em abas: uma seção por vez, e a última aberta volta na próxima visita. Setas trocam de aba. */
-export function SettingsTabs({ tabs, route }: { tabs: SettingsTab[]; route: URL }) {
+/**
+ * Ajustes do web e do desktop. Em telas largas, as seções são abas e a última aberta volta na próxima visita.
+ * No celular, a página é uma lista de seções e cada uma abre em tela própria, pela âncora da rota.
+ */
+export function SettingsScreen({ route, crumb, hint, version, account, data, mcp }: {
+  route: URL; crumb: string; hint: string; version: string;
+  /** Conta no web, espaços de trabalho no desktop: última aba e primeira linha da lista. */
+  account: SettingsSection;
+  data: ReactNode; mcp: ReactNode;
+}) {
+  const t = useT();
+  const mobile = useIsMobile();
+  const titlebar = useTitlebar();
+  const page = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const preferences: SettingsSection[] = [
+    { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings /> },
+    { id: "fuso", label: t("Fuso horário"), icon: <IconClock />, value: <CurrentZone />, content: <AgendaSettings /> },
+  ];
+  const tasks: SettingsSection[] = [
+    { id: "archived", label: t("Projetos arquivados"), icon: <IconArchive />, value: <ArchivedCount />, content: <ArchivedSettings /> },
+    { id: "dados", label: t("Dados"), icon: <IconDownload />, hint: t("Importar, exportar e restaurar"), content: data },
+  ];
+  const connections: SettingsSection[] = [
+    { id: "mcp", label: "MCP", icon: <IconLink />, hint: t("Assistentes como o Claude"), content: mcp },
+  ];
+  const sections = [...preferences, ...tasks, ...connections, account];
+  const anchor = route.hash.slice(1);
+  const linked = sections.find((section) => section.id === anchor || section.anchors?.includes(anchor));
+  const opened = mobile ? linked : undefined;
+  const base = route.pathname + route.search;
+
+  const shown = useRef({ mobile, id: opened?.id });
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = { mobile, id: opened?.id };
+    if (linked && (!mobile || anchor !== linked.id)) document.getElementById(anchor)?.scrollIntoView();
+    else if (mobile && (opened || before.id)) title.current?.scrollIntoView();
+    // Ao trocar de tela, o foco vai para o título da seção e volta para a linha de onde ela foi aberta.
+    if (!mobile || !before.mobile || before.id === opened?.id) return;
+    if (opened) title.current?.focus({ preventScroll: true });
+    else page.current?.querySelector<HTMLElement>(`[data-section="${before.id}"] a`)?.focus();
+  }, [anchor, linked?.id, opened?.id, mobile]);
+
+  const row = (section: SettingsSection) => (
+    <li key={section.id} data-section={section.id}>
+      <SettingsLinkRow href={`${base}#${section.id}`} icon={section.icon} label={section.label} hint={section.hint}
+        trailing={<>{section.value && <span className="set-value">{section.value}</span>}<IconChevronRight className="set-chev" /></>} />
+    </li>
+  );
+  const group = (name: string, items: SettingsSection[]) => (
+    <section className="set-group" aria-label={name}>
+      <h2>{name}</h2>
+      <ul className="set-card set-list">{items.map(row)}</ul>
+    </section>
+  );
+  return (
+    <>
+      <PageHeader crumb={crumb} mobileTitle={opened?.label ?? t("Ajustes")} back={opened ? base : "/browse"}
+        backLabel={opened && t("Ajustes")} />
+      <div className="content">
+        <div ref={page} className="settings">
+          <div className="page-h">
+            {opened && titlebar && <Link className="btn ghost set-back" href={base}><IconChevronLeft />{t("Ajustes")}</Link>}
+            <h1 ref={title} className="title" tabIndex={-1}>{opened?.label ?? t("Ajustes")}</h1>
+            {!mobile && <p className="hint">{hint}</p>}
+          </div>
+          {opened ? <div key={opened.id} className="set-panel">{opened.content}</div>
+            : mobile ? (
+              <>
+                <ul className="set-card set-list">{row(account)}</ul>
+                {group(t("Preferências"), preferences)}
+                {group(t("Suas tarefas"), tasks)}
+                {group(t("Conexões"), connections)}
+              </>
+            ) : <SettingsTabs tabs={sections} linked={linked} base={base} />}
+          {!opened && <SettingsVersion version={version} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Uma seção por vez; setas trocam de aba. */
+function SettingsTabs({ tabs, linked, base }: { tabs: SettingsSection[]; linked?: SettingsSection; base: string }) {
   const t = useT();
   const router = useRouter();
   const [current, setCurrent] = useState(() => {
@@ -42,16 +127,11 @@ export function SettingsTabs({ tabs, route }: { tabs: SettingsTab[]; route: URL 
     return tabs[0].id;
   });
   const list = useRef<HTMLDivElement>(null);
-  const anchor = route.hash.slice(1);
-  const linked = tabs.find((tab) => tab.id === anchor || tab.anchors?.includes(anchor));
   const active = linked ?? tabs.find((tab) => tab.id === current) ?? tabs[0];
-  useEffect(() => {
-    if (linked) document.getElementById(anchor)?.scrollIntoView();
-  }, [anchor, linked?.id]);
   const pick = (id: string) => {
     setCurrent(id);
     try { localStorage.setItem(TAB_KEY, id); } catch { /* Só lembra durante a visita. */ }
-    if (linked) router.replace(route.pathname + route.search);
+    if (linked) router.replace(base);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity }[event.key];
@@ -78,7 +158,7 @@ export function SettingsTabs({ tabs, route }: { tabs: SettingsTab[]; route: URL 
   );
 }
 
-export function SettingsVersion({ version }: { version: string }) {
+function SettingsVersion({ version }: { version: string }) {
   const t = useT();
   return <p className="set-foot">Feito · {t("Versão")} {version} · <LicensesButton /></p>;
 }
@@ -271,10 +351,31 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
   );
 }
 
+function CurrentZone() {
+  return zoneCity(useApp().timezone);
+}
+
+function ArchivedCount() {
+  return useApp().nav?.archivedCount || null;
+}
+
 function subscribeSystemColorScheme(onChange: () => void) {
   const media = systemColorScheme();
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
+}
+
+/** Tema em uso agora, já resolvida a escolha de seguir o sistema. */
+function useCurrentTheme(): ThemeName {
+  const appearance = useAppearance();
+  const systemDark = useSyncExternalStore(subscribeSystemColorScheme, () => systemColorScheme().matches, () => false);
+  const dark = appearance.theme === "system" ? systemDark : appearance.theme === "dark";
+  return dark ? chosenDark(appearance) : chosenLight(appearance);
+}
+
+function CurrentThemeName() {
+  const t = useT();
+  return themeName(useCurrentTheme(), t);
 }
 
 /** Tema: segue o sistema com um tema claro e um escuro, ou fica fixo em um tema. */
@@ -284,15 +385,14 @@ function ThemeSettings() {
   const follow = appearance.theme === "system";
   const light = chosenLight(appearance);
   const dark = chosenDark(appearance);
-  const systemDark = useSyncExternalStore(subscribeSystemColorScheme, () => systemColorScheme().matches, () => false);
-  const current = (follow ? systemDark : appearance.theme === "dark") ? dark : light;
+  const current = useCurrentTheme();
   const pickFixed = (theme: ThemeName) => setAppearance(isLightTheme(theme) ? { theme: "light", lightTheme: theme } : { theme: "dark", darkTheme: theme });
   return (
     <>
       <SettingsRow icon={<IconMonitor />} label={t("Seguir o sistema")} labelFor="theme-follow"
         hint={t("Usa um tema quando o sistema estiver claro e outro quando estiver escuro.")}
         control={<button id="theme-follow" type="button" role="switch" aria-checked={follow} className={`switch${follow ? " on" : ""}`}
-          onClick={() => setAppearance({ theme: follow ? (systemDark ? "dark" : "light") : "system" })} />}
+          onClick={() => setAppearance({ theme: follow ? (isLightTheme(current) ? "light" : "dark") : "system" })} />}
         extra={follow ? (
           <div className="theme-groups">
             <div className="theme-group-h"><IconSun />{t("Quando o sistema estiver claro")}</div>
@@ -313,29 +413,45 @@ function ThemeSettings() {
 export function AppearanceSettings() {
   const t = useT();
   const app = useApp();
+  const mobile = useIsMobile();
   const save = useSavePreferences();
   const showScrollbars = useShowScrollbars();
   const syncIndicatorHidden = useSyncIndicatorHidden();
+  const language = (
+    <SettingsRow icon={<IconMonitor />} label={t("Idioma")} labelFor="language" hint={t("Idioma da interface neste espaço.")}
+      control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
+        onChange={(locale) => save({ locale })} />} />
+  );
+  const device = (
+    <>
+      <SettingsRow icon={<IconList />} label={t("Mostrar barras de rolagem")} labelFor="show-scrollbars"
+        control={
+          <button id="show-scrollbars" type="button" role="switch" aria-checked={showScrollbars}
+            className={`switch${showScrollbars ? " on" : ""}`}
+            onClick={() => setShowScrollbars(!showScrollbars)} />
+        } />
+      <SettingsRow icon={<IconRepeat />} label={t("Mostrar indicador de sincronização")} labelFor="sync-indicator"
+        hint={t("Exibe a bolinha com o estado da sincronização neste dispositivo.")}
+        control={
+          <button id="sync-indicator" type="button" role="switch" aria-checked={!syncIndicatorHidden}
+            aria-label={t("Mostrar indicador de sincronização")} className={`switch${syncIndicatorHidden ? "" : " on"}`}
+            onClick={() => setSyncIndicatorHidden(!syncIndicatorHidden)} />
+        } />
+    </>
+  );
+  if (mobile) return (
+    <>
+      <SettingsGroup id="aparencia" title={t("Idioma")}><div className="set-card">{language}</div></SettingsGroup>
+      <SettingsGroup id="tema" title={t("Tema")}><div className="set-card"><ThemeSettings /></div></SettingsGroup>
+      <SettingsGroup id="dispositivo" title={t("Neste dispositivo")}><div className="set-card">{device}</div></SettingsGroup>
+    </>
+  );
   return (
     <SettingsGroup id="aparencia" title={t("Aparência")}>
       <div className="set-card">
-        <SettingsRow icon={<IconMonitor />} label={t("Idioma")} labelFor="language" hint={t("Idioma da interface neste espaço.")}
-          control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
-            onChange={(locale) => save({ locale })} />} />
+        {language}
         <ThemeSettings />
-        <SettingsRow icon={<IconList />} label={t("Mostrar barras de rolagem")} labelFor="show-scrollbars"
-          control={
-            <button id="show-scrollbars" type="button" role="switch" aria-checked={showScrollbars}
-              className={`switch${showScrollbars ? " on" : ""}`}
-              onClick={() => setShowScrollbars(!showScrollbars)} />
-          } />
-        <SettingsRow icon={<IconRepeat />} label={t("Mostrar indicador de sincronização")} labelFor="sync-indicator"
-          hint={t("Exibe a bolinha com o estado da sincronização neste dispositivo.")}
-          control={
-            <button id="sync-indicator" type="button" role="switch" aria-checked={!syncIndicatorHidden}
-              aria-label={t("Mostrar indicador de sincronização")} className={`switch${syncIndicatorHidden ? "" : " on"}`}
-              onClick={() => setSyncIndicatorHidden(!syncIndicatorHidden)} />
-          } />
+        {device}
       </div>
     </SettingsGroup>
   );

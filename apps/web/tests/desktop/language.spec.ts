@@ -26,7 +26,7 @@ for (const narrow of [false, true]) {
         return invoke(command, args);
       };
     });
-    await page.goto("/#/settings");
+    await page.goto("/#/settings#aparencia");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const picker = page.getByRole("button", { name: "Language", exact: true });
     await picker.click();
@@ -45,7 +45,7 @@ for (const narrow of [false, true]) {
     await expect(page.getByRole("button", { name: "Language", exact: true })).toContainText("English");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: narrow ? "Appearance" : "Settings", level: 1, exact: true })).toBeVisible();
     await page.screenshot({ path: `/tmp/feito-language-${narrow ? "mobile" : "desktop"}.png`, fullPage: true });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveClass(/dark/);

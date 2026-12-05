@@ -1,10 +1,10 @@
 import { expect } from "@playwright/test";
-import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
 
 test("o acesso MCP começa desativado e a escolha permanece ao reabrir", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/settings");
-  await page.getByRole("tab", { name: "MCP" }).click();
+  await openSettingsSection(page, "MCP");
   const access = page.getByRole("switch", { name: "Permitir acesso por MCP" });
   await expect(access).not.toBeChecked();
   await expect(page.getByText("mcpServers")).toHaveCount(0);
@@ -24,7 +24,7 @@ test("o acesso MCP começa desativado e a escolha permanece ao reabrir", async (
 test("conecta e desconecta o Claude e mostra quando a configuração não pode ser alterada", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/settings");
-  await page.getByRole("tab", { name: "MCP" }).click();
+  await openSettingsSection(page, "MCP");
   await page.getByRole("switch", { name: "Permitir acesso por MCP" }).click();
   await expect(page.getByText("Não encontrado neste computador.")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Conectar Claude Code" })).toHaveCount(0);
@@ -46,7 +46,7 @@ test("conecta o Claude ao servidor da conta e gerencia as chaves", async ({ page
     confirmed: workspace, working: workspace, pending: [], cursor: 0,
   } } }, true);
   await page.goto("/#/settings");
-  await page.getByRole("tab", { name: "MCP" }).click();
+  await openSettingsSection(page, "MCP");
   await page.getByRole("radio", { name: "Servidor" }).click();
   await expect(page.getByText("https://feito.example/api/mcp")).toBeVisible();
 
@@ -82,7 +82,7 @@ test("conecta o Claude ao servidor da conta e gerencia as chaves", async ({ page
 test("explica que o acesso pelo servidor precisa de um espaço conectado", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/settings");
-  await page.getByRole("tab", { name: "MCP" }).click();
+  await openSettingsSection(page, "MCP");
   await page.getByRole("radio", { name: "Servidor" }).click();
   await expect(page.getByText("Abra um espaço conectado a um servidor Feito para usar esta opção.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Conectar Claude Desktop" })).toHaveCount(0);

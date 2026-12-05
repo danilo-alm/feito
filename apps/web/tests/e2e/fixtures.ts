@@ -93,7 +93,7 @@ export async function mouseDrag(
 /** Select Portuguese explicitly for existing interaction scenarios. */
 export async function usePortuguese(page: Page) {
   const path = new URL(page.url()).pathname;
-  await page.goto("/settings");
+  await page.goto("/settings#aparencia");
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
@@ -115,4 +115,17 @@ export async function selectFeitoDark(page: Page) {
   await dark.click();
   await expect(dark).toBeChecked();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "feito-dark");
+}
+
+/** Abre uma seção dos Ajustes: aba em telas largas, linha da lista no celular. */
+export async function openSettingsSection(page: Page, name: string) {
+  await expect(page.locator(".settings")).toBeVisible();
+  if (page.viewportSize()!.width >= 600) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    return;
+  }
+  const back = page.locator(".back-label, .set-back").filter({ visible: true });
+  if (await back.count()) await back.click();
+  await page.locator(".set-list a").filter({ has: page.getByText(name, { exact: true }) }).click();
+  await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible();
 }

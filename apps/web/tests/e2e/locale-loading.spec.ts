@@ -1,3 +1,4 @@
+import { openSettingsSection } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
@@ -6,7 +7,7 @@ async function openSettings(page: Page) {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Use in this browser without an account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
-  await page.goto("/settings");
+  await page.goto("/settings#aparencia");
   await expect(page.getByRole("button", { name: "Language", exact: true })).toContainText("English");
 }
 
@@ -69,9 +70,9 @@ test.describe("catálogos sob demanda", () => {
 
 test("abre pela primeira vez todos os catálogos sem rede e restaura o idioma após recarregar", async ({ page, context }) => {
   await openSettings(page);
-  await page.getByRole("tab", { name: "Account", exact: true }).click();
+  await openSettingsSection(page, "Account");
   await expect(page.getByRole("status").filter({ hasText: "Ready for offline use in this browser." })).toBeVisible({ timeout: 25_000 });
-  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await openSettingsSection(page, "Appearance");
   const offlineScripts = new Set<string>();
   page.on("response", (response) => {
     if (response.request().resourceType() === "script" && response.fromServiceWorker()) offlineScripts.add(response.url());

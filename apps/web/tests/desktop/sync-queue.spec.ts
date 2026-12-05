@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Operation } from "@feito/core/product/replica";
-import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
 
 const projectId = "6f1a5f0e-8a53-4b0e-9d0b-1c6f7c0a0001";
 
@@ -31,7 +31,7 @@ for (const narrow of [false, true]) {
     await page.keyboard.press("Escape");
     await expect(indicator).toBeFocused();
 
-    await page.getByRole("tab", { name: "Espaços de trabalho" }).click();
+    await openSettingsSection(page, "Espaços de trabalho");
     await page.getByRole("button", { name: /^outro\.example/ }).click();
     const entry = page.getByRole("button", { name: /^Alterações pendentes/ });
     await expect(entry).toContainText("1 alteração pendente");

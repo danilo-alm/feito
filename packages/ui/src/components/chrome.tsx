@@ -412,15 +412,17 @@ export function useTitleAboveView(title: RefObject<HTMLElement | null>, content:
   return above;
 }
 
-function BackButton({ to }: { to: string }) {
+function BackButton({ to, label }: { to: string; label?: string }) {
   const t = useT();
   const router = useRouter();
-  return <button type="button" className="icon-btn" aria-label={t("Voltar")} onClick={() => router.push(to)}><IconChevronLeft /></button>;
+  return label
+    ? <button type="button" className="icon-btn back-label" onClick={() => router.push(to)}><IconChevronLeft />{label}</button>
+    : <button type="button" className="icon-btn" aria-label={t("Voltar")} onClick={() => router.push(to)}><IconChevronLeft /></button>;
 }
 
 /** Cabeçalho da página: barra superior no desktop e barra fixa no celular. */
 export function PageHeader({
-  crumb, tools, mobileTools, mobileTitle, compactTitle, back, title, sidebar = true,
+  crumb, tools, mobileTools, mobileTitle, compactTitle, back, backLabel, title, sidebar = true,
 }: {
   crumb?: ReactNode;
   tools?: ReactNode;
@@ -428,6 +430,8 @@ export function PageHeader({
   mobileTitle?: string;
   compactTitle?: ReactNode;
   back?: string;
+  /** Nome da tela de cima, quando o botão de voltar o mostra. */
+  backLabel?: string;
   /** Título da tela na faixa do desktop; sem ele, vale o mobileTitle. */
   title?: string;
   /** Falso na página pública, que não tem menu lateral. */
@@ -465,7 +469,7 @@ export function PageHeader({
         <div className="tools">{tools}</div>
       </div>
       <div className={`m-top${scrolled ? " scrolled" : ""}${back ? "" : " no-back"}`}>
-        {back ? <BackButton to={back} /> : !sidebar && crumb}
+        {back ? <BackButton to={back} label={backLabel} /> : !sidebar && crumb}
         {compactTitle ? <>
           {compactTitle}
           <div className="tools">{mobileTools ?? tools}</div>

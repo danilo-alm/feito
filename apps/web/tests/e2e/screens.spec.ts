@@ -1,4 +1,4 @@
-import { expect, projectState, row, seedProject, selectFeitoDark, test } from "./fixtures";
+import { expect, projectState, row, seedProject, selectFeitoDark, test, openSettingsSection } from "./fixtures";
 
 test.describe("telas do dia a dia", () => {
   test("rola o título e a descrição junto com as tarefas na Lista", async ({ page, api, isMobile }) => {
@@ -398,14 +398,14 @@ test.describe("telas do dia a dia", () => {
       if (request.method() !== "GET" && request.url().includes("/api/v1/preferences")) writes.push(request.url());
     });
     await page.goto("/settings");
-    await page.getByRole("tab", { name: "Aparência", exact: true }).click();
+    await openSettingsSection(page, "Aparência");
     await selectFeitoDark(page);
 
     const other = await browser.newContext({ storageState: { cookies: await page.context().cookies(), origins: [] }, colorScheme: "light" });
     try {
       const device = await other.newPage();
       await device.goto("/settings");
-      await device.getByRole("tab", { name: "Aparência", exact: true }).click();
+      await openSettingsSection(device, "Aparência");
       await expect(device.getByRole("switch", { name: "Seguir o sistema" })).toBeChecked();
       await expect(device.locator("html")).toHaveAttribute("data-theme", "feito-light");
     } finally {
@@ -426,14 +426,14 @@ test.describe("telas do dia a dia", () => {
     await expect(page.getByRole("button", { name: "Semana anterior" })).toBeEnabled();
 
     await page.goto("/settings");
-    await page.getByRole("tab", { name: "Aparência", exact: true }).click();
+    await openSettingsSection(page, "Aparência");
     await selectFeitoDark(page);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "feito-dark");
     const follow = page.getByRole("switch", { name: "Seguir o sistema" });
     await follow.click();
     await expect(follow).toBeChecked();
-    await page.getByRole("tab", { name: "Dados", exact: true }).click();
+    await openSettingsSection(page, "Dados");
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Exportar", exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/^feito-dados-\d{4}-\d{2}-\d{2}\.json$/);
@@ -441,7 +441,7 @@ test.describe("telas do dia a dia", () => {
 
   test("Ajustes escolhe o fuso horário pela busca", async ({ page }) => {
     await page.goto("/settings");
-    await page.getByRole("tab", { name: "Fuso horário", exact: true }).click();
+    await openSettingsSection(page, "Fuso horário");
     const trigger = page.getByRole("button", { name: "Fuso horário do perfil" });
     const original = (await trigger.textContent()) ?? "";
     await trigger.click();

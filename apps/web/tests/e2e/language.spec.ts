@@ -1,4 +1,4 @@
-import { openPortugueseLocalWorkspace } from "./fixtures";
+import { openPortugueseLocalWorkspace, openSettingsSection } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
 
 async function swipeUp(page: Page, x: number, y: number, distance = 160) {
@@ -22,7 +22,7 @@ async function swipeUp(page: Page, x: number, y: number, distance = 160) {
 async function openLanguageDialog(page: Page) {
   await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/settings");
+  await page.goto("/settings#aparencia");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   return page.getByRole("dialog", { name: "Idioma" });
 }
@@ -77,10 +77,10 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Conta", exact: true }).click();
+  await openSettingsSection(page, "Conta");
   await expect(page.getByRole("region", { name: "Acesso offline" }).getByRole("status"))
     .toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
-  await page.getByRole("tab", { name: "Aparência", exact: true }).click();
+  await openSettingsSection(page, "Aparência");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -94,7 +94,7 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await editor.getByLabel("Task title").press("Enter");
   await expect(page.getByText(/Task added to/)).toBeVisible();
   await expect(page.getByText("Hoje, café e organização", { exact: true })).toBeVisible();
-  await page.goto("/settings");
+  await page.goto("/settings#aparencia");
   await page.screenshot({ path: `/tmp/feito-web-language-${isMobile ? "mobile" : "desktop"}.png`, fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveClass(/dark/);

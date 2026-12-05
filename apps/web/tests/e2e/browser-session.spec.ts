@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { openPortugueseLocalWorkspace, login, row } from "./fixtures";
+import { openPortugueseLocalWorkspace, login, row, openSettingsSection } from "./fixtures";
 import { ACCOUNTS_FILE } from "./global-setup";
 
 async function add(page: Page, isMobile: boolean, title: string) {
@@ -48,7 +48,7 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await expect(row(page, "Só neste navegador")).toHaveCount(0);
   const settings = await context.newPage();
   await settings.goto("/settings");
-  await settings.getByRole("tab", { name: "Conta", exact: true }).click();
+  await openSettingsSection(settings, "Conta");
   await expect(settings.getByRole("region", { name: "Acesso offline" }))
     .toContainText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
   await context.setOffline(true);

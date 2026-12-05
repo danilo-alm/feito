@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
 
 for (const narrow of [false, true]) {
   test(`pausa a sincronização e edita a conexão na página do servidor em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
@@ -11,10 +11,13 @@ for (const narrow of [false, true]) {
       confirmed: workspace, working: workspace, pending: [], cursor: 0,
     } } }, true);
     await page.goto("/#/settings");
-    // Abas pelo teclado: End leva à última, Espaços de trabalho.
-    await page.getByRole("tab", { name: "Aparência" }).focus();
-    await page.keyboard.press("End");
-    await expect(page.getByRole("tab", { name: "Espaços de trabalho" })).toHaveAttribute("aria-selected", "true");
+    if (narrow) await openSettingsSection(page, "Espaços de trabalho");
+    else {
+      // Abas pelo teclado: End leva à última, Espaços de trabalho.
+      await page.getByRole("tab", { name: "Aparência" }).focus();
+      await page.keyboard.press("End");
+      await expect(page.getByRole("tab", { name: "Espaços de trabalho" })).toHaveAttribute("aria-selected", "true");
+    }
     const row = page.getByRole("button", { name: /^feito\.example/ });
     const back = page.getByRole("button", { name: "Espaços de trabalho", exact: true });
     await row.focus();

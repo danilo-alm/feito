@@ -8,10 +8,9 @@ import { useApp } from "@feito/ui/components/app";
 import { IconClock, IconLock, IconLogout, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { McpKeys } from "@feito/ui/components/mcp-keys";
-import { AgendaSettings, AppearanceSettings, ArchivedSettings, SettingsGroup, SettingsLinkRow, SettingsRow, SettingsTabs, SettingsVersion } from "@feito/ui/components/settings";
+import { SettingsGroup, SettingsLinkRow, SettingsRow, SettingsScreen } from "@feito/ui/components/settings";
 import { version } from "../../package.json";
 import { useToast } from "@feito/ui/components/ui";
-import { PageHeader } from "@feito/ui/components/chrome";
 import { Link } from "@feito/ui/navigation";
 import { persistBrowserData, useBrowserStatus, workspace } from "@/browser/client";
 import { browserRouter, useBrowserRoute } from "@/browser/navigation";
@@ -23,28 +22,18 @@ import { syncLabels, discardMessage } from "./sync-labels";
 
 export function BrowserSettings() {
   const t = useT();
+  const app = useApp();
   const route = useBrowserRoute();
   const status = useBrowserStatus();
   const importsAvailable = status.space.kind === "local" || (status.sync !== "offline" && status.sync !== "login");
   return (
-    <>
-      <PageHeader crumb={t("Conta e preferências")} mobileTitle={t("Ajustes")} back="/browse" />
-      <div className="content"><div className="settings">
-        <div className="page-h">
-          <h1 className="title">{t("Ajustes")}</h1>
-          <p className="hint">{t("Conta, preferências e seus dados.")}</p>
-        </div>
-        <SettingsTabs route={route} tabs={[
-          { id: "aparencia", label: t("Aparência"), content: <AppearanceSettings /> },
-          { id: "fuso", label: t("Fuso horário"), content: <AgendaSettings /> },
-          { id: "archived", label: t("Projetos arquivados"), content: <ArchivedSettings /> },
-          { id: "dados", label: t("Dados"), content: <DataSettings importsAvailable={importsAvailable} /> },
-          { id: "mcp", label: "MCP", content: <McpSettings /> },
-          { id: "conta", label: t("Conta"), anchors: ["sync", "acesso-offline"], content: <><AccountSettings /><OfflineStatus /></> },
-        ]} />
-        <SettingsVersion version={version} />
-      </div></div>
-    </>
+    <SettingsScreen route={route} crumb={t("Conta e preferências")} hint={t("Conta, preferências e seus dados.")} version={version}
+      data={<DataSettings importsAvailable={importsAvailable} />} mcp={<McpSettings />}
+      account={{
+        id: "conta", label: t("Conta"), anchors: ["sync", "acesso-offline"], icon: <IconMail />,
+        hint: status.space.kind === "local" ? t("Espaço sem conta") : app.me.user.email,
+        content: <><AccountSettings /><OfflineStatus /></>,
+      }} />
   );
 }
 
