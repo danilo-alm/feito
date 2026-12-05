@@ -133,8 +133,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await recorder.getByRole("button", { name: /^Pausar / }).click();
     expect(await distinctFrames(played, "clipPath")).toBe(1);
     // No fim, o destaque volta ao começo.
+    // Pausado no meio, o destaque só volta a 100% quando a reprodução termina, que demora em máquinas lentas.
     await recorder.getByRole("button", { name: /^Ouvir / }).click();
-    await expect(recorder.getByRole("button", { name: /^Ouvir / })).toBeVisible({ timeout: 10_000 });
-    await expect(played).toHaveCSS("clip-path", "inset(0px 100% 0px 0px)");
+    await expect(played).toHaveCSS("clip-path", "inset(0px 100% 0px 0px)", { timeout: 20_000 });
+    await expect(recorder.getByRole("button", { name: /^Ouvir / })).toBeVisible();
   });
 }
