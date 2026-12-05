@@ -39,6 +39,10 @@ import * as mcpKeys from "@/app/api/v1/mcp-keys/route";
 import * as mcpKey from "@/app/api/v1/mcp-keys/[id]/route";
 import * as taskComments from "@/app/api/v1/tasks/[id]/comments/route";
 import * as comment from "@/app/api/v1/comments/[id]/route";
+import * as focusSessions from "@/app/api/v1/focus-sessions/route";
+import * as currentFocus from "@/app/api/v1/focus-sessions/current/route";
+import * as focusSession from "@/app/api/v1/focus-sessions/[id]/route";
+import * as focusCommand from "@/app/api/v1/focus-sessions/[id]/[action]/route";
 import * as today from "@/app/api/v1/views/today/route";
 import * as upcoming from "@/app/api/v1/views/upcoming/route";
 import * as activity from "@/app/api/v1/views/activity/route";
@@ -102,6 +106,9 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/tasks/:id/recurrence": recurrence,
   "/tasks/:id/comments": taskComments,
   "/comments/:id": comment,
+  "/focus-sessions": focusSessions,
+  "/focus-sessions/current": currentFocus,
+  "/focus-sessions/:id": focusSession,
   "/mcp-keys": mcpKeys,
   "/mcp-keys/:id": mcpKey,
   "/tasks/:id/attachments": taskAttachments,
@@ -160,6 +167,11 @@ export function send(
   const id = pathname.startsWith("/import/operations/") ? pathname.split("/").at(-1)! : pathname.split("/")[2] ?? "";
   const pattern = ["/projects/", "/sections/", "/tasks/", "/labels/", "/comments/", "/attachments/", "/mcp-keys/", "/import/operations/"].some((prefix) => pathname.startsWith(prefix))
     ? pathname.replace(`/${id}`, "/:id") : pathname;
+  const focus = /^\/focus-sessions\/([^/]+)\/([^/]+)$/.exec(pathname);
+  if (focus && method === "POST") return focusCommand.POST(request, { params: Promise.resolve({ id: focus[1], action: focus[2] }) });
+  if (pathname.startsWith("/focus-sessions/") && pathname !== "/focus-sessions/current") {
+    return routes["/focus-sessions/:id"][method]!(request, { params: Promise.resolve({ id }) });
+  }
   const source = /^\/import\/sources\/([^/]+)\/(preview|confirm)$/.exec(pathname);
   if (source) {
     const handler = routes[`/import/sources/:source/${source[2]}`]?.[method];

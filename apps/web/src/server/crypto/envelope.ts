@@ -57,7 +57,7 @@ export function unwrapDek(config: KeyConfig, envelope: EnvelopeContext & Ciphert
 
 export type PayloadContext = {
   tenantId: string;
-  type: "preferences" | "project" | "section" | "task" | "label" | "completed_occurrence" | "task_comment" | "task_attachment";
+  type: "preferences" | "project" | "section" | "task" | "label" | "completed_occurrence" | "task_comment" | "task_attachment" | "focus_session";
   id: string;
   dekVersion: number;
   payloadVersion: number;

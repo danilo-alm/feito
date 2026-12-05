@@ -1,4 +1,5 @@
 import "server-only";
+import { readFocusRecord } from "./focus";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { wrapDek } from "@/server/crypto/envelope";
@@ -10,7 +11,7 @@ import {
 import { productEncoder } from "./product-encoder";
 import { reserveKek, useDek, withDekWrite, withProductReader, type ProductReader } from "./product-crypto";
 import {
-  completedOccurrences, dekUsage, labels, preferences, projects, sections, taskAttachments, taskComments, tasks, tenantKeys,
+  completedOccurrences, dekUsage, focusSessions, labels, preferences, projects, sections, taskAttachments, taskComments, tasks, tenantKeys,
   tenants,
 } from "./schema";
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
@@ -79,6 +80,7 @@ async function loadOlderRecords(tx: Transaction, version: number) {
     occurrences: await tx.select().from(completedOccurrences).where(ne(completedOccurrences.dekVersion, version)).limit(rekeyBatchSize),
     comments: await tx.select().from(taskComments).where(ne(taskComments.dekVersion, version)).limit(rekeyBatchSize),
     attachments: await tx.select().from(taskAttachments).where(ne(taskAttachments.dekVersion, version)).limit(rekeyBatchSize),
+    focusSessions: await tx.select().from(focusSessions).where(ne(focusSessions.dekVersion, version)).limit(rekeyBatchSize),
   };
 }
 
@@ -112,6 +114,10 @@ async function rewriteRecords(tx: Transaction, tenantId: string, version: number
   for (const row of batch.comments) {
     const { id, taskId: _taskId, ...encrypted } = encode.comment(await readCommentRecord(reader, row));
     await tx.update(taskComments).set(encrypted).where(eq(taskComments.id, id));
+  }
+  for (const row of batch.focusSessions) {
+    const { id, ...encrypted } = encode.focusSession(await readFocusRecord(reader, row));
+    await tx.update(focusSessions).set(encrypted).where(eq(focusSessions.id, id));
   }
   // The file key is inside the payload, so the objects in the storage stay as they are.
   for (const row of batch.attachments) {

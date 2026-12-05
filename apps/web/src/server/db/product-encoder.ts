@@ -1,11 +1,12 @@
 import "server-only";
+import type { FocusSession } from "@feito/core/domain/focus";
 import type {
   CompletedOccurrence, Label, OccurrenceReference, Project, Section, Task, TaskComment,
 } from "@feito/core/domain/product";
 import { PAYLOAD_VERSION, sealPayload, type PayloadContext } from "@/server/crypto/envelope";
 import type { Attachment } from "@/validation/attachment";
 import type { Transaction } from "./client";
-import { completedOccurrences, labels, projects, sections, taskComments, taskLabels, tasks } from "./schema";
+import { completedOccurrences, focusSessions, labels, projects, sections, taskComments, taskLabels, tasks } from "./schema";
 
 type Metadata = Pick<PayloadContext, "tenantId" | "dekVersion" | "payloadVersion" | "revision">;
 
@@ -26,6 +27,10 @@ export function occurrenceContext(row: Metadata & OccurrenceReference) {
 
 export function commentContext(row: Metadata & Pick<TaskComment, "id" | "taskId">) {
   return context(row, "task_comment", [row.taskId]);
+}
+
+export function focusContext(row: Metadata & Pick<FocusSession, "id">) {
+  return context(row, "focus_session");
 }
 
 export function attachmentContext(row: Metadata & Pick<Attachment, "id" | "taskId" | "objectKey">) {
@@ -70,6 +75,14 @@ export function productEncoder(tenantId: string, version: number, key: Buffer) {
       const { id, taskId, data } = comment;
       return { ...metadata, id, taskId, ...sealPayload(key, commentContext({ tenantId, ...metadata, id, taskId }), data) };
     },
+    focusSession(session: FocusSession) {
+      const metadata = fields(session.revision);
+      const { id, data } = session;
+      return {
+        ...metadata, id, active: data.endedAt === null,
+        ...sealPayload(key, focusContext({ tenantId, ...metadata, id }), data),
+      };
+    },
     attachment(attachment: Attachment) {
       const metadata = fields(attachment.revision);
       const { id, taskId, objectKey, data } = attachment;
@@ -94,6 +107,7 @@ export type NewProductRecords = {
   taskLabels?: { taskId: string; labelId: string }[];
   occurrences?: CompletedOccurrence[];
   comments?: TaskComment[];
+  focusSessions?: FocusSession[];
 };
 
 /** Inserts records that do not exist yet. The Inbox is created with the account. */
@@ -116,4 +130,6 @@ export async function insertProduct(
     (rows) => tx.insert(completedOccurrences).values(rows));
   await insertBatches(records.comments ?? [], (comment) => ({ tenantId, ...encode.comment(comment) }),
     (rows) => tx.insert(taskComments).values(rows));
+  await insertBatches(records.focusSessions ?? [], (session) => ({ tenantId, ...encode.focusSession(session) }),
+    (rows) => tx.insert(focusSessions).values(rows));
 }

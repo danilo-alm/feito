@@ -28,6 +28,7 @@ async function hasOnlyStarter(tx: Transaction, reader: ProductReader, projectRow
       or exists (select 1 from domain.completed_occurrences)
       or exists (select 1 from domain.task_comments)
       or exists (select 1 from domain.task_attachments)
+      or exists (select 1 from domain.focus_sessions)
       or exists (select 1 from domain.project_shares) as present
   `);
   if (extras.rows[0].present) return false;
@@ -135,7 +136,7 @@ export async function restoreDocument(
   if (state.destination.kind === "filled") throw occupied();
 
   const writes = 1 + document.projects.length + document.sections.length + document.labels.length
-    + document.tasks.length + document.occurrences.length + document.comments.length;
+    + document.tasks.length + document.occurrences.length + document.comments.length + document.focusSessions.length;
   if (state.destination.kind === "unprovisioned") {
     // The initial workspace and the restoration share one commit.
     const initial = await bootstrapWorkspace(db, keys, tenantId, writes, (tx, tenant, key, inboxId) =>

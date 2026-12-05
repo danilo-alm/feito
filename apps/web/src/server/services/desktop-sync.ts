@@ -11,7 +11,9 @@ import {
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, instant, nameInput, orderMoveInput, projectMoveInput, projectViewPatch,
   revisionInput, sectionMoveInput, setRecurrenceInput, taskDeleteQuery, taskMoveInput, undoTaskCompletionInput,
 } from "@feito/core/validation/product";
+import { editFocusInput, focusCommandInput, startFocusInput } from "@feito/core/validation/focus";
 import { createComment, deleteComment, editComment } from "./comments";
+import { commandFocus, deleteFocus, editFocus, startFocus } from "./focus";
 import { createLabel, deleteLabel, moveLabel, renameLabel } from "./labels";
 import {
   createProject, createSection, deleteProject, deleteSection, editProject, editSection,
@@ -90,6 +92,8 @@ function dispatch(access: ProductAccess, operation: DesktopOperation, input: Inp
         return createProject(bind(undefined, [id]), validate(details, createProjectInput));
       case "labels":
         return createLabel(bind(undefined, [id]), validate(details, nameInput).name);
+      case "focus-sessions":
+        return startFocus(bind(undefined, [id]), validate(details, startFocusInput));
       default:
         return unsupported();
     }
@@ -152,6 +156,23 @@ function dispatch(access: ProductAccess, operation: DesktopOperation, input: Inp
           return editComment(bind(), id, validate(input.body, editCommentInput));
         case "DELETE":
           return deleteComment(bind(), id, validate(query, deleteQuery).revision);
+        default:
+          return unsupported();
+      }
+    }
+    case "focus-sessions": {
+      if (params.length && verb !== "DELETE") return unsupported();
+      switch (verb) {
+        case "PATCH":
+          return editFocus(bind(), id, validate(input.body, editFocusInput));
+        case "DELETE":
+          return deleteFocus(bind(), id, validate(query, deleteQuery).revision);
+        case "POST pause":
+        case "POST resume":
+        case "POST next":
+          return commandFocus(bind(), id, action as "pause" | "resume" | "next", validate(input.body, focusCommandInput).segment);
+        case "POST end":
+          return commandFocus(bind(), id, "end");
         default:
           return unsupported();
       }

@@ -253,6 +253,20 @@ export const taskComments = domain.table("task_comments", {
   tenantPolicy(row.tenantId),
 ]).enableRLS();
 
+/** `active` is plain so a start can end the running session without decrypting the history. */
+export const focusSessions = domain.table("focus_sessions", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull(),
+  active: boolean("active").notNull(),
+  ...payloadColumns(),
+}, (row) => [
+  primaryKey({ columns: [row.tenantId, row.id] }),
+  index("focus_session_active_idx").on(row.tenantId).where(sql`${row.active}`),
+  foreignKey({ name: "focus_session_dek", columns: [row.tenantId, row.dekVersion],
+    foreignColumns: [tenantKeys.tenantId, tenantKeys.version] }),
+  tenantPolicy(row.tenantId),
+]).enableRLS();
+
 export const taskAttachments = domain.table("task_attachments", {
   tenantId: uuid("tenant_id").notNull(),
   id: uuid("id").notNull(),

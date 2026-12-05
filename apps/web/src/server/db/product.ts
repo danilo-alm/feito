@@ -29,6 +29,7 @@ import {
   completedOccurrences, labels, preferences, projects, projectShares, sections, taskAttachments, taskComments, taskLabels, tasks,
   tenants,
 } from "./schema";
+import { readFocusRecords } from "./focus";
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 import { ensureWorkspace, preferenceContext, type WorkspaceAccess } from "./workspace";
 
@@ -182,7 +183,7 @@ export async function readExportSnapshot({ db, keys, tenantId, initial }: Produc
     }
     const comments: TaskComment[] = [];
     for (const row of await tx.select().from(taskComments)) comments.push(await readCommentRecord(reader, row));
-    return { ...snapshot, occurrences, comments };
+    return { ...snapshot, occurrences, comments, focusSessions: await readFocusRecords(tx, reader) };
   }), readOnlySnapshot);
 }
 
@@ -199,6 +200,7 @@ async function readDesktopChanges(tx: Transaction, reader: ProductReader, refere
   const taskIds = references.tasks;
   const labelIds = references.labels;
   const commentIds = references.comments;
+  const focusIds = references.focusSessions;
   const links = references.taskLabels ? mapTaskLabels(await tx.select().from(taskLabels)
     .where(inArray(taskLabels.taskId, references.taskLabels))) : undefined;
   const history = new Map<string, CompletedOccurrence[]>();
@@ -238,6 +240,11 @@ async function readDesktopChanges(tx: Transaction, reader: ProductReader, refere
       commentIds, () => tx.select().from(taskComments).where(inArray(taskComments.id, commentIds)),
       (row) => readCommentRecord(reader, row),
     ),
+    focusSessions: focusIds && await (async () => {
+      const upsert = await readFocusRecords(tx, reader, focusIds);
+      const found = new Set(upsert.map(({ id }) => id));
+      return { upsert, remove: focusIds.filter((id) => !found.has(id)) };
+    })(),
   };
 }
 
@@ -269,6 +276,7 @@ export async function readDesktopSnapshot(
         occurrences: await Promise.all((await tx.select().from(completedOccurrences))
           .map((row) => readOccurrenceRecord(reader, row))),
         comments: await Promise.all((await tx.select().from(taskComments)).map((row) => readCommentRecord(reader, row))),
+        focusSessions: await readFocusRecords(tx, reader),
       };
     });
     return { cursor: tenant.revision, workspace };

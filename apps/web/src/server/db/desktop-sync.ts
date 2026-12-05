@@ -30,6 +30,7 @@ const ignoredMessages: Record<string, string> = {
   OCCURRENCE_STALE: "A ocorrência já mudou no servidor.",
   UNDO_UNAVAILABLE: "A conclusão já mudou no servidor.",
   REVISION_CONFLICT: "O item mudou no servidor antes desta alteração.",
+  FOCUS_STATE_CHANGED: "A sessão de foco já tinha mudado em outro aparelho.",
 };
 
 export class DesktopWriteOutcome extends Error {
