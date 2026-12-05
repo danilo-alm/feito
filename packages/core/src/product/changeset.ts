@@ -1,8 +1,10 @@
+import type { FocusSession } from "../domain/focus";
 import {
   childrenByParent, type CompletedOccurrence, type Label, type OccurrenceReference, type Product, type Project, type Section,
-  type Task,
+  type Task, type TaskComment,
 } from "../domain/product";
 import { walkTaskTree } from "../domain/task-tree";
+import type { Preferences } from "../types";
 import type { MutationHistory } from "./port";
 import type { Workspace } from "./local-workspace";
 
@@ -104,4 +106,80 @@ export function applyChangeset(workspace: Workspace, changes: ProductChangeset):
     comments,
     focusSessions: workspace.focusSessions,
   };
+}
+
+/** Unified delta produced by any local command (product, preferences, comments or focus). */
+export type LocalChanges = {
+  product?: ProductChangeset;
+  preferences?: Preferences;
+  comments?: { upsert?: TaskComment; remove?: string };
+  focusSessions?: { upsert?: FocusSession[]; remove?: string };
+};
+
+/** Record IDs written by a queued operation, stored in `pending_operations.touched` for row-by-row reconciliation. */
+export type TouchedRecords = {
+  preferences?: true;
+  projects?: string[];
+  sections?: string[];
+  tasks?: string[];
+  labels?: string[];
+  taskLabels?: string[];
+  occurrences?: string[];
+  comments?: string[];
+  focusSessions?: string[];
+};
+
+function unique(values: Iterable<string>) {
+  const list = [...new Set(values)];
+  return list.length ? list : undefined;
+}
+
+export function touchedRecords(changes: LocalChanges): TouchedRecords {
+  const touched: TouchedRecords = {};
+  if (changes.preferences) touched.preferences = true;
+  if (changes.product) {
+    const { projects, sections, tasks, labels, taskLabels, occurrences } = changes.product;
+    const projectIds = unique([...projects.upsert.map(({ id }) => id), ...projects.remove]);
+    const sectionIds = unique([...sections.upsert.map(({ id }) => id), ...sections.remove]);
+    const taskIds = unique([...tasks.upsert.map(({ id }) => id), ...tasks.remove]);
+    const labelIds = unique([...labels.upsert.map(({ id }) => id), ...labels.remove]);
+    const taskLabelIds = unique([...taskLabels.upsert.map(([id]) => id), ...taskLabels.remove, ...tasks.remove]);
+    const occurrenceIds = unique([
+      ...tasks.remove,
+      ...(occurrences.insert ? [occurrences.insert.taskId] : []),
+      ...(occurrences.remove ? [occurrences.remove.taskId] : []),
+    ]);
+    if (projectIds) touched.projects = projectIds;
+    if (sectionIds) touched.sections = sectionIds;
+    if (taskIds) touched.tasks = taskIds;
+    if (labelIds) touched.labels = labelIds;
+    if (taskLabelIds) touched.taskLabels = taskLabelIds;
+    if (occurrenceIds) touched.occurrences = occurrenceIds;
+  }
+  if (changes.comments) {
+    const commentIds = unique([
+      ...(changes.comments.upsert ? [changes.comments.upsert.id] : []),
+      ...(changes.comments.remove ? [changes.comments.remove] : []),
+    ]);
+    if (commentIds) touched.comments = commentIds;
+  }
+  if (changes.focusSessions) {
+    const focusIds = unique([
+      ...(changes.focusSessions.upsert?.map(({ id }) => id) ?? []),
+      ...(changes.focusSessions.remove ? [changes.focusSessions.remove] : []),
+    ]);
+    if (focusIds) touched.focusSessions = focusIds;
+  }
+  return touched;
+}
+
+export function mergeTouched(left: TouchedRecords | undefined, right: TouchedRecords): TouchedRecords {
+  if (!left) return right;
+  const merged: TouchedRecords = {};
+  if (left.preferences || right.preferences) merged.preferences = true;
+  for (const key of ["projects", "sections", "tasks", "labels", "taskLabels", "occurrences", "comments", "focusSessions"] as const) {
+    const ids = unique([...(left[key] ?? []), ...(right[key] ?? [])]);
+    if (ids) merged[key] = ids;
+  }
+  return merged;
 }

@@ -1,6 +1,7 @@
 import type { ImportResult, User } from "../types";
+import type { LocalChanges, TouchedRecords } from "./changeset";
 import type { Workspace } from "./local-workspace";
-import type { Operation, Replica } from "./replica";
+import type { Operation, QueueUpdate, Replica } from "./replica";
 
 /** Identity and revision captured with the working rows used to evaluate a command. */
 export type SQLiteSelection = {
@@ -23,6 +24,15 @@ export type SQLiteTitleEdit = {
 export type SQLiteClaim = { generation: number; operation: Operation; advanced: boolean };
 
 export type SQLiteCommit = { generation: number; revision: number } | "conflict" | "duplicate";
+
+export type SQLiteChangesCommit = {
+  selection: SQLiteSelection;
+  changes: LocalChanges;
+  queue?: QueueUpdate;
+  touched?: TouchedRecords;
+};
+
+export type SQLiteChangesResult = { generation: number } | "conflict" | "duplicate";
 
 
 /** Source data for a one-time import into a new, empty SQLite file. */

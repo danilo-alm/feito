@@ -1,5 +1,8 @@
+import { Temporal } from "@js-temporal/polyfill";
 import type { ZodType } from "zod";
-import type { Me, Session, TaskChanges } from "../types";
+import type { FocusSession } from "../domain/focus";
+import type { CompletedOccurrence, Product, TaskComment } from "../domain/product";
+import type { Me, Preferences, Session, TaskChanges } from "../types";
 import { referenceDate } from "../domain/preferences";
 import { compareSearchKey, descriptionMatch, normalizeSearchText, searchKey, type SearchKey } from "../domain/search";
 import { ApiError, notFound } from "./errors";
@@ -13,47 +16,40 @@ import {
   orderMoveInput, projectMoveInput, projectPageQuery, projectViewPatch, revisionInput, searchInput, sectionMoveInput, setRecurrenceInput,
   taskDeleteQuery, taskMoveInput, todayQuery, undoTaskCompletionInput, upcomingQuery,
 } from "../validation/product";
-import type { ProductChangeset } from "./changeset";
+import { productChangeset, type LocalChanges, type ProductChangeset } from "./changeset";
 import { createAgendaService } from "./agenda";
 import { createCommentsService } from "./comments";
 import { createFocusService } from "./focus";
 import { createHistoryService } from "./history";
 import { createLabelsService } from "./labels";
-import type { ProductPort, TaskAccess } from "./port";
+import type {
+  CommentContext, CommentPort, CommentTarget, FocusContext, FocusPort, MutationHistory, MutationScope, ProductPort, TaskAccess,
+} from "./port";
 import { createProjectsService } from "./projects";
 import { createTasksService } from "./tasks";
 import {
-  asProduct, mutateComments, mutateFocus, mutateProduct, readComments, readFocusSessions, readHistory, readProductSummary, readProjectView, readTaskDetail, readTaskView,
-  type ProductAccess, type Workspace,
+  asProduct, copyProduct, holdRevision, mutateComments, mutateFocus, mutateProduct, readComments, readFocusSessions, readHistory,
+  readProductSummary, readProjectView, readTaskDetail, readTaskView, type ProductAccess, type Workspace,
 } from "./local-workspace";
 
-const product: ProductPort<ProductAccess> = {
-  requiresTaskRevision: () => true,
-  allocateId: (access, slot) => access.allocateId(slot),
-  mutateProduct, readProductSummary, readProjectView, readTaskDetail, readTaskView, readHistory,
-};
-const { getToday, getUpcoming } = createAgendaService(product);
-const { getActivity, getCompleted, getPostponed, getTaskHistory } = createHistoryService(product);
-const { createLabel, deleteLabel, listLabels, moveLabel, renameLabel } = createLabelsService(product);
-const {
-  createProject, createSection, deleteProject, deleteSection, editProject, editSection,
-  getNavigation, getProject, listProjects, moveProject, moveSection, setProjectArchived, updateProjectView,
-} = createProjectsService(product);
-const {
-  completeTask, createTask, deleteTask, duplicateTask, editTask, getTask, moveTask,
-  removeRecurrence, reopenTask, setRecurrence, undoTaskCompletion,
-} = createTasksService(product);
-const { createComment, deleteComment, editComment, listComments } = createCommentsService<ProductAccess>({
-  allocateId: product.allocateId, readComments, mutateComments,
-});
-
-const {
-  commandFocus, deleteFocus, editFocus, getCurrentFocus, getFocusHistory, getFocusSession, startFocus,
-} = createFocusService<ProductAccess>({
-  allocateId: product.allocateId, readFocusSessions, mutateFocus, readHistory, readTaskView,
-});
-
 export { newWorkspace, type Workspace } from "./local-workspace";
+
+export type RevisionCollection = "tasks" | "projects" | "sections" | "labels" | "comments" | "focus-sessions";
+
+export type LocalStore = {
+  loadScope(scope: MutationScope, now: Temporal.Instant): Promise<{
+    product: Product;
+    previousCompletion?: CompletedOccurrence;
+  }>;
+  revisionOf(collection: RevisionCollection, id: string): Promise<number | undefined>;
+  me(): Promise<{ preferences: Preferences; inboxProjectId: string }>;
+  preferences(): Promise<Preferences>;
+  readComments(taskId: string): Promise<TaskComment[]>;
+  loadCommentContext(target: CommentTarget, now: string): Promise<CommentContext | undefined>;
+  readFocusSessions(): Promise<FocusSession[]>;
+  loadFocusContext(sessionId: string | null, now: string): Promise<FocusContext | undefined>;
+  workspace(): Promise<Workspace>;
+};
 
 export type LocalRequest = {
   method: string;
@@ -80,12 +76,12 @@ export type LocalResult = {
   changeset?: ProductChangeset;
 };
 
-type RouteRequest = {
-  access: TaskAccess<ProductAccess>;
-  session: Session;
-  method: string;
-  url: URL;
+export type ScopedLocalResult = {
+  status: number;
   body: unknown;
+  changes: LocalChanges;
+  operationBody?: unknown;
+  generatedIds?: string[];
 };
 
 const localUser = { id: "57c8cdab-838a-4538-a3ef-6b3933aff16b", email: "" };
@@ -110,81 +106,54 @@ function json(body: unknown, status = 200) {
   return { status, body };
 }
 
-async function getLabelTasks(access: TaskAccess<ProductAccess>, id: string, limit: number, cursor?: string) {
-  const after = cursor ? idFrom(cursor) : undefined;
-  return readTaskView(access, {
-    operation: "label", labelId: id, page: { after: () => after, limit: limit + 1 },
-  }, async (view) => {
-    const tasks = Array.from(view.candidates.values()).slice(0, limit);
-    const items = taskItemsWithOrigin(await view.contextFor(tasks));
-    return {
-      referenceDate: view.referenceDate, tasks: tasks.map(items),
-      nextCursor: view.candidates.size > limit ? tasks.at(-1)!.id : null,
-    };
-  });
-}
+type LocalPorts<Access> = {
+  product: ProductPort<Access>;
+  comments: CommentPort<Access>;
+  focus: FocusPort<Access>;
+  getMe: (access: Access, session: Session) => Promise<Me>;
+  patchPreferences: (access: Access, patch: ReturnType<typeof preferencesPatch.parse>) => Promise<Preferences>;
+  search: (access: Access, input: ReturnType<typeof searchInput.parse>) => Promise<unknown>;
+};
 
-function indexSearch(access: ProductAccess, input: ReturnType<typeof searchInput.parse>, text: string, criteria: string) {
-  const { projectId, labelId, priority, date } = input;
-  const hasCriteria = Boolean(text || projectId || labelId || priority !== undefined || date);
-  return readTaskView(access, { operation: "search", projectId, labelId, skipTasks: !hasCriteria }, async (view) => {
-    const results = [...view.candidates.values()]
-      .flatMap((task) => {
-        const key = searchKey(task, input, text, view.referenceDate);
-        return key ? [{ task, key }] : [];
-      })
-      .sort((a, b) => compareSearchKey(a.key, b.key));
-    // The local view provides the whole workspace, including relatives outside the result set.
-    const item = taskItemsWithOrigin(await view.contextFor([]));
-    return { criteria, referenceDate: view.referenceDate, results, item };
-  });
-}
-
-const searchIndexes = new WeakMap<Workspace, Awaited<ReturnType<typeof indexSearch>>>();
-
-async function getSearch(access: ProductAccess, input: ReturnType<typeof searchInput.parse>) {
-  const text = normalizeSearchText(input.text ?? "");
-  const { projectId, labelId, priority, date, includeCompleted, cursor, limit } = input;
-  const { workspace } = access;
-  const criteria = JSON.stringify([text, projectId, labelId, priority, date, includeCompleted, input.order]);
-  const cached = searchIndexes.get(workspace);
-  const index = cached?.criteria === criteria
-    && cached.referenceDate === referenceDate(workspace.preferences.timezone)
-    ? cached : await indexSearch(access, input, text, criteria);
-  let after: SearchKey | undefined;
-  if (cursor) {
-    const [rank, completed, id, extra] = cursor.split(".");
-    if (extra !== undefined || !/^[0-7]$/.test(rank) || !/^[01]$/.test(completed) || !entityId.safeParse(id).success) {
-      throw validation("cursor", "A página solicitada é inválida.");
-    }
-    after = { rank: Number(rank), completed: completed === "1", id };
-  }
-  const { results, item } = index;
-  let start = 0;
-  if (after) {
-    let end = results.length;
-    while (start < end) {
-      const middle = Math.floor((start + end) / 2);
-      if (compareSearchKey(results[middle].key, after) <= 0) start = middle + 1;
-      else end = middle;
-    }
-  }
-  const page = results.slice(start, start + limit);
-  const last = page.at(-1);
-  const nextCursor = last && start + limit < results.length
-    ? `${last.key.rank}.${Number(last.key.completed)}.${last.key.id}` : null;
-  if (nextCursor) searchIndexes.set(workspace, index);
-  else searchIndexes.delete(workspace);
-  return {
-    referenceDate: index.referenceDate,
-    results: page.map(({ task, key }) => ({
-      ...item(task), matchRank: key.rank, descriptionMatch: descriptionMatch(task.data, text),
-    })),
-    nextCursor,
+function createLocalRouter<Access>(ports: LocalPorts<Access>) {
+  type RouteRequest = {
+    access: TaskAccess<Access>;
+    session: Session;
+    method: string;
+    url: URL;
+    body: unknown;
   };
-}
+  const { getToday, getUpcoming } = createAgendaService(ports.product);
+  const { getActivity, getCompleted, getPostponed, getTaskHistory } = createHistoryService(ports.product);
+  const { createLabel, deleteLabel, listLabels, moveLabel, renameLabel } = createLabelsService(ports.product);
+  const {
+    createProject, createSection, deleteProject, deleteSection, editProject, editSection,
+    getNavigation, getProject, listProjects, moveProject, moveSection, setProjectArchived, updateProjectView,
+  } = createProjectsService(ports.product);
+  const {
+    completeTask, createTask, deleteTask, duplicateTask, editTask, getTask, moveTask,
+    removeRecurrence, reopenTask, setRecurrence, undoTaskCompletion,
+  } = createTasksService(ports.product);
+  const { createComment, deleteComment, editComment, listComments } = createCommentsService(ports.comments);
+  const {
+    commandFocus, deleteFocus, editFocus, getCurrentFocus, getFocusHistory, getFocusSession, startFocus,
+  } = createFocusService(ports.focus);
 
-async function taskRoute({ access, method, url, body }: RouteRequest, idText?: string, action?: string) {
+  async function getLabelTasks(access: TaskAccess<Access>, id: string, limit: number, cursor?: string) {
+    const after = cursor ? idFrom(cursor) : undefined;
+    return ports.product.readTaskView(access, {
+      operation: "label", labelId: id, page: { after: () => after, limit: limit + 1 },
+    }, async (view) => {
+      const tasks = Array.from(view.candidates.values()).slice(0, limit);
+      const items = taskItemsWithOrigin(await view.contextFor(tasks));
+      return {
+        referenceDate: view.referenceDate, tasks: tasks.map(items),
+        nextCursor: view.candidates.size > limit ? tasks.at(-1)!.id : null,
+      };
+    });
+  }
+
+  async function taskRoute({ access, method, url, body }: RouteRequest, idText?: string, action?: string) {
   const query = Object.fromEntries(url.searchParams);
   if (!idText && !action && method === "POST") {
     return json(await createTask(access, parse(createTaskInput, body)), 201);
@@ -345,23 +314,14 @@ async function handleRoute(request: RouteRequest) {
   if (root === "focus-sessions") return focusRoute(request, id, action);
 
   switch (`${method} ${url.pathname}`) {
-    case "GET /me": {
-      const product = asProduct(access.workspace);
-      return json({
-        ...session, preferences: access.workspace.preferences,
-        inboxProjectId: inboxProject(product).id, referenceDate: product.referenceDate,
-      } satisfies Me);
-    }
+    case "GET /me":
+      return json(await ports.getMe(access, session));
     case "GET /auth/session":
       return json(session);
     case "GET /navigation":
       return json(await getNavigation(access));
-    case "PATCH /preferences": {
-      const patch = parse(preferencesPatch, body);
-      const preferences = { ...access.workspace.preferences, ...patch };
-      access.workspace = { ...access.workspace, preferences };
-      return json(preferences);
-    }
+    case "PATCH /preferences":
+      return json(await ports.patchPreferences(access, parse(preferencesPatch, body)));
     case "GET /views/today": {
       const { includeCompleted } = parse(todayQuery, Object.fromEntries(url.searchParams));
       return json(await getToday(access, includeCompleted));
@@ -379,31 +339,225 @@ async function handleRoute(request: RouteRequest) {
     case "GET /views/postponed":
       return json(await getPostponed(access));
     case "POST /search":
-      return json(await getSearch(access, parse(searchInput, body)));
+      return json(await ports.search(access, parse(searchInput, body)));
     default:
       throw notFound();
   }
 }
+
+  return handleRoute;
+}
+
+function indexSearch(access: ProductAccess, input: ReturnType<typeof searchInput.parse>, text: string, criteria: string) {
+  const { projectId, labelId, priority, date } = input;
+  const hasCriteria = Boolean(text || projectId || labelId || priority !== undefined || date);
+  return readTaskView(access, { operation: "search", projectId, labelId, skipTasks: !hasCriteria }, async (view) => {
+    const results = [...view.candidates.values()]
+      .flatMap((task) => {
+        const key = searchKey(task, input, text, view.referenceDate);
+        return key ? [{ task, key }] : [];
+      })
+      .sort((a, b) => compareSearchKey(a.key, b.key));
+    // The local view provides the whole workspace, including relatives outside the result set.
+    const item = taskItemsWithOrigin(await view.contextFor([]));
+    return { criteria, referenceDate: view.referenceDate, results, item };
+  });
+}
+
+const searchIndexes = new WeakMap<Workspace, Awaited<ReturnType<typeof indexSearch>>>();
+
+async function getSearch(access: ProductAccess, input: ReturnType<typeof searchInput.parse>) {
+  const text = normalizeSearchText(input.text ?? "");
+  const { projectId, labelId, priority, date, includeCompleted, cursor, limit } = input;
+  const { workspace } = access;
+  const criteria = JSON.stringify([text, projectId, labelId, priority, date, includeCompleted, input.order]);
+  const cached = searchIndexes.get(workspace);
+  const index = cached?.criteria === criteria
+    && cached.referenceDate === referenceDate(workspace.preferences.timezone)
+    ? cached : await indexSearch(access, input, text, criteria);
+  let after: SearchKey | undefined;
+  if (cursor) {
+    const [rank, completed, id, extra] = cursor.split(".");
+    if (extra !== undefined || !/^[0-7]$/.test(rank) || !/^[01]$/.test(completed) || !entityId.safeParse(id).success) {
+      throw validation("cursor", "A página solicitada é inválida.");
+    }
+    after = { rank: Number(rank), completed: completed === "1", id };
+  }
+  const { results, item } = index;
+  let start = 0;
+  if (after) {
+    let end = results.length;
+    while (start < end) {
+      const middle = Math.floor((start + end) / 2);
+      if (compareSearchKey(results[middle].key, after) <= 0) start = middle + 1;
+      else end = middle;
+    }
+  }
+  const page = results.slice(start, start + limit);
+  const last = page.at(-1);
+  const nextCursor = last && start + limit < results.length
+    ? `${last.key.rank}.${Number(last.key.completed)}.${last.key.id}` : null;
+  if (nextCursor) searchIndexes.set(workspace, index);
+  else searchIndexes.delete(workspace);
+  return {
+    referenceDate: index.referenceDate,
+    results: page.map(({ task, key }) => ({
+      ...item(task), matchRank: key.rank, descriptionMatch: descriptionMatch(task.data, text),
+    })),
+    nextCursor,
+  };
+}
+
+const workspaceProduct: ProductPort<ProductAccess> = {
+  requiresTaskRevision: () => true,
+  allocateId: (access, slot) => access.allocateId(slot),
+  mutateProduct, readProductSummary, readProjectView, readTaskDetail, readTaskView, readHistory,
+};
+const handleWorkspaceRoute = createLocalRouter<ProductAccess>({
+  product: workspaceProduct,
+  comments: { allocateId: workspaceProduct.allocateId, readComments, mutateComments },
+  focus: { allocateId: workspaceProduct.allocateId, readFocusSessions, mutateFocus, readHistory, readTaskView },
+  async getMe(access, session) {
+    const product = asProduct(access.workspace);
+    return {
+      ...session, preferences: access.workspace.preferences,
+      inboxProjectId: inboxProject(product).id, referenceDate: product.referenceDate,
+    };
+  },
+  async patchPreferences(access, patch) {
+    const preferences = { ...access.workspace.preferences, ...patch };
+    access.workspace = { ...access.workspace, preferences };
+    return preferences;
+  },
+  search: getSearch,
+});
+
+type ScopedAccess = {
+  store: LocalStore;
+  revision: number;
+  authoredAt?: string;
+  amends?: string;
+  changes: LocalChanges;
+  allocateId: (slot: number) => string;
+};
+
+async function workspaceAccess(access: ScopedAccess): Promise<ProductAccess> {
+  return {
+    workspace: await access.store.workspace(),
+    revision: access.revision,
+    authoredAt: access.authoredAt,
+    amends: access.amends,
+    allocateId: access.allocateId,
+  };
+}
+
+const scopedProduct: ProductPort<ScopedAccess> = {
+  requiresTaskRevision: () => true,
+  allocateId: (access, slot) => access.allocateId(slot),
+  async mutateProduct(access, scope, apply, options = {}) {
+    const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+    const { product: original, previousCompletion } = await access.store.loadScope(scope, now);
+    const draft = copyProduct(original);
+    if (access.amends) {
+      holdRevision(original.projects, access.amends);
+      holdRevision(original.sections, access.amends);
+      holdRevision(original.tasks, access.amends);
+      holdRevision(original.labels, access.amends);
+    }
+    const history: MutationHistory = { recorded: previousCompletion !== undefined, previousCompletion };
+    const value = apply(draft, original, history, access.revision);
+    access.changes.product = productChangeset(original, draft, history, options);
+    return value;
+  },
+  readProductSummary: async (access, projection, select) => readProductSummary(await workspaceAccess(access), projection, select),
+  readProjectView: async (access, id) => readProjectView(await workspaceAccess(access), id),
+  readTaskDetail: async (access, id) => readTaskDetail(await workspaceAccess(access), id),
+  readTaskView: async (access, scope, run) => readTaskView(await workspaceAccess(access), scope, run),
+  readHistory: async (access, taskId) => readHistory(await workspaceAccess(access), taskId),
+};
+
+const handleScopedRoute = createLocalRouter<ScopedAccess>({
+  product: scopedProduct,
+  comments: {
+    allocateId: scopedProduct.allocateId,
+    readComments: (access, taskId) => access.store.readComments(taskId),
+    async mutateComments(access, target, apply) {
+      const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+      const context = await access.store.loadCommentContext(target, now.toString());
+      if (!context) throw notFound();
+      const { value, upsert, remove } = apply(context);
+      const replayed = upsert?.revision === 1 && (await access.store.revisionOf("comments", upsert.id)) !== undefined;
+      if ((upsert && !replayed) || remove) {
+        access.changes.comments = { ...(upsert && !replayed ? { upsert } : {}), ...(remove ? { remove: remove.id } : {}) };
+      }
+      return value;
+    },
+  },
+  focus: {
+    allocateId: scopedProduct.allocateId,
+    readFocusSessions: (access) => access.store.readFocusSessions(),
+    async mutateFocus(access, sessionId, apply) {
+      const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+      const context = await access.store.loadFocusContext(sessionId, now.toString());
+      if (!context || (sessionId !== null && !context.session)) throw notFound();
+      const { value, upsert = [], remove } = apply(context);
+      const written: FocusSession[] = [];
+      for (const item of upsert) {
+        if (item.revision === 1 && (await access.store.revisionOf("focus-sessions", item.id)) !== undefined) continue;
+        written.push(item);
+      }
+      if (written.length < upsert.length) return value;
+      if (written.length || remove) {
+        access.changes.focusSessions = { ...(written.length ? { upsert: written } : {}), ...(remove ? { remove: remove.id } : {}) };
+      }
+      return value;
+    },
+    readHistory: scopedProduct.readHistory,
+    readTaskView: scopedProduct.readTaskView,
+  },
+  async getMe(access, session) {
+    const { preferences, inboxProjectId } = await access.store.me();
+    return { ...session, preferences, inboxProjectId, referenceDate: referenceDate(preferences.timezone) };
+  },
+  async patchPreferences(access, patch) {
+    const preferences = { ...await access.store.preferences(), ...patch };
+    access.changes.preferences = preferences;
+    return preferences;
+  },
+  search: async (access, input) => getSearch(await workspaceAccess(access), input),
+});
 
 function asFields(body: unknown) {
   return body !== null && typeof body === "object" && !Array.isArray(body)
     ? body as Record<string, unknown> : undefined;
 }
 
-function replayBody(workspace: Workspace, url: URL, method: string, body: unknown) {
+const revisionCollections = new Set<RevisionCollection>(["tasks", "projects", "sections", "labels", "comments", "focus-sessions"]);
+
+async function replayBodyWith(
+  lookup: (collection: RevisionCollection, id: string) => Promise<number | undefined>,
+  url: URL, method: string, body: unknown,
+) {
   const [collection, id] = url.pathname.slice(1).split("/");
-  const entries = {
-    tasks: workspace.tasks, projects: workspace.projects, sections: workspace.sections, labels: workspace.labels,
-    comments: workspace.comments, "focus-sessions": workspace.focusSessions,
-  };
-  if (!Object.hasOwn(entries, collection)) return body;
-  const record = entries[collection as keyof typeof entries].find((item) => item.id === id);
-  if (!record) return body;
+  if (!id || !revisionCollections.has(collection as RevisionCollection)) return body;
+  const revision = await lookup(collection as RevisionCollection, id);
+  if (revision === undefined) return body;
   if (method === "DELETE" && url.searchParams.has("revision")) {
-    url.searchParams.set("revision", String(record.revision));
+    url.searchParams.set("revision", String(revision));
   }
   const fields = asFields(body);
-  return fields && "revision" in fields ? { ...fields, revision: record.revision } : body;
+  return fields && "revision" in fields ? { ...fields, revision } : body;
+}
+
+function parseTaskCreationId(isTaskCreation: boolean, body: unknown, supplied: string[]) {
+  const fields = asFields(body);
+  if (!isTaskCreation || !fields || !("id" in fields)) return { body, supplied };
+  const { id, ...rest } = fields;
+  const requestedId = parse(entityId, id);
+  if (supplied.length && supplied[0] !== requestedId) {
+    throw validation("id", "O identificador da tarefa mudou.");
+  }
+  return { body: rest, supplied: supplied.length ? supplied : [requestedId] };
 }
 
 export async function handleLocal(workspace: Workspace, request: LocalRequest): Promise<LocalResult> {
@@ -412,25 +566,22 @@ export async function handleLocal(workspace: Workspace, request: LocalRequest): 
     const url = new URL(request.path, "https://feito.invalid");
     if (url.origin !== "https://feito.invalid" || !request.path.startsWith("/")) throw notFound();
     const isTaskCreation = request.method === "POST" && url.pathname === "/tasks";
-    let body = request.replay ? replayBody(workspace, url, request.method, request.body) : request.body;
-    let supplied = request.generatedIds ?? [];
-    const fields = asFields(body);
-    if (isTaskCreation && fields && "id" in fields) {
-      const { id, ...rest } = fields;
-      const requestedId = parse(entityId, id);
-      if (supplied.length && supplied[0] !== requestedId) {
-        throw validation("id", "O identificador da tarefa mudou.");
-      }
-      supplied = supplied.length ? supplied : [requestedId];
-      body = rest;
-    }
+    const lookup = async (collection: RevisionCollection, id: string) => {
+      const entries = {
+        tasks: workspace.tasks, projects: workspace.projects, sections: workspace.sections, labels: workspace.labels,
+        comments: workspace.comments, "focus-sessions": workspace.focusSessions,
+      };
+      return entries[collection].find((item) => item.id === id)?.revision;
+    };
+    const replayed = request.replay ? await replayBodyWith(lookup, url, request.method, request.body) : request.body;
+    const { body, supplied } = parseTaskCreationId(isTaskCreation, replayed, request.generatedIds ?? []);
     const generatedIds: string[] = [];
     const access: TaskAccess<ProductAccess> = {
       workspace, revision: request.revision ?? 0, authoredAt: request.authoredAt, amends: request.amends, strict: request.strict,
       allocateId: (slot) => generatedIds[slot] ??= supplied[slot] ?? globalThis.crypto.randomUUID(),
       receiveChanges: (value) => { changes = value; },
     };
-    const response = await handleRoute({ access, session: request.session ?? localSession, method: request.method, url, body });
+    const response = await handleWorkspaceRoute({ access, session: request.session ?? localSession, method: request.method, url, body });
     const operationBody = isTaskCreation && generatedIds.length ? { ...asFields(body), id: generatedIds[0] } : body;
     const metadata = {
       workspace: access.workspace, operationBody, generatedIds,
@@ -442,5 +593,34 @@ export async function handleLocal(workspace: Workspace, request: LocalRequest): 
     if (!(error instanceof ApiError)) throw error;
     const { status, code, message, details } = error;
     return { status, body: { error: { code, message, details } }, workspace };
+  }
+}
+
+export async function handleScopedLocal(store: LocalStore, request: LocalRequest): Promise<ScopedLocalResult> {
+  let taskDelta: TaskChanges | undefined;
+  const changes: LocalChanges = {};
+  try {
+    const url = new URL(request.path, "https://feito.invalid");
+    if (url.origin !== "https://feito.invalid" || !request.path.startsWith("/")) throw notFound();
+    const isTaskCreation = request.method === "POST" && url.pathname === "/tasks";
+    const replayed = request.replay
+      ? await replayBodyWith((collection, id) => store.revisionOf(collection, id), url, request.method, request.body)
+      : request.body;
+    const { body, supplied } = parseTaskCreationId(isTaskCreation, replayed, request.generatedIds ?? []);
+    const generatedIds: string[] = [];
+    const access: TaskAccess<ScopedAccess> = {
+      store, revision: request.revision ?? 0, authoredAt: request.authoredAt, amends: request.amends, changes,
+      allocateId: (slot) => generatedIds[slot] ??= supplied[slot] ?? globalThis.crypto.randomUUID(),
+      receiveChanges: (value) => { taskDelta = value; },
+    };
+    const response = await handleScopedRoute({ access, session: request.session ?? localSession, method: request.method, url, body });
+    const operationBody = isTaskCreation && generatedIds.length ? { ...asFields(body), id: generatedIds[0] } : body;
+    const metadata = { changes, operationBody, generatedIds };
+    if (!taskDelta || !request.taskChanges) return { ...response, ...metadata };
+    return { ...json({ result: response.body, changes: taskDelta }, response.status === 204 ? 200 : response.status), ...metadata };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    const { status, code, message, details } = error;
+    return { status, body: { error: { code, message, details } }, changes: {} };
   }
 }

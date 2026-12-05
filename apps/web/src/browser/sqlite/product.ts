@@ -1,6 +1,6 @@
 import { entityId } from "@feito/core/validation/product";
 import { handleLocal } from "@feito/core/product/local-executor";
-import { canSync, executeQueued } from "@feito/core/product/replica";
+import { canSync } from "@feito/core/product/replica";
 import type { SearchResult } from "@feito/core/types";
 import { accountReplica, localSpace, type BrowserProductRequest, type BrowserProductResult } from "../storage";
 import type { createProfileStorage } from "./profile-storage";
@@ -50,19 +50,18 @@ export function createSqliteProduct(
         if (result === "conflict") continue;
         return result ? { ...result, summary } : fail(404, "NOT_FOUND", "Recurso não encontrado.");
       }
-      const fields = body && typeof body === "object" ? body as Record<string, unknown> : undefined;
-      if (taskId && method === "PATCH" && request.id && fields && Object.keys(fields).length === 2
-        && typeof fields.title === "string" && typeof fields.revision === "number") {
-        const result = await scoped.editTitle(selected, taskId, {
-          id: request.id, authoredAt, taskChanges, body: { revision: fields.revision, title: fields.title },
+      if (!read) {
+        const space = summary.selection.space;
+        const result = await scoped.executeMutation(selected, {
+          id: request.id, method, path, body, authoredAt, taskChanges,
+          session: space.kind === "account" ? { user: space.user, mustChangePassword: false } : undefined,
         });
         if (result === "conflict") continue;
-        if (!result) return fail(404, "NOT_FOUND", "Recurso não encontrado.");
-        if (result !== "duplicate") {
-          if (result.status >= 400) return { ...result, summary };
-          return { ...result, committed: true, summary: storage.summary() ?? summary };
+        if (result === "duplicate") {
+          return fail(409, "REVISION_CONFLICT", "A alteração já foi gravada. Recarregue e tente de novo.");
         }
-        return fail(409, "REVISION_CONFLICT", "A alteração já foi gravada. Recarregue e tente de novo.");
+        if (result.status >= 400) return { ...result, summary };
+        return { ...result, committed: true, summary: storage.summary() ?? summary };
       }
 
       const current = storage.read();
@@ -71,19 +70,11 @@ export function createSqliteProduct(
       const local = localSpace(current);
       const workspace = replica?.working ?? local?.workspace;
       if (!workspace) return fail(409, "WORKSPACE_REQUIRED", "Abra um espaço para continuar.");
-      const operation = { id: request.id, method, path, body, authoredAt };
-      const input = {
-        ...operation, revision: summary.generation, taskChanges,
+      const result = await handleLocal(workspace, {
+        method, path, body, authoredAt, revision: summary.generation, taskChanges,
         session: replica ? { user: replica.user, mustChangePassword: false } : undefined,
-      };
-      const queued = replica && !read ? await executeQueued(replica, input) : undefined;
-      const result = queued?.result ?? await handleLocal(workspace, input);
-      const reply = { status: result.status, body: result.body };
-      if (read || result.status >= 400) return { ...reply, summary };
-      const data = queued?.replica ?? { ...local, workspace: result.workspace };
-      if (storage.commit(current.generation, { data })) {
-        return { ...reply, committed: true, summary: storage.summary() ?? summary };
-      }
+      });
+      return { status: result.status, body: result.body, summary };
     }
     const summary = storage.summary();
     if (!summary) throw new Error("Missing SQLite workspace selection");

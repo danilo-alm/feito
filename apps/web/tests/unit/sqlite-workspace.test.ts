@@ -28,6 +28,7 @@ const migrations = [
   readSql("migrations/014-sent-operations.sql"),
   readSql("migrations/015-theme-names.sql"),
   readSql("migrations/016-focus-sessions.sql"),
+  readSql("migrations/017-touched.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -725,4 +726,174 @@ it("stores focus sessions in each layer, updates and removes them", async () => 
   } finally {
     db.close();
   }
+});
+
+describe("scoped SQLite commits", () => {
+  it("rolls back working rows when queueing fails and reports generation conflicts between tabs", async () => {
+    const sqlite = await sqlite3InitModule();
+    const db = new sqlite.oo1.DB(":memory:", "ct");
+    try {
+      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+      const store = createSqliteStorage(db, queries);
+      const workspace = newWorkspace();
+      const created = await handleLocal(workspace, {
+        method: "POST", path: "/tasks", body: { title: "Original" }, authoredAt: "2026-11-22T10:00:00Z",
+      });
+      const taskId = (created.body as { id: string }).id;
+      const selection = { generation: 1, epoch: "epoch", spaceId: "remote", discoverSession: false };
+      store.importProfile({
+        selection: { ...selection, currentServerId: "remote" },
+        remotes: [{
+          id: "remote", origin: "https://feito.test", cursor: 1,
+          user: { id: "57c8cdab-838a-4538-a3ef-6b3933aff16b", email: "ana@feito.test" },
+          confirmed: created.workspace, working: created.workspace, pending: [],
+        }],
+      });
+
+      // Trigger that fails when appending to the queue: the task update must roll back atomically.
+      db.exec("CREATE TRIGGER fail_queue BEFORE INSERT ON pending_operations BEGIN SELECT RAISE(ABORT, 'queue boom'); END;");
+      await expect(store.executeMutation({ spaceId: "remote", epoch: "epoch", generation: 1 }, {
+        id: "op-fail", method: "PATCH", path: `/tasks/${taskId}`, body: { revision: 1, title: "Não gravar" },
+        authoredAt: "2026-11-22T10:05:00Z",
+      })).rejects.toThrow(/queue boom/);
+      expect(db.selectValue("SELECT title FROM tasks WHERE space_id = 'remote' AND layer = 'working' AND id = ?", [taskId]))
+        .toBe("Original");
+      expect(db.selectValue("SELECT generation FROM selection WHERE id = 1")).toBe(1);
+      db.exec("DROP TRIGGER fail_queue;");
+
+      // Another tab advances generation before commitChanges runs -> returns "conflict" without modifying rows.
+      const conflict = store.commitChanges({
+        selection: { spaceId: "remote", epoch: "epoch", generation: 0 },
+        changes: { preferences: { ...created.workspace.preferences, theme: "dark" } },
+        queue: {
+          kind: "append",
+          operation: {
+            id: "op-stale", method: "PATCH", path: "/preferences", body: { theme: "dark" },
+            authoredAt: "2026-11-22T10:06:00Z",
+          },
+        },
+        touched: { preferences: true },
+      });
+      expect(conflict).toBe("conflict");
+      expect(db.selectValue("SELECT theme FROM preferences WHERE space_id = 'remote' AND layer = 'working'"))
+        .toBe(created.workspace.preferences.theme);
+      expect(db.selectValue("SELECT count(*) FROM pending_operations")).toBe(0);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("matches MemoryStore row for row across product, comments, focus and preferences commands and records touched IDs", async () => {
+    const sqlite = await sqlite3InitModule();
+    const db = new sqlite.oo1.DB(":memory:", "ct");
+    try {
+      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+      const allQueries = Object.fromEntries(
+        Object.entries(queryFiles).map(([key, file]) => [key, readSql("queries/" + file)]),
+      ) as Parameters<typeof createSqliteStorage>[1];
+      const store = createSqliteStorage(db, allQueries);
+      const profileSql = {
+        "read-profile.sql": readSql("queries/read-profile.sql"),
+        "save-profile.sql": readSql("queries/save-profile.sql"),
+        "import-profile.sql": readSql("queries/import-profile.sql"),
+      };
+      const profile = createProfileStorage(db, profileSql, "https://feito.test");
+      const product = createSqliteProduct(profile, store);
+
+      let memory = newWorkspace();
+      const selection = { generation: 1, epoch: "epoch", spaceId: "remote", discoverSession: false };
+      store.importProfile({
+        selection: { ...selection, currentServerId: "remote" },
+        remotes: [{
+          id: "remote", origin: "https://feito.test", cursor: 1,
+          user: { id: "57c8cdab-838a-4538-a3ef-6b3933aff16b", email: "ana@feito.test" },
+          confirmed: memory, working: memory, pending: [],
+        }],
+      });
+
+      let opCounter = 0;
+      const run = async (method: string, path: string, body?: unknown, extra: { taskChanges?: boolean } = {}) => {
+        const id = `op-${++opCounter}`;
+        const authoredAt = `2026-11-22T10:${String(opCounter).padStart(2, "0")}:00Z`;
+        const sqlReply = await product({
+          id, epoch: "epoch", read: false, method, path, body, authoredAt, taskChanges: Boolean(extra.taskChanges),
+        });
+        expect(sqlReply.status, `${method} ${path}`).toBeLessThan(400);
+        // Extract any generated ID from the response so MemoryStore creates the same IDs.
+        const unwrapped = extra.taskChanges && sqlReply.body && typeof sqlReply.body === "object" && "result" in sqlReply.body
+          ? (sqlReply.body as { result: Record<string, unknown> }).result
+          : (sqlReply.body as Record<string, unknown> | null);
+        const generatedIds: string[] = [];
+        if (method === "POST" && unwrapped && typeof unwrapped.id === "string") generatedIds.push(unwrapped.id);
+        if (unwrapped && typeof unwrapped.occurrenceId === "string" && (method === "POST" || method === "PUT")) {
+          generatedIds.push(unwrapped.occurrenceId);
+        }
+        const pendingBefore = db.selectObjects("SELECT id, method, path FROM pending_operations WHERE space_id = 'remote'");
+        const memReply = await handleLocal(memory, {
+          method, path, body, authoredAt, taskChanges: extra.taskChanges,
+          generatedIds: generatedIds.length ? generatedIds : undefined,
+          // Keep revision aligned when SQLite amended an unsent operation.
+          replay: true,
+        });
+        expect(memReply.status, `memory ${method} ${path}`).toBe(sqlReply.status);
+        memory = memReply.workspace;
+        void pendingBefore;
+        return unwrapped;
+      };
+
+      const project = await run("POST", "/projects", { name: "Trabalho" }) as { id: string; revision: number };
+      const section = await run("POST", `/projects/${project.id}/sections`, { name: "Sprint" }) as { id: string; revision: number };
+      const label = await run("POST", "/labels", { name: "urgente" }) as { id: string; revision: number };
+      const root = await run("POST", "/tasks", {
+        title: "Principal", projectId: project.id, sectionId: section.id, labelIds: [label.id],
+      }, { taskChanges: true }) as { id: string; revision: number };
+      const child = await run("POST", "/tasks", { title: "Sub", parentId: root.id }, { taskChanges: true }) as { id: string; revision: number };
+      const editedRoot = await run("PATCH", `/tasks/${root.id}`, {
+        revision: root.revision, title: "Principal editado",
+      }, { taskChanges: true }) as { id: string; revision: number };
+      const comment = await run("POST", `/tasks/${child.id}/comments`, { body: "Nota" }) as { id: string; revision: number };
+      await run("PATCH", `/comments/${comment.id}`, { revision: comment.revision, body: "Nota editada" });
+      await run("POST", `/tasks/${root.id}/complete`, {
+        revision: editedRoot.revision, includeChildren: true,
+      }, { taskChanges: true });
+      const childRow = db.selectObject(
+        "SELECT revision FROM tasks WHERE space_id = 'remote' AND layer = 'working' AND id = ?", [child.id],
+      ) as { revision: number };
+      await run("POST", `/tasks/${child.id}/reopen`, { revision: childRow.revision }, { taskChanges: true });
+      await run("PATCH", "/preferences", { theme: "dark", todayTimeline: true });
+      const session = await run("POST", "/focus-sessions", {
+        scope: { kind: "free" }, settings: { focusMinutes: 25, breakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4 },
+      }) as { id: string; revision: number };
+      await run("POST", `/focus-sessions/${session.id}/pause`, { segment: 0 });
+      await run("DELETE", `/sections/${section.id}?revision=1`);
+      await run("DELETE", `/labels/${label.id}?revision=1`);
+
+      // Every queued operation has a valid `touched` JSON recorded.
+      const ops = db.selectObjects("SELECT id, touched FROM pending_operations WHERE space_id = 'remote'");
+      expect(ops.length).toBeGreaterThan(0);
+      for (const op of ops) {
+        expect(typeof op.touched).toBe("string");
+        expect(() => JSON.parse(String(op.touched))).not.toThrow();
+      }
+
+      // Compare the working layer in SQLite with MemoryStore (ignoring revisions that stayed put on amends).
+      const stored = JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true]))).remotes[0].working;
+      expect(stored.preferences).toEqual(memory.preferences);
+      expect(stored.projects.map((p: { id: string; data: { name: string } }) => [p.id, p.data.name]).sort())
+        .toEqual(memory.projects.map((p) => [p.id, p.data.name]).sort());
+      expect(stored.sections).toEqual([]);
+      expect(stored.labels).toEqual([]);
+      expect(stored.taskLabels).toEqual([]);
+      expect(stored.tasks.map((t: { id: string; sectionId: string | null; data: { title: string; completedAt: string | null } }) =>
+        [t.id, t.sectionId, t.data.title, t.data.completedAt]).sort())
+        .toEqual(memory.tasks.map((t) => [t.id, t.sectionId, t.data.title, t.data.completedAt]).sort());
+      expect(stored.comments.map((c: { id: string; data: { body: string } }) => [c.id, c.data.body]))
+        .toEqual(memory.comments.map((c) => [c.id, c.data.body]));
+      expect(stored.focusSessions.map((f: { id: string; data: { segments: unknown[] } }) => [f.id, f.data.segments.length]))
+        .toEqual(memory.focusSessions.map((f) => [f.id, f.data.segments.length]));
+      expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
 });

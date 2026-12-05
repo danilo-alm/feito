@@ -55,11 +55,137 @@ export function asProduct(workspace: Workspace, now = Temporal.Now.instant()): P
   };
 }
 
-function copyProduct(product: Product): Product {
+export function copyProduct(product: Product): Product {
   return {
     ...product,
     projects: new Map(product.projects), sections: new Map(product.sections), tasks: new Map(product.tasks),
     labels: new Map(product.labels), taskLabels: new Map(product.taskLabels),
+  };
+}
+
+/** Raw JSON payload returned by `load-scope.sql`, turned into a partial `Product` with exact `Coverage`. */
+export type SqliteScopePayload = {
+  preferences: Preferences;
+  projects: Project[];
+  sections: Section[];
+  tasks: Task[];
+  labels: Label[];
+  taskLabels: [string, string[]][];
+  commentCounts: [string, number][];
+  existing: string[];
+  counts: {
+    activeByProject: [string, number][];
+    totalByProject: [string, number][];
+    bySection: [string, number][];
+    activeByLabel: [string, number][];
+  };
+  previousCompletion?: CompletedOccurrence | null;
+};
+
+/** Reconstructs a partial `Product` and its `Coverage` from the rows returned by `load-scope.sql`. */
+export function buildScopedProduct(
+  payload: SqliteScopePayload, scope: MutationScope, now = Temporal.Now.instant(),
+): { product: Product; previousCompletion?: CompletedOccurrence } {
+  const { timezone } = payload.preferences;
+  const projects = records(payload.projects);
+  const sections = records(payload.sections);
+  const tasks = records(payload.tasks);
+  const labels = records(payload.labels);
+  const taskLabels = new Map(payload.taskLabels);
+  const commentCounts = new Map(payload.commentCounts);
+  const existing = new Set(payload.existing);
+  const byParent = childrenByParent(payload.tasks);
+
+  const coverage = {
+    all: Boolean(scope.all),
+    groups: new Set<string>(),
+    children: new Set<string>(),
+    subtrees: new Set<string>(),
+    sections: new Set<string>(),
+    sectionTasks: new Set<string>(),
+    labelLinks: new Set<string>(),
+    ids: new Set<string>(),
+  };
+
+  if (!scope.all) {
+    const markGroup = (group: TaskGroup) => {
+      coverage.groups.add(groupKey(group));
+      if (group.parentId) coverage.children.add(group.parentId);
+      for (const task of payload.tasks) {
+        if (sameGroup(task, group)) coverage.children.add(task.id);
+      }
+    };
+
+    for (const selector of scope.tasks ?? []) {
+      if ("family" in selector) {
+        coverage.children.add(selector.family);
+        const task = tasks.get(selector.family);
+        if (!task) continue;
+        coverage.groups.add(groupKey({ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }));
+        for (const child of byParent.get(task.id) ?? []) coverage.children.add(child.id);
+      } else if ("groupOf" in selector) {
+        const task = tasks.get(selector.groupOf);
+        if (task) markGroup({ projectId: task.projectId, sectionId: task.sectionId, parentId: task.parentId });
+      } else if ("parentGroupOf" in selector) {
+        const task = tasks.get(selector.parentGroupOf);
+        const parent = task?.parentId ? tasks.get(task.parentId) : undefined;
+        if (parent) markGroup({ projectId: parent.projectId, sectionId: parent.sectionId, parentId: parent.parentId });
+      } else if ("group" in selector) {
+        markGroup(selector.group);
+      } else if ("inboxRoot" in selector) {
+        const inbox = payload.projects.find((project) => project.isInbox);
+        if (inbox) markGroup({ projectId: inbox.id, sectionId: null, parentId: null });
+      } else if ("sectionProjectRoot" in selector) {
+        const section = sections.get(selector.sectionProjectRoot);
+        if (section) markGroup({ projectId: section.projectId, sectionId: null, parentId: null });
+      } else if ("subtree" in selector) {
+        coverage.subtrees.add(selector.subtree);
+        coverage.children.add(selector.subtree);
+        const root = tasks.get(selector.subtree);
+        if (!root) continue;
+        coverage.groups.add(groupKey({ projectId: root.projectId, sectionId: root.sectionId, parentId: root.id }));
+        for (const { task: child } of walkTaskTree(byParent.get(root.id) ?? [], (item) => byParent.get(item.id) ?? [])) {
+          coverage.children.add(child.id);
+          coverage.groups.add(groupKey({ projectId: child.projectId, sectionId: child.sectionId, parentId: child.id }));
+        }
+      } else if ("ancestors" in selector) {
+        let current = tasks.get(selector.ancestors);
+        const seen = new Set<string>();
+        while (current?.parentId && !seen.has(current.parentId)) {
+          seen.add(current.parentId);
+          const parent = tasks.get(current.parentId);
+          if (!parent) break;
+          coverage.children.add(parent.id);
+          current = parent;
+        }
+      } else if ("section" in selector) {
+        coverage.sectionTasks.add(selector.section);
+        const section = sections.get(selector.section);
+        if (section) coverage.groups.add(groupKey({ projectId: section.projectId, sectionId: section.id, parentId: null }));
+      }
+    }
+
+    for (const projectId of scope.sectionsOf ?? []) coverage.sections.add(projectId);
+    for (const sectionId of scope.sectionsOfSection ?? []) {
+      const section = sections.get(sectionId);
+      if (section) coverage.sections.add(section.projectId);
+    }
+    for (const labelId of scope.labelLinks ?? []) coverage.labelLinks.add(labelId);
+    for (const { id } of scope.ids ?? []) coverage.ids.add(id);
+  }
+
+  return {
+    product: {
+      projects, sections, tasks, labels, taskLabels, commentCounts, coverage, existing,
+      counts: {
+        activeByProject: new Map(payload.counts.activeByProject),
+        totalByProject: new Map(payload.counts.totalByProject),
+        bySection: new Map(payload.counts.bySection),
+        activeByLabel: new Map(payload.counts.activeByLabel),
+      },
+      now, timezone, referenceDate: referenceDate(timezone, now),
+    },
+    previousCompletion: payload.previousCompletion ?? undefined,
   };
 }
 
@@ -257,7 +383,7 @@ export type ProductAccess = {
 };
 
 /** The next revision counts from `original`, so stepping it back keeps the current one. */
-function holdRevision<T extends { revision: number }>(records: Map<string, T>, id: string) {
+export function holdRevision<T extends { revision: number }>(records: Map<string, T>, id: string) {
   const record = records.get(id);
   if (record) records.set(id, { ...record, revision: record.revision - 1 });
 }

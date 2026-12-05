@@ -90,7 +90,10 @@ export function canSync(method: string, path: string) {
   return method === "PATCH" && /^\/projects\/[^/]+\/view$/.test(pathname);
 }
 
-export function operationFor(request: LocalRequest & { id?: string; authoredAt: string }, result: LocalResult): Operation {
+export function operationFor(
+  request: LocalRequest & { id?: string; authoredAt: string },
+  result: Pick<LocalResult, "operationBody" | "generatedIds">,
+): Operation {
   return {
     id: request.id ?? globalThis.crypto.randomUUID(),
     method: request.method,
@@ -99,6 +102,24 @@ export function operationFor(request: LocalRequest & { id?: string; authoredAt: 
     body: result.operationBody ?? request.body,
     generatedIds: result.generatedIds,
   };
+}
+
+export type QueueUpdate =
+  | { kind: "append"; operation: Operation }
+  | { kind: "amend"; operation: Operation }
+  | { kind: "cancel"; operationId: string };
+
+/** How a local mutation updates the pending queue: append a new entry, amend an unsent one, or cancel a create+delete pair. */
+export function planQueueUpdate(
+  pending: readonly Operation[],
+  request: LocalRequest & { id?: string; authoredAt: string },
+  result: Pick<LocalResult, "operationBody" | "generatedIds">,
+): QueueUpdate {
+  const operation = operationFor(request, result);
+  const merge = findMerge(pending, operation);
+  if (!merge) return { kind: "append", operation };
+  if (merge.operation) return { kind: "amend", operation: merge.operation };
+  return { kind: "cancel", operationId: pending[merge.index].id };
 }
 
 /** Adds the operation to the queue, or to the unsent one that can absorb it. */
@@ -115,7 +136,9 @@ export function queueOperation(
 
 /** The queued operation that carries this request: its own, or the one that absorbed it. */
 export function queuedOperation(
-  pending: readonly Operation[], request: LocalRequest & { id?: string; authoredAt: string }, result: LocalResult,
+  pending: readonly Operation[],
+  request: LocalRequest & { id?: string; authoredAt: string },
+  result: Pick<LocalResult, "operationBody" | "generatedIds">,
 ): Operation {
   const operation = operationFor(request, result);
   return findMerge(pending, operation)?.operation ?? operation;

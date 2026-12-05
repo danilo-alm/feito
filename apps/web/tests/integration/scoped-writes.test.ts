@@ -39,7 +39,7 @@ describe("gravações por escopo no servidor", () => {
     )!;
     const recurring = data.tasks.find((task) => task.occurrenceId !== null && task.data.completedAt === null)!;
 
-    const run = async (method: string, path: string, body?: unknown) => measureProductDecryptions(async () => {
+    const run = async (method: Parameters<typeof client>[0], path: string, body?: unknown) => measureProductDecryptions(async () => {
       const reply = await client(method, path, body, { headers: { "X-Feito-Task-Changes": "1" } });
       expect(reply.status, `${method} ${path}`).toBeLessThan(300);
       return reply.status === 204 ? null : reply.json();
