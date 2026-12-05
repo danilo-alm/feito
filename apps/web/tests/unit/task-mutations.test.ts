@@ -165,6 +165,26 @@ describe("optimistic tasks", () => {
     expect(project().groups[1].rootIds).toEqual([]);
   });
 
+  it("keeps the origin out of the project page when a task becomes a subtask", async () => {
+    const parent = task("parent");
+    const moved = task("moved");
+    const { project, today } = fixtures(parent, moved);
+    const network = delayedWrites();
+    const shown = () => project().tasks.find(({ id }) => id === moved.id)!;
+
+    const saving = editTask(context, moved, { title: "Mudou" });
+    expect(shown()).toMatchObject({ title: "Mudou" });
+    expect(shown()).not.toHaveProperty("origin");
+    // As agendas mostram de onde a tarefa vem.
+    expect(today().today.find(({ id }) => id === moved.id)).toHaveProperty("origin");
+
+    const saved = { ...moved, revision: 2, parentId: parent.id, origin: { projectName: "Entrada", isInbox: true, sectionName: null, parentTitle: parent.title } };
+    network.respond(0, saved, { revision: 9, rows: [{ before: moved, after: saved }] });
+    await saving;
+    expect(shown()).toMatchObject({ parentId: parent.id });
+    expect(shown()).not.toHaveProperty("origin");
+  });
+
   it("duplicates immediately with one write and uses the full server description for cached search", async () => {
     const original = task("original", { descriptionExcerpt: "Introdução" });
     const { project } = fixtures(original);

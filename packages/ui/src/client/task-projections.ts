@@ -101,9 +101,16 @@ function updateList(
   return sort ? list.sort(sort) : list;
 }
 
+/** A página do projeto não traz a origem: com ela, a tarefa-pai apareceria na linha até a próxima leitura. */
+function withoutOrigin(task: TaskState) {
+  const { origin: _, ...item } = task;
+  return item;
+}
+
 function patchProject(page: ProjectPage, rows: TaskChanges["rows"], groups: NonNullable<TaskChanges["groups"]>) {
   const id = page.project.id;
-  const affected = rows.filter(({ before, after }) => before?.projectId === id || after?.projectId === id);
+  const affected = rows.filter(({ before, after }) => before?.projectId === id || after?.projectId === id)
+    .map((row) => row.after ? { ...row, after: withoutOrigin(row.after) } : row);
   if (!affected.length && !groups.some((group) => group.projectId === id)) return page;
 
   const { showCompleted, sortMode } = page.project.view;
