@@ -27,6 +27,7 @@ const migrations = [
   readSql("migrations/013-sync-pause.sql"),
   readSql("migrations/014-sent-operations.sql"),
   readSql("migrations/015-theme-names.sql"),
+  readSql("migrations/016-focus-sessions.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -672,6 +673,54 @@ it("stores comments in each layer, removes them with their task and reads docume
     save(legacy);
     expect(readWorkspace().comments).toEqual([]);
     expect(() => save({ ...legacy, comments: {} })).toThrow(/Invalid workspace document/);
+    expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+it("stores focus sessions in each layer, updates and removes them and reads documents saved without them", async () => {
+  const sqlite = await sqlite3InitModule();
+  const db = new sqlite.oo1.DB();
+  try {
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    const store = createSqliteStorage(db, queries);
+    let workspace = newWorkspace();
+    const send = async (method: string, path: string, body?: unknown, authoredAt = "2026-11-22T10:00:00Z") => {
+      const result = await handleLocal(workspace, { method, path, body, authoredAt });
+      expect(result.status).toBeLessThan(400);
+      workspace = result.workspace;
+      return result.body as { id: string; revision: number };
+    };
+    const settings = { focusMinutes: 25, breakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4 };
+    const first = await send("POST", "/focus-sessions", { scope: { kind: "free" }, settings });
+    const second = await send("POST", "/focus-sessions", { scope: { kind: "free" }, settings }, "2026-11-22T11:00:00Z");
+    const selection = { generation: 1, epoch: "epoch", spaceId: "local", discoverSession: false };
+    store.importProfile({ selection, local: { id: "local", workspace }, remotes: [] });
+
+    const readWorkspace = () => JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true]))).local.workspace;
+    expect(readWorkspace().focusSessions).toEqual(expect.arrayContaining(workspace.focusSessions));
+    expect(readWorkspace().focusSessions.find(({ id }: { id: string }) => id === first.id).data.endedAt)
+      .toBe("2026-11-22T11:00:00Z");
+
+    const save = (document: unknown) => db.exec({
+      sql: readSql("queries/save-profile.sql"),
+      bind: [JSON.stringify({ selection: { ...selection, generation: 2 }, local: { id: "local", workspace: document } })],
+    });
+    await send("POST", `/focus-sessions/${second.id}/pause`, { segment: 0 }, "2026-11-22T11:10:00Z");
+    await send("DELETE", `/focus-sessions/${first.id}?revision=2`);
+    save(workspace);
+    expect(readWorkspace().focusSessions).toEqual([
+      expect.objectContaining({ id: second.id, revision: 2, data: expect.objectContaining({
+        segments: [expect.objectContaining({ pausedAt: "2026-11-22T11:10:00Z" })],
+      }) }),
+    ]);
+    expect(db.selectValue("SELECT count(*) FROM focus_sessions")).toBe(1);
+
+    const { focusSessions: _sessions, ...legacy } = workspace;
+    save(legacy);
+    expect(readWorkspace().focusSessions).toEqual([]);
+    expect(() => save({ ...legacy, focusSessions: {} })).toThrow(/Invalid workspace document/);
     expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
   } finally {
     db.close();

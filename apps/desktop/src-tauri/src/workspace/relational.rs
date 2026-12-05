@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/013-sync-pause.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/014-sent-operations.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/015-theme-names.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/016-focus-sessions.sql"),
 ];
 const LEGACY_DATABASE: &str = "feito.sqlite3";
 const DATABASE: &str = "feito-relational.sqlite3";
@@ -684,6 +685,54 @@ mod tests {
             .query_row("SELECT count(*) FROM task_comments", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn stores_focus_sessions_and_removes_the_ones_left_out() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = WorkspaceStore::new(
+            directory.path().to_path_buf(),
+            "app.feito.sqlite.test".into(),
+        );
+        let session = |id: &str, ended: serde_json::Value| {
+            json!({
+                "id": id, "revision": 2,
+                "data": { "scope": { "kind": "free" },
+                    "settings": { "focusMinutes": 25, "breakMinutes": 5, "longBreakMinutes": 15,
+                        "longBreakEvery": 4 },
+                    "startedAt": "2026-11-22T10:00:00Z", "endedAt": ended.clone(), "note": "",
+                    "segments": [{ "phase": "focus", "startedAt": "2026-11-22T10:00:00Z",
+                        "endedAt": ended, "pausedAt": null, "pausedMs": 0 }] }
+            })
+        };
+        let mut local = workspace();
+        local["focusSessions"] = json!([
+            session("first", json!("2026-11-22T10:25:00Z")),
+            session("second", json!(null))
+        ]);
+        let mut document = json!({ "version": 1, "active": "local", "local": local });
+        store.write_relational(None, document.clone(), key).unwrap();
+        let loaded = store.read_relational(key).unwrap().unwrap();
+        assert_eq!(
+            loaded.value["local"]["focusSessions"],
+            document["local"]["focusSessions"]
+        );
+
+        document["local"]["focusSessions"] =
+            json!([session("second", json!("2026-11-22T10:30:00Z"))]);
+        store
+            .write_relational(Some(1), document.clone(), key)
+            .unwrap();
+        let loaded = store.read_relational(key).unwrap().unwrap();
+        assert_eq!(
+            loaded.value["local"]["focusSessions"],
+            document["local"]["focusSessions"]
+        );
+        let db = store.open_relational(key).unwrap();
+        let count: i64 = db
+            .query_row("SELECT count(*) FROM focus_sessions", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
     }
 
     #[test]
