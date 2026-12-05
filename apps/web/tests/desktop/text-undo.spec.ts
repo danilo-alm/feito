@@ -29,7 +29,8 @@ test("Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y desfazem e refazem o texto fora do macOS", a
   await detail.getByRole("textbox", { name: "Título" }).click();
   const field = page.locator("textarea:focus, input:focus");
   await page.keyboard.press("End");
-  await page.keyboard.type(" azul");
+  // De uma vez só: letra por letra, o navegador pode dividir a digitação em várias etapas de desfazer.
+  await page.keyboard.insertText(" azul");
   await expect(field).toHaveValue("Comprar tinta azul");
   await commands();
 
