@@ -1,7 +1,7 @@
 import "server-only";
 import type { HistoryView, TaskView, TaskViewScope } from "@feito/core/product/port";
 import { and, asc, eq, exists, gt, inArray } from "drizzle-orm";
-import { isActive, type Product, type Project, type Task } from "@feito/core/domain/product";
+import { fullScope, isActive, type Product, type Project, type Task } from "@feito/core/domain/product";
 import { notFound } from "@/server/errors";
 import { logger } from "@/server/logger";
 import type { Transaction } from "./client";
@@ -115,6 +115,8 @@ async function viewContext(
     taskLabels: mapTaskLabels(links),
     // Agenda, search and label pages list task items, which carry no comment count.
     commentCounts: new Map(),
+    // Holds the results with the relatives their items walk.
+    ...fullScope,
   } satisfies Product;
 }
 

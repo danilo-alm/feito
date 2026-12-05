@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { compareLabels, normalizeLabelName, type Product } from "../domain/product";
+import { compareLabels, normalizeLabelName, recordExists, requireCoverage, type Product } from "../domain/product";
 import { ApiError } from "./errors";
 import { labelDto, labelSummaries, taskItemsWithOrigin } from "./product-dto";
 import { nextRevision, placeInOrder, requireRevision, validation, visibleRecord } from "./product-rules";
@@ -24,11 +24,11 @@ export function createLabelsService<Access>({ allocateId, mutateProduct, readPro
   function createLabel(access: Access, name: string) {
     const id = allocateId(access, 0);
     return mutateProduct(access, (product) => {
-      if (product.labels.has(id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
+      if (recordExists(product, product.labels, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
       uniqueName(product, name);
       const label = { id, revision: 1, data: { name } };
       product.labels.set(id, label);
-      return labelDto(product, label);
+      return labelDto(product, label, 0);
     });
   }
 
@@ -56,6 +56,7 @@ export function createLabelsService<Access>({ allocateId, mutateProduct, readPro
     return mutateProduct(access, (product) => {
       const label = visibleRecord(product.labels, id);
       requireRevision(label, revision, () => labelDto(product, label));
+      requireCoverage(product, "labelLinks", id);
       for (const [taskId, ids] of product.taskLabels) {
         if (!ids.includes(id)) continue;
         const remaining = ids.filter((value) => value !== id);

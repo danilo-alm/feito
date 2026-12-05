@@ -1,4 +1,6 @@
-import { childrenOf, groupTasks, isActive, sameGroup, taskDescendants, type Product, type Task, type TaskGroup } from "../domain/product";
+import {
+  childrenOf, groupTasks, isActive, recordExists, sameGroup, taskDescendants, type Product, type Task, type TaskGroup,
+} from "../domain/product";
 import { trackPostponement } from "../domain/history";
 import { nextOccurrenceDate } from "../domain/recurrence";
 import { taskAncestors } from "../domain/task-tree";
@@ -83,7 +85,7 @@ export function createTasksService<Access>({
   }
 
   function insertTask(product: Product, original: Product, id: string, occurrenceId: string | null, input: CreateTaskInput) {
-    if (original.tasks.has(id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
+    if (recordExists(original, original.tasks, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
     const suppliedParent = input.parentId ? visibleRecord(product.tasks, input.parentId) : null;
     const projectId = suppliedParent?.projectId ?? input.projectId ?? inboxProject(product).id;
     projectFor(product, projectId);

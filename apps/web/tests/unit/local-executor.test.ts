@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { productChangeset } from "@feito/core/product/changeset";
 import { handleLocal, newWorkspace, type LocalRequest, type Workspace } from "@feito/core/product/local-executor";
 import { ACCENTS } from "@feito/core/types";
+import { changesetOracle } from "./changeset-oracle";
 
 // Dados sintéticos: o executor local roda sobre um espaço em memória, sem banco.
 const missing = "4d8f3a52-0f9e-4b9c-9d54-2a6d5b0f7e11";
@@ -9,8 +11,12 @@ const authoredAt = "2026-03-10T12:00:00Z";
 let workspace: Workspace;
 
 async function call(method: string, path: string, body?: unknown, extra: Partial<LocalRequest> = {}) {
+  const before = workspace;
   const result = await handleLocal(workspace, { method, path, body, authoredAt, ...extra });
   workspace = result.workspace;
+  // Every scenario also checks that the shared changeset matches the plan the server used to write.
+  const { original, current, completion, removeOccurrence, expected } = changesetOracle(before, workspace);
+  expect(productChangeset(original, current, { completion }, { removeOccurrence })).toEqual(expected);
   return result;
 }
 

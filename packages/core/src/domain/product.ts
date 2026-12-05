@@ -19,6 +19,39 @@ export type CompletedOccurrence = OccurrenceReference & { data: CompletedOccurre
 /** Comments live beside the product records: task deletion removes them, and only their count joins task reads. */
 export type TaskComment = RecordData<TaskCommentPayload> & { taskId: string };
 
+/**
+ * Sets loaded in full. Projects, labels and preferences are always whole; tasks, sections and task
+ * labels may be partial. Helpers that walk one of these sets check it first and raise `ScopeMiss`.
+ */
+export type Coverage = {
+  /** Every record is loaded, as in the adapters that still read the whole account. */
+  all: boolean;
+  /** Task groups with every member, keyed by `groupKey`. */
+  groups: ReadonlySet<string>;
+  /** Tasks with every direct child loaded. */
+  children: ReadonlySet<string>;
+  /** Tasks with every descendant loaded. */
+  subtrees: ReadonlySet<string>;
+  /** Projects with every section loaded. */
+  sections: ReadonlySet<string>;
+  /** Sections with every task loaded, at any depth. */
+  sectionTasks: ReadonlySet<string>;
+  /** Labels with every task link loaded. */
+  labelLinks: ReadonlySet<string>;
+  /** Generated IDs checked against stored records. The ones found are in `existing`. */
+  ids: ReadonlySet<string>;
+};
+
+/** Counts computed by the storage without loading the tasks. A missing entry means the count was not read. */
+export type ProductCounts = {
+  activeByProject: ReadonlyMap<string, number>;
+  totalByProject: ReadonlyMap<string, number>;
+  /** Tasks of the section at any depth, completed or not. */
+  bySection: ReadonlyMap<string, number>;
+  /** Active tasks with the label in active projects. */
+  activeByLabel: ReadonlyMap<string, number>;
+};
+
 export type Product = {
   projects: Map<string, Project>;
   sections: Map<string, Section>;
@@ -27,10 +60,55 @@ export type Product = {
   taskLabels: Map<string, string[]>;
   /** Comment count per task. Readers that never build a task detail may leave it empty. */
   commentCounts: ReadonlyMap<string, number>;
+  coverage: Coverage;
+  counts: ProductCounts;
+  /** Checked IDs (see `Coverage.ids`) that belong to a stored record outside the loaded maps. */
+  existing: ReadonlySet<string>;
   referenceDate: string;
   timezone: string;
   now: Temporal.Instant;
 };
+
+const none = new Set<string>();
+const noCounts = new Map<string, number>();
+
+/** Scope fields of a product read in full: helpers walk the maps and compute the counts from them. */
+export const fullScope: Pick<Product, "coverage" | "counts" | "existing"> = {
+  coverage: {
+    all: true, groups: none, children: none, subtrees: none, sections: none, sectionTasks: none, labelLinks: none, ids: none,
+  },
+  counts: { activeByProject: noCounts, totalByProject: noCounts, bySection: noCounts, activeByLabel: noCounts },
+  existing: none,
+};
+
+/** A command read a set it did not declare. This is a programming error, never a client error. */
+export class ScopeMiss extends Error {
+  constructor(set: string, key: string) {
+    super(`Conjunto fora do escopo carregado: ${set} ${key}.`);
+    this.name = "ScopeMiss";
+  }
+}
+
+export function requireCoverage(product: Pick<Product, "coverage">, set: Exclude<keyof Coverage, "all">, key: string) {
+  if (!product.coverage.all && !product.coverage[set].has(key)) throw new ScopeMiss(set, key);
+}
+
+/** A count from `counts`, or computed from the maps when everything is loaded. */
+export function scopedCount(
+  product: Pick<Product, "coverage">, counts: ReadonlyMap<string, number>, name: string, id: string, compute: () => number,
+) {
+  const known = counts.get(id);
+  if (known !== undefined) return known;
+  if (!product.coverage.all) throw new ScopeMiss(name, id);
+  return compute();
+}
+
+/** Whether `id` is taken in `records`. Partial products must have checked the ID beforehand. */
+export function recordExists(product: Pick<Product, "coverage" | "existing">, records: ReadonlyMap<string, unknown>, id: string) {
+  if (records.has(id) || product.existing.has(id)) return true;
+  requireCoverage(product, "ids", id);
+  return false;
+}
 
 export function countComments(comments: Iterable<Pick<TaskComment, "taskId">>) {
   const counts = new Map<string, number>();
@@ -131,20 +209,28 @@ export function childrenByParent(tasks: Iterable<Task>) {
   return children;
 }
 
+export function groupKey({ projectId, sectionId, parentId }: TaskGroup) {
+  return JSON.stringify([projectId, sectionId, parentId]);
+}
+
 export function childrenOf(product: Product, id: string) {
+  requireCoverage(product, "children", id);
   return [...product.tasks.values()].filter((task) => task.parentId === id).sort(byPosition);
 }
 
 export function taskDescendants(product: Product, id: string) {
+  requireCoverage(product, "subtrees", id);
   const children = childrenByParent(product.tasks.values());
   return walkTaskTree(children.get(id) ?? [], (task) => children.get(task.id) ?? []);
 }
 
 export function groupTasks(product: Product, group: TaskGroup) {
+  requireCoverage(product, "groups", groupKey(group));
   return [...product.tasks.values()].filter((task) => sameGroup(task, group)).sort(byPosition);
 }
 
 export function orderedSections(product: Product, projectId: string) {
+  requireCoverage(product, "sections", projectId);
   return [...product.sections.values()].filter((section) => section.projectId === projectId).sort(byPosition);
 }
 

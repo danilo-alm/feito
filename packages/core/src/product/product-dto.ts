@@ -1,5 +1,5 @@
 import {
-  childrenByParent, childrenOf, compareLabels, projectParentId, isActive, isOverdue, orderedRoots, orderedSections,
+  childrenByParent, childrenOf, compareLabels, projectParentId, isActive, isOverdue, orderedRoots, orderedSections, scopedCount,
   type Label, type Product, type Project, type Section, type Task, type TaskComment,
 } from "../domain/product";
 import { walkTaskTree } from "../domain/task-tree";
@@ -15,15 +15,16 @@ export function visibleTask(product: Product, task: Task) {
   return isActive(task) && product.projects.get(task.projectId)?.data.archived === false;
 }
 
+function activeProjectCount(product: Product, projectId: string) {
+  return scopedCount(product, product.counts.activeByProject, "activeByProject", projectId, () =>
+    [...product.tasks.values()].filter((task) => task.projectId === projectId && isActive(task)).length);
+}
+
 export function projectCounts(product: Product, projectId: string) {
-  let activeCount = 0;
-  let completedCount = 0;
-  for (const task of product.tasks.values()) {
-    if (task.projectId !== projectId) continue;
-    if (isActive(task)) activeCount++;
-    else completedCount++;
-  }
-  return { activeCount, completedCount };
+  const activeCount = activeProjectCount(product, projectId);
+  const total = scopedCount(product, product.counts.totalByProject, "totalByProject", projectId, () =>
+    [...product.tasks.values()].filter((task) => task.projectId === projectId).length);
+  return { activeCount, completedCount: total - activeCount };
 }
 
 function projectSummaryWithCount(projects: ReadonlyMap<string, Project>, project: Project, activeCount: number) {
@@ -42,8 +43,11 @@ function projectSummaryWithCount(projects: ReadonlyMap<string, Project>, project
   };
 }
 
-export function projectSummary(product: Product, project: Project) {
-  return projectSummaryWithCount(product.projects, project, project.data.archived ? 0 : projectCounts(product, project.id).activeCount);
+/** `activeCount` skips the count for a project known to be empty, such as a new one. */
+export function projectSummary(product: Product, project: Project, activeCount?: number) {
+  return projectSummaryWithCount(
+    product.projects, project, project.data.archived ? 0 : activeCount ?? activeProjectCount(product, project.id),
+  );
 }
 
 export function projectSummaries(
@@ -53,7 +57,8 @@ export function projectSummaries(
 }
 
 export function sectionDto(product: Product, section: Section, taskCount?: number) {
-  taskCount ??= [...product.tasks.values()].filter((task) => task.sectionId === section.id).length;
+  taskCount ??= scopedCount(product, product.counts.bySection, "bySection", section.id, () =>
+    [...product.tasks.values()].filter((task) => task.sectionId === section.id).length);
   return { id: section.id, revision: section.revision, name: section.data.name, description: section.data.description, taskCount };
 }
 
@@ -61,9 +66,10 @@ function labelSummary(label: Label, activeCount: number) {
   return { id: label.id, revision: label.revision, name: label.data.name, activeCount };
 }
 
-export function labelDto(product: Product, label: Label) {
-  const activeCount = [...product.tasks.values()]
-    .filter((task) => product.taskLabels.get(task.id)?.includes(label.id) && visibleTask(product, task)).length;
+/** `activeCount` skips the count for a label known to be unused, such as a new one. */
+export function labelDto(product: Product, label: Label, activeCount?: number) {
+  activeCount ??= scopedCount(product, product.counts.activeByLabel, "activeByLabel", label.id, () => [...product.tasks.values()]
+    .filter((task) => product.taskLabels.get(task.id)?.includes(label.id) && visibleTask(product, task)).length);
   return labelSummary(label, activeCount);
 }
 

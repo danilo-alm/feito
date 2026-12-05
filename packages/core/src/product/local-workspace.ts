@@ -2,7 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { Preferences } from "../types";
 import { defaultPreferences, referenceDate } from "../domain/preferences";
 import {
-  countComments, inboxName, isActive, type CompletedOccurrence, type Label, type OccurrenceReference,
+  countComments, fullScope, inboxName, isActive, type CompletedOccurrence, type Label, type OccurrenceReference,
   type Product, type Project, type Section, type Task, type TaskComment,
 } from "../domain/product";
 import type { FocusSession } from "../domain/focus";
@@ -49,7 +49,7 @@ export function asProduct(workspace: Workspace, now = Temporal.Now.instant()): P
   return {
     projects: records(workspace.projects), sections: records(workspace.sections),
     tasks: records(workspace.tasks), labels: records(workspace.labels), taskLabels: new Map(workspace.taskLabels),
-    commentCounts: countComments(workspace.comments), now, timezone, referenceDate: referenceDate(timezone, now),
+    commentCounts: countComments(workspace.comments), ...fullScope, now, timezone, referenceDate: referenceDate(timezone, now),
   };
 }
 

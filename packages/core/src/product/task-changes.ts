@@ -1,11 +1,10 @@
 import type { TaskChanges, TaskState } from "../types";
-import { byPosition, childrenByParent, type Product, type Task, type TaskGroup } from "../domain/product";
+import { byPosition, childrenByParent, groupKey, type Product, type Task, type TaskGroup } from "../domain/product";
 import { taskItem } from "./product-dto";
 
 export function taskChanges(before: Product, after: Product, revision: number): TaskChanges {
   const ids = new Set<string>();
   const groups = new Map<string, TaskGroup & { orderedIds: string[] }>();
-  const groupKey = ({ projectId, sectionId, parentId }: TaskGroup) => JSON.stringify([projectId, sectionId, parentId]);
   const initialChildren = childrenByParent(before.tasks.values());
   const currentChildren = childrenByParent(after.tasks.values());
 

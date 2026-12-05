@@ -1,13 +1,13 @@
 import "server-only";
+import { productChangeset, type ProductChangeset, type RecordChanges } from "@feito/core/product/changeset";
 import type { MutationHistory, TaskField } from "@feito/core/product/port";
 import { Temporal } from "@js-temporal/polyfill";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { referenceDate } from "@feito/core/domain/preferences";
 import {
-  childrenByParent, type CompletedOccurrence, type Label, type OccurrenceReference, type Product, type Project, type Section,
+  fullScope, type CompletedOccurrence, type Label, type OccurrenceReference, type Product, type Project, type Section,
   type Task, type TaskComment,
 } from "@feito/core/domain/product";
-import { walkTaskTree } from "@feito/core/domain/task-tree";
 import type { KeyConfig } from "@/server/crypto/config";
 import { ApiError } from "@/server/errors";
 import { preferences as preferenceSchema } from "@feito/core/validation/preferences";
@@ -136,6 +136,7 @@ async function loadProduct(tx: Transaction, reader: ProductReader) {
     labels: await mapRows(await tx.select().from(labels), (row) => readLabelRecord(reader, row)),
     taskLabels: mapTaskLabels(await tx.select().from(taskLabels)),
     commentCounts: await readCommentCounts(tx),
+    ...fullScope,
   };
   return { product, settings };
 }
@@ -291,44 +292,33 @@ export async function readProduct<T>(access: ProductAccess, select: (product: Pr
 type Change<T> = { id: string; previous?: T; next: T };
 type Delta<T> = { upsert: Change<T>[]; removed: string[] };
 
-function diff<T>(original: Map<string, T>, current: Map<string, T>): Delta<T> {
-  const upsert: Change<T>[] = [];
-  const removed: string[] = [];
-  for (const [id, next] of current) {
-    const previous = original.get(id);
-    if (previous !== next) upsert.push({ id, previous, next });
-  }
-  for (const id of original.keys()) if (!current.has(id)) removed.push(id);
-  return { upsert, removed };
-}
-
-function changes(original: Product, current: Product, occurrence?: CompletedOccurrence) {
-  const project = diff(original.projects, current.projects);
-  const section = diff(original.sections, current.sections);
-  const task = diff(original.tasks, current.tasks);
-  if (task.removed.length > 1) {
-    // Remove dependentes antes dos pais para evitar uma cascata profunda em uma só instrução.
-    const removed = new Set(task.removed);
-    const deleted = task.removed.map((id) => original.tasks.get(id)!);
-    const children = childrenByParent(deleted);
-    const roots = deleted.filter((item) => !item.parentId || !removed.has(item.parentId));
-    task.removed = Array.from(walkTaskTree(roots, (item) => children.get(item.id) ?? []), ({ task }) => task.id).reverse();
-  }
-  const label = diff(original.labels, current.labels);
-  const links = diff(original.taskLabels, current.taskLabels);
+/** The shared changeset plus the stored record each upsert replaces, which decides between update and insert. */
+function writePlan(original: Product, changeset: ProductChangeset) {
+  const withPrevious = <T extends { id: string }>(stored: ReadonlyMap<string, T>, { upsert, remove }: RecordChanges<T>): Delta<T> => ({
+    upsert: upsert.map((next) => ({ id: next.id, previous: stored.get(next.id), next })), removed: remove,
+  });
+  const project = withPrevious(original.projects, changeset.projects);
+  const section = withPrevious(original.sections, changeset.sections);
+  const task = withPrevious(original.tasks, changeset.tasks);
+  const label = withPrevious(original.labels, changeset.labels);
+  const links: Delta<string[]> = {
+    upsert: changeset.taskLabels.upsert.map(([id, next]) => ({ id, previous: original.taskLabels.get(id), next })),
+    removed: changeset.taskLabels.remove,
+  };
+  const { insert: occurrence, remove: removedOccurrence } = changeset.occurrences;
   const encryptions = project.upsert.length + section.upsert.length + task.upsert.length + label.upsert.length
     + Number(occurrence !== undefined);
   const hasChanges = encryptions > 0 || [project, section, task, label, links].some((delta) => delta.removed.length)
     || links.upsert.length > 0;
-  return { project, section, task, label, links, occurrence, encryptions, hasChanges };
+  return { project, section, task, label, links, occurrence, removedOccurrence, encryptions, hasChanges };
 }
 
-type Changes = ReturnType<typeof changes>;
+type Changes = ReturnType<typeof writePlan>;
 
-function desktopReferences(plan: Changes, removedOccurrence?: OccurrenceReference): DesktopJournalReferences {
+function desktopReferences(plan: Changes): DesktopJournalReferences {
   const ids = (delta: Delta<unknown>) => [...delta.upsert.map(({ id }) => id), ...delta.removed];
   const occurrenceTasks = new Set(plan.task.removed);
-  if (removedOccurrence) occurrenceTasks.add(removedOccurrence.taskId);
+  if (plan.removedOccurrence) occurrenceTasks.add(plan.removedOccurrence.taskId);
   if (plan.occurrence) occurrenceTasks.add(plan.occurrence.taskId);
   return {
     projects: ids(plan.project),
@@ -444,7 +434,7 @@ export async function mutateProduct<T>(
         }
       }
       outcome = { value: apply(draft, original, history, revision) };
-      plan = changes(original, draft, history.completion);
+      plan = writePlan(original, productChangeset(original, draft, history, options));
       touchedTaskFields = history.touchedTaskFields;
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
@@ -469,20 +459,21 @@ export async function mutateProduct<T>(
       }
       await options.beforeCommit?.(tx, outcome);
       if ("error" in outcome) throw outcome.error;
-      if (options.removeOccurrence) {
+      if (!plan) throw new Error("Plano de gravação indisponível.");
+      if (plan.removedOccurrence) {
         await tx.delete(completedOccurrences).where(and(
-          eq(completedOccurrences.taskId, options.removeOccurrence.taskId),
-          eq(completedOccurrences.occurrenceId, options.removeOccurrence.occurrenceId),
+          eq(completedOccurrences.taskId, plan.removedOccurrence.taskId),
+          eq(completedOccurrences.occurrenceId, plan.removedOccurrence.occurrenceId),
         ));
       }
-      if (!plan?.hasChanges) return outcome;
+      if (!plan.hasChanges) return outcome;
       if (plan.encryptions) {
         if (!dek || version === undefined) throw new Error("Reserva criptográfica indisponível.");
         await writeEncrypted(tx, tenantId, version, dek, plan);
       }
       await writeRelationships(tx, tenantId, plan);
       await writeDesktopTaskClocks(tx, tenantId, writeClock, plan.task, plan.links, touchedTaskFields);
-      await writeDesktopRevision(tx, tenantId, tenant.productRevision + 1, desktopReferences(plan, options.removeOccurrence));
+      await writeDesktopRevision(tx, tenantId, tenant.productRevision + 1, desktopReferences(plan));
       await advanceProductRevision(tx, tenant);
       return outcome;
     };

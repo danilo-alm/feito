@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, inArray, or, type SQL } from "drizzle-orm";
-import type { Product, Project } from "@feito/core/domain/product";
+import { fullScope, type Product, type Project } from "@feito/core/domain/product";
 import { notFound } from "@/server/errors";
 import type { Transaction } from "./client";
 import {
@@ -48,6 +48,8 @@ export async function loadProjectView(tx: Transaction, reader: ProductReader, te
     ...await loadLabels(tx, reader, tenantId, scope),
     // Project pages list task items, which carry no comment count.
     commentCounts: new Map(),
+    // Holds every task and section of the project, which is all the project page walks.
+    ...fullScope,
   } satisfies Product;
 }
 
@@ -97,6 +99,8 @@ export function readTaskDetail(access: ProductAccess, id: string) {
       tasks: related,
       ...await loadLabels(tx, reader, tenantId, or(eq(tasks.id, id), eq(tasks.parentId, id))!),
       commentCounts: await readCommentCounts(tx, [id]),
+      // Holds the family the task detail walks.
+      ...fullScope,
     } satisfies Product;
     return { product, task };
   });

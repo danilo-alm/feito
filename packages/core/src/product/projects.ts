@@ -1,5 +1,5 @@
 import {
-  compareProjects, groupTasks, isProjectInSubtree, orderedSections, projectParentId, projectTreeOrder,
+  compareProjects, groupTasks, isProjectInSubtree, orderedSections, projectParentId, projectTreeOrder, recordExists, requireCoverage,
   type Product, type Project, type Section,
 } from "../domain/product";
 import { ApiError } from "./errors";
@@ -83,13 +83,13 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   function createProject(access: Access, { parentId = null, ...details }: ProjectDetails & ParentChoice) {
     const id = allocateId(access, 0);
     return mutateProduct(access, (product, original) => {
-      if (product.projects.has(id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
+      if (recordExists(product, product.projects, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
       const parent = validParent(product, parentId);
       const createdAt = product.now.toString();
       const project = { id, revision: 1, isInbox: false, data: { ...details, createdAt, archived: false, view: defaultsForView } };
       product.projects.set(id, project);
       // A child goes to the end of its parent's children; a top-level project keeps the creation order.
-      return projectSummary(product, parent ? changeParent(product, original, project, parent) : project);
+      return projectSummary(product, parent ? changeParent(product, original, project, parent) : project, 0);
     });
   }
 
@@ -191,11 +191,11 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
   function createSection(access: Access, projectId: string, details: NamedDetails, anchor: SectionAnchor) {
     const id = allocateId(access, 0);
     return mutateProduct(access, (product, original) => {
-      if (product.sections.has(id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
+      if (recordExists(product, product.sections, id)) throw new ApiError(409, "DESKTOP_ID_UNAVAILABLE", "O identificador já foi usado.");
       const project = writableProject(visibleRecord(product.projects, projectId));
       protectInbox(project);
       arrangeSections(product, original, { id, projectId, revision: 1, data: { ...details, position: 0 } }, anchor);
-      return sectionDto(product, visibleRecord(product.sections, id));
+      return sectionDto(product, visibleRecord(product.sections, id), 0);
     });
   }
 
@@ -235,6 +235,7 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
         }));
         movedTaskCount++;
       }
+      requireCoverage(product, "sectionTasks", id);
       for (const task of product.tasks.values()) {
         if (task.sectionId !== id) continue;
         product.tasks.set(task.id, nextRevision(original.tasks, { ...task, sectionId: null }));
