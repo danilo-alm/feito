@@ -35,6 +35,7 @@ import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
 import { usePageFilter } from "./page-filter";
 import { ProjectActivity } from "./project-activity";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
+import { SectionCollapseButton, SectionContents } from "./section-disclosure";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot, CreateSlot, useStartCreate } from "./task-editor";
 import { TaskRow, type ArrangeItem, type InsertSide, type SubtaskToggle } from "./task-row";
@@ -106,6 +107,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     enabled: showCompactTitle, mobile, resetKey: `${projectId}:${page?.project.status}`,
   });
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [collapsedSections, setCollapsedSections] = useState<ReadonlySet<string>>(() => new Set());
   const collapsedTasks = useCollapsedTasks();
   // Filtrando, uma subtarefa encontrada aparece mesmo sob uma tarefa recolhida.
   const collapsed = filter.active ? noCollapsedTasks : collapsedTasks;
@@ -114,6 +116,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
   const [importDialog, openImport] = useImportDialog();
   const [exportDialog, openExport] = useExportDialog();
+
+  useEffect(() => {
+    // A transição de altura move as linhas sem alterar o DOM que o FLIP observa.
+    const timer = window.setTimeout(refreshFlip, motionMs("base") + 16);
+    return () => window.clearTimeout(timer);
+  }, [collapsedSections]);
 
   useEffect(() => {
     if (query.error instanceof ApiFailure && query.error.code === "NOT_FOUND") router.replace("/today");
@@ -259,6 +267,13 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const archived = project.status === "archived";
   const dragActive = drag ? tasks.get(drag.activeId) : undefined;
   const collapsedDuringDrag = table ? noCollapsedTasks : collapsed;
+  const toggleSection = (sectionId: string | null) => setCollapsedSections((current) => {
+    const next = new Set(current);
+    const key = groupKey(sectionId);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+  });
 
   const onDragStart = (event: DragStartEvent) => {
     listenPointer(true);
@@ -548,14 +563,16 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           onDragEnd={onDragEnd} onDragCancel={onDragCancel}
           accessibility={{ screenReaderInstructions: { draggable: t("Para mover sem arrastar, use Alt e as setas ou o menu de ações da tarefa.") } }}>
           {table ? (
-            <TableLayout page={page} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived} arrangement={manual && !archived ? {
+            <TableLayout page={page} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived}
+              collapsedSections={collapsedSections} onToggleSection={toggleSection} arrangement={manual && !archived ? {
               sourceId: drag?.activeId, moving, dropGap, onKeyArrange, onArrange: arrange,
               menuItems: (task) => menuActions(page, task.id, tasks),
             } : undefined} />
           ) : board
             ? <BoardLayout page={page} collapsed={collapsed} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />
-            : <ListLayout page={page} collapsed={collapsed} filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
+            : <ListLayout page={page} collapsed={collapsed} collapsedSections={collapsedSections} onToggleSection={toggleSection}
+              filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} dragging={drag?.live ?? false} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
           <DragOverlay dropAnimation={null} style={{ pointerEvents: "none" }}>
             {dragActive && (
@@ -878,9 +895,10 @@ function SectionTitle({ sectionId, name, archived, renameSection }: {
     }} />;
 }
 
-function SectionHeader({ sectionId, name, count, archived, renameSection, sectionMenu, board }:
+function SectionHeader({ sectionId, name, count, archived, renameSection, sectionMenu, board, collapsed = false, onToggle }:
   Pick<LayoutProps, "archived" | "renameSection" | "sectionMenu"> & {
     sectionId: string | null; name: string | null; count: number; board?: boolean;
+    collapsed?: boolean; onToggle?: () => void;
   }) {
   const t = useT();
   const showMenu = sectionId !== null && !archived;
@@ -889,6 +907,7 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
   return (
     <div className={board ? "col-h" : "sec-h"} data-flip={board ? undefined : `sec:${sectionId ?? "none"}`}
       style={name === null ? { color: "var(--text-2)" } : undefined} onContextMenu={contextMenu.onContextMenu}>
+      {onToggle && <SectionCollapseButton collapsed={collapsed} onToggle={onToggle} />}
       <SectionTitle sectionId={sectionId} name={name} archived={archived} renameSection={renameSection} />
       <span className="count">{count}</span>
       {showMenu && (
@@ -898,7 +917,9 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
   );
 }
 
-function ListLayout({ page, collapsed, filterEmpty, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & {
+function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filterEmpty, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & {
+  collapsedSections: ReadonlySet<string>;
+  onToggleSection: (sectionId: string | null) => void;
   dragging: boolean;
   /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas somem. */
   filterEmpty: ReactNode;
@@ -928,20 +949,17 @@ function ListLayout({ page, collapsed, filterEmpty, tasks, renderTask, targetSec
           const over = targetSection === group.sectionId;
           const section = page.sections.find((item) => item.id === group.sectionId);
           const title = section?.name ?? project.defaultSectionName;
+          const hasHeader = !project.isInbox && !!title;
+          const sectionCollapsed = hasHeader && collapsedSections.has(groupKey(group.sectionId));
           // Só abre a seção vazia depois que a prévia mediu a linha de origem.
           if (group.sectionId === null && !title && !project.isInbox && !dragging && page.sections.length
             && !active.length && !done.length) {
             return <GroupDrop key="none" sectionId={null} className="list-group" label={t("Tarefas do projeto")}><span /></GroupDrop>;
           }
-          return (
-            <GroupDrop key={group.sectionId ?? "none"} sectionId={group.sectionId} label={title ?? (project.isInbox ? t("Entrada") : t("Tarefas do projeto"))}
-              className={`list-group${over ? " over" : ""}`} hidden={!!filterEmpty && !active.length && !done.length}>
-              {!project.isInbox && title ? (
-                <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
-                  archived={archived} renameSection={renameSection} sectionMenu={sectionMenu} />
-              ) : <div style={{ height: 10, borderBottom: "1px solid var(--line)" }} />}
+          const content = (
+            <>
               {section?.description && <p className="section-description">{section.description}</p>}
-              {dropGap(group.sectionId, null)}
+              {!sectionCollapsed && dropGap(group.sectionId, null)}
               {active.flatMap(block)}
               {!archived && (
                 <AddTaskSlot slot={`add:${project.id}:${group.sectionId ?? "none"}`} defaults={{ projectId: project.id, sectionId: group.sectionId }}>
@@ -967,6 +985,18 @@ function ListLayout({ page, collapsed, filterEmpty, tasks, renderTask, targetSec
                     </div>
                   )
               )}
+            </>
+          );
+          return (
+            <GroupDrop key={group.sectionId ?? "none"} sectionId={group.sectionId} label={title ?? (project.isInbox ? t("Entrada") : t("Tarefas do projeto"))}
+              className={`list-group${over ? " over" : ""}`} hidden={!!filterEmpty && !active.length && !done.length}>
+              {hasHeader ? (
+                <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
+                  archived={archived} renameSection={renameSection} sectionMenu={sectionMenu}
+                  collapsed={sectionCollapsed} onToggle={() => onToggleSection(group.sectionId)} />
+              ) : <div style={{ height: 10, borderBottom: "1px solid var(--line)" }} />}
+              {sectionCollapsed && dropGap(group.sectionId, null)}
+              {hasHeader ? <SectionContents collapsed={sectionCollapsed}>{content}</SectionContents> : content}
             </GroupDrop>
           );
         })}

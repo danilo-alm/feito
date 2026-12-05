@@ -14,6 +14,7 @@ import { groupKey, isDragActive, useTaskGroupDrop } from "./drag-pointer";
 import { IconArrowUp, IconCalendar, IconCheck, IconFlag, IconMore, IconPlus, IconRepeat, IconSub, IconTable, IconTag } from "./icons";
 import { useT } from "./language";
 import { DatePicker, PriorityMenu } from "./pickers";
+import { SectionCollapseButton, SectionContents } from "./section-disclosure";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, TaskRing, type ArrangeItem } from "./task-row";
@@ -136,8 +137,9 @@ type TableArrangement = {
   menuItems: (task: TaskItem) => ArrangeItem[];
 };
 
-export function TableLayout({ page, actions, archived, arrangement, filterEmpty }: {
+export function TableLayout({ page, actions, archived, arrangement, filterEmpty, collapsedSections, onToggleSection }: {
   page: ProjectPage; actions: Actions; archived: boolean; arrangement?: TableArrangement;
+  collapsedSections: ReadonlySet<string>; onToggleSection: (sectionId: string | null) => void;
   /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas saem da tabela. */
   filterEmpty?: ReactNode;
 }) {
@@ -157,7 +159,8 @@ export function TableLayout({ page, actions, archived, arrangement, filterEmpty 
     }];
   });
   return (
-    <TaskTable groups={groups} tasks={page.tasks} actions={actions} archived={archived} arrangement={arrangement} label={t("Tarefas do projeto")}
+    <TaskTable groups={groups} tasks={page.tasks} actions={actions} archived={archived} arrangement={arrangement}
+      collapsedSections={collapsedSections} onToggleSection={onToggleSection} label={t("Tarefas do projeto")}
       empty={page.tasks.length === 0 && (filterEmpty ||
         <div className="empty">
           <strong>{project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}</strong>
@@ -168,7 +171,7 @@ export function TableLayout({ page, actions, archived, arrangement, filterEmpty 
 }
 
 /** Tabela de tarefas em grupos, com colunas configuráveis e edição de data e prioridade na própria célula. */
-export function TaskTable({ groups, tasks: list, actions, archived, label, empty, flat = false, arrangement }: {
+export function TaskTable({ groups, tasks: list, actions, archived, label, empty, flat = false, arrangement, collapsedSections, onToggleSection }: {
   groups: TableGroup[]; tasks: TaskItem[];
   /** Ausente na página pública: a tabela só mostra as tarefas. */
   actions?: Actions;
@@ -176,6 +179,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
   /** Agendas: cada tarefa é uma linha, sem repetir subtarefas que também aparecem no grupo. */
   flat?: boolean;
   arrangement?: TableArrangement;
+  collapsedSections?: ReadonlySet<string>; onToggleSection?: (sectionId: string | null) => void;
 }) {
   const t = useT();
   const app = useTaskView();
@@ -266,9 +270,9 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
     </th>
   );
 
-  const row = ({ task, depth }: { task: TaskItem; depth: number }, arrange?: TableArrangement) => (
+  const row = ({ task, depth }: { task: TaskItem; depth: number }, arrange?: TableArrangement, collapsed?: boolean) => (
     <TaskTableRow key={task.id} task={task} depth={depth} actions={actions} archived={archived}
-      columns={columns} setEditing={setEditing} arrangement={arrange} />
+      columns={columns} setEditing={setEditing} arrangement={arrange} collapsed={collapsed} />
   );
 
   return (
@@ -311,37 +315,42 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
             const active = group.roots.filter((task) => task.status === "active");
             const done = group.roots.filter((task) => task.status === "completed");
             const sectionId = group.sectionId ?? null;
+            const canCollapse = group.title !== undefined && group.sectionId !== undefined && !!onToggleSection;
+            const sectionCollapsed = canCollapse ? !!collapsedSections?.has(group.key) : undefined;
             const content = (
               <>
                 {group.title !== undefined && (
                   <tr className="ptable-group">
-                    <th scope="colgroup" colSpan={span}>{group.title}<span className="count">{active.length}</span></th>
+                    <th scope="colgroup" colSpan={span}>
+                      {canCollapse && <SectionCollapseButton collapsed={sectionCollapsed ?? false} onToggle={() => onToggleSection(sectionId)} />}
+                      {group.title}<span className="count">{active.length}</span>
+                    </th>
                   </tr>
                 )}
                 {gap(sectionId, null)}
                 {rowsOf(active).map((entry) => (
                   <Fragment key={entry.task.id}>
-                    {row(entry, manual)}
-                    {!manual?.moving.has(entry.task.id) && gap(sectionId, entry.task.id)}
+                    {row(entry, manual, sectionCollapsed)}
+                    {!sectionCollapsed && !manual?.moving.has(entry.task.id) && gap(sectionId, entry.task.id)}
                   </Fragment>
                 ))}
                 {!archived && group.add && (
-                  <tr className="ptable-add">
-                    <td colSpan={span}>
+                  <tr className="ptable-add" inert={sectionCollapsed} aria-hidden={sectionCollapsed || undefined}>
+                    <TableCell colSpan={span} collapsed={sectionCollapsed}>
                       <AddTaskSlot slot={group.add.slot} defaults={group.add.defaults}>
                         {(start) => (
                           <button type="button" className="add-task" onClick={start}><span className="plus"><IconPlus /></span>{t("Adicionar tarefa")}</button>
                         )}
                       </AddTaskSlot>
-                    </td>
+                    </TableCell>
                   </tr>
                 )}
                 {done.length > 0 && (
                   <Fragment>
-                    <tr className="ptable-group ptable-done-h">
-                      <th scope="colgroup" colSpan={span}>{t("Concluídas")}<span className="count">{done.length}</span></th>
+                    <tr className="ptable-group ptable-done-h" inert={sectionCollapsed} aria-hidden={sectionCollapsed || undefined}>
+                      <TableCell header colSpan={span} collapsed={sectionCollapsed}>{t("Concluídas")}<span className="count">{done.length}</span></TableCell>
                     </tr>
-                    {rowsOf(done).map((entry) => row(entry))}
+                    {rowsOf(done).map((entry) => row(entry, undefined, sectionCollapsed))}
                   </Fragment>
                 )}
               </>
@@ -376,16 +385,29 @@ function TableSection({ sectionId, title, disabled, children }: {
   return <tbody {...drop} aria-label={title}>{children}</tbody>;
 }
 
+function TableCell({ children, collapsed, header, colSpan }: {
+  children: ReactNode; collapsed?: boolean; header?: boolean; colSpan?: number;
+}) {
+  const Cell = header ? "th" : "td";
+  return (
+    <Cell colSpan={colSpan} scope={header ? "colgroup" : undefined} className={collapsed !== undefined ? "ptable-section-cell" : undefined}>
+      {collapsed !== undefined ? (
+        <SectionContents collapsed={collapsed}><div className="ptable-section-cell-content">{children}</div></SectionContents>
+      ) : children}
+    </Cell>
+  );
+}
+
 function isDragTarget(row: HTMLElement, target: EventTarget) {
   if (!(target instanceof Element) || !row.contains(target)) return false;
   const control = target.closest("button, input, a, textarea, select, [contenteditable]");
   return !control || control.classList.contains("ptable-title");
 }
 
-function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arrangement }: {
+function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arrangement, collapsed }: {
   task: TaskItem; depth: number; actions?: Actions; archived: boolean; columns: TableColumn[];
   setEditing: (editing: NonNullable<Editing>) => void;
-  arrangement?: TableArrangement;
+  arrangement?: TableArrangement; collapsed?: boolean;
 }) {
   const t = useT();
   const app = useTaskView();
@@ -394,7 +416,7 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
   const tone = task.dueDate ? dueTone(task.dueDate, app.reference, task.overdue) : null;
   const done = task.status === "completed";
   const locked = archived || done;
-  const canArrange = !!arrangement && menuEnabled && !done;
+  const canArrange = !!arrangement && menuEnabled && !done && !collapsed;
   const { setNodeRef, listeners } = useDraggable({ id: task.id, disabled: !canArrange });
   const dragClass = arrangement?.moving.has(task.id) ? " drag-hidden" : arrangement?.sourceId === task.id ? " drag-src" : "";
   const open = () => app.openTask(task.id);
@@ -409,7 +431,7 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
   );
   return (
     <tr ref={setNodeRef} className={`ptable-row${done ? " done-t" : ""}${dragClass}`} data-task-id={task.id}
-      data-draggable={canArrange || undefined}
+      data-draggable={canArrange || undefined} inert={collapsed} aria-hidden={collapsed || undefined}
       onMouseDown={listeners && ((event) => {
         if (event.button === 0 && !event.ctrlKey && isDragTarget(event.currentTarget, event.target)) listeners.onMouseDown?.(event);
       })}
@@ -425,7 +447,7 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
         clearTaskSelection(event.currentTarget);
         contextMenu.onContextMenu(event);
       }}>
-      <td>
+      <TableCell collapsed={collapsed}>
         <div className="ptable-task" style={{ "--task-depth": depth } as CSSProperties}>
           {actions ? <Checkbox task={task} disabled={archived} onToggle={() => actions.toggle(task)} /> : <TaskRing task={task} />}
           <button type="button" className="ptable-title t-click" onKeyDown={canArrange ? arrangement.onKeyArrange(task) : undefined}
@@ -451,9 +473,9 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
             </div>
           )}
         </div>
-      </td>
+      </TableCell>
       {columns.includes("date") && (
-        <td>
+        <TableCell collapsed={collapsed}>
           {actions ? (
             <button type="button" className={`ptable-cell m-date${tone ? ` tone-${tone}` : ""}`} disabled={locked}
               aria-haspopup="dialog" aria-label={t("Data de “{0}”: {1}", [task.title, dueLabel(task.dueDate, task.dueTime, app.reference) ?? t("Sem data")])}
@@ -461,10 +483,10 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
               {dateValue}
             </button>
           ) : <span className={`ptable-cell m-date${tone ? ` tone-${tone}` : ""}`}>{dateValue}</span>}
-        </td>
+        </TableCell>
       )}
       {columns.includes("priority") && (
-        <td>
+        <TableCell collapsed={collapsed}>
           {actions ? (
             <button type="button" className={`ptable-cell p${task.priority}`} disabled={locked} aria-haspopup="listbox"
               aria-label={t("Prioridade de “{0}”: {1}", [task.title, PRIORITY_LABEL[task.priority]])}
@@ -472,26 +494,26 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
               {priorityValue}
             </button>
           ) : <span className={`ptable-cell p${task.priority}`}>{priorityValue}</span>}
-        </td>
+        </TableCell>
       )}
       {columns.includes("labels") && (
-        <td>
+        <TableCell collapsed={collapsed}>
           {task.labels.length
             ? <span className="ptable-labels">{task.labels.map((label) => (
               <span key={label.id} className="ptable-label"><IconTag style={{ color: tagColor(label.id) }} />{label.name}</span>
             ))}</span>
             : <span className="ptable-empty" aria-label={t("Sem etiquetas")}>—</span>}
-        </td>
+        </TableCell>
       )}
       {columns.includes("subtasks") && (
-        <td>
+        <TableCell collapsed={collapsed}>
           {task.subtasks.total
             ? <span className="ptable-subs"><IconSub />{task.subtasks.completed}/{task.subtasks.total}</span>
             : <span className="ptable-empty" aria-label={t("Sem subtarefas")}>—</span>}
-        </td>
+        </TableCell>
       )}
       {columns.includes("description") && (
-        <td><span className="ptable-desc">{task.descriptionExcerpt ?? ""}</span></td>
+        <TableCell collapsed={collapsed}><span className="ptable-desc">{task.descriptionExcerpt ?? ""}</span></TableCell>
       )}
     </tr>
   );
