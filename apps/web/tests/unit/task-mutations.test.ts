@@ -168,8 +168,10 @@ describe("optimistic tasks", () => {
   it("duplicates immediately with one write and uses the full server description for cached search", async () => {
     const original = task("original", { descriptionExcerpt: "Introdução" });
     const { project } = fixtures(original);
-    const search = query(`search:${JSON.stringify({ text: "único" })}`, {
-      referenceDate: reference, results: [original], nextCursor: "older",
+    const search = query(`search:${JSON.stringify({ text: "único", order: "relevance" })}`, {
+      referenceDate: reference,
+      results: [{ ...original, matchRank: 7, descriptionMatch: "Termoúnico" }],
+      nextCursor: "older",
     });
     const network = delayedWrites();
     const saving = duplicateTask(context, original);
@@ -179,7 +181,7 @@ describe("optimistic tasks", () => {
     network.respond(0, copied, { revision: 12, rows: [{ after: copied }] });
     await saving;
     expect(search().results.map(({ id }) => id)).toEqual([copied.id, original.id]);
-    expect(search().results[0]).toMatchObject({ descriptionMatch: "Introdução Conteúdo único" });
+    expect(search().results[0]).toMatchObject({ descriptionMatch: "Introdução Conteúdo único", matchRank: 6 });
     expect(search().nextCursor).toBe("older");
   });
 

@@ -255,12 +255,13 @@ export type SearchInput = {
   priority?: Priority;
   date?: SearchDate;
   includeCompleted?: boolean;
+  order?: "relevance";
   cursor?: string;
   limit?: number;
 };
 
 export type Page<T> = { referenceDate: string; nextCursor: string | null } & T;
-export type SearchTask = TaskItem & { descriptionMatch: string | null };
+export type SearchTask = TaskItem & { descriptionMatch: string | null; matchRank: number };
 export type SearchResult = Page<{ results: SearchTask[] }>;
 export type LabelTasks = Page<{ tasks: TaskItem[] }>;
 

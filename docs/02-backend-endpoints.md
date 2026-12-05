@@ -514,16 +514,19 @@ type SearchRequest = {
     | { kind: "today" | "overdue" | "none" }
     | { kind: "range"; from: string; to: string };   // inclusivo
   includeCompleted?: boolean;      // padrão false
+  order?: "relevance";            // usado pela busca global
   cursor?: string;
   limit?: number;
 };
-// Resposta: { referenceDate, results: (TaskItem com origin e descriptionMatch: string | null)[], nextCursor }
+// Resposta: { referenceDate, results: (TaskItem com origin, descriptionMatch: string | null e matchRank: number)[], nextCursor }
 ```
 
 - Comparar título e descrição com a mesma normalização Unicode, sem acentos e em caixa baixa, tratando o texto como substring literal.
 - `descriptionMatch` traz o trecho da descrição em volta da primeira ocorrência, sem a marcação Markdown, com "…" onde foi cortado. É `null` quando o título já contém o texto ou a busca não tem texto.
 - Critérios presentes combinam por interseção. Sem nenhum critério, responder `200` com lista vazia. Texto vazio, paginação e `includeCompleted` sozinhos não são critérios.
-- Ativas antes de concluídas. `overdue` considera só ativas, mesmo com `includeCompleted`.
+- A ordem padrão põe ativas antes de concluídas e usa o ID para desempatar. `overdue` considera só ativas, mesmo com `includeCompleted`.
+- Com `order: "relevance"`, título vem antes de descrição. Em cada campo, a ordem é texto exato, início do campo, início de outra palavra e trecho dentro de uma palavra. `matchRank` vai de 0 a 3 para título e de 4 a 7 para descrição. Sem ordenação por relevância ou sem texto, vale 0. Em caso de empate, aplica-se a ordem padrão.
+- Na busca global, a interface exibe projetos, tarefas encontradas pelo título, etiquetas, telas, tarefas encontradas pela descrição e atalhos, nessa ordem. Subtarefas têm o mesmo peso que tarefas.
 - Projetos arquivados ficam de fora. Subtarefas entram nas mesmas condições, com `origin.parentTitle`.
 - Avaliar todo o conjunto autorizado antes de cortar a página, para não perder resultados.
 - O cursor é vinculado à conta e aos filtros da busca. Com `today` ou `overdue`, o cursor vale para a data local de referência. Cursor incompatível ou inválido responde `422 VALIDATION_FAILED`.

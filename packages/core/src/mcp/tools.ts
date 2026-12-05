@@ -84,7 +84,7 @@ export const tools: Record<string, Tool> = {
     title: "Search tasks",
     description: "Finds tasks by text, project, label, priority or date. Give at least one criterion. "
       + "Send nextCursor back as cursor, with the same criteria, to read the next page.",
-    input: z.strictObject(searchInput.shape),
+    input: searchInput.omit({ order: true }),
     readOnly: true,
     run: (port, input) => port.searchTasks(input),
   }),

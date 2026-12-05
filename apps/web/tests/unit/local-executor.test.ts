@@ -412,7 +412,7 @@ describe("executor local: Hoje, Em breve e busca", () => {
     const first = await call("POST", "/search", { text: "comprar", limit: 2, includeCompleted: true });
     const page = first.body as { results: unknown[]; nextCursor: string };
     expect(page.results).toHaveLength(2);
-    expect(page.nextCursor).toMatch(/^[01]\./);
+    expect(page.nextCursor).toMatch(/^0\.[01]\./);
     const next = await call("POST", "/search", { text: "comprar", limit: 2, includeCompleted: true, cursor: page.nextCursor });
     expect((next.body as { results: unknown[] }).results.length).toBeGreaterThan(0);
 
@@ -429,13 +429,33 @@ describe("executor local: Hoje, Em breve e busca", () => {
       results: [{ id: described.id, descriptionMatch: "Horário comercial. Perguntar do desconto à vista." }],
     });
 
-    const beyond = await call("POST", "/search", { text: "comprar", cursor: `1.${missing}` });
+    const beyond = await call("POST", "/search", { text: "comprar", cursor: `0.1.${missing}` });
     expect(beyond.body).toMatchObject({ results: [], nextCursor: null });
-    for (const cursor of ["x", "2.abc", `0.${missing}.extra`, "0.nao-uuid"]) {
+    for (const cursor of ["x", `8.0.${missing}`, `0.2.${missing}`, `0.0.${missing}.extra`, "0.0.nao-uuid"]) {
       expect(code(await call("POST", "/search", { text: "comprar", cursor })), cursor).toBe("VALIDATION_FAILED");
     }
     expect(code(await call("POST", "/search", { projectId: missing, text: "a" }))).toBe("NOT_FOUND");
     expect(code(await call("POST", "/search", { labelId: missing, text: "a" }))).toBe("NOT_FOUND");
+  });
+
+  it("pagina por relevância antes do estado da tarefa", async () => {
+    const described = await create("/tasks", { title: "Enviar", description: "Café" });
+    const startsWord = await create("/tasks", { title: "Comprar café" });
+    const startsTitle = await create("/tasks", { title: "Café da manhã" });
+    const exact = await create("/tasks", { title: "Café" });
+    await call("POST", `/tasks/${exact.id}/complete`, { revision: exact.revision });
+
+    const input = { text: "CAFE", order: "relevance", includeCompleted: true, limit: 2 };
+    const first = await call("POST", "/search", input);
+    expect(first.body).toMatchObject({
+      results: [{ id: exact.id, matchRank: 0 }, { id: startsTitle.id, matchRank: 1 }],
+      nextCursor: expect.any(String),
+    });
+    const { nextCursor } = first.body as { nextCursor: string };
+    expect((await call("POST", "/search", { ...input, cursor: nextCursor })).body).toMatchObject({
+      results: [{ id: startsWord.id, matchRank: 2 }, { id: described.id, matchRank: 4 }],
+      nextCursor: null,
+    });
   });
 });
 

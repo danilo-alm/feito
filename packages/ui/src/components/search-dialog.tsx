@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { normalizeSearchText, searchMatches } from "@feito/core/domain/search";
+import { DESCRIPTION_MATCH_RANK, normalizeSearchText, searchMatches, textMatchRank } from "@feito/core/domain/search";
 import type { SearchInput } from "@feito/core/types";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
@@ -36,6 +36,13 @@ function Highlight({ text, term }: { text: string; term: string }) {
   return <>{parts}{text.slice(last)}</>;
 }
 
+function matchingOptions(options: Option[], text: string) {
+  return options.flatMap((option) => {
+    const rank = textMatchRank(option.label, text);
+    return rank === null ? [] : [{ option, rank }];
+  }).sort((a, b) => a.rank - b.rank).map(({ option }) => option);
+}
+
 export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLDivElement | null>; onClose: () => void }) {
   const t = useT();
   const app = useApp();
@@ -63,12 +70,11 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
     return () => window.clearTimeout(timer);
   }, [term]);
 
-  const criteria: SearchInput = { text: debounced, includeCompleted: true, limit: TASK_LIMIT };
+  const criteria: SearchInput = { text: debounced, includeCompleted: true, order: "relevance", limit: TASK_LIMIT };
   const key = normalized && debounced === term ? `search:${JSON.stringify(criteria)}` : null;
   const query = useQuery(key, () => api.search(criteria));
   const pending = !!(normalized && !query.data && !query.error);
   const go = (href: string) => { onClose(); router.push(href); };
-  const matches = (label: string) => normalizeSearchText(label).includes(normalized);
   const navigation: Option[] = [
     { id: "inbox", label: t("Entrada"), icon: <IconInbox />, onSelect: () => go("/inbox") },
     { id: "today", label: t("Hoje"), icon: <IconToday />, onSelect: () => go("/today") },
@@ -78,15 +84,15 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
   ];
   const addTask: Option = { id: "add", label: t("Adicionar tarefa"), icon: <IconPlus />,
     onSelect: () => { onClose(); app.openQuickAdd(); } };
-  const projects: Option[] = (app.nav?.projects ?? []).filter((project) => matches(project.name)).slice(0, normalized ? 6 : 4)
+  const projects = matchingOptions((app.nav?.projects ?? [])
     .map((project) => ({ id: `project-${project.id}`, label: project.name, icon: <ProjectGlyph id={project.id} />,
-      onSelect: () => go(`/projects/${project.id}`) }));
-  const labels: Option[] = normalized ? (app.nav?.labels ?? []).filter((label) => matches(label.name)).slice(0, 6)
+      onSelect: () => go(`/projects/${project.id}`) })), normalized).slice(0, normalized ? 6 : 4);
+  const labels = normalized ? matchingOptions((app.nav?.labels ?? [])
     .map((label) => ({ id: `label-${label.id}`, label: label.name, icon: <IconTag style={{ color: tagColor(label.id) }} />,
-      onSelect: () => go(`/labels/${label.id}`) })) : [];
+      onSelect: () => go(`/labels/${label.id}`) })), normalized).slice(0, 6) : [];
   const results = (query.data?.results ?? []).slice(0, TASK_LIMIT);
   const taskIds = results.map((task) => task.id);
-  const tasks: Option[] = results.map((task) => ({
+  const taskOption = (task: (typeof results)[number]): Option => ({
     id: `task-${task.id}`, label: task.title,
     icon: task.status === "completed" ? <IconCheckCircle /> : <IconTaskList />,
     detail: <>
@@ -97,14 +103,18 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
     </>,
     snippet: task.descriptionMatch,
     onSelect: () => { onClose(); app.openTask(task.id, taskIds); },
-  }));
-  const groups = [
-    { id: "tasks", label: t("Tarefas"), options: tasks },
-    { id: "navigation", label: t("Navegação"), options: navigation.filter((option) => matches(option.label)) },
-    { id: "actions", label: t("Atalhos"), options: matches(addTask.label) ? [addTask] : [] },
-    { id: "projects", label: t("Meus projetos"), options: projects },
+  });
+  const projectGroup = { id: "projects", label: t("Meus projetos"), options: projects };
+  const navigationGroup = { id: "navigation", label: t("Navegação"), options: matchingOptions(navigation, normalized) };
+  const actionGroup = { id: "actions", label: t("Atalhos"), options: matchingOptions([addTask], normalized) };
+  const groups = normalized ? [
+    projectGroup,
+    { id: "tasks", label: t("Tarefas"), options: results.filter((task) => task.matchRank < DESCRIPTION_MATCH_RANK).map(taskOption) },
     { id: "labels", label: t("Etiquetas"), options: labels },
-  ];
+    navigationGroup,
+    { id: "descriptions", label: t("Descrição"), options: results.filter((task) => task.matchRank >= DESCRIPTION_MATCH_RANK).map(taskOption) },
+    actionGroup,
+  ] : [navigationGroup, actionGroup, projectGroup];
   const options = groups.flatMap((group) => group.options);
   const current = options.find((option) => option.id === selectedId) ?? options[0];
   const optionId = (id: string) => `${listId}-${id}`;

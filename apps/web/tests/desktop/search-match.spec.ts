@@ -11,6 +11,11 @@ async function openSearch(page: Page, route: string) {
     return result.body as { id: string };
   };
   const project = await write("/projects", { name: "Contratos" });
+  await write("/projects", { name: "A" });
+  await write("/projects", { name: "Agenda" });
+  await write("/labels", { name: "Assunto" });
+  await write("/tasks", { title: "Agendar" });
+  await write("/tasks", { title: "Reunir", description: "A" });
   await write("/tasks", { title: "Enviar contrato à Marina", description: "Guardar uma cópia do contrato." });
   await write("/tasks", {
     title: "Revisar proposta", projectId: project.id, dueDate: "2026-01-02",
@@ -23,6 +28,22 @@ async function openSearch(page: Page, route: string) {
 }
 
 for (const width of [1100, 390]) {
+  test(`A pesquisa prioriza projetos e títulos em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const dialog = await openSearch(page, width < 600 ? "browse" : "today");
+    const input = dialog.getByRole("combobox");
+    await input.fill("A");
+
+    await expect(dialog.getByRole("group")).toHaveCount(6);
+    await expect(dialog.getByRole("heading")).toHaveText(["Meus projetos", "Tarefas", "Etiquetas", "Navegação", "Descrição", "Atalhos"]);
+    await expect(dialog.getByRole("group").nth(0).locator(".search-option-name")).toHaveText(["A", "Agenda", "Contratos"]);
+    await expect(dialog.getByRole("group").nth(1).locator(".search-option-name").first()).toHaveText("Agendar");
+    await expect(dialog.getByRole("group").nth(4).locator(".search-option-name")).toHaveText("Reunir");
+    await expect(dialog.getByRole("option", { name: "A", exact: true })).toHaveAttribute("aria-selected", "true");
+    await input.press("Enter");
+    await expect(page).toHaveURL(/#\/projects\//);
+  });
+
   test(`A pesquisa mostra o trecho da descrição que casou em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     const dialog = await openSearch(page, width < 600 ? "browse" : "today");

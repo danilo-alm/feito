@@ -1,6 +1,7 @@
 import { translate as t } from "./locale";
 import { inboxName } from "@feito/core/domain/product";
-import { compareSearchKey, descriptionMatch, normalizeSearchText } from "@feito/core/domain/search";
+import { compareSearchKey, descriptionMatch, DESCRIPTION_MATCH_RANK, normalizeSearchText,
+  taskTextMatchRank } from "@feito/core/domain/search";
 import type { QueryData } from "./store";
 import type {
   Label, LabelTasks, MoveResponse, Navigation, ProjectPage, SearchInput, SearchResult, SearchTask, TaskChanges,
@@ -187,10 +188,19 @@ function matchesSearch(task: TaskState, input: SearchInput, reference: string, e
     || (!!existing && existing.title === task.title && existing.descriptionExcerpt === task.descriptionExcerpt);
 }
 
-function updatedMatch(task: TaskState, text: string, previous?: SearchTask) {
+function updatedSearchTask(task: TaskState, input: SearchInput, text: string, previous?: SearchTask): SearchTask {
+  if (task === previous) return previous;
   if (task.description === undefined && previous
-    && previous.title === task.title && previous.descriptionExcerpt === task.descriptionExcerpt) return previous.descriptionMatch;
-  return descriptionMatch({ title: task.title, description: task.description ?? task.descriptionExcerpt ?? "" }, text);
+    && previous.title === task.title && previous.descriptionExcerpt === task.descriptionExcerpt) {
+    return { ...task, descriptionMatch: previous.descriptionMatch, matchRank: previous.matchRank };
+  }
+  const description = task.description ?? task.descriptionExcerpt ?? "";
+  const rank = input.order === "relevance" ? taskTextMatchRank(task.title, description, text) : 0;
+  return {
+    ...task,
+    descriptionMatch: descriptionMatch({ title: task.title, description }, text),
+    matchRank: rank ?? DESCRIPTION_MATCH_RANK + 3,
+  };
 }
 
 export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskChanges) {
@@ -256,13 +266,15 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
       const input: SearchInput = JSON.parse(key.slice(7));
       const existing = new Map(page.results.map((task) => [task.id, task]));
       const results = updateList(page.results, rows, (task) =>
-        visible(data, task) && matchesSearch(task, input, page.referenceDate, existing.get(task.id)), (a, b) =>
-        compareSearchKey({ id: a.id, completed: !active(a) }, { id: b.id, completed: !active(b) }));
+        visible(data, task) && matchesSearch(task, input, page.referenceDate, existing.get(task.id)));
       if (results !== page.results) {
-        data.set(key, { ...page, results: results.map((task) => {
-          const previous = existing.get(task.id);
-          return task === previous ? previous : { ...task, descriptionMatch: updatedMatch(task, input.text ?? "", previous) };
-        }) });
+        const text = normalizeSearchText(input.text ?? "");
+        const updated = results.map((task) => updatedSearchTask(task, input, text, existing.get(task.id)));
+        updated.sort((a, b) => compareSearchKey(
+          { id: a.id, completed: !active(a), rank: a.matchRank },
+          { id: b.id, completed: !active(b), rank: b.matchRank },
+        ));
+        data.set(key, { ...page, results: updated });
       }
     }
   }

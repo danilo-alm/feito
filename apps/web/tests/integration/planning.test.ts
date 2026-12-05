@@ -283,6 +283,15 @@ describe("temporary search and filters", () => {
     await failure(await other("POST", "/search", { labelId: label.id }), 404, "NOT_FOUND");
     const { results } = await payload<Search>(await call("POST", "/search", { ...input, includeCompleted: false, limit: 50 }));
     expect(results.map(({ id }) => id)).toEqual([child.id]);
+
+    const rankedInput = { ...input, order: "relevance" };
+    const rankedFirst = await payload<Search>(await call("POST", "/search", rankedInput));
+    expect(rankedFirst.results).toMatchObject([{ id: finished.task.id, matchRank: 0 }]);
+    expect(rankedFirst.nextCursor).toBeTruthy();
+    const rankedSecond = await payload<Search>(await call("POST", "/search", { ...rankedInput, cursor: rankedFirst.nextCursor }));
+    expect(rankedSecond.results).toMatchObject([{ id: child.id, matchRank: 4 }]);
+    expect(rankedSecond.nextCursor).toBeNull();
+    await failure(await call("POST", "/search", { ...input, cursor: rankedFirst.nextCursor }), 422, "VALIDATION_FAILED");
   });
 
   it("handles date filters, ignores archived projects and only uses real search criteria", async () => {

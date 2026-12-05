@@ -230,6 +230,7 @@ export const searchInput = z.strictObject({
   priority: priority.optional(),
   date: searchDate.optional(),
   includeCompleted: z.boolean().default(false),
+  order: z.literal("relevance").optional(),
   cursor: z.string().min(1).max(128).optional(),
   limit: z.number().int().min(1).max(200).default(50),
 });

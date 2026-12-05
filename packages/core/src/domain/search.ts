@@ -5,6 +5,30 @@ export function normalizeSearchText(value: string) {
   return value.normalize("NFD").replace(/\p{Mark}/gu, "").toLowerCase();
 }
 
+/** Relevance within a field. The search term is already normalized. */
+export function textMatchRank(value: string, text: string) {
+  if (!text) return 0;
+  const normalized = normalizeSearchText(value);
+  if (normalized === text) return 0;
+  let index = normalized.indexOf(text);
+  if (index < 0) return null;
+  if (index === 0) return 1;
+  while (index >= 0) {
+    if (!/[\p{L}\p{N}]$/u.test(normalized.slice(Math.max(0, index - 2), index))) return 2;
+    index = normalized.indexOf(text, index + 1);
+  }
+  return 3;
+}
+
+export const DESCRIPTION_MATCH_RANK = 4;
+
+export function taskTextMatchRank(title: string, description: string, text: string) {
+  const titleRank = textMatchRank(title, text);
+  if (titleRank !== null) return titleRank;
+  const descriptionRank = textMatchRank(description, text);
+  return descriptionRank === null ? null : DESCRIPTION_MATCH_RANK + descriptionRank;
+}
+
 /** Trechos de `value` que casam com a busca, em posições do texto original. */
 export function searchMatches(value: string, term: string) {
   const text = normalizeSearchText(term);
@@ -80,21 +104,20 @@ function matchesDate(task: Task, date: SearchInput["date"], today: string) {
   }
 }
 
-export function matchesSearch(
-  task: Task, input: Pick<SearchInput, "date" | "priority" | "includeCompleted">, text: string, today: string,
+export function searchKey(
+  task: Task, input: Pick<SearchInput, "date" | "priority" | "includeCompleted" | "order">, text: string, today: string,
 ) {
-  if (!input.includeCompleted && !isActive(task)) return false;
-  if (input.priority !== undefined && task.data.priority !== input.priority) return false;
-  if (!matchesDate(task, input.date, today)) return false;
-  if (!text) return true;
-  return normalizeSearchText(task.data.title).includes(text)
-    || normalizeSearchText(task.data.description).includes(text);
+  const completed = !isActive(task);
+  if (!input.includeCompleted && completed) return null;
+  if (input.priority !== undefined && task.data.priority !== input.priority) return null;
+  if (!matchesDate(task, input.date, today)) return null;
+  const rank = taskTextMatchRank(task.data.title, task.data.description, text);
+  if (rank === null) return null;
+  return { rank: input.order === "relevance" ? rank : 0, completed, id: task.id };
 }
 
-export function compareSearchKey(a: { completed: boolean; id: string }, b: { completed: boolean; id: string }) {
-  return Number(a.completed) - Number(b.completed) || (a.id < b.id ? -1 : Number(a.id > b.id));
-}
+export type SearchKey = NonNullable<ReturnType<typeof searchKey>>;
 
-export function searchKey(task: Task) {
-  return { completed: !isActive(task), id: task.id };
+export function compareSearchKey(a: SearchKey, b: SearchKey) {
+  return a.rank - b.rank || Number(a.completed) - Number(b.completed) || (a.id < b.id ? -1 : Number(a.id > b.id));
 }

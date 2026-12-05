@@ -1,7 +1,7 @@
 import type { ZodType } from "zod";
 import type { Me, Session, TaskChanges } from "../types";
 import { referenceDate } from "../domain/preferences";
-import { compareSearchKey, descriptionMatch, matchesSearch, normalizeSearchText, searchKey } from "../domain/search";
+import { compareSearchKey, descriptionMatch, normalizeSearchText, searchKey, type SearchKey } from "../domain/search";
 import { ApiError, notFound } from "./errors";
 import { inboxProject, taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
@@ -117,8 +117,10 @@ function indexSearch(access: ProductAccess, input: ReturnType<typeof searchInput
   const hasCriteria = Boolean(text || projectId || labelId || priority !== undefined || date);
   return readTaskView(access, { operation: "search", projectId, labelId, skipTasks: !hasCriteria }, async (view) => {
     const results = [...view.candidates.values()]
-      .filter((task) => matchesSearch(task, input, text, view.referenceDate))
-      .map((task) => ({ task, key: searchKey(task) }))
+      .flatMap((task) => {
+        const key = searchKey(task, input, text, view.referenceDate);
+        return key ? [{ task, key }] : [];
+      })
       .sort((a, b) => compareSearchKey(a.key, b.key));
     // The local view provides the whole workspace, including relatives outside the result set.
     const item = taskItemsWithOrigin(await view.contextFor([]));
@@ -132,18 +134,18 @@ async function getSearch(access: ProductAccess, input: ReturnType<typeof searchI
   const text = normalizeSearchText(input.text ?? "");
   const { projectId, labelId, priority, date, includeCompleted, cursor, limit } = input;
   const { workspace } = access;
-  const criteria = JSON.stringify([text, projectId, labelId, priority, date, includeCompleted]);
+  const criteria = JSON.stringify([text, projectId, labelId, priority, date, includeCompleted, input.order]);
   const cached = searchIndexes.get(workspace);
   const index = cached?.criteria === criteria
     && cached.referenceDate === referenceDate(workspace.preferences.timezone)
     ? cached : await indexSearch(access, input, text, criteria);
-  let after: ReturnType<typeof searchKey> | undefined;
+  let after: SearchKey | undefined;
   if (cursor) {
-    const [completed, id, extra] = cursor.split(".");
-    if (extra !== undefined || (completed !== "0" && completed !== "1") || !entityId.safeParse(id).success) {
+    const [rank, completed, id, extra] = cursor.split(".");
+    if (extra !== undefined || !/^[0-7]$/.test(rank) || !/^[01]$/.test(completed) || !entityId.safeParse(id).success) {
       throw validation("cursor", "A página solicitada é inválida.");
     }
-    after = { completed: completed === "1", id };
+    after = { rank: Number(rank), completed: completed === "1", id };
   }
   const { results, item } = index;
   let start = 0;
@@ -157,12 +159,15 @@ async function getSearch(access: ProductAccess, input: ReturnType<typeof searchI
   }
   const page = results.slice(start, start + limit);
   const last = page.at(-1);
-  const nextCursor = last && start + limit < results.length ? `${Number(last.key.completed)}.${last.key.id}` : null;
+  const nextCursor = last && start + limit < results.length
+    ? `${last.key.rank}.${Number(last.key.completed)}.${last.key.id}` : null;
   if (nextCursor) searchIndexes.set(workspace, index);
   else searchIndexes.delete(workspace);
   return {
     referenceDate: index.referenceDate,
-    results: page.map(({ task }) => ({ ...item(task), descriptionMatch: descriptionMatch(task.data, text) })),
+    results: page.map(({ task, key }) => ({
+      ...item(task), matchRank: key.rank, descriptionMatch: descriptionMatch(task.data, text),
+    })),
     nextCursor,
   };
 }

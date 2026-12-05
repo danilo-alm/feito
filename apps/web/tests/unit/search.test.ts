@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { descriptionMatch, searchMatches } from "@feito/core/domain/search";
+import { descriptionMatch, searchMatches, textMatchRank } from "@feito/core/domain/search";
 
 const marked = (value: string, term: string) => searchMatches(value, term).map(({ start, end }) => value.slice(start, end));
 const match = (description: string, term: string, title = "Tarefa") => descriptionMatch({ title, description }, term);
 
 describe("destaque da busca", () => {
+  it("prioriza a melhor ocorrência no campo, inclusive depois de uma ocorrência parcial", () => {
+    expect(["Café", "Café com leite", "Descafeinado e café", "Descafeinado", "Chá"]
+      .map((value) => textMatchRank(value, "cafe"))).toEqual([0, 1, 2, 3, null]);
+  });
+
   it("encontra todas as ocorrências sem diferenciar acento nem maiúscula", () => {
     expect(marked("Relatório do RELATORIO", "relatório")).toEqual(["Relatório", "RELATORIO"]);
     expect(marked("🎉 cafe\u0301 pronto", "café")).toEqual(["cafe\u0301"]);
