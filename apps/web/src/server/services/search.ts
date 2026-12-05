@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { compareSearchKey, matchesSearch, normalizeSearchText, searchKey } from "@feito/core/domain/search";
+import { compareSearchKey, descriptionMatch, matchesSearch, normalizeSearchText, searchKey } from "@feito/core/domain/search";
 import type { ProductAccess } from "@/server/db/product";
 import { readTaskView } from "@/server/db/task-views";
 import type { SearchInput } from "@feito/core/validation/product";
@@ -62,10 +62,10 @@ export function searchTasks(access: ProductAccess, secret: string, input: Search
     const start = after ? matches.findIndex(({ key }) => compareSearchKey(key, after) > 0) : 0;
     const page = start < 0 ? [] : matches.slice(start, start + limit);
     const results = page.map(({ task }) => task);
-    const product = await view.contextFor(results);
+    const item = taskItemsWithOrigin(await view.contextFor(results));
     return {
       referenceDate,
-      results: results.map(taskItemsWithOrigin(product)),
+      results: results.map((task) => ({ ...item(task), descriptionMatch: descriptionMatch(task.data, text) })),
       nextCursor: page.length && start + page.length < matches.length
         ? encodeCursor(page.at(-1)!.key, secret, criteria)
         : null,

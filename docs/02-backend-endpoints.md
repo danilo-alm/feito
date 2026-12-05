@@ -517,10 +517,11 @@ type SearchRequest = {
   cursor?: string;
   limit?: number;
 };
-// Resposta: { referenceDate, results: TaskItem[] com origin, nextCursor }
+// Resposta: { referenceDate, results: (TaskItem com origin e descriptionMatch: string | null)[], nextCursor }
 ```
 
 - Comparar título e descrição com a mesma normalização Unicode, sem acentos e em caixa baixa, tratando o texto como substring literal.
+- `descriptionMatch` traz o trecho da descrição em volta da primeira ocorrência, sem a marcação Markdown, com "…" onde foi cortado. É `null` quando o título já contém o texto ou a busca não tem texto.
 - Critérios presentes combinam por interseção. Sem nenhum critério, responder `200` com lista vazia. Texto vazio, paginação e `includeCompleted` sozinhos não são critérios.
 - Ativas antes de concluídas. `overdue` considera só ativas, mesmo com `includeCompleted`.
 - Projetos arquivados ficam de fora. Subtarefas entram nas mesmas condições, com `origin.parentTitle`.

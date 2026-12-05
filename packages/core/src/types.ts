@@ -260,7 +260,8 @@ export type SearchInput = {
 };
 
 export type Page<T> = { referenceDate: string; nextCursor: string | null } & T;
-export type SearchResult = Page<{ results: TaskItem[] }>;
+export type SearchTask = TaskItem & { descriptionMatch: string | null };
+export type SearchResult = Page<{ results: SearchTask[] }>;
 export type LabelTasks = Page<{ tasks: TaskItem[] }>;
 
 export type PositionTarget = {

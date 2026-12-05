@@ -1,9 +1,9 @@
 import { translate as t } from "./locale";
 import { inboxName } from "@feito/core/domain/product";
-import { compareSearchKey, normalizeSearchText } from "@feito/core/domain/search";
+import { compareSearchKey, descriptionMatch, normalizeSearchText } from "@feito/core/domain/search";
 import type { QueryData } from "./store";
 import type {
-  Label, LabelTasks, MoveResponse, Navigation, ProjectPage, SearchInput, SearchResult, TaskChanges,
+  Label, LabelTasks, MoveResponse, Navigation, ProjectPage, SearchInput, SearchResult, SearchTask, TaskChanges,
   TaskDetail, TaskItem, TaskState, TodayView, UpcomingView,
 } from "@feito/core/types";
 
@@ -187,6 +187,12 @@ function matchesSearch(task: TaskState, input: SearchInput, reference: string, e
     || (!!existing && existing.title === task.title && existing.descriptionExcerpt === task.descriptionExcerpt);
 }
 
+function updatedMatch(task: TaskState, text: string, previous?: SearchTask) {
+  if (task.description === undefined && previous
+    && previous.title === task.title && previous.descriptionExcerpt === task.descriptionExcerpt) return previous.descriptionMatch;
+  return descriptionMatch({ title: task.title, description: task.description ?? task.descriptionExcerpt ?? "" }, text);
+}
+
 export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskChanges) {
   if (!rows.length && !groups.length) return;
   const visibleActive = (task: TaskState) => active(task) && visible(data, task);
@@ -252,7 +258,12 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
       const results = updateList(page.results, rows, (task) =>
         visible(data, task) && matchesSearch(task, input, page.referenceDate, existing.get(task.id)), (a, b) =>
         compareSearchKey({ id: a.id, completed: !active(a) }, { id: b.id, completed: !active(b) }));
-      if (results !== page.results) data.set(key, { ...page, results });
+      if (results !== page.results) {
+        data.set(key, { ...page, results: results.map((task) => {
+          const previous = existing.get(task.id);
+          return task === previous ? previous : { ...task, descriptionMatch: updatedMatch(task, input.text ?? "", previous) };
+        }) });
+      }
     }
   }
 }

@@ -422,6 +422,13 @@ describe("executor local: Hoje, Em breve e busca", () => {
     expect((filtered.body as { results: unknown[] }).results).toHaveLength(3);
     expect((await call("POST", "/search", { date: { kind: "overdue" } })).status).toBe(200);
 
+    const described = await create("/tasks", {
+      title: "Ligar para a loja", projectId: project.id, description: "Horário comercial.\n\nPerguntar do **desconto** à vista.",
+    });
+    expect((await call("POST", "/search", { text: "DESCONTO" })).body).toMatchObject({
+      results: [{ id: described.id, descriptionMatch: "Horário comercial. Perguntar do desconto à vista." }],
+    });
+
     const beyond = await call("POST", "/search", { text: "comprar", cursor: `1.${missing}` });
     expect(beyond.body).toMatchObject({ results: [], nextCursor: null });
     for (const cursor of ["x", "2.abc", `0.${missing}.extra`, "0.nao-uuid"]) {

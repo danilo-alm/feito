@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { normalizeSearchText } from "@feito/core/domain/search";
+import { normalizeSearchText, searchMatches } from "@feito/core/domain/search";
 import type { SearchInput } from "@feito/core/types";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
@@ -22,8 +22,19 @@ type Option = {
   label: string;
   icon: ReactNode;
   detail?: ReactNode;
+  snippet?: string | null;
   onSelect: () => void;
 };
+
+function Highlight({ text, term }: { text: string; term: string }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const { start, end } of searchMatches(text, term)) {
+    parts.push(text.slice(last, start), <mark key={start}>{text.slice(start, end)}</mark>);
+    last = end;
+  }
+  return <>{parts}{text.slice(last)}</>;
+}
 
 export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLDivElement | null>; onClose: () => void }) {
   const t = useT();
@@ -84,6 +95,7 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
         <IconCalendar />{dateLabel(task.dueDate, app.reference)}
       </span>}
     </>,
+    snippet: task.descriptionMatch,
     onSelect: () => { onClose(); app.openTask(task.id, taskIds); },
   }));
   const groups = [
@@ -134,9 +146,10 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
                 <div key={option.id} id={optionId(option.id)} role="option" aria-selected={option === current}
                   className="search-option" onMouseDown={(event) => event.preventDefault()} onClick={option.onSelect}>
                   <span className="search-option-icon" aria-hidden="true">{option.icon}</span>
-                  <span className="search-option-name">{option.label}</span>
+                  <span className="search-option-name"><Highlight text={option.label} term={term} /></span>
                   {option.detail && <span className="search-option-detail">{option.detail}</span>}
                   <IconChevronRight className="search-option-arrow" />
+                  {option.snippet && <span className="search-option-snippet"><Highlight text={option.snippet} term={term} /></span>}
                 </div>
               ))}
             </div>

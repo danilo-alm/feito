@@ -1,7 +1,7 @@
 import type { ZodType } from "zod";
 import type { Me, Session, TaskChanges } from "../types";
 import { referenceDate } from "../domain/preferences";
-import { compareSearchKey, matchesSearch, normalizeSearchText, searchKey } from "../domain/search";
+import { compareSearchKey, descriptionMatch, matchesSearch, normalizeSearchText, searchKey } from "../domain/search";
 import { ApiError, notFound } from "./errors";
 import { inboxProject, taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
@@ -160,7 +160,11 @@ async function getSearch(access: ProductAccess, input: ReturnType<typeof searchI
   const nextCursor = last && start + limit < results.length ? `${Number(last.key.completed)}.${last.key.id}` : null;
   if (nextCursor) searchIndexes.set(workspace, index);
   else searchIndexes.delete(workspace);
-  return { referenceDate: index.referenceDate, results: page.map(({ task }) => item(task)), nextCursor };
+  return {
+    referenceDate: index.referenceDate,
+    results: page.map(({ task }) => ({ ...item(task), descriptionMatch: descriptionMatch(task.data, text) })),
+    nextCursor,
+  };
 }
 
 async function taskRoute({ access, method, url, body }: RouteRequest, idText?: string, action?: string) {

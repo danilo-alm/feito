@@ -179,6 +179,7 @@ describe("optimistic tasks", () => {
     network.respond(0, copied, { revision: 12, rows: [{ after: copied }] });
     await saving;
     expect(search().results.map(({ id }) => id)).toEqual([copied.id, original.id]);
+    expect(search().results[0]).toMatchObject({ descriptionMatch: "Introdução Conteúdo único" });
     expect(search().nextCursor).toBe("older");
   });
 

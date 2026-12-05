@@ -271,11 +271,11 @@ describe("temporary search and filters", () => {
     const first = await payload<Search>(await call("POST", "/search", input));
     expect(first.results).toMatchObject([{
       id: child.id, status: "active", origin: { projectName: "Pesquisa", sectionName: "Seção", parentTitle: "Contexto do pai" },
-      labels: [{ id: label.id, name: "Marcador" }],
+      labels: [{ id: label.id, name: "Marcador" }], descriptionMatch: "Café 100%_fresco",
     }]);
     expect(first.nextCursor).toBeTruthy();
     const second = await payload<Search>(await call("POST", "/search", { ...input, text: "CAFÉ 100%_FRESCO", cursor: first.nextCursor }));
-    expect(second.results).toMatchObject([{ id: finished.task.id, status: "completed" }]);
+    expect(second.results).toMatchObject([{ id: finished.task.id, status: "completed", descriptionMatch: null }]);
     expect(second.nextCursor).toBeNull();
     await failure(await call("POST", "/search", { ...input, priority: 1, cursor: first.nextCursor }), 422, "VALIDATION_FAILED");
     await failure(await other("POST", "/search", { text: "cafe", cursor: first.nextCursor }), 422, "VALIDATION_FAILED");
