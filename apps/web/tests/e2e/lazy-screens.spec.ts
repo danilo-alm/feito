@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 // Isola os pedidos feitos pela página da preparação completa do pacote offline.
-test.use({ locale: "en-US", serviceWorkers: "block", storageState: { cookies: [], origins: [] } });
+import { signedOut } from "./local-notice";
+test.use({ locale: "en-US", serviceWorkers: "block", storageState: signedOut() });
 
 test("busca e ajustes carregam código somente ao abrir suas telas", async ({ page, isMobile }) => {
   const scripts = new Set<string>();

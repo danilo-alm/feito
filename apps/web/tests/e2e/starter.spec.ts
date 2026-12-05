@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { signedOut } from "./local-notice";
 
-test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: signedOut() });
 
 test("um espaço novo neste navegador abre com tarefas que ensinam a usar o app", async ({ page, isMobile }) => {
   await page.goto("/sign-in");

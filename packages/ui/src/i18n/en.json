@@ -1353,5 +1353,16 @@
   "Conexões": "Connections",
   "Importar, exportar e restaurar": "Import, export, and restore",
   "Assistentes como o Claude": "Assistants like Claude",
-  "Neste dispositivo": "On this device"
+  "Neste dispositivo": "On this device",
+  "Suas tarefas ficam só neste navegador": "Your tasks stay only in this browser",
+  "Você está usando o Feito sem conta. Neste modo, há alguns limites:": "You’re using Feito without an account. This mode has a few limits:",
+  "Sem sincronização": "No sync",
+  "O que você criar aqui não aparece em outros aparelhos nem em outros navegadores.": "What you create here doesn’t appear on other devices or in other browsers.",
+  "Sem anexos nem compartilhamento": "No attachments or sharing",
+  "Enviar fotos, arquivos e áudios ou compartilhar um projeto exige uma conta.": "Uploading photos, files and audio or sharing a project requires an account.",
+  "Sem cópia no servidor": "No copy on the server",
+  "Se você limpar os dados do site, perde as tarefas. Para ter uma cópia, exporte um backup em Ajustes → Dados.": "If you clear the site data, you lose your tasks. To keep a copy, export a backup in Settings → Data.",
+  "Se precisar desses recursos, entre em uma conta em {0}. A conta abre em um espaço separado, e as tarefas daqui não são copiadas para ela.": "If you need these features, sign in to an account in {0}. The account opens in a separate workspace, and the tasks here aren’t copied to it.",
+  "Ajustes → Conta": "Settings → Account",
+  "Entendi": "Got it"
 }

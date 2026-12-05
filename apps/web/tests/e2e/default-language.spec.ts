@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { starterTexts } from "@feito/core/product/starter-texts";
 import german from "../../../../packages/ui/src/i18n/de.json" with { type: "json" };
+import { signedOut } from "./local-notice";
 
-test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: signedOut() });
 
 test.describe("German browser", () => {
   test.use({ locale: "de-DE" });

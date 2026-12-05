@@ -13,6 +13,7 @@ import { Browse, Completed, Inbox, Label, ProjectView, Search, Today, Upcoming }
 import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
+import { LocalNotice } from "./local-notice";
 import { UpdateNotice } from "./offline-status";
 import { syncLabels } from "./sync-labels";
 import { AccountQueue } from "./account-queue";
@@ -127,6 +128,7 @@ function BrowserContent() {
               }
               close("task");
             }} />
+          {status.space.kind === "local" && <LocalNotice />}
           {status.space.kind === "account" && <>
             <SyncStatus state={status.sync} onOpen={() => setQueueOpen(true)}
               label={t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : "")} />

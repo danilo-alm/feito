@@ -58,7 +58,7 @@ Informe arquitetura final, arquivos alterados, testes executados e resultados, r
 
 ### Espaços e sessão
 
-A tela Entrar oferece **Usar neste navegador, sem conta**. O espaço sem conta pode ser aberto de novo em Ajustes ou na tela Entrar. Entrar com uma conta abre um espaço separado, identificado pelo ID da conta na origem HTTPS. Abrir o espaço sem conta desativa a sincronização da conta aberta e guarda sua fila. Entre novamente com a conta correspondente para abrir sua cópia.
+A tela Entrar oferece **Usar neste navegador, sem conta**. Na primeira abertura desse espaço, um aviso explica os limites dele: sem sincronização, anexos, compartilhamento ou cópia no servidor. Depois de fechado, o aviso não volta a aparecer neste navegador. O espaço sem conta pode ser aberto de novo em Ajustes ou na tela Entrar. Entrar com uma conta abre um espaço separado, identificado pelo ID da conta na origem HTTPS. Abrir o espaço sem conta desativa a sincronização da conta aberta e guarda sua fila. Entre novamente com a conta correspondente para abrir sua cópia.
 
 O SQLite em OPFS guarda a seleção, o espaço sem conta e as réplicas por conta. Cada réplica inclui sua cópia confirmada, o cursor, a cópia de trabalho, as preferências e as operações pendentes. Na primeira abertura, o worker copia o IndexedDB legado `feito-browser` e mantém a fonte para recuperação. A seleção e as gravações usam uma geração lida e verificada na transação de escrita. A seleção também tem um identificador aleatório que muda ao trocar de espaço, entrar ou sair. Uma resposta ou gravação iniciada em outra seleção perde acesso à cópia. Uma ação só é confirmada na interface depois do commit de SQLite.
 

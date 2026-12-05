@@ -36,6 +36,7 @@ try {
   await page.goto(new URL("/sign-in", origin).href);
   assert(await page.evaluate(() => crossOriginIsolated));
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
   await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
   await page.goto(new URL("/inbox", origin).href);
   await page.getByRole("heading", { name: "Inbox", level: 1 }).waitFor();

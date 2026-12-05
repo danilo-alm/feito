@@ -1,6 +1,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { signedOut } from "./tests/e2e/local-notice";
 
 // Testes ponta a ponta contra um servidor local em HTTPS (veja tests/e2e/README.md).
 // FEITO_E2E_CERT fixa o certificado local pela chave pública, sem desligar a verificação de TLS.
@@ -40,7 +41,7 @@ export default defineConfig({
   } : undefined,
   use: {
     baseURL: base,
-    storageState: { cookies: [], origins: [{ origin: url.origin, localStorage: [{ name: "feito:locale", value: "pt-BR" }] }] },
+    storageState: signedOut({ "feito:locale": "pt-BR" }),
     browserName: browser,
     // Non-Chromium replay uses only the disposable loopback endpoint.
     ignoreHTTPSErrors: browser !== "chromium" && url.hostname === "127.0.0.1" && !!cert,

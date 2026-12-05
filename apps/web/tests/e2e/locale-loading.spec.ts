@@ -1,7 +1,8 @@
 import { openSettingsSection } from "./fixtures";
 import { expect, test, type Page } from "@playwright/test";
+import { signedOut } from "./local-notice";
 
-test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: signedOut() });
 
 async function openSettings(page: Page) {
   await page.goto("/sign-in");

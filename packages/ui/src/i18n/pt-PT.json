@@ -1353,5 +1353,16 @@
   "Conexões": "Ligações",
   "Importar, exportar e restaurar": "Importar, exportar e restaurar",
   "Assistentes como o Claude": "Assistentes como o Claude",
-  "Neste dispositivo": "Neste dispositivo"
+  "Neste dispositivo": "Neste dispositivo",
+  "Suas tarefas ficam só neste navegador": "As suas tarefas ficam só neste navegador",
+  "Você está usando o Feito sem conta. Neste modo, há alguns limites:": "Está a utilizar o Feito sem conta. Neste modo, há alguns limites:",
+  "Sem sincronização": "Sem sincronização",
+  "O que você criar aqui não aparece em outros aparelhos nem em outros navegadores.": "O que criar aqui não aparece noutros dispositivos nem noutros navegadores.",
+  "Sem anexos nem compartilhamento": "Sem anexos nem partilha",
+  "Enviar fotos, arquivos e áudios ou compartilhar um projeto exige uma conta.": "Enviar fotografias, ficheiros e áudios ou partilhar um projeto exige uma conta.",
+  "Sem cópia no servidor": "Sem cópia no servidor",
+  "Se você limpar os dados do site, perde as tarefas. Para ter uma cópia, exporte um backup em Ajustes → Dados.": "Se limpar os dados do site, perde as tarefas. Para ter uma cópia, exporte uma cópia de segurança em Definições → Dados.",
+  "Se precisar desses recursos, entre em uma conta em {0}. A conta abre em um espaço separado, e as tarefas daqui não são copiadas para ela.": "Se precisar destas funcionalidades, inicie sessão numa conta em {0}. A conta abre num espaço separado, e as tarefas daqui não são copiadas para ela.",
+  "Ajustes → Conta": "Definições → Conta",
+  "Entendi": "Percebi"
 }

@@ -1353,5 +1353,16 @@
   "Conexões": "Connessioni",
   "Importar, exportar e restaurar": "Importa, esporta e ripristina",
   "Assistentes como o Claude": "Assistenti come Claude",
-  "Neste dispositivo": "Su questo dispositivo"
+  "Neste dispositivo": "Su questo dispositivo",
+  "Suas tarefas ficam só neste navegador": "Le tue attività restano solo in questo browser",
+  "Você está usando o Feito sem conta. Neste modo, há alguns limites:": "Stai usando Feito senza account. Questa modalità ha alcuni limiti:",
+  "Sem sincronização": "Nessuna sincronizzazione",
+  "O que você criar aqui não aparece em outros aparelhos nem em outros navegadores.": "Ciò che crei qui non compare su altri dispositivi né in altri browser.",
+  "Sem anexos nem compartilhamento": "Niente allegati né condivisione",
+  "Enviar fotos, arquivos e áudios ou compartilhar um projeto exige uma conta.": "Per caricare foto, file e audio o condividere un progetto serve un account.",
+  "Sem cópia no servidor": "Nessuna copia sul server",
+  "Se você limpar os dados do site, perde as tarefas. Para ter uma cópia, exporte um backup em Ajustes → Dados.": "Se cancelli i dati del sito, perdi le attività. Per averne una copia, esporta un backup in Impostazioni → Dati.",
+  "Se precisar desses recursos, entre em uma conta em {0}. A conta abre em um espaço separado, e as tarefas daqui não são copiadas para ela.": "Se ti servono queste funzioni, accedi a un account in {0}. L’account si apre in uno spazio separato e le attività di qui non vengono copiate.",
+  "Ajustes → Conta": "Impostazioni → Account",
+  "Entendi": "Ho capito"
 }

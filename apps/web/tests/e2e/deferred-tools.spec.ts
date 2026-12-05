@@ -1,8 +1,9 @@
 import { openSettingsSection } from "./fixtures";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { signedOut } from "./local-notice";
 
-test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: signedOut() });
 
 async function openWorkspace(page: Page) {
   await page.goto("/sign-in");

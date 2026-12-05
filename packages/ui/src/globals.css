@@ -1303,6 +1303,13 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .task-detail-tools .icon-btn:disabled{opacity:.4;background:transparent;color:var(--text-2)}
 .dialog-b{padding:18px 22px;display:flex;flex-direction:column;gap:14px}
 .dialog-b.connection-form{gap:12px}
+.dialog-b.local-notice{gap:18px;color:var(--text-2)}
+.local-notice ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+.local-notice li{display:flex;align-items:flex-start;gap:14px}
+.local-notice li>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.local-notice li p,.local-notice-account{font-size:13px}
+.local-notice strong{color:var(--text);font-weight:600}
+.local-notice-account{padding-top:16px;border-top:1px solid var(--line)}
 .connection-fields{display:grid;gap:12px;min-width:0;margin:0;padding:0;border:0}
 .connection-form .inline-input{font:inherit}
 .dialog-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 22px 16px;flex-wrap:wrap}
