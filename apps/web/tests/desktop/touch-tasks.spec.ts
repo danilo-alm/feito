@@ -19,6 +19,32 @@ async function openTasks(page: Page) {
 
 const row = (page: Page, title: string) => page.locator(".task").filter({ hasText: title });
 
+test.describe("arraste no celular", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("só transforma a tarefa em subtarefa com um arraste deliberado para a direita", async ({ page }) => {
+    await openTasks(page);
+    await page.goto("/#/inbox");
+    const task = row(page, titles[1]);
+    await expect(task).toBeVisible();
+    const box = (await task.boundingBox())!;
+    const start = { x: box.x + 100, y: box.y + box.height / 2 };
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    const gap = page.locator(".drop-gap[data-open] .ins");
+    await expect(page.locator(".drag-overlay")).toBeVisible();
+
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...start, x: start.x + 45 }] });
+    await expect(gap).toHaveAttribute("style", /--task-depth: 0/);
+
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...start, x: start.x + 70 }] });
+    await expect(gap).toHaveAttribute("style", /--task-depth: 1/);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.detach();
+    await expect(task).toHaveClass(/\bsub\b/);
+  });
+});
+
 // iPad deitado: largura de desktop, mas sem ponteiro que paire.
 for (const [name, viewport] of [["deitado", { width: 1180, height: 820 }], ["em pé", { width: 1024, height: 1366 }]] as const) {
   test.describe(`iPad ${name}`, () => {

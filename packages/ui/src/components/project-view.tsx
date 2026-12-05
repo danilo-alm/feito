@@ -47,8 +47,9 @@ import { useViewToolsSlot, ViewToolsProvider } from "./view-tools";
 const groupNode = (sectionId: string | null) => document.querySelector<HTMLElement>(`[data-drop-group="${groupKey(sectionId)}"]`);
 const noCollapsedTasks: ReadonlySet<string> = new Set();
 
-/** Deslocamento horizontal que muda um nível durante o arraste: com o arredondamento, a metade (20px) já pede o nível seguinte. */
 const INDENT_STEP = 40;
+const MOUSE_NEST_THRESHOLD = 40;
+const TOUCH_NEST_THRESHOLD = 60;
 
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -241,8 +242,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       const rect = group.querySelector(`[data-task-id="${row.id}"]`)?.getBoundingClientRect();
       if (rect && rect.top + rect.height / 2 < y) index++;
     }
-    // Arrastar para a direita, a partir de onde começou, pede um nível a mais: subtarefa da linha de cima.
-    const shift = Math.round((pointerX(event) - group.getBoundingClientRect().left - drag.offset) / INDENT_STEP);
+    // Entrar no primeiro nível exige um movimento mais claro, especialmente por toque.
+    const deltaX = pointerX(event) - group.getBoundingClientRect().left - drag.offset;
+    const nestThreshold = event.activatorEvent.type === "touchstart" ? TOUCH_NEST_THRESHOLD : MOUSE_NEST_THRESHOLD;
+    const shift = deltaX >= nestThreshold
+      ? 1 + Math.floor((deltaX - nestThreshold) / INDENT_STEP)
+      : Math.min(0, Math.round(deltaX / INDENT_STEP));
     const result = resolveSlot(page, drag.activeId, sectionId, index, drag.depth + shift, collapsedDuringDrag);
     if (!result) return;
     setDrag((current) => {
