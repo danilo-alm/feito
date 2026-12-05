@@ -1,6 +1,11 @@
 import { starterWorkspace } from "@feito/core/product/starter";
+import {
+  applyChangeset, snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type LocalChanges, type TouchedRecords,
+} from "@feito/core/product/changeset";
+import { handleScopedLocal, type LocalStore, type RevisionCollection } from "@feito/core/product/local-executor";
+import { buildScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
 import { handleLocal, type Workspace } from "./local";
-import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import type { SQLiteChangesCommit, SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
 import { defaultLocale } from "@feito/core/domain/preferences";
 import type { ImportPreview, Locale, Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
@@ -21,8 +26,8 @@ import {
 
 import { queueEntries } from "@feito/core/product/queue-entries";
 import {
-  amendedRecord, canSync, claimOperation, downloadReplica, queuedOperation, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
-  type Replica, type ReplicaUpdate, type SyncReply,
+  amendedRecord, canSync, claimOperation, downloadReplica, planQueueUpdate, queuedOperation, queueOperation, reconcileReplica,
+  ReplicaSyncError, synchronizeReplica, type Replica, type ReplicaUpdate, type SyncReply,
 } from "@feito/core/product/replica";
 
 type Connected = Replica & { origin: string; syncPaused?: boolean };
@@ -91,12 +96,46 @@ export type DesktopStatus = {
   sending?: readonly string[];
 };
 
+export type DesktopScopeRequest = {
+  selection: SQLiteSelection;
+  layer?: "working" | "confirmed";
+  query:
+    | { kind: "scope"; scope: unknown }
+    | { kind: "revision"; collection: RevisionCollection; id: string }
+    | { kind: "me" }
+    | { kind: "preferences" }
+    | { kind: "taskComments"; taskId: string }
+    | { kind: "commentContext"; taskId: string | null; commentId: string | null }
+    | { kind: "focusSessions" };
+};
+
+export type DesktopReconcileRequest = {
+  selection: SQLiteSelection;
+  snapshot?: unknown;
+  touched?: TouchedRecords;
+  removed: string[];
+  cursor: number;
+  notice?: string | null;
+  email?: string;
+};
+
+export type DesktopReplayCommit = {
+  selection: SQLiteSelection;
+  operationId: string;
+  changes?: LocalChanges;
+  touched: TouchedRecords;
+};
+
 export type Bridge = {
   read(): Promise<Record | null>;
   write(generation: number | null, value: Document): Promise<Record>;
   reset?(): Promise<void>;
   recoveryKey?: RecoveryKey;
   readContext?(selection: SQLiteSelection, kind: "task" | "project", id: string): Promise<Workspace | null>;
+  readScope?(request: DesktopScopeRequest): Promise<unknown>;
+  commitChanges?(commit: SQLiteChangesCommit): Promise<number>;
+  reconcileReplica?(request: DesktopReconcileRequest): Promise<number>;
+  applyReplay?(commit: DesktopReplayCommit): Promise<number>;
   writeTitle?(edit: SQLiteTitleEdit): Promise<number>;
   /** Marca a operação como enviada e devolve a nova geração. */
   markSent?(selection: SQLiteSelection, id: string): Promise<number>;
@@ -239,15 +278,109 @@ export function createDesktop(
     saved = await bridge.write(saved.generation, value);
   }
 
+  function applyLocalChanges(workspace: Workspace, changes: LocalChanges): Workspace {
+    let next = changes.product ? applyChangeset(workspace, changes.product) : workspace;
+    if (changes.preferences) next = { ...next, preferences: changes.preferences };
+    if (changes.comments) {
+      const { upsert, remove } = changes.comments;
+      const filtered = next.comments.filter(({ id }) => id !== upsert?.id && id !== remove);
+      next = { ...next, comments: upsert ? [...filtered, upsert] : filtered };
+    }
+    if (changes.focusSessions) {
+      const { upsert = [], remove } = changes.focusSessions;
+      const changed = new Map(upsert.map((item) => [item.id, item]));
+      const filtered = next.focusSessions.filter(({ id }) => id !== remove && !changed.has(id));
+      next = { ...next, focusSessions: [...filtered, ...changed.values()] };
+    }
+    return next;
+  }
+
+  function createScopedStore(selection: SQLiteSelection, layer: "working" | "confirmed" = "working"): LocalStore {
+    const read = (query: DesktopScopeRequest["query"]) => bridge.readScope!({ selection, layer, query });
+    return {
+      async loadScope(scope, now) {
+        const payload = await read({ kind: "scope", scope }) as SqliteScopePayload;
+        return buildScopedProduct(payload, scope, now);
+      },
+      async revisionOf(collection, id) {
+        const rev = await read({ kind: "revision", collection, id }) as number | null;
+        return typeof rev === "number" ? rev : undefined;
+      },
+      async me() {
+        return await read({ kind: "me" }) as { preferences: Workspace["preferences"]; inboxProjectId: string };
+      },
+      async preferences() {
+        return await read({ kind: "preferences" }) as Workspace["preferences"];
+      },
+      async readComments(taskId) {
+        const parsed = await read({ kind: "taskComments", taskId }) as { exists: number; comments: Workspace["comments"] };
+        if (!parsed.exists) throw notFound();
+        return parsed.comments;
+      },
+      async loadCommentContext(target, now) {
+        const parsed = await read({
+          kind: "commentContext",
+          taskId: "taskId" in target ? target.taskId : null,
+          commentId: "commentId" in target ? target.commentId : null,
+        }) as { task: Workspace["tasks"][number]; project: Workspace["projects"][number]; comment: Workspace["comments"][number] | null; count: number } | null;
+        if (!parsed || ("commentId" in target && !parsed.comment)) return undefined;
+        return { task: parsed.task, project: parsed.project, comment: parsed.comment ?? undefined, count: parsed.count, now };
+      },
+      async readFocusSessions() {
+        return await read({ kind: "focusSessions" }) as Workspace["focusSessions"];
+      },
+      async loadFocusContext(sessionId, now) {
+        const sessions = await read({ kind: "focusSessions" }) as Workspace["focusSessions"];
+        const session = sessionId === null ? undefined : sessions.find(({ id }) => id === sessionId);
+        if (sessionId !== null && !session) return undefined;
+        const active = sessions.filter((item) => item.data.endedAt === null && item.id !== sessionId);
+        return { session, active, now };
+      },
+      async workspace() {
+        throw new Error("Scoped desktop mutations must not load the whole workspace");
+      },
+    };
+  }
+
   async function reconcile(update: ReplicaUpdate) {
     let visibleChanged = false;
     await locked(async () => {
-      const { value } = await init();
+      const { value, generation } = await init();
       const server = value.server;
       if (!server) return;
       const next = await reconcileReplica(server, update);
       if (next === server) return;
-      await commit({ ...value, server: { ...next, origin: server.origin } });
+      if (bridge.reconcileReplica && bridge.readScope && bridge.applyReplay) {
+        const spaceId = remoteSpaceId(server);
+        const snapshot = update.remote?.workspace
+          ? snapshotPayloadForWorkspace(update.remote.workspace)
+          : update.remote?.changes;
+        const touched = update.remote?.changes ? touchedFromSnapshotChanges(update.remote.changes) : undefined;
+        let gen = await bridge.reconcileReplica({
+          selection: { spaceId, epoch: "", generation },
+          snapshot,
+          touched,
+          removed: update.removed ? [...update.removed] : [],
+          cursor: next.cursor,
+          notice: update.notice ?? null,
+          email: update.remote && update.remote.user.email !== server.user.email ? update.remote.user.email : undefined,
+        });
+        for (const operation of next.pending) {
+          const selection = { spaceId, epoch: "", generation: gen };
+          const replay = await handleScopedLocal(createScopedStore(selection), {
+            ...operation, replay: true, revision: gen,
+          });
+          gen = await bridge.applyReplay({
+            selection,
+            operationId: operation.id,
+            changes: replay.status < 400 ? replay.changes : undefined,
+            touched: replay.status < 400 ? touchedRecords(replay.changes) : {},
+          });
+        }
+        saved = { value: { ...value, server: { ...next, origin: server.origin } }, generation: gen };
+      } else {
+        await commit({ ...value, server: { ...next, origin: server.origin } });
+      }
       visibleChanged = value.active === "server";
       publish(status.sync, undefined, undefined, status.sending);
     });
@@ -1032,6 +1165,31 @@ export function createDesktop(
         const authoredAt = read ? undefined : new Date().toISOString();
         const request = { id: crypto.randomUUID(), method, path, body };
         const amends = server && authoredAt ? amendedRecord(server.pending, { ...request, authoredAt }) : undefined;
+        if (!read && authoredAt && bridge.readScope && bridge.commitChanges && spaceId) {
+          const selection = { spaceId, epoch: "", generation };
+          const scopedResult = await handleScopedLocal(createScopedStore(selection), {
+            method, path, body, taskChanges, authoredAt, revision: generation, amends,
+          });
+          if (scopedResult.status < 400) {
+            const queue = server ? planQueueUpdate(server.pending, { ...request, authoredAt }, scopedResult) : undefined;
+            const touched = server ? touchedRecords(scopedResult.changes) : undefined;
+            const persisted = await bridge.commitChanges({ selection, changes: scopedResult.changes, queue, touched });
+            const nextWorkspace = applyLocalChanges(workspace, scopedResult.changes);
+            const next = server
+              ? {
+                ...value,
+                server: {
+                  ...queueOperation(server, { ...request, authoredAt }, { ...scopedResult, workspace: nextWorkspace }),
+                  origin: server.origin,
+                },
+              }
+              : { ...value, local: nextWorkspace };
+            saved = { value: next, generation: persisted };
+            publish(status.sync, status.error, status.blocked, status.sending);
+            if (server && authentication !== "required") void sync();
+          }
+          return response(scopedResult);
+        }
         const result = await handleLocal(workspace, { method, path, body, taskChanges, authoredAt, revision: generation, amends });
         if (result.status < 400 && !read) {
           const replica = server && authoredAt ? queueOperation(server, { ...request, authoredAt }, result) : undefined;

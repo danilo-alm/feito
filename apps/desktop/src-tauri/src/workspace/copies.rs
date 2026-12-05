@@ -122,6 +122,20 @@ fn copy(row: &Row) -> rusqlite::Result<Copy> {
 }
 
 /// Drops what belonged to a deleted task or to an account removed from this computer.
+pub(super) fn forget_tasks(
+    tx: &Transaction,
+    space_id: &str,
+    task_ids_json: &str,
+) -> rusqlite::Result<Removed> {
+    tx.prepare(
+        "DELETE FROM attachment_copies
+         WHERE space_id = ?1 AND task_id IN (SELECT value FROM json_each(?2))
+         RETURNING space_id, id",
+    )?
+    .query_map(params![space_id, task_ids_json], pair)?
+    .collect()
+}
+
 pub(super) fn forget_missing_tasks(tx: &Transaction) -> rusqlite::Result<Removed> {
     tx.execute(
         "DELETE FROM attachment_options WHERE space_id <> ''

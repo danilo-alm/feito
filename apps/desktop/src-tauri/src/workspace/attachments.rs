@@ -137,6 +137,22 @@ fn open_file(key: &StoreKey, id: &str, mut sealed: Vec<u8>) -> StoreResult<Vec<u
 }
 
 /// Drops the attachments whose task, or whole space, left the workspace in this transaction.
+pub(super) fn forget_tasks(
+    tx: &Transaction,
+    space_id: &str,
+    task_ids_json: &str,
+) -> rusqlite::Result<Vec<(String, String)>> {
+    tx.prepare(
+        "DELETE FROM native_attachments
+         WHERE space_id = ?1 AND task_id IN (SELECT value FROM json_each(?2))
+         RETURNING space_id, id",
+    )?
+    .query_map(params![space_id, task_ids_json], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    })?
+    .collect()
+}
+
 pub(super) fn forget_missing_tasks(tx: &Transaction) -> rusqlite::Result<Vec<(String, String)>> {
     tx.prepare(
         "DELETE FROM native_attachments

@@ -23,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/014-sent-operations.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/015-theme-names.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/016-focus-sessions.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/017-touched.sql"),
 ];
 macro_rules! query {
     ($name:literal) => {

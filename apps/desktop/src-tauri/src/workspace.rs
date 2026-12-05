@@ -27,6 +27,7 @@ mod legacy;
 mod product_benchmark;
 pub mod recovery;
 mod relational;
+mod scoped;
 mod title;
 
 const STORE_ERROR: &str = "Não foi possível acessar os dados locais.";
@@ -362,6 +363,90 @@ pub async fn write_workspace_title(
         let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
         match title::commit_title(&mut db, edit).map_err(|_| STORE_ERROR)? {
             title::Commit::Applied { generation, .. } => Ok(generation),
+            _ => Err(SAVE_CONFLICT),
+        }
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn read_scope(store: State<'_, WorkspaceStore>, request: Value) -> Result<Value, String> {
+    let store = store.inner().clone();
+    let request: scoped::ScopeRequest = serde_json::from_value(request).map_err(|_| STORE_ERROR)?;
+    tauri::async_runtime::spawn_blocking(move || -> StoreResult<Value> {
+        let db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        scoped::read_scope(&db, request)
+            .map_err(|_| STORE_ERROR)?
+            .ok_or(SAVE_CONFLICT)
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn commit_changes(
+    store: State<'_, WorkspaceStore>,
+    commit: Value,
+) -> Result<i64, String> {
+    let store = store.inner().clone();
+    let commit: scoped::ChangesCommit = serde_json::from_value(commit).map_err(|_| STORE_ERROR)?;
+    tauri::async_runtime::spawn_blocking(move || -> StoreResult<i64> {
+        let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        let (outcome, removed) =
+            scoped::commit_changes(&mut db, commit).map_err(|_| STORE_ERROR)?;
+        match outcome {
+            scoped::CommitOutcome::Applied { generation } => {
+                store.remove_attachment_files(&removed);
+                Ok(generation)
+            }
+            _ => Err(SAVE_CONFLICT),
+        }
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn reconcile_replica(
+    store: State<'_, WorkspaceStore>,
+    request: Value,
+) -> Result<i64, String> {
+    let store = store.inner().clone();
+    let request: scoped::ReconcileRequest =
+        serde_json::from_value(request).map_err(|_| STORE_ERROR)?;
+    tauri::async_runtime::spawn_blocking(move || -> StoreResult<i64> {
+        let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        let (outcome, removed) =
+            scoped::reconcile_replica(&mut db, request).map_err(|_| STORE_ERROR)?;
+        match outcome {
+            scoped::CommitOutcome::Applied { generation } => {
+                store.remove_attachment_files(&removed);
+                Ok(generation)
+            }
+            _ => Err(SAVE_CONFLICT),
+        }
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn apply_replay(store: State<'_, WorkspaceStore>, commit: Value) -> Result<i64, String> {
+    let store = store.inner().clone();
+    let commit: scoped::ReplayCommit = serde_json::from_value(commit).map_err(|_| STORE_ERROR)?;
+    tauri::async_runtime::spawn_blocking(move || -> StoreResult<i64> {
+        let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        let (outcome, removed) = scoped::apply_replay(&mut db, commit).map_err(|_| STORE_ERROR)?;
+        match outcome {
+            scoped::CommitOutcome::Applied { generation } => {
+                store.remove_attachment_files(&removed);
+                Ok(generation)
+            }
             _ => Err(SAVE_CONFLICT),
         }
     })
