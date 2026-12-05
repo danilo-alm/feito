@@ -139,7 +139,7 @@ type TableArrangement = {
 
 export function TableLayout({ page, actions, archived, arrangement, filterEmpty, collapsedSections, onToggleSection }: {
   page: ProjectPage; actions: Actions; archived: boolean; arrangement?: TableArrangement;
-  collapsedSections: ReadonlySet<string>; onToggleSection: (sectionId: string | null) => void;
+  collapsedSections: ReadonlySet<string>; onToggleSection?: (sectionId: string | null) => void;
   /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas saem da tabela. */
   filterEmpty?: ReactNode;
 }) {
@@ -315,14 +315,14 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
             const active = group.roots.filter((task) => task.status === "active");
             const done = group.roots.filter((task) => task.status === "completed");
             const sectionId = group.sectionId ?? null;
-            const canCollapse = group.title !== undefined && group.sectionId !== undefined && !!onToggleSection;
-            const sectionCollapsed = canCollapse ? !!collapsedSections?.has(group.key) : undefined;
+            const canCollapse = group.title !== undefined && group.sectionId !== undefined && !!collapsedSections;
+            const sectionCollapsed = canCollapse ? collapsedSections.has(group.key) : undefined;
             const content = (
               <>
                 {group.title !== undefined && (
                   <tr className="ptable-group">
                     <th scope="colgroup" colSpan={span}>
-                      {canCollapse && <SectionCollapseButton collapsed={sectionCollapsed ?? false} onToggle={() => onToggleSection(sectionId)} />}
+                      {canCollapse && onToggleSection && <SectionCollapseButton collapsed={sectionCollapsed ?? false} onToggle={() => onToggleSection(sectionId)} />}
                       {group.title}<span className="count">{active.length}</span>
                     </th>
                   </tr>

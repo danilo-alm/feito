@@ -48,6 +48,7 @@ import { useViewToolsSlot, ViewToolsProvider } from "./view-tools";
 
 const groupNode = (sectionId: string | null) => document.querySelector<HTMLElement>(`[data-drop-group="${groupKey(sectionId)}"]`);
 const noCollapsedTasks: ReadonlySet<string> = new Set();
+const noCollapsedSections: ReadonlySet<string> = new Set();
 
 const INDENT_STEP = 40;
 const MOUSE_NEST_THRESHOLD = 40;
@@ -111,6 +112,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const collapsedTasks = useCollapsedTasks();
   // Filtrando, uma subtarefa encontrada aparece mesmo sob uma tarefa recolhida.
   const collapsed = filter.active ? noCollapsedTasks : collapsedTasks;
+  // O mesmo vale para as seções, que enquanto isso ficam sem o botão de recolher.
+  const shownCollapsedSections = filter.active ? noCollapsedSections : collapsedSections;
   const focusAfter = useRef<string | null>(null);
   const lastMove = useRef<DragMoveEvent | null>(null);
   const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
@@ -121,7 +124,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     // A transição de altura move as linhas sem alterar o DOM que o FLIP observa.
     const timer = window.setTimeout(refreshFlip, motionMs("base") + 16);
     return () => window.clearTimeout(timer);
-  }, [collapsedSections]);
+  }, [shownCollapsedSections]);
 
   useEffect(() => {
     if (query.error instanceof ApiFailure && query.error.code === "NOT_FOUND") router.replace("/today");
@@ -564,14 +567,14 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           accessibility={{ screenReaderInstructions: { draggable: t("Para mover sem arrastar, use Alt e as setas ou o menu de ações da tarefa.") } }}>
           {table ? (
             <TableLayout page={page} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived}
-              collapsedSections={collapsedSections} onToggleSection={toggleSection} arrangement={manual && !archived ? {
+              collapsedSections={shownCollapsedSections} onToggleSection={filter.active ? undefined : toggleSection} arrangement={manual && !archived ? {
               sourceId: drag?.activeId, moving, dropGap, onKeyArrange, onArrange: arrange,
               menuItems: (task) => menuActions(page, task.id, tasks),
             } : undefined} />
           ) : board
             ? <BoardLayout page={page} collapsed={collapsed} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />
-            : <ListLayout page={page} collapsed={collapsed} collapsedSections={collapsedSections} onToggleSection={toggleSection}
+            : <ListLayout page={page} collapsed={collapsed} collapsedSections={shownCollapsedSections} onToggleSection={filter.active ? undefined : toggleSection}
               filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} dragging={drag?.live ?? false} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
           <DragOverlay dropAnimation={null} style={{ pointerEvents: "none" }}>
@@ -919,7 +922,7 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
 
 function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filterEmpty, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & {
   collapsedSections: ReadonlySet<string>;
-  onToggleSection: (sectionId: string | null) => void;
+  onToggleSection?: (sectionId: string | null) => void;
   dragging: boolean;
   /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas somem. */
   filterEmpty: ReactNode;
@@ -993,7 +996,7 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
               {hasHeader ? (
                 <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu}
-                  collapsed={sectionCollapsed} onToggle={() => onToggleSection(group.sectionId)} />
+                  collapsed={sectionCollapsed} onToggle={onToggleSection && (() => onToggleSection(group.sectionId))} />
               ) : <div style={{ height: 10, borderBottom: "1px solid var(--line)" }} />}
               {sectionCollapsed && dropGap(group.sectionId, null)}
               {hasHeader ? <SectionContents collapsed={sectionCollapsed}>{content}</SectionContents> : content}

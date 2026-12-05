@@ -137,3 +137,21 @@ test("filtra Hoje, Em breve e etiquetas, e trocar de tela desfaz o filtro", asyn
     await expect(task(page, "Pagar a luz").first()).toBeVisible();
   }
 });
+
+for (const layout of ["list", "table"] as const) {
+  test(`mostra a tarefa encontrada em uma seção recolhida (${layout})`, async ({ page }) => {
+    await openProject(page, layout);
+    const found = task(page, "Regar as plantas").getByText("Regar as plantas", { exact: true });
+    await page.getByRole("button", { name: "Recolher seção" }).last().click();
+    await expect(found).not.toBeInViewport();
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("adubo");
+    await expect(found).toBeInViewport();
+    await expect(task(page, "Regar as plantas")).not.toHaveAttribute("inert");
+    await expect(page.getByRole("button", { name: /^(Recolher|Expandir) seção$/ })).toHaveCount(0);
+    // Desfazer o filtro devolve a seção como estava.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Expandir seção" })).toHaveCount(1);
+    await expect(found).not.toBeInViewport();
+  });
+}
