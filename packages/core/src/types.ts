@@ -12,7 +12,8 @@ export const LIGHT_THEMES = [
 export const DARK_THEMES = [
   "feito-dark", "feito-black", "github-dark", "catppuccin-mocha", "catppuccin-macchiato", "monokai-pro-spectrum", "dracula",
   "nord", "tokyo-night", "night-owl", "ayu-mirage", "kanagawa-wave", "everforest-dark", "gruvbox-dark", "one-dark",
-  "rose-pine", "solarized-dark",
+  "rose-pine", "solarized-dark", "material-oceanic", "palenight", "nightfox", "winter-is-coming", "cobalt2",
+  "shades-of-purple", "synthwave-84",
 ] as const;
 export type LightTheme = typeof LIGHT_THEMES[number];
 export type DarkTheme = typeof DARK_THEMES[number];

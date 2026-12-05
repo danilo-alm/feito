@@ -31,6 +31,13 @@ const NAMES: Record<ThemeName, string> = {
   "rose-pine-dawn": "Rosé Pine Dawn",
   "kanagawa-wave": "Kanagawa Wave",
   "night-owl": "Night Owl",
+  "material-oceanic": "Material Oceanic",
+  palenight: "Palenight",
+  nightfox: "Nightfox",
+  "winter-is-coming": "Winter is Coming",
+  cobalt2: "Cobalt2",
+  "shades-of-purple": "Shades of Purple",
+  "synthwave-84": "SynthWave '84",
 };
 
 export const lightThemes: readonly LightTheme[] = LIGHT_THEMES;
