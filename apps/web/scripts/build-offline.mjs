@@ -27,8 +27,12 @@ const assets = staticFiles
   .map((file) => join(file.parentPath, file.name))
   .sort()
   .map((file) => [`/_next/static/${file.slice(staticDir.length + 1)}`, file]);
-for (const path of ["/manifest.webmanifest", "/icon.svg", "/apple-icon", "/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/maskable-512.png"]) {
+for (const path of ["/manifest.webmanifest", "/icon.svg"]) {
   assets.push([path, join(pages, `${path.slice(1)}.body`)]);
+}
+// Ícones em PNG gerados por scripts/brand-icons.py.
+for (const path of ["/apple-icon.png", "/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/maskable-512.png"]) {
+  assets.push([path, join(publicDir, path.slice(1))]);
 }
 
 const entries = await Promise.all(assets.map(async ([url, file]) => ({
