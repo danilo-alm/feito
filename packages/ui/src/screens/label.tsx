@@ -14,6 +14,7 @@ import { useLabelMenu } from "../components/label-actions";
 import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { MenuButton, ReadFallback, useContextMenu, useIsMobile } from "../components/ui";
+import { EmptyState } from "../components/empty-state";
 
 export default function LabelPage({ params }: { params: Promise<{ id: string }> }) {
   const t = useT();
@@ -48,7 +49,7 @@ export default function LabelPage({ params }: { params: Promise<{ id: string }> 
             {query.data && <PageTaskCount count={tasks.length} more={Boolean(cursor)} />}</div>
           {!query.data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : (
             <FlatGroup tasks={tasks} actions={actions}
-              empty={filter.active ? filter.empty : <div className="empty"><strong>{t("Nenhuma tarefa ativa")}</strong>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</div>} />
+              empty={filter.active ? filter.empty : <EmptyState image="label" title={t("Nenhuma tarefa ativa")}>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</EmptyState>} />
           )}
           {pagination.error && <p className="hint" role="alert">{pagination.error}</p>}
           {cursor && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={pagination.loading}

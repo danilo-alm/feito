@@ -16,6 +16,7 @@ import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { AgendaLayout, AgendaViewMenu, isWideAgenda, useAgendaLayout, type AgendaGroup } from "../components/agenda-view";
 import { DayTimeline } from "../components/day-timeline";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
+import { EmptyState } from "../components/empty-state";
 
 export default function TodayPage() {
   const t = useT();
@@ -74,7 +75,7 @@ export default function TodayPage() {
               {data.overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={data.overdue.length} tasks={data.overdue} actions={actions} rescheduleAll collapsible />}
               <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
                 empty={filter.active ? !total && !data.completedToday?.length && filter.empty : !data.overdue.length ? (
-                  <div className="empty"><strong>{t("Tudo em dia")}</strong>{t("Nada planejado para hoje.")}</div>
+                  <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
                 ) : undefined} />
               <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
                 {(start) => (

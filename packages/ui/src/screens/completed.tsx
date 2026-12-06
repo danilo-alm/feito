@@ -16,6 +16,7 @@ import { IconBrowse, IconCheckCircle, IconChevronDown, IconChevronLeft, IconChev
 import { useT } from "../components/language";
 import { Collapse } from "../components/motion";
 import { MenuButton, ReadFallback } from "../components/ui";
+import { EmptyState } from "../components/empty-state";
 
 type Mode = "week" | "month";
 type Tab = "done" | "postponed";
@@ -256,7 +257,7 @@ function EntryDays({ entries, activity, timezone, today }: {
   entries: readonly CompletedEntry[]; activity: Activity; timezone: string; today: string;
 }) {
   const t = useT();
-  if (!entries.length) return <div className="empty">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</div>;
+  if (!entries.length) return <EmptyState image="completed">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</EmptyState>;
   const days = new Map<string, CompletedEntry[]>();
   for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry]);
   const projects = new Map(activity.projects.map((project) => [project.id, project]));
@@ -310,7 +311,7 @@ function Postponed({ project, projectFilter }: { project: HistoryProject | undef
       <div className="done-controls">{projectFilter}</div>
       <p className="done-intro">{t("Tarefas abertas que mudaram para uma data posterior duas vezes ou mais.")}</p>
       {!tasks ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />
-        : !tasks.length ? <div className="empty">{project ? t("Nada sendo adiado neste projeto.") : t("Nada sendo adiado.")}</div>
+        : !tasks.length ? <EmptyState image="completed">{project ? t("Nada sendo adiado neste projeto.") : t("Nada sendo adiado.")}</EmptyState>
           : <ul className="done-list">
             {tasks.map((item) => (
               <PostponedRow key={item.task.id} item={item} cleared={cleared.has(item.task.id)} busy={busy !== null}

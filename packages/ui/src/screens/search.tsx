@@ -16,6 +16,7 @@ import { FlatGroup } from "../components/flat-list";
 import { IconCalendar, IconChevronDown, IconChevronLeft, IconFlag, IconInbox, IconSearch, IconTag, IconX } from "../components/icons";
 import { ProjectGlyph } from "../components/project-style";
 import { DatePicker, PriorityMenu } from "../components/pickers";
+import { EmptyState } from "../components/empty-state";
 import { useTaskActions } from "../components/task-actions";
 import { Popover, ReadFallback } from "../components/ui";
 
@@ -119,7 +120,8 @@ export default function SearchPage() {
                 : query.error ? "" : t("Buscando…")}
           </div>
           {hasCriteria && !query.data && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
-          {query.data && (
+          {query.data && !results.length && <EmptyState image="search" title={t("Nenhum resultado encontrado.")} />}
+          {query.data && results.length > 0 && (
             <div>
               <FlatGroup title={t("Ativas")} count={active.length} tasks={active} actions={actions}
                 empty={<p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa ativa encontrada.")}</p>} />

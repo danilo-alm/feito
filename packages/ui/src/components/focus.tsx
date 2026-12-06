@@ -22,6 +22,7 @@ import { useT } from "./language";
 import { ProjectGlyph } from "./project-style";
 import { SidebarName } from "./sidebar-resize";
 import { Dialog, ReadFallback, useIsMobile, useToast } from "./ui";
+import { EmptyState } from "./empty-state";
 
 /** What the start dialog comes filled with: a task from its menu, or the project on screen. */
 export type FocusDefaults = { tasks?: { id: string; title: string }[]; projectId?: string };
@@ -625,13 +626,11 @@ export function FocusEmpty({ children }: { children?: ReactNode }) {
   const t = useT();
   const app = useApp();
   return (
-    <div className="empty focus-empty">
-      <IconFocus />
-      <strong>{t("Nenhuma sessão de foco em andamento")}</strong>
+    <EmptyState image="focus" className="focus-empty" title={t("Nenhuma sessão de foco em andamento")}>
       {t("Escolha tarefas ou um projeto e trabalhe em ciclos de foco e pausa.")}
       <div><button type="button" className="btn primary" aria-keyshortcuts="F" onClick={() => app.openFocus()}>
         <IconPlay />{t("Começar foco")}</button></div>
       {children}
-    </div>
+    </EmptyState>
   );
 }

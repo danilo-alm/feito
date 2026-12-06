@@ -9,6 +9,7 @@ import { useT } from "./language";
 import { IconAlert, IconClock, IconUpload } from "./icons";
 import { useFlip } from "./motion";
 import { Dialog, ReadFallback } from "./ui";
+import { EmptyState } from "./empty-state";
 
 const targetLabels: Record<QueueTarget, string> = {
   task: "Tarefa", comment: "Comentário", project: "Projeto", section: "Seção", label: "Etiqueta", preferences: "Preferências",
@@ -137,7 +138,7 @@ function QueueList({ read, version, label, syncing, blocked, error, sending, onS
         ? <ReadFallback error={readError && new Error(t("Não foi possível ler a fila deste espaço."))} loading={false}
           onRetry={() => { setReadError(undefined); setAttempt((value) => value + 1); }} />
         : entries.length === 0
-          ? <div className="empty"><strong>{t("Nenhuma alteração pendente.")}</strong>{t("O que você muda sem conexão espera aqui até ser enviado.")}</div>
+          ? <EmptyState image="sync" title={t("Nenhuma alteração pendente.")}>{t("O que você muda sem conexão espera aqui até ser enviado.")}</EmptyState>
           : <ul className="queue-list" aria-label={t("Alterações pendentes")}>
             {entries.slice(0, maxRows).map((entry) => (
               <QueueRow key={entry.id} entry={entry} failure={failure?.id === entry.id ? failure : undefined}

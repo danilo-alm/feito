@@ -20,6 +20,7 @@ import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, TaskRing, type ArrangeItem } from "./task-row";
 import { MenuButton, Popover, useContextMenu, useMediaQuery } from "./ui";
 import { ViewTools } from "./view-tools";
+import { EmptyState } from "./empty-state";
 
 type Actions = ReturnType<typeof useTaskActions>;
 export type TableColumn = "date" | "priority" | "labels" | "subtasks" | "description";
@@ -162,10 +163,9 @@ export function TableLayout({ page, actions, archived, arrangement, filterEmpty,
     <TaskTable groups={groups} tasks={page.tasks} actions={actions} archived={archived} arrangement={arrangement}
       collapsedSections={collapsedSections} onToggleSection={onToggleSection} label={t("Tarefas do projeto")}
       empty={page.tasks.length === 0 && (filterEmpty ||
-        <div className="empty">
-          <strong>{project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}</strong>
+        <EmptyState image={project.isInbox ? "inbox" : "project"} title={project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}>
           {project.isInbox ? t("Capture qualquer coisa com Q ou com o botão +.") : t("Adicione tarefas e organize em seções.")}
-        </div>
+        </EmptyState>
       )} />
   );
 }

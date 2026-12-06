@@ -45,6 +45,7 @@ import { SORT_LABEL, ViewMenu } from "./view-menu";
 import { CalendarLayout } from "./project-calendar";
 import { TableLayout } from "./project-table";
 import { useViewToolsSlot, ViewToolsProvider } from "./view-tools";
+import { EmptyState } from "./empty-state";
 
 const groupNode = (sectionId: string | null) => document.querySelector<HTMLElement>(`[data-drop-group="${groupKey(sectionId)}"]`);
 const noCollapsedTasks: ReadonlySet<string> = new Set();
@@ -1012,10 +1013,9 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
           </div>
         )}
         {page.tasks.length === 0 && (filterEmpty ||
-          <div className="empty">
-            <strong>{project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}</strong>
+          <EmptyState image={project.isInbox ? "inbox" : "project"} title={project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}>
             {project.isInbox ? t("Capture qualquer coisa com Q ou com o botão +.") : t("Adicione tarefas e organize em seções.")}
-          </div>
+          </EmptyState>
         )}
       </div>
     </div>

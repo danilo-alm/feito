@@ -1214,6 +1214,9 @@ input,textarea,select{font:inherit;color:inherit}
 .chk:disabled{cursor:default}
 .empty{padding:28px 4px;color:var(--text-2);font-size:14px;text-align:center}
 .empty strong{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.empty-art{display:flex;flex-direction:column;align-items:center;padding:24px 16px 32px;text-wrap:balance}
+.empty-art>img{display:block;width:min(200px,56vw);height:auto;margin-bottom:12px;user-select:none;pointer-events:none}
+.empty-art strong{font-size:16px}
 .spinner{width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);border-top-color:var(--accent);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading{display:flex;justify-content:center;padding:40px}
@@ -2589,7 +2592,6 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
   .focus-step{width:44px;height:44px}
 }
 
-.focus-empty>svg{width:32px;height:32px;color:var(--accent-text);margin-bottom:8px}
 .focus-empty>div{margin-top:14px}
 .focus-history{margin-top:36px}
 .focus-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}

@@ -10,6 +10,7 @@ import { isDragging } from "./app";
 import { IconSearch, IconX } from "./icons";
 import { useT } from "./language";
 import { exitingProps, usePresence, useSticky } from "./motion";
+import { EmptyState } from "./empty-state";
 
 const SEARCH_DELAY_MS = 200;
 const editable = "input, textarea, select, [contenteditable=true], .t-editor";
@@ -90,7 +91,7 @@ export function usePageFilter(scope: Pick<SearchInput, "projectId" | "labelId"> 
     active,
     matches,
     filter: (tasks: TaskItem[]) => active ? tasks.filter(matches) : tasks,
-    empty: <div className="empty"><strong>{t("Nenhum resultado encontrado.")}</strong></div>,
+    empty: <EmptyState image="search" title={t("Nenhum resultado encontrado.")} />,
     /** Campo do filtro, com o número de tarefas encontradas na tela. */
     field: (count?: number) => <PageFilterField input={input} text={text} count={active ? count : undefined}
       onChange={setText} onClose={close} />,
