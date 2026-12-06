@@ -296,7 +296,6 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
             </div>
           ))}
           {isToday && nowIndex < 0 && sorted.length > 0 && nowLine}
-          {!sorted.length && <p className="hint tl-empty">{t("Nenhuma tarefa com horário hoje.")}</p>}
         </section>
         <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible />
         {addTask}
@@ -329,7 +328,6 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
             </div>
           )}
         </div>
-        {!timed.length && <p className="hint tl-empty">{t("Nenhuma tarefa com horário hoje.")}</p>}
       </section>
       <div className="tl-side">{side}</div>
       {drag && (
