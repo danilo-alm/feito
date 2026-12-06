@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { connectDatabase, type Transaction } from "@/server/db/client";
 
 // The guard that precedes the removal of the first-revision AAD binding.
-const guard = readFileSync(new URL("../../drizzle/0001_drop_legacy_aad.sql", import.meta.url), "utf8")
+const guard = readFileSync(new URL("../../drizzle/0002_drop_legacy_aad.sql", import.meta.url), "utf8")
   .split("--> statement-breakpoint")[0];
 const payloadTables = ["preferences", "projects", "sections", "tasks", "labels", "completed_occurrences",
   "task_comments", "task_attachments", "focus_sessions"];
@@ -48,7 +48,7 @@ const unforced = (tx: Transaction, tables: string[], statements: string) => tx.e
   ${tables.map((table) => `ALTER TABLE domain.${table} FORCE ROW LEVEL SECURITY;`).join("\n")}
 `));
 
-describe("migração 0001_drop_legacy_aad", () => {
+describe("migração 0002_drop_legacy_aad", () => {
   it("recusa a atualização enquanto houver chave ou payload com AAD v1 e preserva o RLS forçado", async () => {
     const migrator = connectDatabase("MIGRATION_DATABASE_URL", 1);
     const tenant = randomUUID();

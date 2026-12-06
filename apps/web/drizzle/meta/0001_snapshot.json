@@ -1,6 +1,6 @@
 {
-  "id": "7de38e38-3279-485a-9ac2-b67bcd53d984",
-  "prevId": "41823872-5a82-4274-ba46-2b7e05e10775",
+  "id": "41823872-5a82-4274-ba46-2b7e05e10775",
+  "prevId": "3cee4e28-0ca7-41e8-b19e-ffc71d1a2f8d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1009,6 +1009,37 @@
       },
       "checkConstraints": {},
       "isRLSEnabled": true
+    },
+    "crypto_ops.legacy_aad": {
+      "name": "legacy_aad",
+      "schema": "crypto_ops",
+      "columns": {
+        "singleton": {
+          "name": "singleton",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "binding": {
+          "name": "binding",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "legacy_aad_singleton": {
+          "name": "legacy_aad_singleton",
+          "value": "\"crypto_ops\".\"legacy_aad\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
     },
     "identity.login_limits": {
       "name": "login_limits",
@@ -2362,6 +2393,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "aad_version": {
+          "name": "aad_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
         "nonce": {
           "name": "nonce",
           "type": "bytea",
@@ -2424,6 +2462,10 @@
         "key_versions_positive": {
           "name": "key_versions_positive",
           "value": "\"domain\".\"tenant_keys\".\"version\" > 0 AND \"domain\".\"tenant_keys\".\"kek_version\" > 0"
+        },
+        "key_aad_version": {
+          "name": "key_aad_version",
+          "value": "\"domain\".\"tenant_keys\".\"aad_version\" IN (1, 2)"
         },
         "wrapped_key_lengths": {
           "name": "wrapped_key_lengths",

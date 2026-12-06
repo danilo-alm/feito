@@ -79,7 +79,7 @@ Para ler segredos de arquivos, use `APP_SECRETS_DIR` apontando para um diretóri
 
 ### Dados cifrados com a AAD da primeira revisão
 
-A migração `0001_drop_legacy_aad` recusa a atualização se ainda houver chaves ou payloads cifrados com a AAD da primeira revisão da Fase 1. Nesse caso, ainda na versão anterior, rode a [rotação local](#rota%C3%A7%C3%A3o-local) com uma KEK nova (`kek:rewrap`, `dek:activate` e `dek:rekey` em cada tenant), que regrava chaves e payloads no formato atual, e repita `pnpm db:migrate`. O banco não é recriado.
+A migração `0002_drop_legacy_aad` recusa a atualização se ainda houver chaves ou payloads cifrados com a AAD da primeira revisão da Fase 1. Nesse caso, ainda na versão anterior, rode a [rotação local](#rota%C3%A7%C3%A3o-local) com uma KEK nova (`kek:rewrap`, `dek:activate` e `dek:rekey` em cada tenant), que regrava chaves e payloads no formato atual, e repita `pnpm db:migrate`. O banco não é recriado.
 
 ## Docker em detalhe
 

@@ -91,21 +91,6 @@ CREATE TABLE "domain"."desktop_task_clocks" (
 --> statement-breakpoint
 ALTER TABLE "domain"."desktop_task_clocks" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
-CREATE TABLE "domain"."focus_sessions" (
-	"tenant_id" uuid NOT NULL,
-	"id" uuid NOT NULL,
-	"active" boolean NOT NULL,
-	"dek_version" integer NOT NULL,
-	"payload_version" integer NOT NULL,
-	"revision" integer NOT NULL,
-	"nonce" "bytea" NOT NULL,
-	"tag" "bytea" NOT NULL,
-	"ciphertext" "bytea" NOT NULL,
-	CONSTRAINT "focus_sessions_tenant_id_id_pk" PRIMARY KEY("tenant_id","id")
-);
---> statement-breakpoint
-ALTER TABLE "domain"."focus_sessions" ENABLE ROW LEVEL SECURITY;
---> statement-breakpoint
 CREATE TABLE "domain"."import_operations" (
 	"tenant_id" uuid NOT NULL,
 	"operation_id" uuid NOT NULL,
@@ -340,8 +325,6 @@ CREATE UNIQUE INDEX "account_credential_unique" ON "identity"."account" USING bt
 --> statement-breakpoint
 CREATE INDEX "attachment_object_due_idx" ON "domain"."attachment_objects" USING btree ("not_before");
 --> statement-breakpoint
-CREATE INDEX "focus_session_active_idx" ON "domain"."focus_sessions" USING btree ("tenant_id") WHERE "domain"."focus_sessions"."active";
---> statement-breakpoint
 CREATE INDEX "login_limits_expiry_idx" ON "identity"."login_limits" USING btree ("expires_at");
 --> statement-breakpoint
 CREATE INDEX "mcp_key_user_idx" ON "identity"."mcp_key" USING btree ("user_id");
@@ -383,8 +366,6 @@ ALTER TABLE "domain"."desktop_operations" ADD CONSTRAINT "desktop_operations_ten
 ALTER TABLE "domain"."desktop_preference_clocks" ADD CONSTRAINT "desktop_preference_clocks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "domain"."tenants"("id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "domain"."desktop_task_clocks" ADD CONSTRAINT "desktop_task_clocks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "domain"."tenants"("id") ON DELETE no action ON UPDATE no action;
---> statement-breakpoint
-ALTER TABLE "domain"."focus_sessions" ADD CONSTRAINT "focus_session_dek" FOREIGN KEY ("tenant_id","dek_version") REFERENCES "domain"."tenant_keys"("tenant_id","version") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "domain"."import_operations" ADD CONSTRAINT "import_operations_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "domain"."tenants"("id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
@@ -452,8 +433,6 @@ CREATE POLICY "tenant_scope" ON "domain"."desktop_operations" AS PERMISSIVE FOR 
 CREATE POLICY "tenant_scope" ON "domain"."desktop_preference_clocks" AS PERMISSIVE FOR ALL TO "feito_app" USING ("domain"."desktop_preference_clocks"."tenant_id" = domain.current_tenant()) WITH CHECK ("domain"."desktop_preference_clocks"."tenant_id" = domain.current_tenant());
 --> statement-breakpoint
 CREATE POLICY "tenant_scope" ON "domain"."desktop_task_clocks" AS PERMISSIVE FOR ALL TO "feito_app" USING ("domain"."desktop_task_clocks"."tenant_id" = domain.current_tenant()) WITH CHECK ("domain"."desktop_task_clocks"."tenant_id" = domain.current_tenant());
---> statement-breakpoint
-CREATE POLICY "tenant_scope" ON "domain"."focus_sessions" AS PERMISSIVE FOR ALL TO "feito_app" USING ("domain"."focus_sessions"."tenant_id" = domain.current_tenant()) WITH CHECK ("domain"."focus_sessions"."tenant_id" = domain.current_tenant());
 --> statement-breakpoint
 CREATE POLICY "tenant_scope" ON "domain"."import_operations" AS PERMISSIVE FOR ALL TO "feito_app" USING ("domain"."import_operations"."tenant_id" = domain.current_tenant()) WITH CHECK ("domain"."import_operations"."tenant_id" = domain.current_tenant());
 --> statement-breakpoint
@@ -646,9 +625,3 @@ GRANT EXECUTE ON FUNCTION domain.attachment_cleanup_tenants() TO feito_app;
 GRANT SELECT, INSERT, DELETE ON identity.mcp_key TO feito_auth;
 --> statement-breakpoint
 GRANT UPDATE (last_used_at) ON identity.mcp_key TO feito_auth;
---> statement-breakpoint
-ALTER TABLE domain.focus_sessions FORCE ROW LEVEL SECURITY;
---> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON domain.focus_sessions TO feito_app;
---> statement-breakpoint
-GRANT UPDATE (active, dek_version, payload_version, revision, nonce, tag, ciphertext) ON domain.focus_sessions TO feito_app;
