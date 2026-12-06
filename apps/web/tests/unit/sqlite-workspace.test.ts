@@ -143,6 +143,27 @@ describe("shared offline SQLite workspace", () => {
     }
   });
 
+  it("resets a touched project in working without dropping its sections and tasks", () => {
+    db.exec(`
+      INSERT INTO sections (space_id, layer, id, project_id, revision, name, description, position)
+      SELECT space_id, layer, 'section', 'project', 1, 'Compras', '', 1 FROM preferences WHERE space_id = 'remote';
+      UPDATE projects SET revision = 2, view = '{"layout":"board","sortMode":"manual","showCompleted":false}'
+      WHERE space_id = 'remote' AND layer = 'confirmed';
+    `);
+    const children = () => db.selectValues(`
+      SELECT id FROM sections WHERE space_id = 'remote' AND layer = 'working'
+      UNION ALL SELECT id FROM tasks WHERE space_id = 'remote' AND layer = 'working'`);
+    expect(children()).toEqual(["section", "task"]);
+
+    for (const statement of queries.copyTouched.split(/;\s*(?:\n|$)/).map((part) => part.trim()).filter(Boolean)) {
+      db.exec({ sql: statement, bind: ["remote", JSON.stringify({ projects: ["project"] })] });
+    }
+
+    expect(db.selectValue("SELECT view ->> '$.layout' FROM projects WHERE space_id = 'remote' AND layer = 'working'"))
+      .toBe("board");
+    expect(children()).toEqual(["section", "task"]);
+  });
+
   it("rolls back task, generation and queue when an operation cannot be persisted", () => {
     db.exec("CREATE TEMP TRIGGER fail_queue BEFORE INSERT ON pending_operations BEGIN SELECT RAISE(ABORT, 'forced'); END");
     expect(() => store.commitChanges(edit)).toThrow(/forced/);

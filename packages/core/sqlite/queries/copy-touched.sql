@@ -53,10 +53,14 @@ WHERE space_id = ?1 AND layer = 'working' AND (
     OR id IN (SELECT value FROM json_each(?2, '$.labels'))
 );
 
+-- Deleting a project cascades to its sections and tasks, which are not all touched, so a project
+-- still confirmed is updated in place below and only one gone from the confirmed layer is removed.
 DELETE FROM projects
 WHERE space_id = ?1 AND layer = 'working' AND (
     json_type(?2, '$.all') = 'true'
     OR id IN (SELECT value FROM json_each(?2, '$.projects'))
+) AND NOT EXISTS (
+    SELECT 1 FROM projects AS c WHERE c.space_id = ?1 AND c.layer = 'confirmed' AND c.id = projects.id
 );
 
 INSERT INTO projects (space_id, layer, id, revision, is_inbox, name,
@@ -67,7 +71,20 @@ FROM projects
 WHERE space_id = ?1 AND layer = 'confirmed' AND (
     json_type(?2, '$.all') = 'true'
     OR id IN (SELECT value FROM json_each(?2, '$.projects'))
-);
+)
+ON CONFLICT (space_id, layer, id) DO UPDATE SET
+    revision = excluded.revision,
+    is_inbox = excluded.is_inbox,
+    name = excluded.name,
+    default_section_name = excluded.default_section_name,
+    description = excluded.description,
+    color = excluded.color,
+    icon = excluded.icon,
+    archived = excluded.archived,
+    view = excluded.view,
+    created_at = excluded.created_at,
+    position = excluded.position,
+    parent_id = excluded.parent_id;
 
 INSERT INTO sections (space_id, layer, id, project_id, revision, name, description, position)
 SELECT space_id, 'working', id, project_id, revision, name, description, position
