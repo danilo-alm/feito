@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "./skeleton";
 import { useState } from "react";
 import type { CreatedMcpKey, McpKey } from "@feito/core/types";
 import { api, ApiFailure, errorMessage } from "../client/api";
@@ -103,6 +104,7 @@ export function McpKeys({ origin }: { origin: string }) {
               text={`claude mcp add --transport http --scope user feito ${address} --header "Authorization: Bearer ${created.secret}"`} />
           </div>
         )} />
+      {!keys.data && !keys.error && <ListSkeleton rows={2} kind="detail" />}
       {keys.data?.keys.map((item) => <KeyRow key={item.id} item={item} onRevoked={() => revoked(item.id)} />)}
     </div>
   );

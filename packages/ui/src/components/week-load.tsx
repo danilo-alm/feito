@@ -26,10 +26,10 @@ export type WeekLoadData = {
 const isDaily = ({ recurrence }: TaskItem) => recurrence?.frequency === "daily";
 
 /** Tarefas planejadas em cada dia e o ritmo de sempre. Sem histórico suficiente, ou se a leitura falhar, não há o que comparar. */
-export function useWeekLoad(days: UpcomingView["days"] | undefined): WeekLoadData | null {
-  const { data: activity } = useQuery<Activity>("history:activity", () => api.views.activity());
+export function useWeekLoad(days: UpcomingView["days"] | undefined): { load: WeekLoadData | null; pending: boolean } {
+  const { data: activity, error } = useQuery<Activity>("history:activity", () => api.views.activity());
   const pace = useMemo(() => activity ? weekdayPace(activity) : null, [activity]);
-  if (!pace || !days) return null;
+  if (!pace || !days) return { load: null, pending: !activity && !error };
   const loads = days.map(({ date, tasks }) => {
     const usual = pace.byWeekday[weekday(date)];
     const count = tasks.filter((task) => !isDaily(task)).length;
@@ -37,8 +37,8 @@ export function useWeekLoad(days: UpcomingView["days"] | undefined): WeekLoadDat
     return { date, count, usual, over: over < MIN_OVER ? 0 : over };
   });
   return {
-    days: loads, hasDaily: days.some(({ tasks }) => tasks.some(isDaily)), usual: pace.week, total: loads.reduce((sum, { count }) => sum + count, 0),
-    scale: Math.max(MIN_SCALE, ...loads.flatMap(({ count, usual }) => [count, usual])),
+    pending: false, load: { days: loads, hasDaily: days.some(({ tasks }) => tasks.some(isDaily)), usual: pace.week, total: loads.reduce((sum, { count }) => sum + count, 0),
+    scale: Math.max(MIN_SCALE, ...loads.flatMap(({ count, usual }) => [count, usual])) },
   };
 }
 

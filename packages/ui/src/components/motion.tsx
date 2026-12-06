@@ -23,6 +23,38 @@ export function motionEasing(name: "out" | "in" | "in-out") {
   return raw || "ease-out";
 }
 
+/** Revela só a região que exibiu um skeleton. `undefined` indica uma região ociosa ou em erro. */
+export function useReadReveal<T extends HTMLElement>(ready: boolean | undefined, {
+  ref, key, selector,
+}: { ref?: RefObject<T | null>; key?: string | null; selector?: string } = {}) {
+  const ownRef = useRef<T>(null);
+  const scope = ref ?? ownRef;
+  const pending = useRef<{ key: typeof key; visibleAt: number } | null>(null);
+  useLayoutEffect(() => {
+    if (ready === false) {
+      const delay = getComputedStyle(document.documentElement).getPropertyValue("--skeleton-delay");
+      pending.current = { key, visibleAt: performance.now() + parseDuration(delay, 160) };
+      return;
+    }
+    const previous = pending.current;
+    pending.current = null;
+    const element = scope.current;
+    if (!ready || !element || !previous || previous.key !== key || performance.now() < previous.visibleAt) return;
+
+    const duration = motionMs("base");
+    if (!duration) return;
+    const easing = motionEasing("out");
+    const targets = selector ? [...element.querySelectorAll<HTMLElement>(selector)] : [element];
+    const animations = targets.map((target) => {
+      const animation = target.animate([{ opacity: .32 }, { opacity: 1 }], { duration, easing });
+      animation.id = "feito-read-reveal";
+      return animation;
+    });
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [key, ready, scope, selector]);
+  return scope;
+}
+
 /**
  * Mantém um elemento montado enquanto ele sai. Devolve `mounted` (renderizar ou não) e `state`
  * (`entering | entered | exiting`), para ser posto em `data-state` e animado pelo CSS.

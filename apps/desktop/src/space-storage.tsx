@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes } from "@feito/ui/client/attachments";
 import { useT } from "@feito/ui/components/language";
 import { IconCheck, IconChevronDown } from "@feito/ui/components/icons";
@@ -19,10 +19,29 @@ export const serverName = (origin: string) => origin.replace(/^https:\/\//, "");
 /** Uso do disco pelos anexos. Muda ao sincronizar e pelas ações desta tela. */
 export function useAttachmentUsage(status: DesktopStatus) {
   const [usage, setUsage] = useState<Usage>();
-  // O tamanho é informativo: sem ele, o resto da tela continua funcionando.
-  const reload = useCallback(() => desktop.attachments.usage().then(setUsage, () => undefined), []);
-  useEffect(() => { void reload(); }, [reload, status]);
-  return { usage, reload };
+  const [error, setError] = useState<unknown>();
+  const [loading, setLoading] = useState(true);
+  const sequence = useRef(0);
+  const reload = useCallback(async () => {
+    const request = ++sequence.current;
+    setLoading(true);
+    try {
+      const next = await desktop.attachments.usage();
+      if (request === sequence.current) {
+        setUsage(next);
+        setError(undefined);
+      }
+    } catch (reason) {
+      if (request === sequence.current) setError(reason);
+    } finally {
+      if (request === sequence.current) setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void reload();
+    return () => { sequence.current++; };
+  }, [reload, status]);
+  return { usage, error, loading, reload };
 }
 
 export function AttachmentStorage({ status, usage, busy, perform, confirm }: {

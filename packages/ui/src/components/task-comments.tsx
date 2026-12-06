@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "./skeleton";
 import { useCallback, useState, type KeyboardEvent } from "react";
 import type { TaskComment, TaskComments as Comments, TaskDetail } from "@feito/core/types";
 import { commentsKey, createComment, editComment, isTemporaryComment, loadComments, removeComment } from "../client/comment-mutations";
@@ -8,7 +9,7 @@ import { useQuery } from "../client/store";
 import { useApp } from "./app";
 import { IconArrowUp, IconChevronDown, IconEdit, IconMore, IconTrash } from "./icons";
 import { useT } from "./language";
-import { Collapse } from "./motion";
+import { Collapse, useReadReveal } from "./motion";
 import { TaskMarkdown } from "./task-markdown";
 import { MenuButton, ReadFallback, useAutoGrow } from "./ui";
 
@@ -37,6 +38,8 @@ export function TaskComments({ task, variant }: { task: TaskDetail; variant: "de
   const count = query.data ? comments.length : task.commentCount;
   const [open, setOpen] = useState(true);
 
+  const reveal = useReadReveal<HTMLUListElement>(query.data ? true : count && open && !query.error ? false : undefined);
+
   return (
     <section className={`cm cm-${variant}`} aria-label={t("Comentários")}>
       {count > 0 && (
@@ -48,8 +51,8 @@ export function TaskComments({ task, variant }: { task: TaskDetail; variant: "de
       )}
       {count > 0 && (
         <Collapse open={open} appear={false}>
-          {!query.data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : (
-            <ul className="cm-list">
+          {!query.data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<ListSkeleton kind="detail" rows={2} />} /> : (
+            <ul ref={reveal} className="cm-list">
               {comments.map((comment) => <CommentItem key={comment.id} comment={comment} />)}
             </ul>
           )}

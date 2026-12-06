@@ -9,9 +9,9 @@ import { applyAppearance } from "@feito/ui/client/appearance";
 import { AppProviders, AppShell, useApp } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
-import { Spinner } from "@feito/ui/components/ui";
+import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
-import { Browse, Completed, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
@@ -29,7 +29,7 @@ import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
 import "./desktop.css";
 
-const DesktopSettings = lazyScreen(async () => ({ default: (await import("./settings")).DesktopSettings }));
+const DesktopSettings = lazyScreen(async () => ({ default: (await import("./settings")).DesktopSettings }), () => <DeferredRouteSkeleton path="/settings" />);
 
 const labels = new Map<string, Promise<{ id: string }>>();
 const routes: Record<string, ReactNode> = {
@@ -88,7 +88,7 @@ function WorkspaceScreen() {
       params = Promise.resolve({ id: id[2] });
       labels.set(id[2], params);
     }
-    page = <Suspense fallback={<Spinner label={t("Carregando etiqueta")} />}><Label key={id[2]} params={params} /></Suspense>;
+    page = <Suspense fallback={<DeferredRouteSkeleton path="/labels" />}><Label key={id[2]} params={params} /></Suspense>;
   }
 
   useEffect(() => {
@@ -119,7 +119,7 @@ function WorkspaceScreen() {
   if (!status.ready) {
     return storageError
       ? <StorageError failure={storageError} onOpen={initializeWorkspace} onStartOver={() => openStorage(desktop.startOver)} />
-      : <Spinner label={t("Carregando o Feito")} />;
+      : <WorkspaceSkeleton screen={<RouteSkeleton path={route.pathname} />} />;
   }
   if (status.active === "none") return (
     <main id="conteudo" className="desktop-space-start">

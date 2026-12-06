@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "./skeleton";
 import { useT } from "./language";
 
 import { Link } from "../navigation";
@@ -22,7 +23,7 @@ import { useProjectDetailsDialog } from "./named-details";
 import { useLabelMenu } from "./label-actions";
 import { useFlip } from "./motion";
 import { ReorderList, type ReorderHandle } from "./reorder";
-import { MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
+import { ReadFallback, MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
 import { SidebarName, useSidebarResize } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
@@ -152,6 +153,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
             )}
             renderOverlay={(project) => <ProjectRow project={project} active={false} onEdit={() => {}} orderMenu={() => []} />} />
         )}
+        {!nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
         {nav && !nav.projects.length && <p className="hint" style={{ padding: "2px 10px 6px" }}>{t("Crie seu primeiro projeto com o +.")}</p>}
         {!!nav?.archivedCount && (
           <Link href="/settings#archived" className="nav" style={{ color: "var(--text-2)" }}>
@@ -349,6 +351,7 @@ export function BrowsePanel() {
         <h2 id="b-projetos">{t("Meus projetos")}</h2>
         <button type="button" className="icon-btn" onClick={projectDetails.create} aria-label={t("Novo projeto")}><IconPlus /></button>
       </div>
+      {!nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
       <ul className="b-group" aria-labelledby="b-projetos">
         {nav && (
           <ReorderList items={nav.projects} onMove={manualOrder("projects")} tree={projectParent}

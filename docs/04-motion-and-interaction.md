@@ -44,6 +44,7 @@ A saída é mais curta que a entrada em elementos que o usuário fecha. O títul
 | Item que muda de lugar (reordenar, concluir, mover, soltar arraste) | Desliza da posição anterior (`slow`, `ease-in-out`). Ao soltar um arraste, parte de onde a prévia foi solta. | — | `useFlip`, `flipFrom` |
 | Bloco recolhível e banner | Altura `grid-template-rows: 0fr → 1fr` + fade (`base`). Seta (`.chev`) gira 180° quando `aria-expanded=true`. | Fecha a altura (`fast`). | `Collapse` |
 | Troca de rota (layout persistente) | O conteúdo novo entra em fade (`base`); barra lateral e abas ficam paradas. | Imediata (veja seção 7). | `Main` em `app.tsx` |
+| Troca de skeleton por conteúdo | Fade de opacidade na região carregada (`base`, `ease-out`), quando o placeholder chegou a aparecer. | Imediata. | `useReadReveal` |
 | Indicadores de arraste, avisos inline, estado vazio | Fade curto (`fast`). | Imediata: seguem o ponteiro e não podem atrasar. | CSS (`@starting-style`) |
 | Drawer lateral (não existe hoje) | Desliza da borda com o scrim em fade (`slow`). | Sentido contrário (`base`). | Regra para quando for criado |
 

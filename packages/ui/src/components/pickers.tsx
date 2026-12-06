@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "./skeleton";
 import { getLocale, translate as t } from "../client/locale";
 import { useT } from "./language";
 
@@ -18,7 +19,7 @@ import {
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
-import { useIsTouch } from "./ui";
+import { ReadFallback, useIsTouch } from "./ui";
 
 export const PRIORITY_NAMES: Record<Priority, string> = {
   1: "Prioridade 1", 2: "Prioridade 2", 3: "Prioridade 3", 4: "Sem prioridade",
@@ -131,7 +132,7 @@ export function LabelPicker({ selected, onChange }: { selected: string[]; onChan
       <label className="sr-only" htmlFor={id}>{t("Buscar ou criar etiqueta")}</label>
       <input id={id} className="inline-input" placeholder={t("Buscar ou criar etiqueta")} value={text} data-autofocus
         onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (!exact) void create(); } }} />
+        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (labels.data && !exact) void create(); } }} />
       <div className="menu label-list" role="listbox" aria-multiselectable="true" aria-label={t("Etiquetas")}>
         {visible.map((label) => (
           <button key={label.id} type="button" role="option" aria-selected={selected.includes(label.id)} className="mi"
@@ -141,12 +142,13 @@ export function LabelPicker({ selected, onChange }: { selected: string[]; onChan
             {selected.includes(label.id) && <IconCheck />}
           </button>
         ))}
-        {needle && !exact && (
+        {labels.data && needle && !exact && (
           <button type="button" className="mi" onClick={() => void create()}>
             <IconPlus /><span>{t("Criar “")}{text.trim()}”</span>
           </button>
         )}
-        {!visible.length && !needle && <p className="hint" style={{ padding: 8 }}>{t("Nenhuma etiqueta ainda. Digite para criar.")}</p>}
+        {!labels.data && <ReadFallback {...labels} onRetry={labels.reload} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
+        {labels.data && !visible.length && !needle && <p className="hint" style={{ padding: 8 }}>{t("Nenhuma etiqueta ainda. Digite para criar.")}</p>}
       </div>
     </div>
   );
@@ -176,6 +178,7 @@ export function DestinationPicker({ projectId, sectionId, onPick }: {
       <button type="button" role="option" aria-selected={projectId === inboxId} className="mi" onClick={() => onPick(inboxId, null)}>
         <IconInbox /><span style={{ flex: 1 }}>{t("Entrada")}</span>{projectId === inboxId && <IconCheck />}
       </button>
+      {!app.nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
       {projects.map((project) => {
         const sections = loaded?.project.id === project.id ? loaded.sections : undefined;
         const single = sections?.length === 0;
@@ -192,6 +195,9 @@ export function DestinationPicker({ projectId, sectionId, onPick }: {
               }}>
               <ProjectGlyph id={project.id} /><span style={{ flex: 1 }}>{project.name}</span>{selected && <IconCheck />}
             </button>
+            {expanded === project.id && !loaded && <div className="sk-nested">
+              <ReadFallback {...page} onRetry={page.reload} skeleton={<ListSkeleton kind="menu" rows={2} />} />
+            </div>}
             <Collapse open={!!sections?.length}>
               {!!sections?.length && [{ id: null, name: loaded!.project.defaultSectionName ?? t("Sem seção") }, ...sections].map((section) => (
                 <button key={section.id ?? "none"} type="button" role="option" className="mi" style={{ paddingLeft: 36 }}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton, SkeletonBlock } from "./skeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatDuration } from "../client/attachments";
 import { IconPause, IconPlay } from "./icons";
@@ -116,7 +117,8 @@ export function AudioPlayer({ content, durationMs, label, loading, onNeedContent
         aria-label={active ? t("Pausar {0}", [label]) : t("Ouvir {0}", [label])} onClick={toggle}>
         {active ? <IconPause /> : <IconPlay />}
       </button>
-      <div className="at-wave">
+      <div className="at-wave" aria-busy={loading || undefined}>
+        {loading && <Skeleton className="sk-wave"><SkeletonBlock width="100%" height={18} /></Skeleton>}
         <div className="at-bars" aria-hidden="true">{bars}</div>
         <div ref={played} className="at-bars played" aria-hidden="true">{bars}</div>
         <input type="range" min={0} max={Math.round(duration ?? 0)} step={1000} value={Math.min(Math.round(position), Math.round(duration ?? 0))}

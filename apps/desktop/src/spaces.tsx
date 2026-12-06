@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@feito/ui/components/skeleton";
 import { knownLocale, translateMessage, translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
 import { LanguageDialog } from "@feito/ui/components/language-picker";
@@ -6,7 +7,7 @@ import { desktop } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
 import { IconChevronRight, IconGlobe, IconMonitor, IconPlus } from "@feito/ui/components/icons";
 import { SettingsGroup, SettingsLinkRow } from "@feito/ui/components/settings";
-import { Dialog } from "@feito/ui/components/ui";
+import { ReadFallback, Dialog } from "@feito/ui/components/ui";
 import { RecoveryKeyRow } from "./recovery-key";
 import { LocalSpace, ServerSpace } from "./space-details";
 import { AttachmentStorage, serverName, useAttachmentUsage, type Confirm } from "./space-storage";
@@ -36,7 +37,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   const [details, setDetails] = useState<string>();
   const returnTo = useRef<string | undefined>(undefined);
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  const { usage, reload } = useAttachmentUsage(status);
+  const { usage, error: usageError, loading: usageLoading, reload } = useAttachmentUsage(status);
   useEffect(() => {
     if (details) returnTo.current = details;
     else if (returnTo.current) rows.current.get(returnTo.current)?.focus();
@@ -240,7 +241,12 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
         </div>
         {failure}
       </SettingsGroup>
-      {usage && confirm && <AttachmentStorage status={status} usage={usage} busy={busy} perform={run} confirm={confirm} />}
+      {confirm && (status.hasLocal || status.servers.length > 0) && (usage
+        ? <AttachmentStorage status={status} usage={usage} busy={busy} perform={run} confirm={confirm} />
+        : (usageLoading || !!usageError) && <SettingsGroup id="anexos-computador" title={t("Anexos neste computador")}>
+          <div className="set-card"><ReadFallback error={usageError} loading={usageLoading} onRetry={reload}
+            skeleton={<ListSkeleton kind="detail" rows={2} />} /></div>
+        </SettingsGroup>)}
       {confirm && desktop.recoveryKey && <RecoveryKeyRow recoveryKey={desktop.recoveryKey} busy={busy} perform={run} confirm={confirm} />}
       {form}
       <LanguageDialog open={choosingLanguage} onSelect={createLocal} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadReveal } from "@feito/ui/components/motion";
+import { ScheduleSkeleton, ScreenSkeleton } from "@feito/ui/screens/skeletons";
 import { translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
 
@@ -17,12 +19,12 @@ import { DueIcon, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "
 import { TaskDescriptionExcerpt, TaskMarkdown } from "@feito/ui/components/task-markdown";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { TaskRing } from "@feito/ui/components/task-row";
-import { Dialog, Spinner, useIsMobile } from "@feito/ui/components/ui";
+import { Dialog, useIsMobile } from "@feito/ui/components/ui";
 import { ViewMenu } from "@feito/ui/components/view-menu";
 import { useViewToolsSlot, ViewToolsProvider } from "@feito/ui/components/view-tools";
 
-const CalendarLayout = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-calendar")).CalendarLayout }));
-const TaskTable = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-table")).TaskTable }));
+const CalendarLayout = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-calendar")).CalendarLayout }), () => <ScheduleSkeleton layout="calendar" />);
+const TaskTable = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-table")).TaskTable }), () => <ScheduleSkeleton layout="table" />);
 
 /** Página de leitura de um projeto compartilhado por link: sem sessão e sem controles de edição. */
 export function PublicProjectView({ token }: { token: string }) {
@@ -43,13 +45,13 @@ export function PublicProjectView({ token }: { token: string }) {
   const reference = page?.referenceDate ?? "";
   const taskView = useMemo<TaskView>(() => ({ reference, openTask: setOpenId, openQuickAdd: () => {} }), [reference]);
 
-  const content = useRef<HTMLDivElement>(null);
+  const content = useReadReveal<HTMLDivElement>(page ? true : query.error && !query.loading ? undefined : false, { key: token });
   const heading = useRef<HTMLHeadingElement>(null);
   const titleAboveView = useTitleAboveView(heading, content, { enabled: !!page, mobile });
   const viewTools = useViewToolsSlot(!mobile);
 
   const missing = query.error instanceof ApiFailure && query.error.code === "NOT_FOUND";
-  if (missing || (query.error && !page)) {
+  if (missing || (query.error && !query.loading && !page)) {
     return (
       <PublicFrame>
         <div className="public-missing">
@@ -62,7 +64,7 @@ export function PublicProjectView({ token }: { token: string }) {
       </PublicFrame>
     );
   }
-  if (!page) return <PublicFrame><Spinner /></PublicFrame>;
+  if (!page) return <PublicProjectSkeleton />;
 
   const tasks = new Map(page.tasks.map((task) => [task.id, task]));
   const showCompleted = includeCompleted ?? page.project.view.showCompleted;
@@ -110,6 +112,10 @@ export function PublicProjectView({ token }: { token: string }) {
       </Dialog>
     </PublicFrame>
   );
+}
+
+export function PublicProjectSkeleton() {
+  return <PublicFrame><ScreenSkeleton header={false}><ScheduleSkeleton layout="list" /></ScreenSkeleton></PublicFrame>;
 }
 
 /** A mesma estrutura da tela do projeto, sem menu lateral nem barra de abas. */

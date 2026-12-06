@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
 import { normalizeSearchText } from "@feito/core/domain/search";
 import type { SearchInput, SearchResult, TaskItem } from "@feito/core/types";
-import { api } from "../client/api";
+import { api, errorMessage } from "../client/api";
 import { useEditorTarget } from "../client/editor-store";
 import { taskMatcher } from "../client/page-filter";
 import { useQuery } from "../client/store";
@@ -10,6 +10,7 @@ import { isDragging } from "./app";
 import { IconSearch, IconX } from "./icons";
 import { useT } from "./language";
 import { exitingProps, usePresence, useSticky } from "./motion";
+import { Skeleton, SkeletonBlock } from "./skeleton";
 import { EmptyState } from "./empty-state";
 
 const SEARCH_DELAY_MS = 200;
@@ -80,6 +81,8 @@ export function usePageFilter(scope: Pick<SearchInput, "projectId" | "labelId"> 
   const criteria: SearchInput = { ...scope, text: term, includeCompleted: true, limit: 200 };
   const query = useQuery<SearchResult>(active && debounced === term ? `search:${JSON.stringify(criteria)}` : null, () => searchAll(criteria));
   const results = query.data?.results;
+  const error = active && !query.data ? query.error : undefined;
+  const pending = active && !query.data && (!error || query.loading);
   const editorKey = editor?.key;
   const matches = useMemo(() => {
     const matcher = taskMatcher(term, new Set(results?.map((task) => task.id)));
@@ -91,16 +94,17 @@ export function usePageFilter(scope: Pick<SearchInput, "projectId" | "labelId"> 
     active,
     matches,
     filter: (tasks: TaskItem[]) => active ? tasks.filter(matches) : tasks,
-    empty: <EmptyState image="search" title={t("Nenhum resultado encontrado.")} />,
+    empty: pending || !!error ? null : <EmptyState image="search" title={t("Nenhum resultado encontrado.")} />,
     /** Campo do filtro, com o número de tarefas encontradas na tela. */
     field: (count?: number) => <PageFilterField input={input} text={text} count={active ? count : undefined}
-      onChange={setText} onClose={close} />,
+      onChange={setText} onClose={close} pending={pending} error={error} onRetry={query.reload} />,
   };
 }
 
-function PageFilterField({ input, text, count, onChange, onClose }: {
+function PageFilterField({ input, text, count, onChange, onClose, pending, error, onRetry }: {
   input: RefObject<HTMLInputElement | null>; text: string | null; count?: number;
   onChange: (text: string | null) => void; onClose: () => void;
+  pending: boolean; error: unknown; onRetry: () => void;
 }) {
   const t = useT();
   const open = text !== null;
@@ -113,9 +117,12 @@ function PageFilterField({ input, text, count, onChange, onClose }: {
       <input ref={input} type="text" aria-label={t("Buscar tarefas por título ou descrição")} placeholder={t("Buscar por título ou descrição")}
         autoComplete="off" enterKeyHint="search" maxLength={200} value={view.text}
         onChange={(event) => onChange(event.target.value)} onBlur={() => { if (!view.text.trim()) onChange(null); }} />
-      <span className="page-filter-count" role="status">
+      {pending ? <Skeleton><SkeletonBlock width={24} /></Skeleton> : error ? <>
+        <span className="sr-only" role="alert">{errorMessage(error)}</span>
+        <button type="button" className="btn" onClick={onRetry}>{t("Tentar de novo")}</button>
+      </> : <span className="page-filter-count" role="status">
         {view.count !== undefined && <>{view.count}<span className="sr-only"> {view.count === 1 ? t("tarefa") : t("tarefas")}</span></>}
-      </span>
+      </span>}
       {/* O clique não tira o foco do campo: ao fechar, ele volta para onde estava antes do atalho. */}
       <button type="button" className="icon-btn" aria-label={t("Fechar (Esc)")} data-tooltip={t("Fechar (Esc)")}
         onMouseDown={(event) => event.preventDefault()} onClick={onClose}><IconX /></button>

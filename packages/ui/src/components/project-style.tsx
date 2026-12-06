@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton, SkeletonBlock } from "./skeleton";
 import { useLocale, useT } from "./language";
 
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type SVGProps } from "react";
@@ -7,7 +8,7 @@ import { PROJECT_ICON_PATHS } from "../client/project-icon-paths";
 import type { ProjectStyle } from "@feito/core/types";
 import type { ProjectColor, ProjectIcon } from "@feito/core/validation/project-style";
 import { IconChevronDown, IconSearch } from "./icons";
-import { Popover, Spinner } from "./ui";
+import { Popover } from "./ui";
 
 export const COLOR_OPTIONS: { value: ProjectColor; label: string }[] = [
   { value: "cereja", label: "Cereja" }, { value: "vermelho", label: "Vermelho" }, { value: "coral", label: "Coral" },
@@ -140,7 +141,9 @@ function IconPicker({ icon, onSelect }: { icon: ProjectIcon; onSelect: (icon: Pr
             <p>{t("Não foi possível carregar os ícones.")}</p>
             <button type="button" className="btn" onClick={retry}>{t("Tentar de novo")}</button>
           </div>
-        ) : <Spinner />}
+        ) : <Skeleton><div className="ps-icons sk-icons">
+          {Array.from({ length: 42 }, (_, index) => <SkeletonBlock key={index} width={20} height={20} />)}
+        </div></Skeleton>}
     </div>
   );
 }

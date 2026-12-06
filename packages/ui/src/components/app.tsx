@@ -20,14 +20,15 @@ import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
 import { FocusAlerts, FocusStartDialog, type FocusDefaults } from "./focus";
-import { ContextMenusProvider, Dialog, Spinner, ToastProvider, useToast, type ToastAction } from "./ui";
+import { RouteSkeleton, SearchPanelSkeleton, WorkspaceSkeleton } from "../screens/skeletons";
+import { ContextMenusProvider, Dialog, ToastProvider, useToast, type ToastAction } from "./ui";
 
 // ---------- Contexto ----------
 
 export type QuickAddDefaults = InsertDefaults;
 export const PROJECT_SHORTCUT_KEYS = "123456789";
 const PROJECT_SHORTCUT_DELAY_MS = 200;
-const SearchPanel = lazyScreen(() => import("./search-dialog"));
+const SearchPanel = lazyScreen(() => import("./search-dialog"), SearchPanelSkeleton);
 
 type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel: string; danger?: boolean };
 type PromptOptions = { title: string; label: string; initial?: string; confirmLabel: string };
@@ -42,6 +43,7 @@ export const refreshLabels: Revalidate = (key) => key === "nav" || key === "labe
 type AppContextValue = {
   me: Me;
   nav: Navigation | undefined;
+  navRead: { error: unknown; loading: boolean; onRetry: () => void };
   showProjectShortcuts: boolean;
   browserTools: boolean;
   reference: string;
@@ -298,6 +300,7 @@ export function AppShell({
   const value = useMemo<AppContextValue | null>(() => me.data ? {
     me: me.data,
     nav: nav.data,
+    navRead: { error: nav.error, loading: nav.loading, onRetry: nav.reload },
     showProjectShortcuts,
     browserTools,
     reference: nav.data?.referenceDate ?? me.data.referenceDate,
@@ -316,7 +319,7 @@ export function AppShell({
     confirm,
     prompt,
     run,
-  } : null, [me.data, nav.data, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
+  } : null, [me.data, nav.data, nav.error, nav.loading, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
 
   if (!value) {
     if (me.error && !(me.error instanceof ApiFailure && me.error.status === 401)) {
@@ -328,12 +331,12 @@ export function AppShell({
         </div>
       );
     }
-    return <Spinner label={t("Carregando o Feito")} />;
+    return <WorkspaceSkeleton screen={<RouteSkeleton path={pathname} />} />;
   }
 
   if (!languageInitialized.current) {
     if (languageError) return <LanguageLoadError onRetry={() => setLanguageAttempt((value) => value + 1)} />;
-    if (locale !== workspaceLocale) return <Spinner />;
+    if (locale !== workspaceLocale) return <WorkspaceSkeleton screen={<RouteSkeleton path={pathname} />} />;
     languageInitialized.current = true;
   }
 

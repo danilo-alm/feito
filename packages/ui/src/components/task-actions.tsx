@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "./skeleton";
 import { getLocale } from "../client/locale";
 import { useT } from "./language";
 
@@ -13,7 +14,7 @@ import { useApp } from "./app";
 import { IconCheck, IconInbox, IconSearch } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
-import { Dialog, useToast } from "./ui";
+import { ReadFallback, Dialog, useToast } from "./ui";
 
 export function useTaskActions() {
   const t = useT();
@@ -179,6 +180,7 @@ function MoveDialog({ task, onClose }: { task: TaskItem | null; onClose: () => v
             value={filter} onChange={(event) => setFilter(event.target.value)} data-autofocus />
         </div>
         <div className="menu" style={{ padding: 0 }} role="listbox" aria-label={t("Destinos")}>
+          {!app.nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
           {projects.filter((project) => !needle || project.name.toLocaleLowerCase(getLocale()).includes(needle)).map((project) => {
             const open = expanded === project.id;
             const current = task?.projectId === project.id;
@@ -201,13 +203,14 @@ function MoveDialog({ task, onClose }: { task: TaskItem | null; onClose: () => v
                 <Collapse open={open && !single}>
                   <div>
                     {/* Enquanto carrega não se sabe se há o que perguntar; se falhar, resta a seção padrão. */}
-                    {!page && !sections.error ? <div className="hint" style={{ padding: "6px 36px" }}>{t("Carregando seções…")}</div> : (
+                    {!page && !sections.error ? <div className="sk-nested"><ListSkeleton kind="menu" rows={2} /></div> : (
                       <>
                         <button type="button" className="mi" role="option" style={{ paddingLeft: 36 }} aria-selected={false}
                           onClick={() => choose(project.id, null)}>
                           <span style={{ flex: 1 }}>{defaultSectionName}</span>
                           {current && task?.sectionId === null && <IconCheck />}
                         </button>
+                        {!page && !!sections.error && <ReadFallback {...sections} onRetry={sections.reload} />}
                         {page?.sections.map((section) => (
                           <button key={section.id} type="button" className="mi" role="option" style={{ paddingLeft: 36 }}
                             aria-selected={task?.sectionId === section.id}

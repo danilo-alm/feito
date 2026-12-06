@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "./skeleton";
 import { useT } from "./language";
 
 // Editor rápido de tarefa: o mesmo formulário serve à edição em linha (no lugar da tarefa), à criação em linha
@@ -23,7 +24,7 @@ import {
 import { TaskDescription } from "./task-description";
 import { ProjectGlyph } from "./project-style";
 import { DatePicker, DestinationPicker, FREQUENCIES, LabelPicker, PriorityMenu, RepeatMenu, TimePicker, destinationLabel } from "./pickers";
-import { MenuList, Popover, useIsMobile, type MenuItem } from "./ui";
+import { ReadFallback, MenuList, Popover, useIsMobile, type MenuItem } from "./ui";
 
 export type TaskDraft = {
   title: string;
@@ -106,7 +107,7 @@ async function saveEdits(task: TaskItem, before: TaskDraft, after: TaskDraft, fu
 }
 
 export function TaskEditor({
-  initial, variant, parentTitle, canRepeat = true, lockDestination = false, lateDescription, submitLabel, resetOnSubmit = false,
+  initial, variant, parentTitle, canRepeat = true, lockDestination = false, lateDescription, descriptionFallback, submitLabel, resetOnSubmit = false,
   onSubmit, onCancel, titleRef, flipKey, hint,
 }: {
   initial: TaskDraft;
@@ -116,6 +117,7 @@ export function TaskEditor({
   lockDestination?: boolean;
   /** Descrição completa que chega depois (edição): `null` enquanto carrega. */
   lateDescription?: string | null;
+  descriptionFallback?: ReactNode;
   submitLabel: string;
   resetOnSubmit?: boolean;
   onSubmit: (draft: TaskDraft) => Promise<boolean>;
@@ -288,7 +290,7 @@ export function TaskEditor({
       <label htmlFor={`${id}-title`} className="sr-only">{t("Título da tarefa")}</label>
       <input id={`${id}-title`} ref={titleField} className={inline ? "te-title" : "qa-title"} placeholder={t("Nome da tarefa")} value={draft.title}
         maxLength={500} autoComplete="off" onChange={(event) => set({ title: event.target.value })} />
-      <TaskDescription id={`${id}-desc`} className={inline ? "te-desc" : "qa-desc"} rows={1} maxLength={10_000}
+      {loadingDescription && descriptionFallback ? descriptionFallback : <TaskDescription id={`${id}-desc`} className={inline ? "te-desc" : "qa-desc"} rows={1} maxLength={10_000}
         placeholder={loadingDescription ? t("Carregando descrição…") : t("Descrição")} readOnly={loadingDescription} value={draft.description}
         onValueChange={(description) => { descTouched.current = true; set({ description }); }}
         onKeyDown={(event) => {
@@ -296,7 +298,7 @@ export function TaskEditor({
             event.preventDefault();
             void submit();
           }
-        }} />
+        }} />}
       {files.length > 0 && (
         <AttachmentTray files={files} onRemove={(id) => set({ files: files.filter((item) => item.id !== id) })} />
       )}
@@ -368,6 +370,7 @@ export function InlineEdit({ task }: { task: TaskItem }) {
       flipKey={`editor:${key}`}
       initial={initial}
       lateDescription={loaded ? loaded.description : null}
+      descriptionFallback={<ReadFallback {...detail} onRetry={detail.reload} skeleton={<ListSkeleton kind="text" rows={1} />} />}
       lockDestination={!!task.parentId}
       canRepeat={!task.parentId && task.subtasks.total === 0}
       submitLabel={t("Salvar")}

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getLocale, restoreLocale, serverLocale, subscribeLocale, translate } from "../client/locale";
-import { Spinner } from "./ui";
+import { ListSkeleton } from "./skeleton";
 
 export function useLocale() {
   return useSyncExternalStore(subscribeLocale, getLocale, serverLocale);
@@ -28,7 +28,7 @@ export function LanguageProvider({ children, wait = false }: { children: ReactNo
   }, [attempt]);
   if (wait && status !== "ready") return status === "error"
     ? <LanguageLoadError onRetry={() => setAttempt((value) => value + 1)} />
-    : <Spinner />;
+    : <ListSkeleton kind="text" />;
   return children;
 }
 export function SkipToContent() {

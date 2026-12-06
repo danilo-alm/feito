@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { errorMessage } from "./api";
 import { appendQueryData } from "./store";
 import type { TaskItem } from "@feito/core/types";
@@ -13,12 +13,15 @@ export function useTaskPagination<T extends CursorPage>(
   field: "tasks" | "results",
   fetchPage: (cursor: string) => Promise<CursorPage & { tasks: TaskItem[] }>,
 ) {
-  const [status, setStatus] = useState<{ key: string; loading: boolean; error?: string }>();
-  const loading = status?.key === key && status.loading;
+  const active = useRef(new Set<string>());
+  const [status, setStatus] = useState<ReadonlyMap<string, { loading: boolean; error?: string }>>(() => new Map());
+  const current = key ? status.get(key) : undefined;
+  const loading = current?.loading ?? false;
   const cursor = page?.nextCursor;
   const loadMore = async () => {
-    if (!key || !cursor || loading) return;
-    setStatus({ key, loading: true });
+    if (!key || !cursor || active.current.has(key)) return;
+    active.current.add(key);
+    setStatus((previous) => new Map(previous).set(key, { loading: true }));
     try {
       await appendQueryData<T>(key, async (current) => {
         const next = await fetchPage(cursor);
@@ -26,10 +29,16 @@ export function useTaskPagination<T extends CursorPage>(
         for (const task of next.tasks) if (!tasks.has(task.id)) tasks.set(task.id, task);
         return { ...current, [field]: [...tasks.values()], nextCursor: next.nextCursor };
       });
-      setStatus({ key, loading: false });
+      setStatus((previous) => {
+        const next = new Map(previous);
+        next.delete(key);
+        return next;
+      });
     } catch (error) {
-      setStatus({ key, loading: false, error: errorMessage(error) });
+      setStatus((previous) => new Map(previous).set(key, { loading: false, error: errorMessage(error) }));
+    } finally {
+      active.current.delete(key);
     }
   };
-  return { tasks: (page?.[field as keyof T] as TaskItem[] | undefined) ?? [], cursor, loading, error: status?.key === key ? status.error : undefined, loadMore };
+  return { tasks: (page?.[field as keyof T] as TaskItem[] | undefined) ?? [], cursor, loading, error: current?.error, loadMore };
 }

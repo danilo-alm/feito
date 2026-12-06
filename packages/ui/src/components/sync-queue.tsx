@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "./skeleton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { referenceDate } from "@feito/core/domain/preferences";
 import type { QueueAction, QueueEntry, QueueTarget } from "@feito/core/product/queue-entries";
@@ -7,7 +8,7 @@ import { commentTimeLabel } from "../client/dates";
 import { inSentence, intlLocale, translate as t, translateMessage } from "../client/locale";
 import { useT } from "./language";
 import { IconAlert, IconClock, IconUpload } from "./icons";
-import { useFlip } from "./motion";
+import { useFlip, useReadReveal } from "./motion";
 import { Dialog, ReadFallback } from "./ui";
 import { EmptyState } from "./empty-state";
 
@@ -100,6 +101,7 @@ function QueueList({ read, version, label, syncing, blocked, error, sending, onS
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<Failure>();
   useFlip(list);
+  useReadReveal(entries ? true : readError ? undefined : false, { ref: list, selector: ":scope > :is(.queue-list, .empty)" });
 
   useEffect(() => {
     let current = true;
@@ -134,8 +136,8 @@ function QueueList({ read, version, label, syncing, blocked, error, sending, onS
           {error && !blocked ? t("Tentar de novo") : t("Sincronizar agora")}</button>)}
       </div>
       {error && !blocked && <p className="queue-error" role="alert">{translateMessage(error)}</p>}
-      {readError || !entries
-        ? <ReadFallback error={readError && new Error(t("Não foi possível ler a fila deste espaço."))} loading={false}
+      {!entries
+        ? <ReadFallback error={readError && new Error(t("Não foi possível ler a fila deste espaço."))} loading={false} skeleton={<ListSkeleton kind="detail" rows={3} />}
           onRetry={() => { setReadError(undefined); setAttempt((value) => value + 1); }} />
         : entries.length === 0
           ? <EmptyState image="sync" title={t("Nenhuma alteração pendente.")}>{t("O que você muda sem conexão espera aqui até ser enviado.")}</EmptyState>
@@ -146,6 +148,7 @@ function QueueList({ read, version, label, syncing, blocked, error, sending, onS
                 onSync={onSync} onDiscard={() => void onDiscard(entry.id)} />
             ))}
           </ul>}
+      {!!entries && !!readError && <p className="hint" role="alert">{t("Não foi possível ler a fila deste espaço.")} <button type="button" className="btn ghost" onClick={() => setAttempt((value) => value + 1)}>{t("Tentar de novo")}</button></p>}
       {hidden > 0 && <p className="hint">{t("Mais {0} na fila.", [hidden])}</p>}
     </div>
   );

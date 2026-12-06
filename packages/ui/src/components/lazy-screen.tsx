@@ -2,7 +2,7 @@
 
 import { Component, Suspense, lazy, useState, type ComponentType, type ReactNode } from "react";
 import { useT } from "./language";
-import { Spinner } from "./ui";
+import { ListSkeleton } from "./skeleton";
 
 class ScreenBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -17,7 +17,7 @@ class ScreenBoundary extends Component<{ children: ReactNode; fallback: ReactNod
 }
 
 /** Adia apenas a tela, mantendo navegação, diálogos e rascunhos fora da suspensão. */
-export function lazyScreen<Props extends object>(load: () => Promise<{ default: ComponentType<Props> }>) {
+export function lazyScreen<Props extends object>(load: () => Promise<{ default: ComponentType<Props> }>, Fallback?: ComponentType<Props>) {
   const InitialScreen = lazy(load);
 
   return function DeferredScreen(props: Props) {
@@ -30,7 +30,7 @@ export function lazyScreen<Props extends object>(load: () => Promise<{ default: 
           {t("Tentar de novo")}
         </button>
       </div>}>
-        <Suspense fallback={<Spinner />}>
+        <Suspense fallback={Fallback ? <Fallback {...props} /> : <ListSkeleton />}>
           <Screen {...props} />
         </Suspense>
       </ScreenBoundary>

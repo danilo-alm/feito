@@ -1,4 +1,6 @@
 "use client";
+import { ScheduleSkeleton, ScreenSkeleton } from "../screens/skeletons";
+import { Skeleton, SkeletonBlock } from "./skeleton";
 import { useT } from "./language";
 import { inSentence } from "../client/locale";
 
@@ -28,7 +30,7 @@ import { refreshProjects, useApp } from "./app";
 import { PageHeader, PageTaskCount, useTitleAboveView } from "./chrome";
 import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
 import { isColumnBody, revealInColumn, useColumnAutoScroll } from "./column-scroll";
-import { Collapse, flipFrom, motionMs, refreshFlip } from "./motion";
+import { Collapse, flipFrom, motionMs, refreshFlip, useReadReveal } from "./motion";
 import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
@@ -101,7 +103,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     ? filterProjectPage(fullPage, filter.matches, fullPage.project.view.layout !== "calendar") : fullPage,
   [fullPage, filter.active, filter.matches]);
   const contextMenu = useContextMenu(!!page && !page.project.isInbox);
-  const projectContent = useRef<HTMLDivElement>(null);
+  const projectContent = useReadReveal<HTMLDivElement>(fullPage ? true : query.error ? undefined : false, { key });
   const projectTitle = useRef<HTMLDivElement>(null);
   const viewTools = useViewToolsSlot(!mobile);
   const showCompactTitle = !!page && !page.project.isInbox;
@@ -255,7 +257,21 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     });
   };
 
-  if (!page) return <><PageHeader mobileTitle="" /><ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /></>;
+  if (!page) {
+    const summary = app.nav?.projects.find((project) => project.id === projectId);
+    const name = projectId === app.me.inboxProjectId ? t("Entrada") : summary?.name;
+    return <>
+      <PageHeader mobileTitle={name} title={name} />
+      {name ? <div className="project-content">
+        <div className="project-head sk-wide-head"><div className="col">
+          <div className="page-h"><h1 className="title">{name}</h1></div>
+          <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout="list" />} />
+        </div></div>
+      </div> : <ScreenSkeleton header={false}>
+        <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout="list" />} />
+      </ScreenSkeleton>}
+    </>;
+  }
 
   const { project } = page;
   const view = project.view;
@@ -605,6 +621,7 @@ function openTaskMenu(taskId: string) {
 function PublicBadge({ projectId, origin }: { projectId: string; origin?: string }) {
   const t = useT();
   const share = useProjectShare(projectId, true, origin);
+  if (!share.data && !share.error) return <Skeleton><SkeletonBlock width={60} height={18} /></Skeleton>;
   if (!share.data?.enabled) return null;
   return <span className="pub-badge"><IconGlobe />{t("Público")}</span>;
 }

@@ -1,6 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { ListSkeleton } from "@feito/ui/components/skeleton";
+import { ReadFallback } from "@feito/ui/components/ui";
+import { useState, useSyncExternalStore } from "react";
 import { api, ApiFailure } from "@feito/ui/client/api";
-import { invalidate } from "@feito/ui/client/store";
+import { useQuery, invalidate } from "@feito/ui/client/store";
 import { IconGlobe, IconLink, IconList, IconMonitor } from "@feito/ui/components/icons";
 import { useT } from "@feito/ui/components/language";
 import { CopyBlock, McpKeys, mcpErrorMessage, mcpKeysQuery } from "@feito/ui/components/mcp-keys";
@@ -92,16 +94,14 @@ export function McpSettings() {
   const { enabled, error } = useSyncExternalStore(mcp.subscribe, mcp.getState);
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
   const server = status.active === "server" ? status.server?.origin : undefined;
-  const [command, setCommand] = useState<string>();
-  const [clients, setClients] = useState<McpClients>();
+  const clientsQuery = useQuery<McpClients>("desktop:mcp:clients", mcp.clients);
+  const clients = clientsQuery.data;
   const [chosen, setChosen] = useState<Mode>();
-  const refresh = () => mcp.clients().then(setClients, () => setClients(undefined));
-  useEffect(() => {
-    void mcp.command().then(setCommand, () => setCommand(undefined));
-    void refresh();
-  }, []);
+  const refresh = clientsQuery.reload;
   const usesServer = clients && [clients.claudeDesktop, clients.claudeCode].some(({ state }) => state === "server");
   const mode = chosen ?? (usesServer ? "server" : "app");
+  const command = useQuery<string>(enabled && mode === "app" ? "desktop:mcp:command" : null, mcp.command);
+  const clientRows = !clients && <ReadFallback {...clientsQuery} onRetry={refresh} skeleton={<ListSkeleton kind="detail" rows={2} />} />;
   const modes: { id: Mode; label: string }[] = [{ id: "app", label: t("Este computador") }, { id: "server", label: t("Servidor") }];
   return (
     <SettingsGroup id="mcp" title="MCP"
@@ -126,14 +126,15 @@ export function McpSettings() {
               control={<button id="mcp-enabled" type="button" role="switch" aria-checked={enabled}
                 className={`switch${enabled ? " on" : ""}`} onClick={() => void setMcpEnabled(!enabled)} />}
               extra={error && <p className="field-error" role="alert">{t(error)}</p>} />
-            {enabled && clients && <ClientRows clients={clients} onChange={refresh} />}
-            {enabled && command && <ManualRow command={command} />}
+            {enabled && (clients ? <ClientRows clients={clients} onChange={refresh} /> : clientRows)}
+            {enabled && (command.data ? <ManualRow command={command.data} />
+              : <ReadFallback {...command} onRetry={command.reload} skeleton={<ListSkeleton kind="text" rows={2} />} />)}
           </>
-        ) : server ? clients && (
+        ) : server ? clients ? (
           <ClientRows clients={clients} server={server} onChange={async () => {
             await Promise.all([refresh(), invalidate((key) => key === mcpKeysQuery)]);
           }} />
-        ) : (
+        ) : clientRows : (
           <SettingsRow icon={<IconGlobe />} label={t("Nenhum servidor aberto")}
             hint={t("Abra um espaço conectado a um servidor Feito para usar esta opção.")} />
         )}

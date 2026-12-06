@@ -1,4 +1,6 @@
 "use client";
+import { useReadReveal } from "../components/motion";
+import { ListSkeleton } from "../components/skeleton";
 import { useT } from "../components/language";
 
 import { use, useEffect } from "react";
@@ -27,6 +29,7 @@ export default function LabelPage({ params }: { params: Promise<{ id: string }> 
   const menu = useLabelMenu(label, true);
   const key = `label:${id}`;
   const query = useQuery<LabelTasks>(key, () => api.labels.tasks(id));
+  const reveal = useReadReveal<HTMLDivElement>(query.data ? true : query.error ? undefined : false, { key });
   const pagination = useTaskPagination(key, query.data, "tasks", (cursor) => api.labels.tasks(id, cursor));
 
   const { cursor } = pagination;
@@ -47,13 +50,16 @@ export default function LabelPage({ params }: { params: Promise<{ id: string }> 
         <div className="col">
           <div className="page-h" onContextMenu={contextMenu.onContextMenu}><h1 className="title">{label?.name ?? t("Etiqueta")}</h1>
             {query.data && <PageTaskCount count={tasks.length} more={Boolean(cursor)} />}</div>
-          {!query.data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : (
-            <FlatGroup tasks={tasks} actions={actions}
-              empty={filter.active ? filter.empty : <EmptyState image="label" title={t("Nenhuma tarefa ativa")}>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</EmptyState>} />
-          )}
-          {pagination.error && <p className="hint" role="alert">{pagination.error}</p>}
-          {cursor && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={pagination.loading}
-            onClick={() => void pagination.loadMore()}>{t("Carregar mais")}</button>}
+          <div ref={reveal}>
+            {!query.data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : (
+              <FlatGroup tasks={tasks} actions={actions}
+                empty={filter.active ? filter.empty : <EmptyState image="label" title={t("Nenhuma tarefa ativa")}>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</EmptyState>} />
+            )}
+            {pagination.loading && <ListSkeleton rows={2} />}
+            {pagination.error && <p className="hint" role="alert">{pagination.error}</p>}
+            {cursor && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={pagination.loading}
+              onClick={() => void pagination.loadMore()}>{t("Carregar mais")}</button>}
+          </div>
         </div>
       </div>
       {actions.moveDialog}

@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "./skeleton";
 import { TaskDescriptionExcerpt } from "./task-markdown";
 
 import { useT } from "./language";
@@ -16,7 +17,7 @@ import { DueIcon, IconCheck, IconFlag, IconInbox, IconClock, IconRepeat, IconSub
 import { ProjectGlyph } from "./project-style";
 import { DatePicker, LabelPicker, RepeatMenu, TimePicker } from "./pickers";
 import type { useTaskActions } from "./task-actions";
-import { Popover, Spinner, useMediaQuery } from "./ui";
+import { Popover, ReadFallback, useMediaQuery } from "./ui";
 
 type Actions = ReturnType<typeof useTaskActions>;
 const FIELD_LABELS = {
@@ -207,7 +208,7 @@ function TaskSubtasks({ taskId, close }: { taskId: string; close: () => void }) 
   const app = useApp();
   const query = useQuery<TaskDetail>(`task:${taskId}`, () => api.tasks.get(taskId));
   const task = query.data;
-  if (!task) return query.error ? <p className="hint task-field">{t("Não foi possível carregar a tarefa.")}</p> : <Spinner />;
+  if (!task) return <ReadFallback {...query} onRetry={query.reload} skeleton={<ListSkeleton kind="text" rows={2} />} />;
 
   return (
     <div className="menu">

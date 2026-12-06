@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@feito/ui/components/skeleton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatBytes } from "@feito/ui/client/attachments";
 import { translateMessage } from "@feito/ui/client/locale";
@@ -157,6 +158,7 @@ function RemoveServerDialog({ open, server, active, bytes, onClose, onRemoved }:
   const [left, setLeft] = useState<{ changes: number; uploads: number }>();
   const [busy, setBusy] = useState<"sending" | "removing">();
   const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!open) return;
     setLeft(undefined);
@@ -165,7 +167,7 @@ function RemoveServerDialog({ open, server, active, bytes, onClose, onRemoved }:
     desktop.unsentItems(origin).then((value) => { if (current) setLeft(value); },
       () => { if (current) setError(t("Não foi possível abrir ou gravar os dados neste computador.")); });
     return () => { current = false; };
-  }, [open, origin]);
+  }, [open, origin, attempt]);
 
   const run = async (kind: "sending" | "removing", action: () => Promise<void>) => {
     setBusy(kind);
@@ -202,6 +204,8 @@ function RemoveServerDialog({ open, server, active, bytes, onClose, onRemoved }:
       </>}>
       <div className="dialog-b space-remove">
         <p>{t("As tarefas e {0} de anexos de {1} saem deste computador. No servidor, nada muda.", [formatBytes(bytes), server.email])}</p>
+        {!left && !error && <ListSkeleton kind="text" rows={2} />}
+        {!left && error && <button type="button" className="btn" onClick={() => setAttempt((value) => value + 1)}>{t("Tentar de novo")}</button>}
         {unsent && (
           <div className="space-unsent" role="alert">
             <strong>{t("Ainda não enviado: {0}", [waiting])}</strong>

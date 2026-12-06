@@ -1,5 +1,7 @@
 "use client";
 
+import { ListSkeleton, Skeleton, SkeletonBlock } from "./skeleton";
+import { FocusSkeleton } from "../screens/skeletons";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { focusState, type FocusState } from "@feito/core/domain/focus";
 import type { FocusCompletion, FocusSession, FocusSessionView, ProjectSummary, SearchResult, TaskItem, TodayView } from "@feito/core/types";
@@ -129,11 +131,12 @@ export function FocusTimer({ session, onEnded }: { session: FocusSession; onEnde
 /** Sidebar entry with the live timer, so the session stays in sight on every screen. */
 export function FocusNavItem({ active }: { active: boolean }) {
   const t = useT();
-  const { data } = useCurrentFocus();
+  const { data, error } = useCurrentFocus();
   const state = useFocusClock(data?.session);
   return (
     <Link href="/focus" className={`nav${active ? " on" : ""}`} aria-current={active ? "page" : undefined}>
       <IconFocus /><SidebarName>{t("Foco")}</SidebarName>
+      {!data && !error && <div className="count" aria-hidden="true"><Skeleton><SkeletonBlock width={35} /></Skeleton></div>}
       {state && <span className={`count focus-nav-clock${state.status === "waiting" ? " due" : ""}`}
         aria-label={`${t(PHASE_NAMES[state.phase])}: ${clockText(t, state)}`}>{clockText(t, state)}</span>}
     </Link>
@@ -143,13 +146,14 @@ export function FocusNavItem({ active }: { active: boolean }) {
 /** Row of the mobile Browse tab, with the same live timer. */
 export function FocusBrowseRow() {
   const t = useT();
-  const { data } = useCurrentFocus();
+  const { data, error } = useCurrentFocus();
   const state = useFocusClock(data?.session);
   return (
     <li>
       <Link href="/focus" className="b-row">
         <span className="b-ico"><IconFocus /></span>
         <span className="b-name">{t("Foco")}</span>
+        {!data && !error && <div className="b-count" aria-hidden="true"><Skeleton><SkeletonBlock width={35} /></Skeleton></div>}
         {state && <span className={`b-count focus-nav-clock${state.status === "waiting" ? " due" : ""}`}>{clockText(t, state)}</span>}
         <IconChevronRight className="b-chev" />
       </Link>
@@ -460,11 +464,12 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
             ) : source
               ? <p className="focus-free">{query ? t("Nenhuma tarefa aberta encontrada.")
                 : t("Nada para hoje. Busque uma tarefa ou escolha um projeto.")}</p>
-              : <ReadFallback error={loading.error} loading={loading.loading} onRetry={loading.reload} />}
+              : <ReadFallback error={loading.error} loading={loading.loading} onRetry={loading.reload} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
           </>}
 
           {scope === "project" && <>
             <div className="focus-list-h" id="focus-project-h"><span>{t("Projeto")}</span></div>
+            {!nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
             <div className="focus-list" role="radiogroup" aria-labelledby="focus-project-h">
               {projects.map((project) => {
                 const checked = projectId === project.id;
@@ -601,7 +606,7 @@ export function FocusSummaryDialog({ sessionId, onClose }: { sessionId: string |
       </>
     )}>
       <div className="dialog-b focus-summary">
-        {!view || !session || !state ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : <>
+        {!view || !session || !state ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<FocusSkeleton />} /> : <>
           <p className="focus-summary-when">
             {timeOfDay(session.startedAt, view.timezone)}–{session.endedAt ? timeOfDay(session.endedAt, view.timezone) : t("agora")}
           </p>

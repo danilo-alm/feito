@@ -1,4 +1,7 @@
 "use client";
+import { useReadReveal } from "../components/motion";
+import { ScheduleSkeleton } from "./skeletons";
+import { ListSkeleton } from "../components/skeleton";
 import { useT } from "../components/language";
 
 import { useState } from "react";
@@ -13,7 +16,8 @@ import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { AddTaskSlot } from "../components/task-editor";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
-import { AgendaLayout, AgendaViewMenu, isWideAgenda, useAgendaLayout, type AgendaGroup } from "../components/agenda-view";
+import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences";
+import { AgendaLayout, AgendaViewMenu, type AgendaGroup } from "../components/agenda-view";
 import { DayTimeline } from "../components/day-timeline";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { EmptyState } from "../components/empty-state";
@@ -23,11 +27,16 @@ export default function TodayPage() {
   const actions = useTaskActions();
   const [showDone, setShowDone] = useState(false);
   const query = useQuery<TodayView>(`today:${showDone}`, () => api.views.today(showDone));
+  const activeQuery = useQuery<TodayView>(showDone && !query.data ? "today:false" : null, () => api.views.today(false));
+  const source = query.data ?? activeQuery.data;
   const filter = usePageFilter();
-  const data = query.data && {
-    ...query.data, overdue: filter.filter(query.data.overdue), today: filter.filter(query.data.today),
-    completedToday: query.data.completedToday && filter.filter(query.data.completedToday),
+  const data = source && {
+    ...source, overdue: filter.filter(source.overdue), today: filter.filter(source.today),
+    completedToday: source.completedToday && filter.filter(source.completedToday),
   };
+  const reveal = useReadReveal<HTMLDivElement>(data ? true : query.error ? undefined : false, {
+    selector: ":scope > :is(.board, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
+  });
   const total = data ? data.overdue.length + data.today.length : 0;
   const mobile = useIsMobile();
   const [layout, setLayout] = useAgendaLayout("todayLayout");
@@ -50,46 +59,50 @@ export default function TodayPage() {
         </>} />
       {filter.field(data && total + (data.completedToday?.length ?? 0))}
       <ViewToolsProvider value={viewTools.slot}>
-      <div className={wide ? "project-content" : "content"}>
+      <div ref={reveal} className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : layout === "timeline" ? "col col-wide" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
           <div className="page-h">
             <h1 className="title nav-title"><IconToday />{t("Hoje")}</h1>
             {data && <PageTaskCount count={total} />}
           </div>
-          {!data && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
-          {data && layout === "timeline" && (
-            <DayTimeline reference={data.referenceDate} actions={actions} mobile={mobile} overdue={data.overdue}
-              timed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => task.dueTime)}
-              untimed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => !task.dueTime)}
-              addTask={(
+          {!wide && <div className="agenda-read">
+            {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout === "timeline" ? layout : "list"} />} />}
+            {data && layout === "timeline" && (
+              <DayTimeline reference={data.referenceDate} actions={actions} mobile={mobile} overdue={data.overdue}
+                timed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => task.dueTime)}
+                untimed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => !task.dueTime)}
+                addTask={(
+                  <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
+                    {(start) => (
+                      <button type="button" className="add-task" data-flip="add:today" onClick={start}>
+                        <span className="plus"><IconPlus /></span>{t("Adicionar tarefa para hoje")}</button>
+                    )}
+                  </AddTaskSlot>
+                )} />
+            )}
+            {data && !wide && layout !== "timeline" && (
+              <>
+                {data.overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={data.overdue.length} tasks={data.overdue} actions={actions} rescheduleAll collapsible />}
+                <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
+                  empty={filter.active ? !total && !data.completedToday?.length && filter.empty : !data.overdue.length ? (
+                    <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
+                  ) : undefined} />
                 <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
                   {(start) => (
                     <button type="button" className="add-task" data-flip="add:today" onClick={start}>
                       <span className="plus"><IconPlus /></span>{t("Adicionar tarefa para hoje")}</button>
                   )}
                 </AddTaskSlot>
-              )} />
-          )}
-          {data && !wide && layout !== "timeline" && (
-            <>
-              {data.overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={data.overdue.length} tasks={data.overdue} actions={actions} rescheduleAll collapsible />}
-              <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
-                empty={filter.active ? !total && !data.completedToday?.length && filter.empty : !data.overdue.length ? (
-                  <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
-                ) : undefined} />
-              <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
-                {(start) => (
-                  <button type="button" className="add-task" data-flip="add:today" onClick={start}>
-                    <span className="plus"><IconPlus /></span>{t("Adicionar tarefa para hoje")}</button>
-                )}
-              </AddTaskSlot>
-              {showDone && (
-                <FlatGroup title={t("Concluídas hoje")} count={data.completedToday?.length ?? 0} tasks={data.completedToday ?? []}
-                  actions={actions} muted empty={!filter.active && <p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa concluída hoje.")}</p>} />
-              )}
-            </>
-          )}
+                {showDone && (query.data ? (
+                  <FlatGroup title={t("Concluídas hoje")} count={data.completedToday?.length ?? 0} tasks={data.completedToday ?? []}
+                    actions={actions} muted empty={!filter.active && <p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa concluída hoje.")}</p>} />
+                ) : <ReadFallback {...query} onRetry={query.reload} skeleton={<ListSkeleton rows={2} heading />} />)}
+              </>
+            )}
+          </div>}
         </div>
+        {!data && wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout} />} />}
+        {data && wide && showDone && !query.data && <ReadFallback {...query} onRetry={query.reload} skeleton={<ListSkeleton rows={2} heading />} />}
         {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={[data.referenceDate]}
           groups={[
             ...data.overdue.length ? [{ key: "overdue", title: t("Atrasadas"), tasks: data.overdue, late: true }] : [],

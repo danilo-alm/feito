@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@feito/ui/components/language";
 import { IconLock } from "@feito/ui/components/icons";
@@ -18,11 +19,21 @@ export function RecoveryKeyRow({ recoveryKey, busy, perform, confirm }: {
 }) {
   const t = useT();
   const [exists, setExists] = useState<boolean>();
+  const [readError, setReadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [code, setCode] = useState<string>();
   const [copied, setCopied] = useState(false);
   const copyButton = useRef<HTMLButtonElement>(null);
   // Sem saber se já existe uma chave, o botão fica indisponível para não trocá-la sem aviso.
-  useEffect(() => { void recoveryKey.exists().then(setExists, () => undefined); }, [recoveryKey]);
+  useEffect(() => {
+    let active = true;
+    setReadError(false);
+    void recoveryKey.exists().then(
+      (result) => { if (active) setExists(result); },
+      () => { if (active) setReadError(true); },
+    );
+    return () => { active = false; };
+  }, [recoveryKey, attempt]);
 
   const create = () => perform(async () => {
     if (exists && !await confirm({
@@ -50,10 +61,14 @@ export function RecoveryKeyRow({ recoveryKey, busy, perform, confirm }: {
             <span className="hint">{t("Abre seus dados se o cofre do sistema perder a chave.")}</span>
           </span>
           <span className="set-control">
-            <button type="button" className="btn" disabled={busy || exists === undefined} onClick={create}
+            {exists === undefined ? (readError ? <>
+              <span className="sr-only" role="alert">{t("Não foi possível abrir ou gravar os dados neste computador.")}</span>
+              <button type="button" className="btn" onClick={() => setAttempt((value) => value + 1)}>{t("Tentar de novo")}</button>
+            </> : <Skeleton><SkeletonBlock width={66} height={32} /></Skeleton>)
+              : <button type="button" className="btn" disabled={busy} onClick={create}
               aria-label={exists ? t("Criar outra chave de recuperação") : t("Criar chave de recuperação")}>
               {exists ? t("Criar outra…") : t("Criar")}
-            </button>
+            </button>}
           </span>
         </div>
       </div>

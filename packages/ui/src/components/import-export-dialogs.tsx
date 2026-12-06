@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton, SkeletonBlock, SkeletonRows } from "./skeleton";
 import { useState, type ReactNode } from "react";
 import { importSources } from "@feito/core/domain/import-sources";
 import { useT } from "./language";
@@ -8,8 +9,8 @@ import { Dialog } from "./ui";
 import { DialogHead, type ImportTarget, type ExportTarget } from "./import-export-common";
 import s from "./import-export.module.css";
 
-const ImportFlow = lazyScreen(async () => ({ default: (await import("./import-panel")).ImportFlow }));
-const ExportForm = lazyScreen(async () => ({ default: (await import("./export-dialog")).ExportForm }));
+const ImportFlow = lazyScreen(async () => ({ default: (await import("./import-panel")).ImportFlow }), TransferSkeleton);
+const ExportForm = lazyScreen(async () => ({ default: (await import("./export-dialog")).ExportForm }), TransferSkeleton);
 
 /** Mantém o modal e o foco disponíveis sem carregar o fluxo antes de abrir. */
 export function useImportDialog(): [ReactNode, (target?: ImportTarget) => void] {
@@ -49,4 +50,12 @@ export function useExportDialog(): [ReactNode, (target: ExportTarget) => void] {
     </Dialog>
   );
   return [element, (next) => { setSession((value) => value + 1); setTarget(next); setOpen(true); }];
+}
+
+function TransferSkeleton() {
+  return <div className="dialog-b"><Skeleton>
+    <SkeletonRows kind="text" rows={2} />
+    <SkeletonBlock width="100%" height={44} />
+    <SkeletonRows kind="detail" rows={2} />
+  </Skeleton></div>;
 }

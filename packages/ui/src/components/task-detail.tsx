@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton, SkeletonBlock, SkeletonRows } from "./skeleton";
 import { useT } from "./language";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -26,7 +27,7 @@ import { TaskContent } from "./task-content";
 import { TaskDescription } from "./task-description";
 import { TaskHistory } from "./task-history";
 import { Checkbox } from "./task-row";
-import { Collapse, useContentResize, useSticky } from "./motion";
+import { Collapse, useContentResize, useSticky, useReadReveal } from "./motion";
 import { Dialog, MenuButton, Popover, ReadFallback, useContextMenu, useIsMobile, useToast } from "./ui";
 
 type Pop = "date" | "time" | "repeat" | "priority" | "labels" | null;
@@ -49,6 +50,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   const loadedTask = query.data?.id === taskId ? query.data : undefined;
   const task = useSticky(loadedTask, !!loadedTask || !taskId || !!query.error);
   const switching = !!task && !loadedTask;
+  const reveal = useReadReveal<HTMLDivElement>(loadedTask ? true : taskId && !switching && !query.error ? false : undefined, { key: taskId });
   const contextMenu = useContextMenu(!!loadedTask);
   const closeContextMenu = contextMenu.close;
   const labelsQuery = useQuery<{ labels: Label[] }>(taskId ? "labels" : null, api.labels.list);
@@ -345,7 +347,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     );
   };
 
-  const body = !task ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : mobile ? mobileBody(task) : (
+  const body = !task ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<TaskDetailSkeleton mobile={mobile} />} /> : mobile ? mobileBody(task) : (
     <div className="td-columns">
       <div className="td-main">
         {completedBanner(task)}
@@ -469,7 +471,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")} data-autofocus><IconX /></button>
         </div>
       </div>
-      <div className="task-detail-body" inert={switching} aria-busy={switching || undefined} {...fileDrop.dropProps}>
+      <div ref={reveal} className="task-detail-body" inert={switching} aria-busy={(switching || (!task && !query.error)) || undefined} {...fileDrop.dropProps}>
         {body}
         {fileDrop.dragging && <DropOverlay target={task?.title ?? ""} />}
       </div>
@@ -528,4 +530,29 @@ function Section({ title, add, note, last, children }: { title: string; add?: Se
       {note && <p className="hint">{note}</p>}
     </section>
   );
+}
+
+function TaskDetailSkeleton({ mobile }: { mobile: boolean }) {
+  const title = <><SkeletonBlock width={22} height={22} round /><SkeletonBlock width="60%" height={24} /></>;
+  if (mobile) return <Skeleton>
+    <div className="md-body">
+      <div className="md-card">
+        <div className="md-title">{title}</div>
+        <SkeletonRows kind="text" rows={2} />
+        <div className="md-row"><SkeletonBlock width={112} /><SkeletonBlock width={70} /></div>
+        <div className="md-row"><SkeletonBlock width={88} /></div>
+      </div>
+      <SkeletonRows heading rows={2} />
+    </div>
+  </Skeleton>;
+  return <Skeleton>
+    <div className="td-columns">
+      <div className="td-main">
+        <div className="td-title">{title}</div>
+        <div className="td-desc"><SkeletonRows kind="text" rows={2} /></div>
+        <SkeletonRows heading rows={2} />
+      </div>
+      <div className="d-side"><SkeletonRows kind="detail" rows={4} /></div>
+    </div>
+  </Skeleton>;
 }

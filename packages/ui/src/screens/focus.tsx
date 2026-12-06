@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadReveal } from "../components/motion";
+import { FocusSkeleton, HistorySkeleton } from "./skeletons";
 import { useState } from "react";
 import { focusState } from "@feito/core/domain/focus";
 import type { FocusHistory, FocusSessionSummary } from "@feito/core/types";
@@ -24,6 +26,7 @@ export default function FocusScreen() {
   const current = useCurrentFocus();
   const [summary, setSummary] = useState<string | null>(null);
   const view = current.data;
+  const reveal = useReadReveal<HTMLDivElement>(view ? true : current.error ? undefined : false);
   const session = view?.session;
   const scope = session?.scope;
   const project = scope?.kind === "project" ? view?.projects.find(({ id }) => id === scope.projectId) : undefined;
@@ -34,18 +37,20 @@ export default function FocusScreen() {
       <div className="content">
         <div className="col">
           <div className="page-h"><h1 className="title nav-title"><IconFocus />{t("Foco")}</h1></div>
-          {!view ? <ReadFallback error={current.error} loading={current.loading} onRetry={current.reload} />
-            : !session ? <FocusEmpty /> : (
-              <div className="focus-now">
-                <FocusTimer session={session} onEnded={(ended) => setSummary(ended.id)} />
-                <section className="focus-side" aria-label={t("Plano e conclusões")}>
-                  <h2 className="sec-h">{scope?.kind === "tasks" ? t("Plano") : scope?.kind === "project"
-                    ? (project?.isInbox ? t("Entrada") : project?.name ?? t("Projeto")) : t("Sessão livre")}</h2>
-                  <FocusPlan view={view} />
-                  <FocusCompletions view={view} />
-                </section>
-              </div>
-            )}
+          <div ref={reveal}>
+            {!view ? <ReadFallback error={current.error} loading={current.loading} onRetry={current.reload} skeleton={<FocusSkeleton />} />
+              : !session ? <FocusEmpty /> : (
+                <div className="focus-now">
+                  <FocusTimer session={session} onEnded={(ended) => setSummary(ended.id)} />
+                  <section className="focus-side" aria-label={t("Plano e conclusões")}>
+                    <h2 className="sec-h">{scope?.kind === "tasks" ? t("Plano") : scope?.kind === "project"
+                      ? (project?.isInbox ? t("Entrada") : project?.name ?? t("Projeto")) : t("Sessão livre")}</h2>
+                    <FocusPlan view={view} />
+                    <FocusCompletions view={view} />
+                  </section>
+                </div>
+              )}
+          </div>
           <History onOpen={setSummary} />
         </div>
       </div>
@@ -64,6 +69,9 @@ function History({ onOpen }: { onOpen: (id: string) => void }) {
   const query = useQuery<FocusHistory>(`focus:history:${from}:${last}`, () => api.focus.history(from, last));
   const now = useNow(30_000);
   const sessions = query.data?.sessions;
+  const reveal = useReadReveal<HTMLElement>(sessions ? true : query.error ? undefined : false, {
+    key: `${from}:${last}`, selector: ":scope > :not(.focus-history-head)",
+  });
   const states = new Map(sessions?.map((session) => [session.id, focusState(session, now)]));
   const byDay = new Map<string, number>();
   const civil = (instant: string) => new Intl.DateTimeFormat("en-CA", { timeZone: query.data?.timezone ?? app.timezone })
@@ -78,7 +86,7 @@ function History({ onOpen }: { onOpen: (id: string) => void }) {
   const pomodoros = [...states.values()].reduce((sum, state) => sum + state.pomodoros, 0);
 
   return (
-    <section className="focus-history" aria-labelledby="focus-history-title">
+    <section ref={reveal} className="focus-history" aria-labelledby="focus-history-title">
       <div className="focus-history-head">
         <h2 id="focus-history-title">{t("Histórico")}</h2>
         <div className="done-period">
@@ -88,7 +96,7 @@ function History({ onOpen }: { onOpen: (id: string) => void }) {
             onClick={() => setFrom(addDays(from, 7))}><IconChevronRight /></button>
         </div>
       </div>
-      {!sessions ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : <>
+      {!sessions ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<HistorySkeleton />} /> : <>
         <p className="focus-week">
           <strong>{focusMinutes(total)}</strong> {t("de foco")} · {pomodoros === 1 ? t("1 pomodoro") : t("{0} pomodoros", [pomodoros])}
         </p>

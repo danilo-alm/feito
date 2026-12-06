@@ -1,5 +1,7 @@
 "use client";
 
+import { ListSkeleton } from "./skeleton";
+import { HistorySkeleton } from "../screens/skeletons";
 import { useMemo, useRef, useState } from "react";
 import type { Activity, CompletedPage } from "@feito/core/types";
 import { api, errorMessage } from "../client/api";
@@ -48,7 +50,7 @@ export function ProjectActivity({ projectId, color }: { projectId: string; color
         <span role="alert">{errorMessage(query.error)}</span>
         <button type="button" className="btn ghost" disabled={query.loading} onClick={() => void query.reload()}>{t("Tentar de novo")}</button>
       </p>
-    ) : null;
+    ) : <div className="proj-activity"><HistorySkeleton rows={0} bars={12} /></div>;
   }
 
   const day = unit === "day";
@@ -95,7 +97,7 @@ function PickedEntries({ projectId, from, to, title, onClose }: {
         <strong>{title}</strong>
         <button type="button" className="btn ghost" onClick={onClose}>{t("Fechar")}</button>
       </div>
-      {!query.data || !entries ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />
+      {!query.data || !entries ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<ListSkeleton kind="detail" rows={2} />} />
         : entries.length === 0 ? <p>{t("Nada concluído neste período.")}</p>
           : [...new Set(entries.map(({ date }) => date))].map((date) => (
             <div key={date}>

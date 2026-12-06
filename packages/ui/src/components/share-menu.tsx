@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton, SkeletonBlock } from "./skeleton";
 import { useT } from "./language";
 
 import { useEffect, useRef, useState } from "react";
@@ -129,9 +130,9 @@ function ShareBody({ projectId, archived, share, mobile, sharing, onClose }: {
     }
   };
 
+  const pending = !archived && !share.data && (!share.error || share.loading);
   const status = archived ? t("Reative o projeto para compartilhar.")
-    : share.error && !share.loading ? errorMessage(share.error)
-      : !share.data ? t("Carregando…")
+    : share.error && !share.data ? errorMessage(share.error)
       : shared ? t("Ativado. Qualquer pessoa com o link pode ver este projeto.") : t("Desativado. Só você vê este projeto.");
 
   return (
@@ -141,7 +142,7 @@ function ShareBody({ projectId, archived, share, mobile, sharing, onClose }: {
         <span className={`share-ico${shared ? " on" : ""}`} aria-hidden="true"><IconGlobe /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div id="share-public-label" style={{ fontWeight: 600 }}>{t("Link público")}</div>
-          <div className="share-status" aria-live="polite">{status}</div>
+          <div className="share-status" aria-live="polite">{pending ? <Skeleton><SkeletonBlock width="78%" /></Skeleton> : status}</div>
         </div>
         <button type="button" className={`switch${shared ? " on" : ""}`} role="switch" aria-checked={shared}
           aria-labelledby="share-public-label" disabled={busy || archived || !share.data || share.loading || !!share.error} aria-busy={busy}

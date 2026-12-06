@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadReveal } from "./motion";
+import { Skeleton, SkeletonBlock, SkeletonRows } from "./skeleton";
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Frequency, HistorySlot, TaskHistory as History } from "@feito/core/types";
 import { api, errorMessage } from "../client/api";
@@ -25,15 +27,23 @@ export function TaskHistory({ taskId, frequency, variant }: {
 }) {
   const t = useT();
   const { data, error, loading, reload } = useQuery<History>(`history:task:${taskId}`, () => api.tasks.history(taskId));
+  const reveal = useReadReveal<HTMLElement>(data ? true : error && !loading ? undefined : false, {
+    selector: ":scope > :not(.th-h)",
+  });
   return (
-    <section className={`th th-${variant}`} aria-label={t("Histórico")}>
+    <section ref={reveal} className={`th th-${variant}`} aria-label={t("Histórico")}>
       <h3 className="th-h">{t("Histórico")}</h3>
       {data ? <Content history={data} /> : error && !loading ? (
         <div className="th-error">
           <span role="alert">{errorMessage(error)}</span>
           <button type="button" className="btn" onClick={reload}>{t("Tentar de novo")}</button>
         </div>
-      ) : <div className={`th-loading ${frequency}`} aria-busy="true" />}
+      ) : <div className={`th-loading ${frequency}`}><Skeleton>
+        <SkeletonRows kind="text" rows={2} />
+        <div className={`sk-activity-cells sk-${frequency}`}>
+          {Array.from({ length: frequency === "daily" ? 28 : 12 }, (_, index) => <SkeletonBlock key={index} width="100%" height={18} />)}
+        </div>
+      </Skeleton></div>}
     </section>
   );
 }

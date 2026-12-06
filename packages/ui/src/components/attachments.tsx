@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadReveal } from "./motion";
+import { ListSkeleton, Skeleton, SkeletonBlock } from "./skeleton";
 import {
   useEffect, useRef, useState, type DragEvent, type ReactNode,
 } from "react";
@@ -162,7 +164,10 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
   const shown = allPhotos ? photos : photos.slice(0, PHOTOS_SHOWN);
   const total = attachments.length;
   const failed = !page && !!query.error;
-  if (!total && !uploads.length && !failed) {
+  useReadReveal(page ? true : failed ? undefined : false, {
+    ref: section, key: task.id, selector: ":scope > :is(.at-photos, .at-row:not([data-upload]))",
+  });
+  if (page && !total && !uploads.length) {
     return variant === "mobile" ? null : (
       <div className="at-empty">
         <AttachButton onFiles={add} className="add-task" label={t("Anexar arquivo")}>
@@ -181,6 +186,7 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
           <AttachButton onFiles={add} className="btn ghost at-add" label={t("Anexar")}><IconPaperclip />{t("Anexar")}</AttachButton>
         )}
       </div>
+      {!page && !failed && <ListSkeleton kind="detail" rows={2} />}
       {failed && (
         <div className="at-row at-bad" role="alert">
           <span className="at-text"><strong>{t("Não foi possível carregar os anexos.")}</strong><span>{errorMessage(query.error)}</span></span>
@@ -326,7 +332,7 @@ function UploadItem({ upload }: { upload: Upload }) {
   const percent = progress === undefined ? undefined : Math.round(progress * 100);
   const tooLarge = upload.error instanceof ApiFailure && upload.error.code === "ATTACHMENT_TOO_LARGE";
   return (
-    <div className={`at-row${bad ? " at-bad" : ""}`} role={bad ? "alert" : undefined}>
+    <div className={`at-row${bad ? " at-bad" : ""}`} data-upload="" role={bad ? "alert" : undefined}>
       <span className="at-ic" aria-hidden="true">{file.type.startsWith("image/") ? <IconImage /> : file.type.startsWith("audio/") ? <IconMic /> : <IconFile />}</span>
       <span className="at-text">
         <strong title={file.name}>{file.name}</strong>
@@ -407,7 +413,7 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
         {error ? (
           <div className="pv-message" role="alert">{errorMessage(error)}<button type="button" className="btn" onClick={retry}>{t("Tentar de novo")}</button></div>
         ) : broken === photo.id ? <div className="pv-message" role="alert">{t("Não dá para mostrar esta foto aqui. Baixe o arquivo para abrir.")}</div>
-          : !content && <div className="spinner" role="status" aria-label={t("Carregando")} />}
+          : (!content || !zoom.ready) && <Skeleton className="sk-photo"><SkeletonBlock width="100%" height={240} /></Skeleton>}
         {photos.length > 1 && (
           <>
             <button type="button" className="icon-btn pv-nav prev" aria-label={t("Foto anterior")} disabled={index === 0} onClick={() => step(-1)}><IconChevronLeft /></button>

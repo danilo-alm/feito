@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton } from "./skeleton";
 import { useT } from "./language";
 
 import {
@@ -715,29 +716,11 @@ function ToastItem({ toast, swipeable, onDismiss, onHold, onRelease }: {
 
 export const useToast = () => useContext(ToastContext);
 
-export function Spinner({ label }: { label?: string }) {
+export function ReadFallback({ error, loading, onRetry, skeleton }: { error: unknown; loading: boolean; onRetry: () => void; skeleton?: ReactNode }) {
   const t = useT();
-  return <div className="loading" role="status" aria-label={label ?? t("Carregando")}><div className="spinner" /></div>;
-}
-
-/** Lista carregando: linhas-fantasma no lugar das tarefas. Só aparecem após um instante, para leituras rápidas não piscarem. */
-export function ListSkeleton({ rows = 4 }: { rows?: number }) {
-  const t = useT();
+  if (!error) return skeleton ?? <ListSkeleton />;
   return (
-    <div className="skeleton" role="status" aria-label={t("Carregando")}>
-      <span className="sk-title" />
-      {Array.from({ length: rows }, (_, index) => (
-        <span key={index} className="sk-row"><i /><b style={{ width: `${[78, 62, 70, 48, 66, 54][index % 6]}%` }} /></span>
-      ))}
-    </div>
-  );
-}
-
-export function ReadFallback({ error, loading, onRetry }: { error: unknown; loading: boolean; onRetry: () => void }) {
-  const t = useT();
-  if (!error) return <ListSkeleton />;
-  return (
-    <div className="empty read-error">
+    <div className="empty read-error" aria-busy={loading || undefined}>
       <span className="read-error-ic" aria-hidden="true">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
       </span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadReveal } from "./motion";
+import { ListSkeleton } from "./skeleton";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { DESCRIPTION_MATCH_RANK, normalizeSearchText, searchMatches, textMatchRank } from "@feito/core/domain/search";
 import type { SearchInput } from "@feito/core/types";
@@ -75,6 +77,10 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
   const key = normalized && debounced === term ? `search:${JSON.stringify(criteria)}` : null;
   const query = useQuery(key, () => api.search(criteria));
   const pending = !!(normalized && !query.data && !query.error);
+  useReadReveal(query.data ? true : pending ? false : undefined, {
+    ref: list, key: normalized,
+    selector: ".search-option-group[data-result], .search-panel-none",
+  });
   const go = (href: string) => { onClose(); router.push(href); };
   const navigation: Option[] = [
     { id: "inbox", label: t("Entrada"), icon: <IconInbox />, onSelect: () => go("/inbox") },
@@ -153,7 +159,7 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
       <div className="search-panel-body" ref={list}>
         <div role="listbox" id={listId} aria-label={t("Buscar")} aria-busy={pending} hidden={!options.length}>
           {groups.filter((group) => group.options.length).map((group) => (
-            <div key={group.id} role="group" aria-labelledby={`${listId}-${group.id}`} className="search-option-group">
+            <div key={group.id} role="group" aria-labelledby={`${listId}-${group.id}`} className="search-option-group" data-result={group.id === "tasks" || group.id === "descriptions" ? "" : undefined}>
               <h2 id={`${listId}-${group.id}`}>{group.label}</h2>
               {group.options.map((option) => (
                 <div key={option.id} id={optionId(option.id)} role="option" aria-selected={option === current}
@@ -168,8 +174,8 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
             </div>
           ))}
         </div>
-        {pending && <p className="search-panel-status" role="status">{t("Buscando…")}</p>}
-        {!!query.error && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
+        {pending && <ListSkeleton kind="menu" rows={3} heading />}
+        {!query.data && !!query.error && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
         {query.data && !options.length && (
           <div role="status" className="search-panel-none"><EmptyState image="search" className="search-panel-empty" title={t("Nenhum resultado encontrado.")}>
             {t("Tente outro termo ou use a busca avançada.")}</EmptyState></div>

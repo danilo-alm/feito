@@ -8,8 +8,9 @@ import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
-import { Spinner } from "@feito/ui/components/ui";
-import { Browse, Completed, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
+import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
+import { Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
@@ -20,7 +21,7 @@ import { AccountQueue } from "./account-queue";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
 import { SyncStatus } from "@feito/ui/components/sync-status";
 
-const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }));
+const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }), () => <DeferredRouteSkeleton path="/settings" />);
 
 const routes: Record<string, ReactNode> = {
   "/today": <Today />,
@@ -37,17 +38,29 @@ const titles: Partial<Record<string, string>> = {
   "/browse": "Navegar", "/settings": "Ajustes", "/sign-in": "Entrar", "/change-password": "Senha",
 };
 
-function LoadingWorkspace({ children, busy = false }: { children?: ReactNode; busy?: boolean }) {
-  const t = useT();
+function LoadingWorkspace({ children, path }: { children?: ReactNode; path?: string }) {
+  if (path === "/sign-in" || path === "/change-password") return (
+    <main id="conteudo" className="sk-auth">
+      <Skeleton>
+        <SkeletonBlock width={148} height={31} />
+        <div className="panel">
+          {Array.from({ length: path === "/sign-in" ? 2 : 3 }, (_, index) => <div key={index}>
+            <SkeletonBlock width={94} /><SkeletonBlock width="100%" height={40} />
+          </div>)}
+          <SkeletonBlock width="100%" height={44} />
+        </div>
+      </Skeleton>
+    </main>
+  );
+  if (path) return <WorkspaceSkeleton screen={<RouteSkeleton path={path} />} />;
   return <main id="conteudo" className="empty" style={{ paddingTop: "min(20vh, 120px)" }}>
-    {busy ? <Spinner label={t("Carregando o Feito")} /> : children}
+    {children}
   </main>;
 }
 
 function LabelPage({ id }: { id: string }) {
-  const t = useT();
   const [params] = useState(() => Promise.resolve({ id }));
-  return <Suspense fallback={<Spinner label={t("Carregando etiqueta")} />}>
+  return <Suspense fallback={<DeferredRouteSkeleton path="/labels" />}>
     <Label params={params} />
   </Suspense>;
 }
@@ -91,13 +104,13 @@ function BrowserContent() {
       <button type="button" className="btn" onClick={() => void workspace.reconnect()}>{t("Tentar de novo")}</button>
     </LoadingWorkspace>;
   } else if (!status.ready || status.discovering || destination) {
-    page = <LoadingWorkspace busy />;
+    page = <LoadingWorkspace path={pathname} />;
   } else if (login) {
     page = <LoginForm />;
   } else if (password) {
     page = <ChangePasswordForm />;
   } else if (!status.loaded) {
-    page = status.sync === "syncing" || status.space.kind === "local" ? <LoadingWorkspace busy /> : <LoadingWorkspace>
+    page = status.sync === "syncing" || status.space.kind === "local" ? <LoadingWorkspace path={pathname} /> : <LoadingWorkspace>
       <p role="alert">{status.error ? t(status.error) : t("Não foi possível abrir a cópia neste navegador.")}</p>
       {status.sync === "login"
         ? <BrowserLink className="btn" href="/sign-in?reauthenticate=1">{t("Entrar novamente")}</BrowserLink>

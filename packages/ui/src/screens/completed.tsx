@@ -1,5 +1,8 @@
 "use client";
 
+import { useReadReveal } from "../components/motion";
+import { HistorySkeleton } from "./skeletons";
+import { ListSkeleton } from "../components/skeleton";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Activity, CompletedEntry, CompletedPage, HistoryProject, PostponedPage, PostponedTask, TaskItem } from "@feito/core/types";
 import { api } from "../client/api";
@@ -47,6 +50,7 @@ export default function CompletedScreen() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const activity = useQuery<Activity>("history:activity", api.views.activity);
+  const reveal = useReadReveal<HTMLDivElement>(activity.data ? true : activity.error ? undefined : false);
   const projects = activity.data?.projects ?? [];
   const project = projects.find(({ id }) => id === projectId);
   const projectFilter = <ProjectFilter projects={projects} selected={project} onPick={setProjectId} />;
@@ -72,8 +76,8 @@ export default function CompletedScreen() {
                 tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>{t(label)}</button>
             ))}
           </div>
-          <div id="done-panel" role="tabpanel" aria-labelledby={`done-tab-${tab}`}>
-            {!activity.data ? <ReadFallback error={activity.error} loading={activity.loading} onRetry={activity.reload} />
+          <div ref={reveal} id="done-panel" role="tabpanel" aria-labelledby={`done-tab-${tab}`}>
+            {!activity.data ? <ReadFallback error={activity.error} loading={activity.loading} onRetry={activity.reload} skeleton={<HistorySkeleton />} />
               : tab === "done" ? <Done activity={activity.data} project={project} projectFilter={projectFilter} />
                 : <Postponed project={project} projectFilter={projectFilter} />}
           </div>
@@ -120,6 +124,7 @@ function Done({ activity, project, projectFilter }: {
   const before = periodOf(mode, addDays(from, -1));
   const hasBefore = before.from >= activity.start;
   const page = useQuery<CompletedPage>(`history:completed:${from}:${last}`, () => api.views.completed(from, last));
+  useReadReveal(page.data ? true : page.error ? undefined : false, { ref: list, key: `${from}:${last}`, selector: ":scope > :not(.done-all)" });
   const entries = page.data?.entries.filter((entry) => (!project || entry.projectId === project.id) && (recurring || !entry.occurrenceId));
 
   const byDay = new Map<string, number>();
@@ -210,7 +215,7 @@ function Done({ activity, project, projectFilter }: {
       <section ref={list} tabIndex={-1} className="done-days" aria-label={t("Tarefas concluídas")}>
         {/* O botão some com o clique, então o foco passa para a lista. */}
         {day && <button type="button" className="btn done-all" onClick={() => { setDay(null); list.current?.focus({ preventScroll: true }); }}>{t("Mostrar o período inteiro")}</button>}
-        {!entries || !page.data ? <ReadFallback error={page.error} loading={page.loading} onRetry={page.reload} />
+        {!entries || !page.data ? <ReadFallback error={page.error} loading={page.loading} onRetry={page.reload} skeleton={<ListSkeleton kind="detail" heading />} />
           : <EntryDays entries={day ? entries.filter(({ date }) => date === day) : entries} activity={activity} timezone={page.data.timezone} today={today} />}
       </section>
     </>
@@ -310,7 +315,7 @@ function Postponed({ project, projectFilter }: { project: HistoryProject | undef
     <>
       <div className="done-controls">{projectFilter}</div>
       <p className="done-intro">{t("Tarefas abertas que mudaram para uma data posterior duas vezes ou mais.")}</p>
-      {!tasks ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />
+      {!tasks ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<ListSkeleton kind="detail" />} />
         : !tasks.length ? <EmptyState image="completed">{project ? t("Nada sendo adiado neste projeto.") : t("Nada sendo adiado.")}</EmptyState>
           : <ul className="done-list">
             {tasks.map((item) => (

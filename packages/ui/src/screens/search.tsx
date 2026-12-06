@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadReveal } from "../components/motion";
+import { ListSkeleton } from "../components/skeleton";
 import { useT } from "../components/language";
 import { inSentence } from "../client/locale";
 
@@ -57,6 +59,7 @@ export default function SearchPage() {
   const hasCriteria = !!(criteria.text || projectId || labelId || priority || date);
   const key = hasCriteria ? `search:${JSON.stringify(criteria)}` : null;
   const query = useQuery<SearchResult>(key, () => api.search(criteria));
+  const reveal = useReadReveal<HTMLDivElement>(query.data ? true : hasCriteria && !query.error ? false : undefined, { key });
   const pagination = useTaskPagination(key, query.data, "results", async (cursor) => {
     const page = await api.search({ ...criteria, cursor });
     return { tasks: page.results, nextCursor: page.nextCursor };
@@ -114,29 +117,33 @@ export default function SearchPage() {
                 aria-labelledby="inc-done" onClick={() => setIncludeCompleted((value) => !value)} />
             </span>
           </div>
-          <div role="status" aria-live="polite" className="sub">
+          <div role="status" aria-live="polite" className="sub" style={{ minHeight: "1.4em" }}>
             {!hasCriteria ? t("Digite um trecho ou escolha um filtro. Acentos e maiúsculas não fazem diferença.")
               : query.data ? `${results.length}${cursor ? "+" : ""} ${results.length === 1 ? "resultado" : "resultados"}${criteria.text ? t(" para “{0}”", [criteria.text]) : ""}${projectName ? t(" em {0}", [projectName]) : ""}`
-                : query.error ? "" : t("Buscando…")}
+                : ""}
           </div>
-          {hasCriteria && !query.data && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
-          {query.data && !results.length && <EmptyState image="search" title={t("Nenhum resultado encontrado.")} />}
-          {query.data && results.length > 0 && (
-            <div>
-              <FlatGroup title={t("Ativas")} count={active.length} tasks={active} actions={actions}
-                empty={<p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa ativa encontrada.")}</p>} />
-              {includeCompleted && <FlatGroup title={t("Concluídas")} count={done.length} tasks={done} actions={actions} muted />}
-              {pagination.error && <p className="hint" role="alert">{pagination.error}</p>}
-              {cursor && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={pagination.loading}
-                onClick={() => void pagination.loadMore()}>{t("Carregar mais")}</button>}
-            </div>
-          )}
+          <div ref={reveal}>
+            {hasCriteria && !query.data && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<ListSkeleton heading />} />}
+            {query.data && !results.length && <EmptyState image="search" title={t("Nenhum resultado encontrado.")} />}
+            {query.data && results.length > 0 && (
+              <div>
+                <FlatGroup title={t("Ativas")} count={active.length} tasks={active} actions={actions}
+                  empty={<p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa ativa encontrada.")}</p>} />
+                {includeCompleted && <FlatGroup title={t("Concluídas")} count={done.length} tasks={done} actions={actions} muted />}
+                {pagination.loading && <ListSkeleton rows={2} />}
+                {pagination.error && <p className="hint" role="alert">{pagination.error}</p>}
+                {cursor && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={pagination.loading}
+                  onClick={() => void pagination.loadMore()}>{t("Carregar mais")}</button>}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       <Popover anchor={anchors.current.project ?? null} open={open === "project"} onClose={close} label={t("Projeto")}>
         <div className="menu" style={{ maxHeight: 320, overflow: "auto" }}>
           <button type="button" className="mi" onClick={() => { setProjectId(inboxId); close(); }}><IconInbox />{t("Entrada")}</button>
+          {!app.nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
           {app.nav?.projects.map((project) => (
             <button key={project.id} type="button" className="mi" onClick={() => { setProjectId(project.id); close(); }}><ProjectGlyph id={project.id} />{project.name}</button>
           ))}
@@ -144,7 +151,8 @@ export default function SearchPage() {
       </Popover>
       <Popover anchor={anchors.current.label ?? null} open={open === "label"} onClose={close} label={t("Etiqueta")}>
         <div className="menu" style={{ maxHeight: 320, overflow: "auto" }}>
-          {!app.nav?.labels.length && <p className="hint" style={{ padding: 8 }}>{t("Nenhuma etiqueta criada.")}</p>}
+          {app.nav && !app.nav.labels.length && <p className="hint" style={{ padding: 8 }}>{t("Nenhuma etiqueta criada.")}</p>}
+          {!app.nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
           {app.nav?.labels.map((label) => (
             <button key={label.id} type="button" className="mi" onClick={() => { setLabelId(label.id); close(); }}><IconTag style={{ color: tagColor(label.id) }} />{label.name}</button>
           ))}
