@@ -134,9 +134,6 @@ export function setAmbienceFace(face: AmbienceFace) {
 
 export const useAmbience = () => useSyncExternalStore(subscribe, getAmbience, () => COZY_AMBIENCE);
 
-/** Opacidade do desenho do papel de parede: 40 de intensidade dá 0,1 no claro e 0,08 no escuro. */
-export const wallpaperOpacity = (intensity: number, dark: boolean) => (intensity / 400) * (dark ? 0.8 : 1);
-
 /** Aplica no elemento raiz o que o CSS precisa saber antes do React: a fonte dos títulos. */
 export function applyAmbience() {
   const root = document.documentElement;

@@ -2930,3 +2930,12 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .greet{margin:0 0 -6px;font-size:15px;line-height:20px;color:var(--text-2)}
 :root[data-title-font=cozy] :is(.title,.greet){font-family:var(--font-display),Fraunces,Georgia,serif}
 :root[data-title-font=cozy] .title{font-weight:600;letter-spacing:-.01em}
+
+/* Papel de parede: atrás da área principal, na cor de destaque. 40 de intensidade dá 10% no claro e 8% no escuro.
+   A barra lateral é opaca e o cobre; a área principal fica transparente para ele aparecer. */
+.app{isolation:isolate}
+.wallpaper{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;color:var(--accent-text);opacity:calc(var(--wallpaper-intensity,40) / 400)}
+.dark .wallpaper{opacity:calc(var(--wallpaper-intensity,40) / 500)}
+svg.wallpaper-svg{display:block;width:100%;height:100%;fill:none;stroke:none}
+.app:has(>.wallpaper) .main{background:transparent}
+@media (forced-colors:active){.wallpaper{display:none}}

@@ -13,6 +13,7 @@ import { closeEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
 import { UploadNotices } from "./attachments";
 import { watchAmbience } from "../client/ambience";
+import { AmbienceLayer } from "./ambience-layer";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
 import type { Me, Navigation, TimeFormat } from "@feito/core/types";
@@ -353,6 +354,7 @@ export function AppShell({
   return (
     <AppContext.Provider value={value}>
       <div ref={revealShell} className="app">
+        <AmbienceLayer />
         {renderChrome(nav.data)}
         <Main>{children}</Main>
       </div>
