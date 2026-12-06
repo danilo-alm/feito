@@ -22,6 +22,13 @@
 }
 
 .tb {
+  --tb-glass-height: calc(var(--desktop-titlebar-height) + 54px);
+  --tb-glass-mask: linear-gradient(to bottom,
+    #000 calc(var(--desktop-titlebar-height) - 10px),
+    rgb(0 0 0 / .94) var(--desktop-titlebar-height),
+    rgb(0 0 0 / .5) calc(var(--desktop-titlebar-height) + 16px),
+    rgb(0 0 0 / .1) calc(var(--desktop-titlebar-height) + 32px),
+    transparent calc(var(--desktop-titlebar-height) + 42px));
   position: fixed;
   inset: 0 0 auto;
   z-index: 21;
@@ -30,23 +37,20 @@
   user-select: none;
 }
 
-/* Vidro: a lista passa por baixo, o blur e o fundo esmaecem juntos nos 16 px abaixo da faixa. */
+/* A máscara esmaece o desfoque e a cor juntos antes do fim da área filtrada. */
 .tb-glass {
   --tb-glass: var(--bg);
   position: absolute;
   top: 0;
   right: 0;
   left: 0;
-  height: calc(var(--desktop-titlebar-height) + var(--tb-fade));
+  height: var(--tb-glass-height);
   pointer-events: none;
-  background: linear-gradient(to bottom,
-    color-mix(in srgb, var(--tb-glass) 78%, transparent) 0,
-    color-mix(in srgb, var(--tb-glass) 78%, transparent) var(--desktop-titlebar-height),
-    transparent 100%);
+  background-color: color-mix(in srgb, var(--tb-glass) 78%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 var(--desktop-titlebar-height), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0, #000 var(--desktop-titlebar-height), transparent 100%);
+  -webkit-mask-image: var(--tb-glass-mask);
+  mask-image: var(--tb-glass-mask);
 }
 
 .tb-glass-side {
@@ -58,7 +62,7 @@
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .tb-glass {
-    background: linear-gradient(to bottom, var(--tb-glass) 0, var(--tb-glass) var(--desktop-titlebar-height), transparent 100%);
+    background-color: var(--tb-glass);
   }
 }
 
@@ -66,7 +70,7 @@
   .tb-glass {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: linear-gradient(to bottom, var(--tb-glass) 0, var(--tb-glass) var(--desktop-titlebar-height), transparent 100%);
+    background-color: var(--tb-glass);
   }
 }
 
@@ -322,19 +326,20 @@ html:has(.dialog-wrap) .tb-app {
 
 /* O véu da página já escurece o que passa pelo vidro. Opaco, o vidro recebe só o da faixa e fica no mesmo tom. */
 html:has(.dialog-wrap) .tb-glass {
-  background: var(--tb-glass);
+  background-color: var(--tb-glass);
 }
 
 .tb::after {
   content: "";
   position: absolute;
-  inset: 0 0 calc(-1 * var(--tb-fade));
+  inset: 0 0 auto;
+  height: var(--tb-glass-height);
   z-index: 1;
   background: var(--scrim);
   opacity: 0;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 var(--desktop-titlebar-height), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0, #000 var(--desktop-titlebar-height), transparent 100%);
+  -webkit-mask-image: var(--tb-glass-mask);
+  mask-image: var(--tb-glass-mask);
   transition: opacity var(--dur-fast) var(--ease-in);
 }
 

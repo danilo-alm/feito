@@ -1,6 +1,41 @@
 import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
+test("o vidro do topo recupera o contraste gradualmente abaixo dos controles", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  await expect(page.locator(".tb-glass-main")).toBeVisible();
+
+  // As faixas dão uma referência de contraste constante para medir o efeito do vidro.
+  await page.evaluate(() => {
+    const pattern = document.createElement("div");
+    pattern.style.cssText = "position:fixed;inset:0 0 auto;height:110px;z-index:20;pointer-events:none;" +
+      "background:repeating-linear-gradient(to right,#000 0 16px,#fff 16px 32px)";
+    document.body.append(pattern);
+  });
+
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const x = Math.floor((width - 64) / 32) * 32;
+    const screenshot = await page.screenshot({ clip: { x, y: 40, width: 32, height: 64 }, scale: "css" });
+    const [underBar, middle, tail, clear] = await page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d")!;
+      context.drawImage(bitmap, 0, 0);
+      return [4, 16, 34, 50].map((y) =>
+        context.getImageData(24, y, 1, 1).data[0] - context.getImageData(8, y, 1, 1).data[0]);
+    }, screenshot.toString("base64"));
+    expect(underBar).toBeLessThan(middle);
+    expect(middle).toBeLessThan(tail);
+    expect(tail).toBeLessThan(clear);
+    expect(clear - middle).toBeGreaterThan(32);
+    expect(clear - tail).toBeGreaterThan(6);
+    expect(clear).toBe(255);
+  }
+});
+
 test("mantém o blur da barra de título durante a transição do tema", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
@@ -9,7 +44,7 @@ test("mantém o blur da barra de título durante a transição do tema", async (
   await page.getByRole("switch", { name: "Seguir o sistema" }).click();
   const glass = page.locator(".tb-glass:not(.tb-glass-side)");
   await expect(glass).toHaveCSS("backdrop-filter", "blur(16px) saturate(1.2)");
-  const before = await glass.evaluate((element) => getComputedStyle(element).backgroundImage);
+  const before = await glass.evaluate((element) => getComputedStyle(element).backgroundColor);
   await glass.evaluate((element) => {
     document.documentElement.addEventListener("transitionrun", (event) => {
       if (event.propertyName !== "--bg" || event.target !== document.documentElement) return;
@@ -20,7 +55,7 @@ test("mantém o blur da barra de título durante a transição do tema", async (
       transition.currentTime = duration / 2;
       const style = getComputedStyle(element);
       (element as HTMLElement).dataset.transitionBlur = style.backdropFilter;
-      (element as HTMLElement).dataset.transitionBackground = style.backgroundImage;
+      (element as HTMLElement).dataset.transitionBackground = style.backgroundColor;
     });
   });
 
@@ -29,7 +64,7 @@ test("mantém o blur da barra de título durante a transição do tema", async (
   await expect(dark).toBeChecked();
   await expect(glass).toHaveAttribute("data-transition-blur", "blur(16px) saturate(1.2)");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme-transition");
-  const after = await glass.evaluate((element) => getComputedStyle(element).backgroundImage);
+  const after = await glass.evaluate((element) => getComputedStyle(element).backgroundColor);
   const during = await glass.getAttribute("data-transition-background");
   expect(during).not.toBe(before);
   expect(during).not.toBe(after);
