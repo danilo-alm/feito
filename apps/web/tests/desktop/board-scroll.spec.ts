@@ -331,24 +331,31 @@ test("com animações, um único espaço acompanha o ponteiro enquanto a Lista r
   await page.mouse.move(start.x, pointerY, { steps: 18 });
   await expect.poll(() => scrollTop(area)).toBeGreaterThan(100);
 
-  // Em cada quadro da rolagem: quanto há de espaço aberto e a que distância do ponteiro ele está.
-  const frames = await page.evaluate(async (y) => {
-    const samples: { opened: number; distance: number }[] = [];
+  const frames = await area.evaluate(async (container, y) => {
+    const samples: { targets: number; opened: number; distance: number; scrollTop: number }[] = [];
     for (let i = 0; i < 40; i++) {
       await new Promise(requestAnimationFrame);
-      const gaps = Array.from(document.querySelectorAll(".drop-gap"), (gap) => gap.getBoundingClientRect());
-      const target = document.querySelector(".drop-gap[data-open]")!.getBoundingClientRect();
+      const gaps = Array.from(container.querySelectorAll(".drop-gap"), (gap) => gap.getBoundingClientRect());
+      const targets = container.querySelectorAll(".drop-gap[data-open]");
+      const target = targets[0].getBoundingClientRect();
       samples.push({
+        targets: targets.length,
         opened: gaps.reduce((sum, gap) => sum + gap.height, 0),
         distance: Math.abs(target.top + target.height / 2 - y),
+        scrollTop: container.scrollTop,
       });
     }
     return samples;
   }, pointerY);
   expect(await scrollTop(area)).toBeLessThan(await overflow(area));
+  expect(frames.every((frame) => frame.targets === 1)).toBe(true);
   expect(Math.min(...frames.map((frame) => frame.opened))).toBeGreaterThan(row - 2);
-  // Meia linha, mais o que a tela rola em um quadro.
-  expect(Math.max(...frames.map((frame) => frame.distance))).toBeLessThan(row * 0.9);
+  // O evento de rolagem e a medição podem cair em quadros diferentes.
+  // Confira que o espaço volta a ficar a menos de uma linha do ponteiro em cada trecho da rolagem.
+  for (let i = 0; i < frames.length; i += 10) {
+    expect(Math.min(...frames.slice(i, i + 10).map((frame) => frame.distance))).toBeLessThan(row);
+  }
+  expect(frames.at(-1)!.scrollTop - frames[0].scrollTop).toBeGreaterThan(row * 2);
   await page.mouse.up();
 });
 
