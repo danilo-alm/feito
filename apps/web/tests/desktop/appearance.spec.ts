@@ -1,19 +1,30 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+
+function stripeContrast(page: Page, screenshot: Buffer, rows: number[]) {
+  return page.evaluate(async ({ base64, rows }) => {
+    const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    return rows.map((y) =>
+      context.getImageData(24, y, 1, 1).data[0] - context.getImageData(8, y, 1, 1).data[0]);
+  }, { base64: screenshot.toString("base64"), rows });
+}
 
 test("a faixa superior não altera o contraste da saudação em Hoje", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");
   const greeting = page.locator(".main .greet");
+  // Mede o vidro na posição real da saudação sem depender da rasterização da fonte.
+  await page.addStyleTag({ content: ".main .greet { color: transparent; background: linear-gradient(to right, #000 0 16px, #fff 16px 32px) left top / 32px 100% no-repeat; }" });
 
   for (const width of [1180, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(greeting).toBeVisible();
-    const withGlass = await greeting.screenshot({ animations: "disabled" });
-    const noGlass = await page.addStyleTag({ content: ".tb-glass { visibility: hidden; }" });
-    const withoutGlass = await greeting.screenshot({ animations: "disabled" });
-    await noGlass.evaluate((node) => { node.parentNode?.removeChild(node); });
-    expect(withGlass.equals(withoutGlass), `saudação em ${width}px`).toBe(true);
+    const screenshot = await greeting.screenshot({ animations: "disabled", scale: "css" });
+    expect(await stripeContrast(page, screenshot, [1, 10, 18]), `saudação em ${width}px`).toEqual([255, 255, 255]);
   }
 });
 
@@ -35,15 +46,7 @@ test("o vidro do topo recupera o contraste gradualmente até chegar ao conteúdo
     await page.setViewportSize({ width, height: 800 });
     const x = Math.floor((width - 64) / 32) * 32;
     const screenshot = await page.screenshot({ clip: { x, y: 20, width: 32, height: 32 }, scale: "css" });
-    const [underBar, middle, tail, clear] = await page.evaluate(async (base64) => {
-      const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(bitmap, 0, 0);
-      return [4, 13, 22, 31].map((y) =>
-        context.getImageData(24, y, 1, 1).data[0] - context.getImageData(8, y, 1, 1).data[0]);
-    }, screenshot.toString("base64"));
+    const [underBar, middle, tail, clear] = await stripeContrast(page, screenshot, [4, 13, 22, 31]);
     expect(underBar).toBeLessThan(middle);
     expect(middle).toBeLessThan(tail);
     expect(tail).toBeLessThan(clear);

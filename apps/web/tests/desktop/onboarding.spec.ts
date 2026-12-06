@@ -2,7 +2,10 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 // Sem a marca do aparelho: o primeiro acesso aparece antes do app.
-test.use({ storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:locale", value: "pt-BR" }] }] } });
+test.use({
+  timezoneId: "America/Sao_Paulo",
+  storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:locale", value: "pt-BR" }] }] },
+});
 
 test("no primeiro acesso, a faixa de título mostra só os botões da janela", async ({ page }, testInfo) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });

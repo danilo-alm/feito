@@ -105,6 +105,8 @@ test("identifica o microfone padrão no menu em janelas largas e estreitas", asy
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`a onda da gravação e o destaque da reprodução são contínuos (${reducedMotion})`, async ({ page }, info) => {
+    // A gravação e a reprodução usam relógios reais, além das amostras em quadros do navegador.
+    test.setTimeout(60_000);
     await page.emulateMedia({ reducedMotion });
     const recorder = await openTaskWithRecorder(page);
     await recorder.getByRole("button", { name: "Começar a gravar" }).click();
