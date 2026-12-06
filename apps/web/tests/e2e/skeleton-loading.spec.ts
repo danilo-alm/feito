@@ -23,27 +23,34 @@ const initial: PublicProjectPage = {
     childIds: [], subtasks: { total: 0, completed: 0 }, labels: [] }],
 };
 
-async function recordReadReveals(page: Page) {
-  await page.addInitScript(() => {
-    const reveals: { target: string; from: string; to: string }[] = [];
+async function recordReadReveals(page: Page, pauseAt?: number) {
+  await page.addInitScript((pauseAt) => {
+    const reveals: { target: string; from: string; to: string; duration: number }[] = [];
     Object.assign(window, { reveals });
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...args) {
       const animation = animate.apply(this, args);
       queueMicrotask(() => {
         if (animation.id !== "feito-read-reveal" || !(animation.effect instanceof KeyframeEffect)) return;
+        if (pauseAt !== undefined) {
+          animation.pause();
+          animation.currentTime = pauseAt;
+        }
         const [from, to] = animation.effect.getKeyframes();
-        reveals.push({ target: this.className.toString(), from: String(from?.opacity), to: String(to?.opacity) });
+        reveals.push({
+          target: this.className.toString(), from: String(from?.opacity), to: String(to?.opacity),
+          duration: Number(animation.effect.getTiming().duration),
+        });
       });
       return animation;
     };
-  });
+  }, pauseAt);
   return () => page.evaluate(() => (window as Window & { reveals?: unknown[] }).reveals ?? []);
 }
 
 test("o conteúdo entra em fade depois de um skeleton visível", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const reveals = await recordReadReveals(page);
+  const reveals = await recordReadReveals(page, 80);
   const read = gate();
   await page.route(endpoint, async (route) => {
     await read.waiting;
@@ -55,10 +62,47 @@ test("o conteúdo entra em fade depois de um skeleton visível", async ({ page }
     await expect(page.getByRole("link", { name: "Feito" }).first()).toBeVisible();
     read.open();
     await expect(page.getByRole("button", { name: initial.tasks[0]!.title })).toBeVisible();
-    await expect.poll(reveals).toEqual([{ target: "project-content", from: "0.32", to: "1" }]);
+    await expect.poll(reveals).toEqual([{ target: "project-content", from: "0.06", to: "1", duration: 260 }]);
+    const opacity = await page.locator(".project-content").evaluate((node) => Number(getComputedStyle(node).opacity));
+    expect(opacity).toBeGreaterThan(.06);
+    expect(opacity).toBeLessThan(.55);
+    await page.evaluate(() => {
+      document.getAnimations().find(({ id }) => id === "feito-read-reveal")?.play();
+    });
     await expect(page.locator(".project-content")).toHaveCSS("opacity", "1");
   } finally {
     read.open();
+  }
+});
+
+test("a busca rápida entra em fade após carregar seu código", async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const reveals = await recordReadReveals(page);
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Usar neste navegador, sem conta" }).click();
+  await expect(page.locator(".col h1").filter({ hasText: "Hoje" }).first()).toBeVisible();
+  if (isMobile) {
+    await page.getByRole("navigation", { name: "Navegação", exact: true }).getByRole("link", { name: "Navegar" }).tap();
+    await expect(page.getByRole("heading", { name: "Navegar", exact: true })).toBeVisible();
+  }
+  const code = gate();
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await code.waiting;
+    await route.continue();
+  });
+  try {
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Buscar", exact: true });
+    await expect(dialog.locator(".sk-shapes")).toBeVisible();
+    code.open();
+    await expect(dialog.getByRole("combobox")).toBeVisible();
+    await expect.poll(async () => (await reveals()).filter((entry) =>
+      (entry as { target: string }).target === "search-panel",
+    )).toEqual([{ target: "search-panel", from: "0.06", to: "1", duration: 260 }]);
+    await dialog.getByRole("button", { name: "Fechar (Esc)" }).click();
+    await expect(dialog).toBeHidden();
+  } finally {
+    code.open();
   }
 });
 
@@ -181,10 +225,11 @@ test("busca local mantém o campo enquanto respostas chegam fora de ordem e apó
       if (event.animationName === "sk-reveal" && (event.target as Element).closest(".content")) state.revealedSearch = true;
     });
   });
+  const beforeFastRead = await reveals();
   await input.fill("leitura rápida sem tarefas");
   await expect(page.getByText("Nenhum resultado encontrado.")).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { revealedSearch?: boolean }).revealedSearch)).toBe(false);
-  expect(await reveals()).toEqual([]);
+  expect(await reveals()).toEqual(beforeFastRead);
 
   await input.fill("retida primeiro");
   await expect(loading).toBeVisible();

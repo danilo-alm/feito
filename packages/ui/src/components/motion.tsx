@@ -23,6 +23,23 @@ export function motionEasing(name: "out" | "in" | "in-out") {
   return raw || "ease-out";
 }
 
+export function skeletonVisibleAt() {
+  const delay = getComputedStyle(document.documentElement).getPropertyValue("--skeleton-delay");
+  return performance.now() + parseDuration(delay, 160);
+}
+
+export function revealReadContent(targets: readonly HTMLElement[]) {
+  const duration = motionMs("slow");
+  if (!duration) return;
+  const easing = motionEasing("in-out");
+  const animations = targets.map((target) => {
+    const animation = target.animate([{ opacity: .06 }, { opacity: 1 }], { duration, easing });
+    animation.id = "feito-read-reveal";
+    return animation;
+  });
+  return () => animations.forEach((animation) => animation.cancel());
+}
+
 /** Revela só a região que exibiu um skeleton. `undefined` indica uma região ociosa ou em erro. */
 export function useReadReveal<T extends HTMLElement>(ready: boolean | undefined, {
   ref, key, selector,
@@ -32,8 +49,7 @@ export function useReadReveal<T extends HTMLElement>(ready: boolean | undefined,
   const pending = useRef<{ key: typeof key; visibleAt: number } | null>(null);
   useLayoutEffect(() => {
     if (ready === false) {
-      const delay = getComputedStyle(document.documentElement).getPropertyValue("--skeleton-delay");
-      pending.current = { key, visibleAt: performance.now() + parseDuration(delay, 160) };
+      pending.current = { key, visibleAt: skeletonVisibleAt() };
       return;
     }
     const previous = pending.current;
@@ -41,16 +57,8 @@ export function useReadReveal<T extends HTMLElement>(ready: boolean | undefined,
     const element = scope.current;
     if (!ready || !element || !previous || previous.key !== key || performance.now() < previous.visibleAt) return;
 
-    const duration = motionMs("base");
-    if (!duration) return;
-    const easing = motionEasing("out");
     const targets = selector ? [...element.querySelectorAll<HTMLElement>(selector)] : [element];
-    const animations = targets.map((target) => {
-      const animation = target.animate([{ opacity: .32 }, { opacity: 1 }], { duration, easing });
-      animation.id = "feito-read-reveal";
-      return animation;
-    });
-    return () => animations.forEach((animation) => animation.cancel());
+    return revealReadContent(targets);
   }, [key, ready, scope, selector]);
   return scope;
 }

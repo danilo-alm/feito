@@ -15,7 +15,7 @@ import { UploadNotices } from "./attachments";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
 import type { Me, Navigation } from "@feito/core/types";
-import { motionMs, useFlip } from "./motion";
+import { motionMs, useFlip, useReadReveal } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
@@ -321,6 +321,11 @@ export function AppShell({
     run,
   } : null, [me.data, nav.data, nav.error, nav.loading, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
 
+  const shellReady = !!value && (languageInitialized.current || locale === workspaceLocale);
+  const revealShell = useReadReveal<HTMLDivElement>(shellReady ? true : me.error || languageError ? undefined : false, {
+    selector: ":scope > .main",
+  });
+
   if (!value) {
     if (me.error && !(me.error instanceof ApiFailure && me.error.status === 401)) {
       return (
@@ -342,7 +347,7 @@ export function AppShell({
 
   return (
     <AppContext.Provider value={value}>
-      <div className="app">
+      <div ref={revealShell} className="app">
         {renderChrome(nav.data)}
         <Main>{children}</Main>
       </div>
