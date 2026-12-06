@@ -6,7 +6,7 @@ import { useT } from "./language";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure } from "../client/api";
 import { tagColor } from "../client/colors";
-import { dateInSentence, dateLabel, dayOfMonth, dueTone, FREQUENCY_LABEL } from "../client/dates";
+import { dateInSentence, dateLabel, dayOfMonth, dueTone, formatTime, FREQUENCY_LABEL } from "../client/dates";
 import { inSentence } from "../client/locale";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
@@ -287,8 +287,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             </button>
             {current.dueDate && (
               <button type="button" ref={anchorRef("time")} className="md-link md-time" disabled={completed} aria-haspopup="dialog"
-                aria-label={current.dueTime ? t("Hora: {0}", [current.dueTime]) : t("Adicionar horário")} onClick={() => togglePop("time")}>
-                <IconClock /><span className="d-text">{current.dueTime ?? t("Hora")}</span>
+                aria-label={current.dueTime ? t("Hora: {0}", [formatTime(current.dueTime, app.timeFormat)]) : t("Adicionar horário")} onClick={() => togglePop("time")}>
+                <IconClock /><span className="d-text">{current.dueTime ? formatTime(current.dueTime, app.timeFormat) : t("Hora")}</span>
               </button>
             )}
           </div>
@@ -406,8 +406,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
                 <DueIcon tone={dueTone(task.dueDate, app.reference, task.overdue)} day={dayOfMonth(task.dueDate)} /><span className="d-text">{dateLabel(task.dueDate, app.reference)}</span>
               </button>
               <button type="button" ref={anchorRef("time")} className="d-val sub" disabled={completed} aria-haspopup="dialog"
-                aria-label={task.dueTime ? t("Hora: {0}", [task.dueTime]) : t("Adicionar horário")} onClick={() => setPop(pop === "time" ? null : "time")}>
-                <IconClock /><span className="d-text">{task.dueTime ?? t("Adicionar horário")}</span>
+                aria-label={task.dueTime ? t("Hora: {0}", [formatTime(task.dueTime, app.timeFormat)]) : t("Adicionar horário")} onClick={() => setPop(pop === "time" ? null : "time")}>
+                <IconClock /><span className="d-text">{task.dueTime ? formatTime(task.dueTime, app.timeFormat) : t("Adicionar horário")}</span>
               </button>
             </>
           )}

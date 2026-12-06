@@ -31,10 +31,16 @@ for (const width of [320, 390]) {
     await page.getByRole("link", { name: "Ajustes", exact: true }).click();
     await expect(title("Ajustes")).toBeVisible();
     await expect(appearance).toBeFocused();
-    await page.getByRole("link", { name: /^Fuso horário/ }).click();
-    await expect(title("Fuso horário")).toBeFocused();
+    await page.getByRole("link", { name: /^Data e hora/ }).click();
+    await expect(title("Data e hora")).toBeFocused();
+    const format = page.getByLabel("Formato de hora", { exact: true });
+    await expect(format).toHaveValue("24h");
+    await format.selectOption("12h");
+    await expect(format).toHaveValue("12h");
+    await expect(format).toBeEnabled();
+    expect(await fits()).toBe(true);
     await page.goBack();
-    await expect(page.getByRole("link", { name: /^Fuso horário/ })).toBeFocused();
+    await expect(page.getByRole("link", { name: /^Data e hora/ })).toBeFocused();
 
     // A seção aberta continua a mesma ao alargar a janela.
     await appearance.click();

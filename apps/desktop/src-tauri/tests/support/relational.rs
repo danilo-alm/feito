@@ -104,6 +104,7 @@ pub fn commit_changes(db: &mut Connection, edit: ChangesEdit) -> rusqlite::Resul
 const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/001-schema.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/002-postponements.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/003-time-format.sql"),
 ];
 
 #[derive(Debug, Serialize, PartialEq)]

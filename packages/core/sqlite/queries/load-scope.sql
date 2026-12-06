@@ -142,7 +142,8 @@ SELECT json_object(
         json_object('theme', preferences.theme, 'timezone', preferences.timezone),
         json_object('locale', preferences.locale, 'todayLayout', preferences.today_layout, 'upcomingLayout', preferences.upcoming_layout,
             'lightTheme', preferences.light_theme, 'darkTheme', preferences.dark_theme, 'accent', preferences.accent,
-            'todayTimeline', CASE preferences.today_timeline WHEN 1 THEN json('true') WHEN 0 THEN json('false') END)
+            'todayTimeline', CASE preferences.today_timeline WHEN 1 THEN json('true') WHEN 0 THEN json('false') END,
+            'timeFormat', preferences.time_format)
     ),
     'projects', json((
         SELECT json_group_array(json_object(

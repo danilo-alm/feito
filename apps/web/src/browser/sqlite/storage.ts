@@ -111,7 +111,7 @@ export function createSqliteStorage(db: Database, sql: Queries) {
     };
     const readPreferences = (): Preferences => {
       const row = db.selectObject(
-        "SELECT timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline FROM preferences WHERE space_id = ?1 AND layer = ?2",
+        "SELECT timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format FROM preferences WHERE space_id = ?1 AND layer = ?2",
         [selection.spaceId, layer],
       );
       if (!row) throw new StaleSelectionError();
@@ -125,6 +125,7 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         ...(typeof row.dark_theme === "string" && { darkTheme: row.dark_theme as Preferences["darkTheme"] }),
         ...(typeof row.accent === "string" && { accent: row.accent as Preferences["accent"] }),
         ...(typeof row.today_timeline === "number" && { todayTimeline: row.today_timeline === 1 }),
+        ...(typeof row.time_format === "string" && { timeFormat: row.time_format as Preferences["timeFormat"] }),
       };
     };
     return {
@@ -265,17 +266,17 @@ export function createSqliteStorage(db: Database, sql: Queries) {
   function writeSnapshotLayer(spaceId: string, layer: "working" | "confirmed", workspace: Workspace) {
     const p = workspace.preferences;
     db.exec({
-      sql: `INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+      sql: `INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
             ON CONFLICT (space_id, layer) DO UPDATE SET
               timezone = excluded.timezone, theme = excluded.theme, locale = excluded.locale,
               today_layout = excluded.today_layout, upcoming_layout = excluded.upcoming_layout,
               light_theme = excluded.light_theme, dark_theme = excluded.dark_theme,
-              accent = excluded.accent, today_timeline = excluded.today_timeline`,
+              accent = excluded.accent, today_timeline = excluded.today_timeline, time_format = excluded.time_format`,
       bind: [
         spaceId, layer, p.timezone, p.theme, p.locale ?? null, p.todayLayout ?? null,
         p.upcomingLayout ?? null, p.lightTheme ?? null, p.darkTheme ?? null, p.accent ?? null,
-        p.todayTimeline === undefined ? null : p.todayTimeline ? 1 : 0,
+        p.todayTimeline === undefined ? null : p.todayTimeline ? 1 : 0, p.timeFormat ?? null,
       ],
     });
     const payload = JSON.stringify(snapshotPayloadForWorkspace(workspace));

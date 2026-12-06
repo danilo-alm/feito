@@ -7,7 +7,7 @@ import { useT } from "./language";
 import { useCallback, useState, type ReactNode } from "react";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
-import { completedLabel, dayOfMonth, dueLabel, dueTone, FREQUENCY_LABEL } from "../client/dates";
+import { completedLabel, dayOfMonth, dueLabel, dueTone, formatTime, FREQUENCY_LABEL } from "../client/dates";
 import { inSentence } from "../client/locale";
 import { editTask, isTemporaryTask } from "../client/task-mutations";
 import { useQuery } from "../client/store";
@@ -73,19 +73,20 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
   const tone = task.dueDate ? dueTone(task.dueDate, app.reference, task.overdue) : "later";
   const dateClass = `m-date tone-${tone}`;
   const onlyTime = timeOnly && !task.overdue;
-  const due = onlyTime ? task.dueTime : dueLabel(task.dueDate, editable ? null : task.dueTime, app.reference);
+  const time = task.dueTime && formatTime(task.dueTime, app.timeFormat);
+  const due = onlyTime ? time : dueLabel(task.dueDate, editable ? null : task.dueTime, app.reference, app.timeFormat);
   const meta = (
     <span className={`t-meta p${task.priority}`}>
       {task.status === "completed" && task.completedAt
-        ? item("done", completedLabel(task.completedAt, app.reference, app.timezone))
+        ? item("done", completedLabel(task.completedAt, app.reference, app.timezone, app.timeFormat))
         : due && item("due", <>{onlyTime && editable ? <IconClock /> : <DueIcon tone={tone} day={dayOfMonth(task.dueDate ?? app.reference)} />}{due}
           {task.overdue && <span className="sr-only"> {" "}{t("(atrasada)")}</span>}</>, {
           className: dateClass,
           field: editable ? (onlyTime ? "time" : "date") : undefined,
           label: editable ? `${onlyTime ? t("Horário") : t("Data")}: ${due}${task.overdue ? t(" (atrasada)") : ""}` : undefined,
         })}
-      {editable && !onlyTime && task.dueDate && task.dueTime && item("time", <><IconClock />{task.dueTime}</>, {
-        className: dateClass, field: "time", label: t("Horário: {0}", [task.dueTime]),
+      {editable && !onlyTime && task.dueDate && task.dueTime && item("time", <><IconClock />{time}</>, {
+        className: dateClass, field: "time", label: t("Horário: {0}", [time]),
       })}
       {task.recurrence && item("repeat", <><IconRepeat className="ic-repeat" />{t(FREQUENCY_LABEL[task.recurrence.frequency])}</>, {
         field: editable ? "repeat" : undefined, label: t("Repetir: {0}", [t(FREQUENCY_LABEL[task.recurrence.frequency])]),

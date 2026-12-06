@@ -23,7 +23,8 @@ SET timezone = json_extract(?3, '$.preferences.timezone'),
     light_theme = json_extract(?3, '$.preferences.lightTheme'),
     dark_theme = json_extract(?3, '$.preferences.darkTheme'),
     accent = json_extract(?3, '$.preferences.accent'),
-    today_timeline = json_extract(?3, '$.preferences.todayTimeline')
+    today_timeline = json_extract(?3, '$.preferences.todayTimeline'),
+    time_format = json_extract(?3, '$.preferences.timeFormat')
 WHERE space_id = ?1 AND layer = ?2 AND json_type(?3, '$.preferences') = 'object';
 
 INSERT INTO projects (space_id, layer, id, revision, is_inbox, name,

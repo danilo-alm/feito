@@ -1,5 +1,5 @@
 import { getLocale, intlLocale, translate as t } from "./locale";
-import type { Locale } from "@feito/core/types";
+import type { Locale, TimeFormat } from "@feito/core/types";
 
 // Datas civis (YYYY-MM-DD) exibidas em relação ao dia de referência do servidor.
 // Os dois portugueses usam os nomes abaixo; os demais idiomas usam `Intl` em UTC, sem deslocar o dia.
@@ -67,9 +67,24 @@ export function dateLabel(date: string, reference: string) {
   return year === parts(reference).year ? base : `${base} ${year}`;
 }
 
-export function dueLabel(date: string | null, time: string | null, reference: string) {
+/** Formata HH:mm sem converter a hora civil para outro fuso. */
+export function formatTime(time: string, format: TimeFormat = "24h", precision: "hour" | "minute" = "minute") {
+  const hours = time.slice(0, 2);
+  const minutes = precision === "minute" ? time.slice(2, 5) : "";
+  if (format === "24h") return hours + minutes;
+  const hour = Number(hours) % 24;
+  return `${hour % 12 || 12}${minutes} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+export function formatInstantTime(instant: string | Date, timezone: string | undefined, format: TimeFormat = "24h") {
+  return new Intl.DateTimeFormat(intlLocale(), {
+    timeZone: timezone, hour: format === "12h" ? "numeric" : "2-digit", minute: "2-digit", hourCycle: format === "12h" ? "h12" : "h23",
+  }).format(typeof instant === "string" ? new Date(instant) : instant);
+}
+
+export function dueLabel(date: string | null, time: string | null, reference: string, format?: TimeFormat) {
   if (!date) return null;
-  return time ? `${dateLabel(date, reference)} ${time}` : dateLabel(date, reference);
+  return time ? `${dateLabel(date, reference)} ${formatTime(time, format)}` : dateLabel(date, reference);
 }
 
 /** "Terça, 17 de novembro" */
@@ -120,11 +135,11 @@ export function dayOfMonth(date: string) {
   return parts(date).day;
 }
 
-export function completedLabel(instant: string, reference: string, timezone?: string) {
+export function completedLabel(instant: string, reference: string, timezone?: string, format?: TimeFormat) {
   const date = new Date(instant);
   const local = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
     .format(date);
-  const time = new Intl.DateTimeFormat(intlLocale(), { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(date);
+  const time = formatInstantTime(date, timezone, format);
   const diff = daysBetween(reference, local);
   if (diff === 0) return t("Concluída hoje, {0}", [time]);
   if (diff === -1) return t("Concluída ontem, {0}", [time]);
@@ -132,11 +147,11 @@ export function completedLabel(instant: string, reference: string, timezone?: st
 }
 
 /** Data e hora de um comentário: "Hoje 10:52", "Ontem 10:52" ou a data seguida da hora. */
-export function commentTimeLabel(instant: string, reference: string, timezone?: string) {
+export function commentTimeLabel(instant: string, reference: string, timezone?: string, format?: TimeFormat) {
   const date = new Date(instant);
   const local = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
     .format(date);
-  const time = new Intl.DateTimeFormat(intlLocale(), { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(date);
+  const time = formatInstantTime(date, timezone, format);
   const diff = daysBetween(reference, local);
   const day = diff === 0 ? t("Hoje") : diff === -1 ? t("Ontem") : dateLabel(local, reference);
   return `${day} ${time}`;

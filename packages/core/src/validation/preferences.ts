@@ -21,6 +21,7 @@ export const preferences = z.strictObject({
   todayLayout: agendaLayout, upcomingLayout: agendaLayout,
   lightTheme: z.enum(LIGHT_THEMES).optional(), darkTheme: z.enum(DARK_THEMES).optional(), accent: accent.optional(),
   todayTimeline: z.boolean().optional(),
+  timeFormat: z.enum(["12h", "24h"]).optional(),
 });
 export const preferencesPatch = preferences.partial();
 export type Preferences = z.infer<typeof preferences>;

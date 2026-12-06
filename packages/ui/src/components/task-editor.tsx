@@ -9,7 +9,7 @@ import { api } from "../client/api";
 import { attachFiles, type PendingFile } from "../client/attachments";
 import { composerText, recoverDraft, registerComposer, type DraftText } from "../client/composer";
 import { tagColor } from "../client/colors";
-import { dateLabel, dayOfMonth, dueTone } from "../client/dates";
+import { dateLabel, dayOfMonth, dueTone, formatTime } from "../client/dates";
 import { closeEditor, currentEditor, editKey, insertKey, openEditor, useEditorOpen, type InsertDefaults } from "../client/editor-store";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { cacheScope, getQueryData, useQuery } from "../client/store";
@@ -238,7 +238,7 @@ export function TaskEditor({
 
   const hasDate = !!draft.dueDate || !!draft.frequency;
   const moreItems: MenuItem[] = [
-    ...(hasDate ? [{ label: draft.dueTime ? t("Horário · {0}", [draft.dueTime]) : t("Horário"), icon: <IconClock />, onSelect: () => setPop("time") }] : []),
+    ...(hasDate ? [{ label: draft.dueTime ? t("Horário · {0}", [formatTime(draft.dueTime, app.timeFormat)]) : t("Horário"), icon: <IconClock />, onSelect: () => setPop("time") }] : []),
     ...(canRepeat ? [{ label: t("Repetir"), icon: <IconRepeat />, onSelect: () => setPop("repeat") }] : []),
     { label: t("Etiquetas"), icon: <IconTag />, onSelect: () => setPop("labels") },
   ];
@@ -257,7 +257,7 @@ export function TaskEditor({
         ? <DueIcon tone={dueTone(draft.dueDate, app.reference)} day={dayOfMonth(draft.dueDate)} />
         : <IconCalendar />}{draft.dueDate ? dateLabel(draft.dueDate, app.reference) : t("Data")}</>, !!draft.dueDate, t("Data"),
         draft.dueDate ? `tone-${dueTone(draft.dueDate, app.reference)}` : "")}
-      {hasDate && draft.dueTime && chip("time", <><IconClock />{draft.dueTime}</>, true, t("Horário"))}
+      {hasDate && draft.dueTime && chip("time", <><IconClock />{formatTime(draft.dueTime, app.timeFormat)}</>, true, t("Horário"))}
       {draft.frequency && chip("repeat", <><IconRepeat />{t(FREQUENCIES.find((option) => option.value === draft.frequency)?.label ?? "").split(",")[0]}</>, true, t("Repetir"))}
       {chip("priority", <><IconFlag style={{ color: "var(--pc)" }} />{draft.priority < 4 ? `P${draft.priority}` : t("Prioridade")}</>,
         draft.priority < 4, t("Prioridade"), `p${draft.priority}`)}

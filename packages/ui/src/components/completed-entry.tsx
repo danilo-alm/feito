@@ -2,8 +2,7 @@
 
 import type { CompletedEntry, HistoryProject } from "@feito/core/types";
 import { tagColor } from "../client/colors";
-import { FREQUENCY_LABEL } from "../client/dates";
-import { intlLocale } from "../client/locale";
+import { formatInstantTime, FREQUENCY_LABEL } from "../client/dates";
 import { useApp } from "./app";
 import { IconCheck, IconInbox, IconRepeat } from "./icons";
 import { useT } from "./language";
@@ -24,8 +23,7 @@ export function HistoryProjectGlyph({ project }: { project: HistoryProject }) {
 export function CompletedEntryRow({ entry, project, timezone }: { entry: CompletedEntry; project?: HistoryProject; timezone: string }) {
   const t = useT();
   const app = useApp();
-  const time = new Intl.DateTimeFormat(intlLocale(), { timeZone: timezone, hour: "2-digit", minute: "2-digit" })
-    .format(new Date(entry.completedAt));
+  const time = formatInstantTime(entry.completedAt, timezone, app.timeFormat);
   return (
     <button type="button" className="done-entry" onClick={() => app.openTask(entry.taskId, [entry.taskId])}>
       <span className="done-entry-mark" aria-hidden="true"><IconCheck /></span>

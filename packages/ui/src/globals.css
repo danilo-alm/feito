@@ -1947,11 +1947,12 @@ html.dark .tooltip{background:var(--surface-raised);color:var(--text)}
 .tl-h{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 4px;font-size:14px;font-weight:700}
 .tl-h .count{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);display:inline-grid;place-items:center;font-size:11px;font-weight:600}
 .tl-grid{--tl-gutter:54px;position:relative;margin-top:18px}
+.tl-grid[data-time-format="12h"]{--tl-gutter:68px}
 .tl-hour{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;height:0}
-.tl-hour span{width:44px;flex:none;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--text-3)}
+.tl-hour span{width:calc(var(--tl-gutter) - 10px);flex:none;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--text-3)}
 .tl-hour i{flex:1;height:1px;background:var(--line)}
 .tl-now{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;gap:4px;height:0;pointer-events:none}
-.tl-now span{width:44px;flex:none;text-align:right;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent-text)}
+.tl-now span{width:calc(var(--tl-gutter) - 10px);flex:none;text-align:right;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent-text)}
 .tl-now b{width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:2px}
 .tl-now i{flex:1;height:2px;background:var(--accent)}
 .tl-block{container-type:inline-size;z-index:1;display:flex;align-items:center;gap:8px;min-height:40px;box-sizing:border-box;padding:0 10px 0 4px;border-radius:10px;

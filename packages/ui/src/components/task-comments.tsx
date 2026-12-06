@@ -69,7 +69,7 @@ function CommentItem({ comment }: { comment: TaskComment }) {
   const author = useAuthor();
   const [draft, setDraft] = useState<string | null>(null);
   const pending = isTemporaryComment(comment.id);
-  const time = commentTimeLabel(comment.createdAt, app.reference, app.timezone);
+  const time = commentTimeLabel(comment.createdAt, app.reference, app.timezone, app.timeFormat);
 
   const remove = async () => {
     const ok = await app.confirm({

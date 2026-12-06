@@ -14,7 +14,7 @@ import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
 import { UploadNotices } from "./attachments";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
-import type { Me, Navigation } from "@feito/core/types";
+import type { Me, Navigation, TimeFormat } from "@feito/core/types";
 import { motionMs, useFlip, useReadReveal } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
@@ -48,6 +48,7 @@ type AppContextValue = {
   browserTools: boolean;
   reference: string;
   timezone: string;
+  timeFormat: TimeFormat;
   taskContext: MutationContext;
   refresh: () => Promise<unknown>;
   openSearch: () => void;
@@ -74,6 +75,7 @@ export function useApp() {
 export type TaskView = Pick<AppContextValue, "reference" | "openTask" | "openQuickAdd"> & {
   /** Ausente na página pública: o fuso do dono não é exposto, e o Calendário não marca a hora atual. */
   timezone?: string;
+  timeFormat?: TimeFormat;
 };
 
 const TaskViewContext = createContext<TaskView | null>(null);
@@ -305,6 +307,7 @@ export function AppShell({
     browserTools,
     reference: nav.data?.referenceDate ?? me.data.referenceDate,
     timezone: me.data.preferences.timezone,
+    timeFormat: me.data.preferences.timeFormat ?? "24h",
     taskContext: { reference: nav.data?.referenceDate ?? me.data.referenceDate, inboxId: me.data.inboxProjectId },
     refresh: () => invalidate(),
     openSearch: () => setSearchOpen(true),

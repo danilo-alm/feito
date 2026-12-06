@@ -1,6 +1,6 @@
 UPDATE preferences
-SET (timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline) = (
-    SELECT c.timezone, c.theme, c.locale, c.today_layout, c.upcoming_layout, c.light_theme, c.dark_theme, c.accent, c.today_timeline
+SET (timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format) = (
+    SELECT c.timezone, c.theme, c.locale, c.today_layout, c.upcoming_layout, c.light_theme, c.dark_theme, c.accent, c.today_timeline, c.time_format
     FROM preferences AS c
     WHERE c.space_id = ?1 AND c.layer = 'confirmed'
 )

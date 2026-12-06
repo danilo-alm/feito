@@ -7,7 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ProjectPage, TaskItem } from "@feito/core/types";
 import {
-  addDays, daysBetween, daysInMonth, longDate, monthStart, monthTitle, rangeLabel, weekday, weekdayShort, weekHead,
+  addDays, daysBetween, daysInMonth, formatTime, longDate, monthStart, monthTitle, rangeLabel, weekday, weekdayShort, weekHead,
 } from "../client/dates";
 import { isTemporaryTask } from "../client/task-mutations";
 import { useTaskView } from "./app";
@@ -267,13 +267,14 @@ export function CalendarLayout({ page, actions, archived, mobile, renderRow }: C
 }
 
 function ChipBody({ task }: { task: TaskItem }) {
+  const { timeFormat } = useTaskView();
   const t = useT();
   return (
     <>
       <span className="pcal-ring" aria-hidden="true" />
       <span className="pcal-name">{task.title}</span>
       {task.recurrence && <IconRepeat className="sm pcal-rep" label={t("Recorrente")} />}
-      {task.dueTime && <span className="pcal-time">{task.dueTime}</span>}
+      {task.dueTime && <span className="pcal-time">{formatTime(task.dueTime, timeFormat)}</span>}
     </>
   );
 }
@@ -345,6 +346,7 @@ function WeekGrid({ dates, reference, timezone, byDate, chip, onAdd }: {
   chip: (task: TaskItem) => ReactNode; onAdd?: (date: string) => void;
 }) {
   const t = useT();
+  const { timeFormat } = useTaskView();
   const week = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<{ hour: number; minute: number } | null>(null);
   useEffect(() => {
@@ -392,13 +394,13 @@ function WeekGrid({ dates, reference, timezone, byDate, chip, onAdd }: {
       <div className="pcal-hours">
         {HOURS.map((hour) => (
           <div key={hour} className="pcal-wrow" data-hour={hour}>
-            <span className="pcal-hour">{pad(hour)}:00</span>
+            <span className="pcal-hour">{formatTime(`${pad(hour)}:00`, timeFormat)}</span>
             {dates.map((date) => {
               const tasks = (byDate.get(date) ?? []).filter((task) => task.dueTime && Number(task.dueTime.slice(0, 2)) === hour);
               const current = now && date === reference && now.hour === hour;
               return (
                 <DayDrop key={date} id={`hour|${date}|${pad(hour)}`} className={`pcal-wcell${daysBetween(reference, date) === 0 ? " today" : ""}`}
-                  label={`${longDate(date)}, ${pad(hour)}:00`}>
+                  label={`${longDate(date)}, ${formatTime(`${pad(hour)}:00`, timeFormat)}`}>
                   {current && <span className="pcal-now" style={{ top: `${(now.minute / 60) * 100}%` }} aria-hidden="true" />}
                   {tasks.map(chip)}
                 </DayDrop>

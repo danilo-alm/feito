@@ -12,7 +12,7 @@ import { api } from "../client/api";
 import {
   commandFocus, currentFocusKey, editFocus, notifyFocus, playFocusChime, removeFocus, startFocus, stepMinutes, useNow,
 } from "../client/focus";
-import { intlLocale } from "../client/locale";
+import { formatInstantTime } from "../client/dates";
 import { useQuery } from "../client/store";
 import { Link, usePathname } from "../navigation";
 import { useApp } from "./app";
@@ -46,9 +46,6 @@ export function focusMinutes(ms: number) {
   const minutes = Math.floor(ms / 60_000);
   return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min` : `${minutes} min`;
 }
-
-export const timeOfDay = (instant: string, timezone: string) =>
-  new Intl.DateTimeFormat(intlLocale(), { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(new Date(instant));
 
 export function useCurrentFocus(enabled = true) {
   return useQuery<FocusSessionView>(enabled ? currentFocusKey : null, api.focus.current);
@@ -511,6 +508,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
 }
 
 function CompletionList({ items, timezone, empty }: { items: readonly FocusCompletion[]; timezone: string; empty: string }) {
+  const { timeFormat } = useApp();
   const t = useT();
   if (!items.length) return <p className="hint">{empty}</p>;
   return (
@@ -519,7 +517,7 @@ function CompletionList({ items, timezone, empty }: { items: readonly FocusCompl
         <li key={`${item.taskId}:${item.occurrenceId ?? ""}`}>
           <IconCheckCircle /><span>{item.title}</span>
           {item.subtask && <span className="sub">{t("subtarefa")}</span>}
-          <time dateTime={item.completedAt}>{timeOfDay(item.completedAt, timezone)}</time>
+          <time dateTime={item.completedAt}>{formatInstantTime(item.completedAt, timezone, timeFormat)}</time>
         </li>
       ))}
     </ul>
@@ -608,7 +606,7 @@ export function FocusSummaryDialog({ sessionId, onClose }: { sessionId: string |
       <div className="dialog-b focus-summary">
         {!view || !session || !state ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<FocusSkeleton />} /> : <>
           <p className="focus-summary-when">
-            {timeOfDay(session.startedAt, view.timezone)}–{session.endedAt ? timeOfDay(session.endedAt, view.timezone) : t("agora")}
+            {formatInstantTime(session.startedAt, view.timezone, app.timeFormat)}–{session.endedAt ? formatInstantTime(session.endedAt, view.timezone, app.timeFormat) : t("agora")}
           </p>
           <div className="focus-summary-numbers">
             <p><strong>{state.pomodoros}</strong> {state.pomodoros === 1 ? t("pomodoro") : t("pomodoros")}</p>

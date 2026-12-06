@@ -6,6 +6,7 @@ import { referenceDate } from "@feito/core/domain/preferences";
 import type { QueueAction, QueueEntry, QueueTarget } from "@feito/core/product/queue-entries";
 import { commentTimeLabel } from "../client/dates";
 import { inSentence, intlLocale, translate as t, translateMessage } from "../client/locale";
+import { useApp } from "./app";
 import { useT } from "./language";
 import { IconAlert, IconClock, IconUpload } from "./icons";
 import { useFlip, useReadReveal } from "./motion";
@@ -22,7 +23,7 @@ const actionLabels: Record<Exclude<QueueAction, "edit">, string> = {
 const fieldLabels: Record<string, string> = {
   title: "Título", name: "Nome", description: "Descrição", priority: "Prioridade", dueDate: "Data", dueTime: "Horário",
   labelIds: "Etiquetas", recurrence: "Repetição", destination: "Posição", parentId: "Posição", color: "Cor", icon: "Ícone",
-  defaultSectionName: "Seção", body: "Texto", timezone: "Fuso horário", locale: "Idioma",
+  defaultSectionName: "Seção", body: "Texto", timezone: "Fuso horário", timeFormat: "Formato de hora", locale: "Idioma",
   todayLayout: "Visualização", upcomingLayout: "Visualização", todayTimeline: "Visualização",
   theme: "Aparência", lightTheme: "Aparência", darkTheme: "Aparência", accent: "Aparência",
 };
@@ -68,6 +69,7 @@ function QueueRow({ entry, state, failure, onSync, onDiscard }: {
 }) {
   const t = useT();
   const zone = deviceZone();
+  const { timeFormat } = useApp();
   const Icon = state === "failed" ? IconAlert : state === "sending" ? IconUpload : IconClock;
   // Durante o reenvio os botões continuam no lugar para não perder o foco.
   const waiting = state === "sending";
@@ -76,7 +78,7 @@ function QueueRow({ entry, state, failure, onSync, onDiscard }: {
       <Icon aria-hidden="true" />
       <div className="queue-text">
         <strong>{entry.name ?? t(targetLabels[entry.target])}</strong>
-        <span className="hint">{changeLabel(entry)} · <time dateTime={entry.authoredAt}>{commentTimeLabel(entry.authoredAt, referenceDate(zone), zone)}</time></span>
+        <span className="hint">{changeLabel(entry)} · <time dateTime={entry.authoredAt}>{commentTimeLabel(entry.authoredAt, referenceDate(zone), zone, timeFormat)}</time></span>
       </div>
       <span className="queue-state">{state === "failed" ? t("Com erro") : state === "sending" ? t("Enviando") : t("Pendente")}</span>
       {failure && (

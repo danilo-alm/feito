@@ -20,7 +20,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
+  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { PickerGrid } from "./project-style";
@@ -51,7 +51,7 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
   const title = useRef<HTMLHeadingElement>(null);
   const preferences: SettingsSection[] = [
     { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings /> },
-    { id: "fuso", label: t("Fuso horário"), icon: <IconClock />, value: <CurrentZone />, content: <AgendaSettings /> },
+    { id: "fuso", label: t("Data e hora"), icon: <IconClock />, value: <CurrentZone />, content: <DateTimeSettings /> },
   ];
   const tasks: SettingsSection[] = [
     { id: "archived", label: t("Projetos arquivados"), icon: <IconArchive />, value: <ArchivedCount />, content: <ArchivedSettings /> },
@@ -234,8 +234,8 @@ function useSavePreferences() {
   const t = useT();
   const app = useApp();
   return async (patch: Partial<Preferences>) => {
+    const scope = cacheScope();
     const saved = await app.run(async () => {
-      const scope = cacheScope();
       if (patch.locale) await loadLocale(patch.locale);
       if (scope !== cacheScope()) return undefined;
       return api.preferences(patch);
@@ -243,7 +243,10 @@ function useSavePreferences() {
       success: patch.timezone ? t("Fuso horário atualizado") : undefined,
       revalidate: patch.timezone ? (key) => key === "me" || refreshProjects(key) : undefined,
     });
-    if (saved) setQueryData<Me>("me", (me) => me && { ...me, preferences: saved });
+    if (saved && scope === cacheScope()) {
+      const changed = Object.fromEntries(Object.keys(patch).map((key) => [key, saved[key as keyof Preferences]]));
+      setQueryData<Me>("me", (me) => me && { ...me, preferences: { ...me.preferences, ...changed } });
+    }
   };
 }
 
@@ -489,16 +492,31 @@ export function AppearanceSettings() {
   );
 }
 
-export function AgendaSettings() {
+function DateTimeSettings() {
   const t = useT();
   const app = useApp();
   const save = useSavePreferences();
+  const [savingFormat, setSavingFormat] = useState(false);
   return (
-    <SettingsGroup id="agenda" title="Agenda">
+    <SettingsGroup id="agenda" title={t("Data e hora")}>
       <div className="set-card">
-        <SettingsRow icon={<IconClock />} label={t("Fuso horário do perfil")} labelFor="tz"
+        <SettingsRow icon={<IconGlobe />} label={t("Fuso horário do perfil")} labelFor="tz"
           hint={t("Define o que é “Hoje” e quando uma tarefa fica atrasada.")}
           control={<TimezonePicker id="tz" value={app.timezone} onChange={(timezone) => void save({ timezone })} />} />
+        <SettingsRow icon={<IconClock />} label={t("Formato de hora")} labelFor="time-format"
+          control={<select id="time-format" className="select" value={app.timeFormat} disabled={savingFormat}
+            onChange={async (event) => {
+              const timeFormat = event.currentTarget.value === "12h" ? "12h" : "24h";
+              setSavingFormat(true);
+              try {
+                await save({ timeFormat });
+              } finally {
+                setSavingFormat(false);
+              }
+            }}>
+            <option value="24h">{t("24 horas")} (14:30)</option>
+            <option value="12h">{t("12 horas")} (2:30 PM)</option>
+          </select>} />
       </div>
     </SettingsGroup>
   );

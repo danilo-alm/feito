@@ -3,7 +3,8 @@ SELECT json_object(
         json_object('theme', p.theme, 'timezone', p.timezone),
         json_object('locale', p.locale, 'todayLayout', p.today_layout, 'upcomingLayout', p.upcoming_layout,
             'lightTheme', p.light_theme, 'darkTheme', p.dark_theme, 'accent', p.accent,
-            'todayTimeline', CASE p.today_timeline WHEN 1 THEN json('true') WHEN 0 THEN json('false') END)
+            'todayTimeline', CASE p.today_timeline WHEN 1 THEN json('true') WHEN 0 THEN json('false') END,
+            'timeFormat', p.time_format)
     ),
     'projects', json((
         SELECT json_group_array(json_object(

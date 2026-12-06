@@ -425,7 +425,7 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
   // A chave troca com o valor: o novo entra com a transição de `.ptable-val`.
   const dateValue = (
     <span key={`${task.dueDate}:${task.dueTime}`} className="ptable-val">
-      {task.dueDate ? <><IconCalendar />{dueLabel(task.dueDate, task.dueTime, app.reference)}</> : <span className="ptable-empty">{t("Sem data")}</span>}
+      {task.dueDate ? <><IconCalendar />{dueLabel(task.dueDate, task.dueTime, app.reference, app.timeFormat)}</> : <span className="ptable-empty">{t("Sem data")}</span>}
     </span>
   );
   const priorityValue = (
@@ -480,7 +480,7 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
         <TableCell collapsed={collapsed}>
           {actions ? (
             <button type="button" className={`ptable-cell m-date${tone ? ` tone-${tone}` : ""}`} disabled={locked}
-              aria-haspopup="dialog" aria-label={t("Data de “{0}”: {1}", [task.title, dueLabel(task.dueDate, task.dueTime, app.reference) ?? t("Sem data")])}
+              aria-haspopup="dialog" aria-label={t("Data de “{0}”: {1}", [task.title, dueLabel(task.dueDate, task.dueTime, app.reference, app.timeFormat) ?? t("Sem data")])}
               onClick={(event) => setEditing({ taskId: task.id, field: "date", anchor: event.currentTarget })}>
               {dateValue}
             </button>

@@ -159,6 +159,7 @@ export type ProjectPage = {
 
 export type Label = { id: string; revision: number; name: string; activeCount: number };
 export type Locale = "pt-BR" | "pt-PT" | "en" | "es" | "fr" | "it" | "de";
+export type TimeFormat = "12h" | "24h";
 // Ausente nos documentos anteriores à internacionalização: usar o idioma padrão.
 export type Preferences = {
   timezone: string; theme: Theme; locale?: Locale; todayLayout?: Layout; upcomingLayout?: Layout;
@@ -166,6 +167,7 @@ export type Preferences = {
   lightTheme?: LightTheme; darkTheme?: DarkTheme; accent?: Accent;
   // Hoje abre na Agenda, a menos que seja false (escolheu-se outro layout, guardado em todayLayout).
   todayTimeline?: boolean;
+  timeFormat?: TimeFormat; // Padrão: 24h.
 };
 export type User = { id: string; email: string };
 

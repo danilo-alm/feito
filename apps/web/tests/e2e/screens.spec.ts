@@ -441,17 +441,18 @@ test.describe("telas do dia a dia", () => {
 
   test("Ajustes escolhe o fuso horário pela busca", async ({ page }) => {
     await page.goto("/settings");
-    await openSettingsSection(page, "Fuso horário");
+    await openSettingsSection(page, "Data e hora");
     const trigger = page.getByRole("button", { name: "Fuso horário do perfil" });
     const original = (await trigger.textContent()) ?? "";
     await trigger.click();
     const search = page.getByRole("combobox", { name: "Buscar fuso horário" });
     await expect(search).toBeFocused();
+    const zones = page.getByRole("listbox").getByRole("option");
     await search.fill("kolkata");
-    await expect(page.getByRole("option")).toHaveCount(1);
-    await expect(page.getByRole("option").first()).toContainText("UTC+5:30");
+    await expect(zones).toHaveCount(1);
+    await expect(zones.first()).toContainText("UTC+5:30");
     await search.fill("calcutta");
-    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(zones).toHaveCount(1);
     await expect(page.getByRole("option", { name: /Kolkata/ })).toBeVisible();
     await search.fill("utc+5:30");
     await expect(page.getByRole("option", { name: /Kolkata/ })).toBeVisible();

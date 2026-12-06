@@ -6,13 +6,13 @@ import { useState } from "react";
 import { focusState } from "@feito/core/domain/focus";
 import type { FocusHistory, FocusSessionSummary } from "@feito/core/types";
 import { api } from "../client/api";
-import { addDays, rangeLabel, shortDate, weekday, weekdayShort } from "../client/dates";
+import { addDays, formatInstantTime, rangeLabel, shortDate, weekday, weekdayShort } from "../client/dates";
 import { useNow } from "../client/focus";
 import { useQuery } from "../client/store";
 import { useApp } from "../components/app";
 import { PageHeader } from "../components/chrome";
 import {
-  FocusCompletions, FocusEmpty, FocusPlan, FocusSummaryDialog, FocusTimer, focusMinutes, PHASE_NAMES, timeOfDay,
+  FocusCompletions, FocusEmpty, FocusPlan, FocusSummaryDialog, FocusTimer, focusMinutes, PHASE_NAMES,
   useCurrentFocus,
 } from "../components/focus";
 import { IconChevronLeft, IconChevronRight, IconFocus } from "../components/icons";
@@ -129,13 +129,14 @@ function SessionRow({ session, timezone, date, state, onOpen }: {
   session: FocusSessionSummary; timezone: string; date: string; state: ReturnType<typeof focusState>; onOpen: () => void;
 }) {
   const t = useT();
+  const { timeFormat } = useApp();
   const planned = session.completions.filter(({ planned }) => planned).length;
   const done = session.completions.length;
   return (
     <li>
       <button type="button" className="focus-session" onClick={onOpen}>
         <span className="focus-session-when">
-          {shortDate(date)} · {timeOfDay(session.startedAt, timezone)}–{session.endedAt ? timeOfDay(session.endedAt, timezone) : t(PHASE_NAMES[state.phase])}
+          {shortDate(date)} · {formatInstantTime(session.startedAt, timezone, timeFormat)}–{session.endedAt ? formatInstantTime(session.endedAt, timezone, timeFormat) : t(PHASE_NAMES[state.phase])}
         </span>
         <span className="focus-session-numbers">
           {focusMinutes(state.focusedMs)} · {state.pomodoros === 1 ? t("1 pomodoro") : t("{0} pomodoros", [state.pomodoros])}

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { TaskItem } from "@feito/core/types";
 import { projectStyle } from "../client/colors";
-import { FREQUENCY_LABEL } from "../client/dates";
+import { formatTime, FREQUENCY_LABEL } from "../client/dates";
 import { useApp } from "./app";
 import { swallowNextClick } from "./drag-pointer";
 import { FlatGroup } from "./flat-list";
@@ -215,7 +215,7 @@ function TimelineBlock({ task, actions, style, compact }: { task: TaskItem; acti
   return (
     <div className={`tl-block${task.status === "completed" ? " done-t" : ""}`} data-task-id={task.id} style={{ "--proj": color, ...style } as CSSProperties}>
       <Checkbox task={task} onToggle={() => actions.toggle(task)} />
-      <span className="tl-time">{task.dueTime}</span>
+      <span className="tl-time">{task.dueTime && formatTime(task.dueTime, app.timeFormat)}</span>
       <button type="button" className="tl-title" onClick={() => app.openTask(task.id)}>{task.title}</button>
       {task.status === "active" && task.priority < 4 && (
         <span className={`tl-prio p${task.priority}`} aria-label={t("Prioridade {0}", [task.priority])}>
@@ -245,6 +245,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
   const t = useT();
   const app = useApp();
   const now = useNow(app.timezone);
+  const nowLabel = formatTime(now, app.timeFormat);
   const isToday = reference === app.reference;
   const nowMinutes = minutesOf(now);
   const times = timed.map((task) => minutesOf(task.dueTime!));
@@ -283,7 +284,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
   if (mobile) {
     const sorted = [...timed].sort((a, b) => minutesOf(a.dueTime!) - minutesOf(b.dueTime!));
     const nowIndex = isToday ? sorted.findIndex((task) => minutesOf(task.dueTime!) > nowMinutes) : -1;
-    const nowLine = <div className="tl-now-row" aria-label={t("Agora, {0}", [now])}><span>{now}</span><i /></div>;
+    const nowLine = <div className="tl-now-row" aria-label={t("Agora, {0}", [nowLabel])}><span>{nowLabel}</span><i /></div>;
     return (
       <div className="tl-mobile">
         {overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} rescheduleAll collapsible />}
@@ -307,15 +308,15 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
     <div className="tl-wrap">
       <section className="tl-day" aria-label={t("Com horário")}>
         <h2 className="tl-h">{t("Com horário")}<span className="count">{timed.length}</span></h2>
-        <div ref={grid} className={`tl-grid${drag ? " drag-over" : ""}`} style={{ height: hours.length * HOUR }} onPointerDown={onPointerDown}>
+        <div ref={grid} data-time-format={app.timeFormat} className={`tl-grid${drag ? " drag-over" : ""}`} style={{ height: hours.length * HOUR }} onPointerDown={onPointerDown}>
           {hours.map((hour) => (
             <div key={hour} className="tl-hour" style={{ top: (hour - first) * HOUR }} aria-hidden="true">
-              <span>{String(hour).padStart(2, "0")}:00</span><i />
+              <span>{formatTime(clock(hour * 60), app.timeFormat)}</span><i />
             </div>
           ))}
           {isToday && (
-            <div className="tl-now" style={{ top: top(nowMinutes) }} role="img" aria-label={t("Agora, {0}", [now])}>
-              <span>{now}</span><b /><i />
+            <div className="tl-now" style={{ top: top(nowMinutes) }} role="img" aria-label={t("Agora, {0}", [nowLabel])}>
+              <span>{nowLabel}</span><b /><i />
             </div>
           )}
           {place(timed).map(({ task, start, lane, lanes }) => (
@@ -324,7 +325,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
           ))}
           {drag && minutes !== null && (
             <div ref={slotPreview} className="tl-drop" style={{ transform: `translateY(${top(minutes)}px)` }} aria-hidden="true">
-              <span className="tl-time">{clock(minutes)}</span><span className="tl-drop-title">{drag.task.title}</span>
+              <span className="tl-time">{formatTime(clock(minutes), app.timeFormat)}</span><span className="tl-drop-title">{drag.task.title}</span>
             </div>
           )}
         </div>
@@ -332,10 +333,10 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
       <div className="tl-side">{side}</div>
       {drag && (
         <div ref={pointerPreview} className="tl-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
-          {minutes !== null && <span className="tl-time">{clock(minutes)}</span>}<span>{drag.task.title}</span>
+          {minutes !== null && <span className="tl-time">{formatTime(clock(minutes), app.timeFormat)}</span>}<span>{drag.task.title}</span>
         </div>
       )}
-      <p className="sr-only" aria-live="polite">{minutes !== null ? t("Horário: {0}", [clock(minutes)]) : overUntimed ? t("Sem horário") : ""}</p>
+      <p className="sr-only" aria-live="polite">{minutes !== null ? t("Horário: {0}", [formatTime(clock(minutes), app.timeFormat)]) : overUntimed ? t("Sem horário") : ""}</p>
     </div>
   );
 }

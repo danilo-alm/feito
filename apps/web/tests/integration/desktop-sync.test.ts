@@ -271,3 +271,15 @@ test("guarda o layout de Hoje e Em breve na conta e sincroniza cada um por campo
   expect((await payload<{ preferences: Preferences }>(await client("GET", "/me"))).preferences)
     .toMatchObject({ todayLayout: "calendar", upcomingLayout: "calendar" });
 });
+
+test("valida e sincroniza o formato de hora pela edição mais recente", async () => {
+  const client = await accountFixture();
+  const initial = await pull(client);
+  await failure(await client("PATCH", "/preferences", { timeFormat: "am-pm" }), 422, "VALIDATION_FAILED");
+  const offline = { ...command("PATCH", "/preferences", { timeFormat: "24h" }), authoredAt: "2025-01-01T00:00:00Z" };
+  await payload(await client("PATCH", "/preferences", { timeFormat: "12h" }));
+  expect(await push(client, offline)).toMatchObject({ outcome: "ignored" });
+  expect((await pull(client, initial.cursor, true)).changes?.preferences).toMatchObject({ timeFormat: "12h" });
+  expect(await push(client, command("PATCH", "/preferences", { timeFormat: "24h" }))).toEqual({ outcome: "applied" });
+  expect((await payload<{ preferences: Preferences }>(await client("GET", "/me"))).preferences).toMatchObject({ timeFormat: "24h" });
+});

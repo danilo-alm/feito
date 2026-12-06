@@ -45,7 +45,7 @@ export function CopyBlock({ label, text }: { label: string; text: string }) {
 function KeyRow({ item, onRevoked }: { item: McpKey; onRevoked: () => Promise<unknown> }) {
   const t = useT();
   const app = useApp();
-  const when = (instant: string) => commentTimeLabel(instant, app.reference, app.timezone);
+  const when = (instant: string) => commentTimeLabel(instant, app.reference, app.timezone, app.timeFormat);
   const revoke = async () => {
     const confirmed = await app.confirm({
       title: t("Revogar “{0}”?", [item.name]), body: t("O assistente que usa esta chave perde o acesso na hora."),
