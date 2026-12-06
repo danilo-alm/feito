@@ -77,7 +77,7 @@ Quando o usuário pedir uma release nova, siga este fluxo e pare para relatar se
 4. Faça push da `dev` e espere os workflows Web e Desktop terminarem no commit enviado. Se algum falhar, leia o log ou o artefato `playwright-failure`, corrija a causa com um teste de regressão e envie de novo. Nunca promova um commit com CI falhando.
 5. Com os dois workflows verdes, avance a `main` para a `dev` por fast-forward (`git push origin dev:main`), crie a tag anotada `vX.Y.Z` no mesmo commit e faça push dela.
 6. Crie a release no GitHub com `gh release create vX.Y.Z --verify-tag --title "Feito vX.Y.Z"`, usando `--prerelease` em versões `-beta`. O workflow desktop anexa os instaladores a uma release existente.
-7. Escreva as notas em português, no formato das releases anteriores: `## Novidades` e `## Correções` com resumos curtos em negrito, a partir de `git log vANTERIOR..vX.Y.Z`, terminando com o link `**Full Changelog**`. Agrupe commits relacionados, deixe de fora testes, docs e tarefas internas, e descreva o efeito para quem usa o app.
+7. Escreva as notas da release em inglês. Use `## What's New` e `## Fixes` com resumos curtos em negrito a partir de `git log vANTERIOR..vX.Y.Z` e termine com o link `**Full Changelog**`. Agrupe commits relacionados, deixe de fora testes, docs e tarefas internas e descreva o efeito para quem usa o app.
 8. Espere os workflows da tag. Confirme que a release está publicada (não rascunho) com os 11 instaladores anexados e que as imagens foram publicadas. Relate o que passou, o que foi corrigido no caminho e o que não foi verificado localmente.
 
 ## Testes

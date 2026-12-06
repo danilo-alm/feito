@@ -79,7 +79,7 @@ When the user asks for a new release, follow this flow and stop to report if any
 4. Push `dev` and wait for the Web and Desktop workflows to finish on the pushed commit. If one fails, read the log or the `playwright-failure` artifact, fix the cause with a regression test, and push again. Never promote a commit with a failing CI.
 5. With both workflows green, fast-forward `main` to `dev` (`git push origin dev:main`), create the annotated `vX.Y.Z` tag on the same commit, and push it.
 6. Create the GitHub release with `gh release create vX.Y.Z --verify-tag --title "Feito vX.Y.Z"`, using `--prerelease` for `-beta` versions. The desktop workflow attaches the installers to an existing release.
-7. Write the notes in Portuguese, in the format of earlier releases: `## Novidades` and `## Correções` with bold short summaries, based on `git log vPREVIOUS..vX.Y.Z`, ending with the `**Full Changelog**` link. Group related commits, leave out tests, docs, and chores, and describe the effect for the person using the app.
+7. Write the release notes in English. Use `## What's New` and `## Fixes` with short bold summaries based on `git log vPREVIOUS..vX.Y.Z`, and end with the `**Full Changelog**` link. Group related commits, leave out tests, docs, and chores, and describe the effect for the person using the app.
 8. Wait for the tag workflows. Confirm that the release is published (not a draft) with all 11 installers attached, and that the images were published. Report what passed, what was fixed along the way, and what was not checked locally.
 
 ## Tests
