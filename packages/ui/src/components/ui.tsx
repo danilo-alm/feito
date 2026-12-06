@@ -4,13 +4,24 @@ import { useT } from "./language";
 
 import {
   createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore,
-  type MouseEventHandler, type ReactNode, type RefObject,
+  type ComponentPropsWithoutRef, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage } from "../client/api";
 import { IconCheck, IconX } from "./icons";
 import { exitingProps, motionMs, useFlip, usePresence, useSticky } from "./motion";
 import { useSwipeDown } from "./swipe-dismiss";
+
+export function SegmentedControl({ count, activeIndex, className = "", children, ...props }:
+  Omit<ComponentPropsWithoutRef<"div">, "style"> & { count: number; activeIndex: number }) {
+  const style = { "--seg-count": count, "--seg-index": Math.max(0, activeIndex) } as CSSProperties;
+  return (
+    <div {...props} className={`seg ${className}`} style={style}>
+      <span className="seg-indicator" aria-hidden="true" hidden={activeIndex < 0} />
+      {children}
+    </div>
+  );
+}
 
 // ---------- Mídia ----------
 

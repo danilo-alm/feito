@@ -1,5 +1,5 @@
 import { ListSkeleton } from "@feito/ui/components/skeleton";
-import { ReadFallback } from "@feito/ui/components/ui";
+import { ReadFallback, SegmentedControl } from "@feito/ui/components/ui";
 import { useState, useSyncExternalStore } from "react";
 import { api, ApiFailure } from "@feito/ui/client/api";
 import { useQuery, invalidate } from "@feito/ui/client/store";
@@ -112,12 +112,13 @@ export function McpSettings() {
             ? t("Usa o espaço de trabalho aberto neste computador. O Feito precisa estar em execução.")
             : t("Usa a conta no servidor, mesmo com o Feito fechado.")}
           control={
-            <div className="seg two compact" role="radiogroup" aria-label={t("Acesso do assistente")}>
+            <SegmentedControl count={modes.length} activeIndex={modes.findIndex(({ id }) => id === mode)}
+              className="compact" role="radiogroup" aria-label={t("Acesso do assistente")}>
               {modes.map(({ id, label }) => (
                 <button key={id} type="button" role="radio" aria-checked={mode === id}
                   className={`seg-o${mode === id ? " on" : ""}`} onClick={() => setChosen(id)}>{label}</button>
               ))}
-            </div>
+            </SegmentedControl>
           } />
         {mode === "app" ? (
           <>

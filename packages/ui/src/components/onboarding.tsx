@@ -7,7 +7,7 @@ import { setAppearance, useAppearance } from "../client/appearance";
 import { greetingName, greetingPeriod, hourIn } from "../client/greeting";
 import { DEFAULT_LOCALE, knownLocale, languages } from "../client/locale";
 import { likelyTimeFormat, setOnboardingShowing } from "../client/onboarding";
-import { FacePreview, Option, Switch, WALLPAPER_NAMES } from "./ambience-settings";
+import { FacePreview, Option, SoftSoundsControl, WALLPAPER_NAMES } from "./ambience-settings";
 import { useApp } from "./app";
 import { Collapse, useContentResize } from "./motion";
 import { api } from "../client/api";
@@ -20,7 +20,7 @@ import { LanguagePicker } from "./language-picker";
 import { MascotFigure, type MascotMood } from "./mascot";
 import { useSavePreferences } from "./settings";
 import { TimezonePicker, zoneLabel } from "./timezone-picker";
-import { useIsMobile, useToast } from "./ui";
+import { SegmentedControl, useIsMobile, useToast } from "./ui";
 import { WallpaperLayer, WallpaperPattern } from "./wallpaper";
 import { useRouter } from "../navigation";
 
@@ -58,9 +58,8 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
 
   const [locale, setLocale] = useState<Locale>(() => prefs.locale ?? knownLocale() ?? DEFAULT_LOCALE);
   const [timezone, setTimezone] = useState(() => (askName && browserZone()) || prefs.timezone);
-  // O formato segue o idioma até a pessoa escolher um no próprio passo.
-  const [chosenFormat, setChosenFormat] = useState<TimeFormat | undefined>(prefs.timeFormat);
-  const [formatPicked, setFormatPicked] = useState(false);
+  // Cada seleção de idioma volta a sugerir o formato usado nesse idioma.
+  const [chosenFormat, setChosenFormat] = useState<TimeFormat>();
   const timeFormat = chosenFormat ?? likelyTimeFormat(locale);
   const [name, setName] = useState(prefs.displayName ?? "");
   const [nickname, setNickname] = useState(prefs.nickname ?? "");
@@ -97,7 +96,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
 
   const pickLocale = async (next: Locale) => {
     setLocale(next);
-    if (!formatPicked) setChosenFormat(undefined);
+    setChosenFormat(undefined);
     await save({ locale: next });
   };
   const pickAvatar = (next: Avatar) => {
@@ -215,21 +214,21 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
           {step === "idioma" && <>
             <div className="onb-field">
               <label htmlFor="onb-locale">{t("Idioma")}</label>
-              <LanguagePicker id="onb-locale" value={locale} onChange={pickLocale} fill />
+              <LanguagePicker id="onb-locale" value={locale} onChange={pickLocale} onReselect={() => setChosenFormat(undefined)} fill />
               <span className="hint">{t("Vale para a sua conta, em todos os aparelhos.")}</span>
             </div>
             {field("onb-tz", t("Fuso horário"), <TimezonePicker id="onb-tz" value={timezone} onChange={setTimezone} fill />,
               t("Define o que é “Hoje” e quando uma tarefa fica atrasada."))}
             <div className="onb-field">
               <span className="onb-label" id="onb-time">{t("Formato de hora")}</span>
-              <div className="seg compact two onb-seg" role="group" aria-labelledby="onb-time">
+              <SegmentedControl count={2} activeIndex={timeFormat === "24h" ? 0 : 1} className="compact onb-seg" role="group" aria-labelledby="onb-time">
                 {(["24h", "12h"] as const).map((format) => (
                   <button key={format} type="button" className={`seg-o${timeFormat === format ? " on" : ""}`} aria-pressed={timeFormat === format}
-                    onClick={() => { setFormatPicked(true); setChosenFormat(format); }}>
+                    onClick={() => setChosenFormat(format)}>
                     {format === "24h" ? t("24 horas") : t("12 horas")}
                   </button>
                 ))}
-              </div>
+              </SegmentedControl>
             </div>
           </>}
 
@@ -272,14 +271,15 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
             </div>
             <div className="onb-field">
               <span className="onb-label" id="onb-mode">{t("Claro ou escuro")}</span>
-              <div className="seg compact onb-seg" role="group" aria-labelledby="onb-mode">
+              <SegmentedControl count={modes.length} activeIndex={modes.findIndex(({ id }) => id === appearance.theme)}
+                className="compact onb-seg" role="group" aria-labelledby="onb-mode">
                 {modes.map((mode) => (
                   <button key={mode.id} type="button" className={`seg-o${appearance.theme === mode.id ? " on" : ""}`}
                     aria-pressed={appearance.theme === mode.id} onClick={() => setAppearance({ theme: mode.id })}>
                     {mode.icon}{mode.label}
                   </button>
                 ))}
-              </div>
+              </SegmentedControl>
               <span className="hint">{t("A cor de destaque e os temas ficam nos Ajustes.")}</span>
             </div>
           </>}
@@ -319,7 +319,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
                 <label className="set-label" htmlFor="onb-sounds">{t("Sons suaves")}</label>
                 <span className="hint">{t("Um toque baixinho ao concluir e ao criar tarefas.")}</span>
               </span>
-              <Switch id="onb-sounds" on={ambience.sounds} label={t("Sons suaves")} onFlip={() => setAmbience({ sounds: !ambience.sounds })} />
+              <SoftSoundsControl id="onb-sounds" />
             </div>
           </>}
 

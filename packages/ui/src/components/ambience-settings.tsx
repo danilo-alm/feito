@@ -2,14 +2,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AVATARS, type Avatar } from "@feito/core/types";
 import { MASCOTS, setAmbience, setAmbienceFace, useAmbience, WALLPAPERS, type Ambience, type AmbienceFace, type TitleFont, type Wallpaper } from "../client/ambience";
+import { playTaskSound, type AmbienceReaction } from "../client/ambience-events";
 import { greetingName } from "../client/greeting";
 import { useApp } from "./app";
 import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, MASCOT_NAMES, useAvatarLabel } from "./avatar";
 import { TodayGreeting } from "./greeting";
-import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, IconList, IconMoon, IconSofa, IconSun } from "./icons";
+import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, IconList, IconMoon, IconPlay, IconSofa, IconSun } from "./icons";
 import { useT } from "./language";
 import { MascotFigure } from "./mascot";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
+import { SegmentedControl } from "./ui";
 import { WallpaperPattern } from "./wallpaper";
 
 // Ajustes › Ambiente e Ajustes › Perfil, como no protótipo "Feito Cozy".
@@ -35,6 +37,25 @@ export function Option({ on, onPick, label, className, children }: { on: boolean
 export function Switch({ id, on, label, disabled, onFlip }: { id: string; on: boolean; label: string; disabled?: boolean; onFlip: () => void }) {
   return <button id={id} type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}
     className={`switch${on ? " on" : ""}`} onClick={onFlip} />;
+}
+
+export function SoftSoundsControl({ id }: { id: string }) {
+  const t = useT();
+  const { sounds } = useAmbience();
+  const [next, setNext] = useState<AmbienceReaction>("create");
+  const previewLabel = next === "create" ? t("Ouvir som de criação") : t("Ouvir som de conclusão");
+  const preview = () => {
+    playTaskSound(next);
+    setNext(next === "create" ? "complete" : "create");
+  };
+  return (
+    <span className="soft-sounds-control">
+      <button type="button" className="icon-btn" aria-label={previewLabel} data-tooltip={previewLabel} onClick={preview}>
+        <IconPlay width={16} height={16} />
+      </button>
+      <Switch id={id} on={sounds} label={t("Sons suaves")} onFlip={() => setAmbience({ sounds: !sounds })} />
+    </span>
+  );
 }
 
 export function FacePreview({ face }: { face: AmbienceFace }) {
@@ -74,14 +95,15 @@ export function AmbienceSettings() {
             )} />
           <SettingsRow icon={<IconList />} label={t("Fonte dos títulos")} hint={t("Vale para os títulos das telas e para a saudação.")}
             control={(
-              <div className="font-seg" role="group" aria-label={t("Fonte dos títulos")}>
+              <SegmentedControl count={fonts.length} activeIndex={fonts.findIndex(({ id }) => id === ambience.titleFont)}
+                className="compact font-seg" role="group" aria-label={t("Fonte dos títulos")}>
                 {fonts.map((font) => (
-                  <button key={font.id} type="button" className={ambience.titleFont === font.id ? "on" : undefined}
+                  <button key={font.id} type="button" className={`seg-o${ambience.titleFont === font.id ? " on" : ""}`}
                     aria-pressed={ambience.titleFont === font.id} onClick={() => set({ titleFont: font.id })}>
                     <span className={`font-aa${font.id === "cozy" ? " cozy" : ""}`} aria-hidden="true">Aa</span>{font.label}
                   </button>
                 ))}
-              </div>
+              </SegmentedControl>
             )} />
           <SettingsRow icon={<IconMoon />} label={t("Saudação no Hoje")} labelFor="amb-greeting"
             hint={t("Cumprimenta pelo nome e diz quantas tarefas faltam.")}
@@ -142,7 +164,7 @@ export function AmbienceSettings() {
       <SettingsGroup id="sons" title={t("Sons")} footer={t("Estas escolhas ficam só neste aparelho e não são sincronizadas, como o tema.")}>
         <div className="set-card">
           <SettingsRow icon={<IconFocus />} label={t("Sons suaves")} labelFor="amb-sounds" hint={t("Um toque baixinho ao concluir e ao criar tarefas.")}
-            control={<Switch id="amb-sounds" on={ambience.sounds} label={t("Sons suaves")} onFlip={() => set({ sounds: !ambience.sounds })} />} />
+            control={<SoftSoundsControl id="amb-sounds" />} />
         </div>
       </SettingsGroup>
     </>

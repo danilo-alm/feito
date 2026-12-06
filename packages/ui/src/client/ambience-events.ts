@@ -9,8 +9,12 @@ const EVENT = "feito:ambience-reaction";
 
 export function reactToTask(reaction: AmbienceReaction) {
   if (typeof window === "undefined") return;
-  if (getAmbience().sounds) playSoftTone(reaction === "complete" ? [659.25, 987.77] : [523.25]);
+  if (getAmbience().sounds) playTaskSound(reaction);
   window.dispatchEvent(new CustomEvent<AmbienceReaction>(EVENT, { detail: reaction }));
+}
+
+export function playTaskSound(reaction: AmbienceReaction) {
+  playSoftTone(reaction === "complete" ? [659.25, 987.77] : [523.25]);
 }
 
 export function onTaskReaction(listener: (reaction: AmbienceReaction) => void) {

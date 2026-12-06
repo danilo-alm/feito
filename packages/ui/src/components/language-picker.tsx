@@ -27,8 +27,8 @@ function LanguageList({ value, onSelect }: { value?: Locale; onSelect: (locale: 
 }
 
 /** Com `fill`, o campo ocupa a largura toda e a lista abre logo abaixo dele, com a mesma largura. */
-export function LanguagePicker({ id, value, onChange, fill = false }: {
-  id: string; value: Locale; onChange: (locale: Locale) => Promise<void>; fill?: boolean;
+export function LanguagePicker({ id, value, onChange, onReselect, fill = false }: {
+  id: string; value: Locale; onChange: (locale: Locale) => Promise<void>; onReselect?: () => void; fill?: boolean;
 }) {
   const t = useT();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -39,7 +39,10 @@ export function LanguagePicker({ id, value, onChange, fill = false }: {
   const select = async (locale: Locale) => {
     close();
     anchor.current?.focus();
-    if (locale === value) return;
+    if (locale === value) {
+      onReselect?.();
+      return;
+    }
     setSaving(true);
     try { await onChange(locale); } finally { setSaving(false); }
   };

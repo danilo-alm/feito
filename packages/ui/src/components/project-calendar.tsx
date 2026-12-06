@@ -16,6 +16,7 @@ import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconRepeat, 
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { TaskRow } from "./task-row";
+import { SegmentedControl } from "./ui";
 import { ViewTools } from "./view-tools";
 
 export type CalendarPeriod = "month" | "week";
@@ -205,14 +206,15 @@ export function CalendarLayout({ page, actions, archived, mobile, renderRow }: C
           data-tooltip={period === "month" ? t("Próximo mês") : t("Próxima semana")} onClick={() => move(1)}><IconChevronRight /></button>
       </div>
       <h2 className="pcal-title" aria-live="polite"><span key={title} className="pcal-title-text" data-dir={direction}>{title}</span></h2>
-      <div className="seg compact pcal-period" data-period={period} role="radiogroup" aria-label={t("Período do calendário")}>
+      <SegmentedControl count={2} activeIndex={period === "month" ? 0 : 1} className="compact"
+        role="radiogroup" aria-label={t("Período do calendário")}>
         {(["month", "week"] as const).map((value) => (
           <button key={value} type="button" role="radio" aria-checked={period === value}
             className={`seg-o${period === value ? " on" : ""}`} onClick={() => setPeriod(value)}>
             {value === "month" ? t("Mês") : t("Semana")}
           </button>
         ))}
-      </div>
+      </SegmentedControl>
       {!mobile && (
         <button type="button" className={`btn${noDateOpen ? " on" : ""}`} aria-expanded={noDateOpen} aria-controls="pcal-nodate"
           onClick={() => setNoDateOpen((open) => !open)}>

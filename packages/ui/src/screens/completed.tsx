@@ -18,7 +18,7 @@ import { CompletedEntryRow, historyProjectColor, HistoryProjectGlyph } from "../
 import { IconBrowse, IconCheckCircle, IconChevronDown, IconChevronLeft, IconChevronRight } from "../components/icons";
 import { useT } from "../components/language";
 import { Collapse } from "../components/motion";
-import { MenuButton, ReadFallback } from "../components/ui";
+import { MenuButton, ReadFallback, SegmentedControl } from "../components/ui";
 import { EmptyState } from "../components/empty-state";
 
 type Mode = "week" | "month";
@@ -159,12 +159,12 @@ function Done({ activity, project, projectFilter }: {
   return (
     <>
       <div className="done-controls">
-        <div className="seg compact two" role="radiogroup" aria-label={t("Período")}>
+        <SegmentedControl count={2} activeIndex={mode === "week" ? 0 : 1} className="compact" role="radiogroup" aria-label={t("Período")}>
           {(["week", "month"] as const).map((value) => (
             <button key={value} type="button" role="radio" aria-checked={mode === value} className={`seg-o${mode === value ? " on" : ""}`}
               onClick={() => { setMode(value); setDay(null); }}>{value === "week" ? t("Semana") : t("Mês")}</button>
           ))}
-        </div>
+        </SegmentedControl>
         <div className="done-period">
           <button type="button" className="icon-btn" aria-label={t("Período anterior")} disabled={!hasBefore}
             onClick={() => go(before.from)}><IconChevronLeft /></button>

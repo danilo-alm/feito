@@ -84,6 +84,66 @@ test("ao avançar, o cartão e os pontos dos passos mudam com animação", async
   await expect(page.getByRole("heading", { name: "Como podemos te chamar?", level: 1 })).toBeVisible();
 });
 
+test("o primeiro acesso sugere o formato do idioma mesmo com outra preferência salva", async ({ page }) => {
+  const local = newPortugueseWorkspace();
+  local.preferences.timeFormat = "12h";
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local } });
+  await page.goto("/#/today");
+
+  const language = page.locator("#onb-locale");
+  const format = page.locator("[aria-labelledby=onb-time]");
+  const selectedFormat = format.getByRole("button", { pressed: true });
+  await expect(selectedFormat).toHaveText("24 horas");
+
+  await language.click();
+  await page.getByRole("option", { name: "English", exact: true }).click();
+  await expect(selectedFormat).toHaveText("12 hours");
+  await format.getByRole("button", { name: "12 hours", exact: true }).click();
+  await language.click();
+  await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
+  await expect(selectedFormat).toHaveText("24 horas");
+
+  await format.getByRole("button", { name: "12 horas", exact: true }).click();
+  await expect(selectedFormat).toHaveText("12 horas");
+  await language.click();
+  await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
+  await expect(selectedFormat).toHaveText("24 horas");
+});
+
+for (const { width, reducedMotion } of [
+  { width: 1180, reducedMotion: "no-preference" },
+  { width: 390, reducedMotion: "reduce" },
+] as const) {
+  test(`as abas do formato de hora ficam lado a lado em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion });
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+    await page.goto("/#/today");
+
+    const group = page.getByRole("group", { name: "Formato de hora" });
+    const first = group.getByRole("button", { name: "24 horas" });
+    const second = group.getByRole("button", { name: "12 horas" });
+    await expect(first).toBeVisible();
+    const [left, right] = await group.getByRole("button").evaluateAll((buttons) => buttons.map((button) => {
+      const { x, y, width } = button.getBoundingClientRect();
+      return { x, y, width };
+    }));
+    expect(left.y).toBeCloseTo(right.y);
+    expect(left.x + left.width).toBeLessThan(right.x);
+
+    const slides = await group.evaluate(async (element) => {
+      const indicator = element.querySelector(".seg-indicator")!;
+      const next = element.querySelectorAll<HTMLButtonElement>("button")[1];
+      next.click();
+      await new Promise(requestAnimationFrame);
+      return indicator.getAnimations().some((animation) => animation instanceof CSSTransition && animation.transitionProperty === "translate");
+    });
+    expect(slides).toBe(reducedMotion === "no-preference");
+    await expect(second).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await group.locator(".seg-indicator").boundingBox())!.x).toBeCloseTo(right.x);
+  });
+}
+
 test("o mascote do primeiro acesso reage ao clique", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");

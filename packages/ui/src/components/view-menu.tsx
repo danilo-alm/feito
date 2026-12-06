@@ -5,7 +5,7 @@ import { useT } from "./language";
 import { useRef, useState } from "react";
 import type { Layout, ProjectView, SortMode } from "@feito/core/types";
 import { IconBoard, IconCalendar, IconCheck, IconChevronDown, IconClock, IconHelp, IconList, IconTable } from "./icons";
-import { Dialog, Popover, useIsMobile, useIsPhone } from "./ui";
+import { Dialog, Popover, SegmentedControl, useIsMobile, useIsPhone } from "./ui";
 
 export const SORT_LABEL: Record<SortMode, string> = { manual: "Manual", date: "Data planejada", priority: "Prioridade" };
 export const LAYOUT_LABEL: Record<Layout, string> = { list: "Lista", board: "Painel", calendar: "Calendário", table: "Tabela" };
@@ -37,9 +37,11 @@ export function LayoutPicker({ value, onPick, label, timeline, boardHelp, hideCa
   const phone = useIsPhone();
   const layouts = (Object.keys(LAYOUT_LABEL) as Layout[])
     .filter((layout) => !(layout === "calendar" && hideCalendar) && !(layout === "table" && phone));
+  const layoutIndex = value === null ? -1 : layouts.indexOf(value);
+  const timelineCount = timeline ? 1 : 0;
+  const activeIndex = timeline?.on ? 0 : layoutIndex < 0 ? -1 : layoutIndex + timelineCount;
   return (
-    <div className="seg" role="radiogroup" aria-label={label}
-      style={{ gridTemplateColumns: `repeat(${layouts.length + Number(!!timeline)},minmax(0,1fr))` }}>
+    <SegmentedControl count={layouts.length + timelineCount} activeIndex={activeIndex} role="radiogroup" aria-label={label}>
       {timeline && <button type="button" className={`seg-o${timeline.on ? " on" : ""}`} role="radio" aria-checked={timeline.on}
         onClick={() => !timeline.on && timeline.onPick()}><IconClock />{t("Agenda")}</button>}
       {layouts.map((layout) => {
@@ -52,7 +54,7 @@ export function LayoutPicker({ value, onPick, label, timeline, boardHelp, hideCa
             onClick={() => !on && onPick(layout)}><Icon />{t(LAYOUT_LABEL[layout])}</button>
         );
       })}
-    </div>
+    </SegmentedControl>
   );
 }
 

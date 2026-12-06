@@ -9,7 +9,7 @@ test("o primeiro acesso pede o nome, aplica a aparência e abre o Hoje com o men
 
   const card = page.locator(".onb-card");
   await expect(page.getByRole("heading", { name: "Olá! Vamos deixar o Feito com a sua cara.", level: 1 })).toBeVisible();
-  await expect(card.getByRole("group", { name: "Formato de hora" }).getByRole("button", { pressed: true })).toHaveText(/^(12|24) horas$/);
+  await expect(card.getByRole("group", { name: "Formato de hora" }).getByRole("button", { pressed: true })).toHaveText("24 horas");
   await card.getByRole("button", { name: "Continuar" }).click();
 
   // Só o nome é obrigatório.
@@ -52,4 +52,47 @@ test("o primeiro acesso pede o nome, aplica a aparência e abre o Hoje com o men
   // Depois de recarregar, o aparelho já passou pelo primeiro acesso.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Perfil", level: 1 })).toBeVisible();
+});
+
+test("o play alterna os sons no primeiro acesso e nos ajustes com o seletor desligado", async ({ page }) => {
+  const frequencies: number[] = [];
+  await page.exposeFunction("recordSound", (frequency: number) => { frequencies.push(frequency); });
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      start.call(this, when);
+      const record = Reflect.get(window, "recordSound") as (frequency: number) => Promise<void>;
+      void record(this.frequency.value);
+    };
+  });
+
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Usar neste navegador, sem conta" }).click();
+  const next = page.getByRole("button", { name: "Continuar", exact: true });
+  await next.click();
+  await page.getByLabel("Nome", { exact: true }).fill("Ana");
+  await next.click();
+  await page.getByRole("button", { name: /^Aconchegante/ }).click();
+  await next.click();
+
+  const sounds = page.getByRole("switch", { name: "Sons suaves", exact: true });
+  await expect(sounds).toBeChecked();
+  await sounds.click();
+  const create = page.getByRole("button", { name: "Ouvir som de criação" });
+  const complete = page.getByRole("button", { name: "Ouvir som de conclusão" });
+  await create.click();
+  await complete.click();
+  await create.click();
+  await expect.poll(() => frequencies.map(Math.round)).toEqual([523, 659, 988, 523]);
+  await expect(sounds).not.toBeChecked();
+
+  await next.click();
+  await page.getByRole("button", { name: "Abrir o Hoje" }).click();
+  await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
+  await page.goto("/settings#sons");
+  await expect(sounds).not.toBeChecked();
+  await create.click();
+  await complete.click();
+  await expect.poll(() => frequencies.map(Math.round)).toEqual([523, 659, 988, 523, 523, 659, 988]);
+  await expect(sounds).not.toBeChecked();
 });
