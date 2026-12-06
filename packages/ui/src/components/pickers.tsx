@@ -5,7 +5,7 @@ import { useT } from "./language";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  addDays, dateLabel, dayOfMonth, daysBetween, daysInMonth, dueTone, longDate, monthShort, monthStart, nextWeek, parseDueInput, shortDate,
+  addDays, dateLabel, dayOfMonth, daysBetween, daysInMonth, dueTone, formatTime, longDate, monthShort, monthStart, nextWeek, parseDueInput, shortDate, timeSuggestions, clockNow,
   weekday, weekdayShort, weekend, weekHead,
 } from "../client/dates";
 import { api } from "../client/api";
@@ -19,7 +19,7 @@ import {
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
-import { ReadFallback, useIsTouch } from "./ui";
+import { ReadFallback, useIsMobile, useIsTouch } from "./ui";
 
 export const PRIORITY_NAMES: Record<Priority, string> = {
   1: "Prioridade 1", 2: "Prioridade 2", 3: "Prioridade 3", 4: "Sem prioridade",
@@ -63,45 +63,249 @@ export function RepeatMenu({ value, onPick }: { value: Frequency | null; onPick:
   );
 }
 
-export function TimePicker({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
-  const t = useT();
-  const [hour, setHour] = useState<number | null>(() => value ? Number(value.slice(0, 2)) : null);
-  const [minute, setMinute] = useState<number | null>(() => value ? Number(value.slice(3, 5)) : null);
+/** Cópias da lista numa roleta em laço; a do meio fica centralizada quando o giro para. */
+const WHEEL_COPIES = 5;
+const WHEEL_MIDDLE = Math.floor(WHEEL_COPIES / 2);
 
-  useEffect(() => {
-    setHour(value ? Number(value.slice(0, 2)) : null);
-    setMinute(value ? Number(value.slice(3, 5)) : null);
-  }, [value]);
+function TimeWheel({ label, options, value, onChange, format, loop = false }: {
+  label: string; options: number[]; value: number; onChange: (value: number) => void;
+  format: (value: number) => string; loop?: boolean;
+}) {
+  const wheel = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ pointer: number; y: number; top: number }>(null);
+  const emitted = useRef<number | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const count = options.length;
+  const copies = loop ? WHEEL_COPIES : 1;
+  const middle = loop ? WHEEL_MIDDLE : 0;
+  const rowHeight = (node: HTMLDivElement) => (node.firstElementChild as HTMLElement).offsetHeight;
+  const rowOf = (node: HTMLDivElement) => Math.max(0, Math.min(count * copies - 1, Math.round(node.scrollTop / rowHeight(node))));
+  const place = (node: HTMLDivElement, index: number) => { node.scrollTop = (middle * count + index) * rowHeight(node); };
+  const emit = (option: number) => {
+    emitted.current = option;
+    if (option !== value) onChange(option);
+  };
+
+  useLayoutEffect(() => {
+    // Só reposiciona quando o valor veio de fora da roleta, como um atalho.
+    if (emitted.current === value) return;
+    emitted.current = value;
+    place(wheel.current!, Math.max(0, options.indexOf(value)));
+    // `place` depende só da quantidade de opções.
+  }, [value, count]);
+  useEffect(() => () => clearTimeout(settle.current), []);
+
+  const step = (node: HTMLDivElement, delta: number) => {
+    const current = rowOf(node) % count;
+    const next = loop ? (current + delta + count) % count : Math.max(0, Math.min(count - 1, current + delta));
+    place(node, next);
+    emit(options[next]);
+  };
 
   return (
-    <div className="time-pop">
-      <div className="time-columns">
-        <div className="time-column">
-          <span className="lbl">{t("Hora")}</span>
-          <div className="time-options" role="listbox" aria-label={t("Hora")}>
-            {Array.from({ length: 24 }, (_, option) => (
-              <button key={option} type="button" role="option" aria-selected={hour === option}
-                className={`time-option${hour === option ? " on" : ""}`} data-autofocus={hour === option || undefined}
-                onClick={() => setHour(option)}>{String(option).padStart(2, "0")}</button>
-            ))}
+    <div ref={wheel} className="time-wheel" role="spinbutton" tabIndex={0} aria-label={label}
+      aria-valuemin={options[0]} aria-valuemax={options[count - 1]} aria-valuenow={value} aria-valuetext={format(value)}
+      onScroll={(event) => {
+        const node = event.currentTarget;
+        emit(options[rowOf(node) % count]);
+        if (!loop) return;
+        clearTimeout(settle.current);
+        settle.current = setTimeout(() => {
+          if (node.hasAttribute("data-dragging")) return;
+          const row = rowOf(node);
+          if (Math.floor(row / count) !== middle) place(node, row % count);
+        }, 160);
+      }}
+      onKeyDown={(event) => {
+        const node = event.currentTarget;
+        const move = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+        const edge = { Home: 0, End: count - 1 }[event.key];
+        if (move === undefined && edge === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (move !== undefined) return step(node, move);
+        place(node, edge!);
+        emit(options[edge!]);
+      }}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        drag.current = { pointer: event.pointerId, y: event.clientY, top: event.currentTarget.scrollTop };
+      }}
+      onPointerMove={(event) => {
+        const node = event.currentTarget;
+        const start = drag.current;
+        if (!start || event.pointerId !== start.pointer || !(event.buttons & 1)) return;
+        const distance = start.y - event.clientY;
+        if (!node.hasPointerCapture(start.pointer)) {
+          if (Math.abs(distance) < 4) return;
+          node.setPointerCapture(start.pointer);
+          node.dataset.dragging = "";
+        }
+        node.scrollTop = start.top + distance;
+      }}
+      onLostPointerCapture={(event) => {
+        const node = event.currentTarget;
+        if (!node.hasAttribute("data-dragging")) return;
+        drag.current = null;
+        delete node.dataset.dragging;
+        const row = rowOf(node);
+        place(node, row % count);
+        emit(options[row % count]);
+      }}>
+      {Array.from({ length: count * copies }, (_, row) => {
+        const option = options[row % count];
+        return (
+          <div key={row} aria-hidden="true" className="time-wheel-row" data-selected={option === value}
+            onClick={() => { place(wheel.current!, row % count); emit(option); }}>
+            {format(option)}
           </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const clockMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clockText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const TIME_PRESETS = [["Manhã", "09:00"], ["Tarde", "14:00"], ["Noite", "19:00"]] as const;
+const HALF_HOURS = Array.from({ length: 48 }, (_, index) => clockText(index * 30));
+
+function TimePresets({ value, onPick }: { value: string | null; onPick: (time: string) => void }) {
+  const t = useT();
+  const { timeFormat } = useApp();
+  return (
+    <div className="time-presets">
+      {TIME_PRESETS.map(([name, time]) => (
+        <button key={time} type="button" className="time-preset" aria-pressed={value === time} onClick={() => onPick(time)}>
+          <span>{t(name)}</span><b>{formatTime(time, timeFormat)}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Campo único com sugestões, para teclado e mouse. */
+function TimeField({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
+  const t = useT();
+  const { timeFormat, timezone } = useApp();
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState("");
+  const typed = text.trim() !== "";
+  const options = typed ? timeSuggestions(text)
+    : value && !HALF_HOURS.includes(value) ? [...HALF_HOURS, value].sort() : HALF_HOURS;
+  const initial = () => {
+    if (value) return options.indexOf(value);
+    const now = clockMinutes(clockNow(timezone));
+    const next = options.findIndex((time) => clockMinutes(time) > now);
+    return next < 0 ? 0 : next;
+  };
+  const [active, setActive] = useState(initial);
+  const current = Math.min(active, options.length - 1);
+  const invalid = typed && options.length === 0;
+  const example = formatTime("14:30", timeFormat);
+
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: typed ? "nearest" : "center" });
+  }, [current, typed]);
+
+  return (
+    <>
+      <div className="time-field">
+        <label className="lbl" htmlFor={`${id}-input`}>{t("Horário")}</label>
+        <input id={`${id}-input`} className="inline-input" type="text" role="combobox" spellCheck={false} autoComplete="off"
+          inputMode={timeFormat === "12h" ? "text" : "numeric"} data-autofocus
+          aria-expanded={options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
+          aria-activedescendant={options.length ? `${id}-${current}` : undefined}
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
+          value={text} placeholder={value ? formatTime(value, timeFormat) : example}
+          onChange={(event) => { setText(event.target.value); setActive(0); }}
+          onKeyDown={(event) => {
+            const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+            if (move !== undefined && options.length) {
+              event.preventDefault();
+              setActive(Math.max(0, Math.min(options.length - 1, current + move)));
+            } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (options[current]) onPick(options[current]);
+            }
+          }} />
+        {invalid && <div id={`${id}-error`} role="alert" className="field-error">{t("Digite um horário como {0}.", [example])}</div>}
+      </div>
+      <TimePresets value={value} onPick={onPick} />
+      {options.length > 0 && (
+        <div ref={list} id={`${id}-list`} className="time-list" role="listbox" aria-label={t("Sugestões de horário")}>
+          {options.map((time, index) => (
+            <div key={time} id={`${id}-${index}`} role="option" className="time-option" aria-selected={index === current}
+              onMouseDown={(event) => event.preventDefault()} onMouseMove={() => index !== current && setActive(index)}
+              onClick={() => onPick(time)}>
+              <span>{formatTime(time, timeFormat)}</span>
+              {time === value && <IconCheck />}
+            </div>
+          ))}
         </div>
-        <div className="time-column">
-          <span className="lbl">{t("Minuto")}</span>
-          <div className="time-options" role="listbox" aria-label={t("Minuto")}>
-            {Array.from({ length: 60 }, (_, option) => (
-              <button key={option} type="button" role="option" aria-selected={minute === option}
-                className={`time-option${minute === option ? " on" : ""}`} data-autofocus={minute === option || undefined}
-                onClick={() => setMinute(option)}>{String(option).padStart(2, "0")}</button>
-            ))}
-          </div>
+      )}
+      {value && (
+        <div className="time-actions">
+          <button type="button" className="btn ghost" onClick={() => onPick(null)}>{t("Sem horário")}</button>
         </div>
+      )}
+    </>
+  );
+}
+
+const HOURS_24 = Array.from({ length: 24 }, (_, hour) => hour);
+const HOURS_12 = Array.from({ length: 12 }, (_, hour) => hour);
+const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
+const PERIODS = [0, 1];
+const timeDigits = (value: number) => String(value).padStart(2, "0");
+
+/** Roleta de hora e minuto para telas de toque. */
+function TimeRoulette({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
+  const t = useT();
+  const { timeFormat, timezone } = useApp();
+  const twelve = timeFormat === "12h";
+  const start = () => value ? clockMinutes(value) : (Math.floor(clockMinutes(clockNow(timezone)) / 60) + 1) % 24 * 60;
+  const [time, setTime] = useState(start);
+  useEffect(() => { if (value) setTime(clockMinutes(value)); }, [value]);
+  const hour = Math.floor(time / 60);
+  const minute = time % 60;
+  const setHour = (next: number) => setTime(next * 60 + minute);
+
+  return (
+    <>
+      <TimePresets value={value} onPick={onPick} />
+      <div className="time-wheels" data-period={twelve || undefined}>
+        {twelve
+          ? <TimeWheel label={t("Hora")} options={HOURS_12} value={hour % 12} loop format={(option) => String(option || 12)}
+            onChange={(option) => setHour(option + (hour >= 12 ? 12 : 0))} />
+          : <TimeWheel label={t("Hora")} options={HOURS_24} value={hour} loop format={timeDigits} onChange={setHour} />}
+        <span className="time-colon" aria-hidden="true">:</span>
+        <TimeWheel label={t("Minuto")} options={MINUTES} value={minute} loop format={timeDigits}
+          onChange={(option) => setTime(hour * 60 + option)} />
+        {twelve && (
+          <TimeWheel label={t("Período")} options={PERIODS} value={hour >= 12 ? 1 : 0} format={(option) => option ? "PM" : "AM"}
+            onChange={(option) => setHour(hour % 12 + option * 12)} />
+        )}
       </div>
       <div className="time-actions">
         {value && <button type="button" className="btn ghost" onClick={() => onPick(null)}>{t("Sem horário")}</button>}
-        <button type="button" className="btn primary" disabled={hour === null || minute === null} style={{ marginLeft: "auto" }}
-          onClick={() => onPick(`${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`)}>{t("Salvar")}</button>
+        <button type="button" className="btn primary lg" onClick={() => onPick(clockText(time))}>
+          {t("Salvar {0}", [formatTime(clockText(time), timeFormat)])}
+        </button>
       </div>
+    </>
+  );
+}
+
+export function TimePicker({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
+  const mobile = useIsMobile();
+  const touch = useIsTouch();
+  const roulette = mobile && touch;
+  return (
+    <div className="time-pop" data-roulette={roulette || undefined}>
+      {roulette ? <TimeRoulette value={value} onPick={onPick} /> : <TimeField value={value} onPick={onPick} />}
     </div>
   );
 }

@@ -333,7 +333,7 @@ export function TaskEditor({
         <DatePicker value={draft.dueDate} reference={app.reference} onClose={closePop} allowClear={!draft.frequency}
           onPick={(date) => set(date ? { dueDate: date } : { dueDate: null, dueTime: null })} />
       </Popover>
-      <Popover anchor={anchorOf("time")} open={pop === "time"} onClose={closePop} label={t("Horário")}>
+      <Popover anchor={anchorOf("time")} open={pop === "time"} onClose={closePop} label={t("Horário")} sheet>
         <TimePicker value={draft.dueTime} onPick={(time) => { set({ dueTime: time }); closePop(); }} />
       </Popover>
       <Popover anchor={anchorOf("repeat")} open={pop === "repeat"} onClose={closePop} label={t("Repetir")}>

@@ -103,3 +103,32 @@ test("o campo de comentário fica centralizado na barra ao pé da folha", async 
   expect(filled!.y + filled!.height / 2).toBe(send!.y + send!.height / 2);
   expect(await offsets()).toEqual(empty);
 });
+
+test("o toque gira a roleta sem arrastar a folha da tarefa", async ({ page }) => {
+  const sheet = await openSheet(page);
+  await sheet.getByRole("button", { name: "Adicionar horário", exact: true }).tap();
+  // No celular com toque, o horário abre como folha presa à base da tela.
+  const picker = page.getByRole("dialog", { name: "Hora", exact: true });
+  await expect(picker).toHaveClass(/\bpop-sheet\b/);
+  await expect.poll(async () => {
+    const box = (await picker.boundingBox())!;
+    return [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)];
+  }).toEqual([0, 390, 700]);
+  const hours = page.getByRole("spinbutton", { name: "Hora", exact: true });
+  const minutes = page.getByRole("spinbutton", { name: "Minuto", exact: true });
+  const before = await hours.getAttribute("aria-valuetext");
+
+  await swipe(page, hours, -65);
+  await expect(hours).not.toHaveAttribute("aria-valuetext", before!);
+  await expect(hours).toHaveAttribute("aria-valuetext", /^\d{2}$/);
+  await expect(sheet.getByRole("button", { name: "Expandir painel" })).toBeVisible();
+  await minutes.press("Home");
+  await expect(minutes).toHaveAttribute("aria-valuetext", "00");
+  const hour = await hours.getAttribute("aria-valuetext");
+  await page.getByRole("button", { name: `Salvar ${hour}:00`, exact: true }).tap();
+
+  await expect(sheet.getByRole("button", { name: `Hora: ${hour}:00`, exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: `Hora: ${hour}:00`, exact: true }).tap();
+  await page.getByRole("button", { name: "Sem horário", exact: true }).tap();
+  await expect(sheet.getByRole("button", { name: "Adicionar horário", exact: true })).toBeVisible();
+});

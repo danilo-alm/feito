@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { TaskItem } from "@feito/core/types";
 import { projectStyle } from "../client/colors";
-import { formatTime, FREQUENCY_LABEL } from "../client/dates";
+import { clockNow, formatTime, FREQUENCY_LABEL } from "../client/dates";
 import { useApp } from "./app";
 import { swallowNextClick } from "./drag-pointer";
 import { FlatGroup } from "./flat-list";
@@ -30,7 +30,7 @@ const minutesOf = (time: string) => {
 
 /** Hora atual no fuso da conta, como HH:MM. */
 function useNow(timezone: string) {
-  const read = () => new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const read = () => clockNow(timezone);
   const [now, setNow] = useState(read);
   useEffect(() => {
     const timer = setInterval(() => setNow(read()), 30_000);

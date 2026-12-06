@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiFailure, configureApi } from "@feito/ui/client/api";
-import { addDays, dateLabel, dueLabel, longDate, nextWeek, rangeLabel } from "@feito/ui/client/dates";
+import { addDays, dateLabel, dueLabel, longDate, nextWeek, rangeLabel, timeSuggestions, clockNow } from "@feito/ui/client/dates";
 
 describe("api client", () => {
   afterEach(() => configureApi({ fetch: (input, init) => globalThis.fetch(input, init), onAuthFailure: undefined }));
@@ -58,6 +58,27 @@ describe("dates", () => {
     expect(dateLabel("2027-01-04", today)).toBe("Mon 4 Jan 2027");
     expect(dueLabel(today, "14:00", today)).toBe("Today 14:00");
     expect(dueLabel(null, null, today)).toBeNull();
+  });
+
+  it("suggests times from what was typed", () => {
+    expect(timeSuggestions("9")).toEqual(["09:00", "09:15", "09:30", "09:45", "21:00", "21:15", "21:30", "21:45"]);
+    expect(timeSuggestions("930")).toEqual(["09:30", "21:30"]);
+    expect(timeSuggestions(" 14:30 ")).toEqual(["14:30"]);
+    expect(timeSuggestions("1430")).toEqual(["14:30"]);
+    expect(timeSuggestions("9h05")).toEqual(["09:05", "21:05"]);
+    expect(timeSuggestions("14h")).toEqual(["14:00", "14:15", "14:30", "14:45"]);
+    expect(timeSuggestions("0")).toEqual(["00:00", "00:15", "00:30", "00:45"]);
+    expect(timeSuggestions("2pm")).toEqual(["14:00", "14:15", "14:30", "14:45"]);
+    expect(timeSuggestions("12 am")).toEqual(["00:00", "00:15", "00:30", "00:45"]);
+    expect(timeSuggestions("12:58 AM")).toEqual(["00:58"]);
+    expect(timeSuggestions("12 PM")).toEqual(["12:00", "12:15", "12:30", "12:45"]);
+    for (const invalid of ["24", "13 AM", "0 pm", "9:60", "abc", "9:3"]) expect(timeSuggestions(invalid), invalid).toEqual([]);
+  });
+
+  it("reads the current time in the account time zone", () => {
+    const instant = new Date("2026-12-06T13:05:00Z");
+    expect(clockNow("UTC", instant)).toBe("13:05");
+    expect(clockNow("America/Sao_Paulo", instant)).toBe("10:05");
   });
 
   it("formats headers and ranges", () => {

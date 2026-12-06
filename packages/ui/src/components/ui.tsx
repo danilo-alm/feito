@@ -340,7 +340,7 @@ function swallowNextClick() {
 type MenuPoint = { x: number; y: number };
 
 export function Popover({
-  anchor, point, open, onClose, children, align = "start", width, label, role = "dialog",
+  anchor, point, open, onClose, children, align = "start", width, label, role = "dialog", sheet = false,
 }: {
   anchor: HTMLElement | null;
   point?: MenuPoint;
@@ -351,8 +351,13 @@ export function Popover({
   width?: number;
   label: string;
   role?: "dialog" | "menu" | "listbox";
+  /** No celular com toque, abre como folha presa à base da tela, com título e fundo escurecido. */
+  sheet?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const mobile = useIsMobile();
+  const touch = useIsTouch();
+  const asSheet = sheet && mobile && touch;
   const [style, setStyle] = useState<React.CSSProperties>({ visibility: "hidden" });
   // Presença: o popover fica montado durante a saída (veja docs/04-motion-and-interaction.md).
   const { mounted, state } = usePresence(open, { enter: "base", exit: "fast" });
@@ -362,6 +367,11 @@ export function Popover({
   useLayoutEffect(() => {
     const node = ref.current;
     if (!open || !anchor || !node) return;
+    if (asSheet) {
+      node.style.visibility = "";
+      setStyle({});
+      return;
+    }
     const place = () => {
       // A largura precisa estar no DOM antes de medir; senão a 1ª abertura mede o popover largo demais.
       if (width) node.style.width = `${width}px`;
@@ -412,7 +422,7 @@ export function Popover({
       view?.removeEventListener("resize", place);
       view?.removeEventListener("scroll", place);
     };
-  }, [open, mounted, anchor, point, align, width]);
+  }, [open, mounted, anchor, point, align, width, asSheet]);
 
   useEffect(() => {
     const node = ref.current;
@@ -458,9 +468,14 @@ export function Popover({
 
   if (!mounted) return null;
   return createPortal(
-    <div ref={ref} className="pop popover" style={style} role={role} aria-label={label} data-state={state} {...exitingProps(state)}>
-      {content}
-    </div>,
+    <>
+      {asSheet && <div className="pop-scrim" aria-hidden="true" data-state={state} />}
+      <div ref={ref} className={`pop popover${asSheet ? " pop-sheet" : ""}`} style={style} role={role} aria-label={label}
+        aria-modal={asSheet || undefined} data-state={state} {...exitingProps(state)}>
+        {asSheet && <div className="pop-sheet-head" aria-hidden="true">{label}</div>}
+        {content}
+      </div>
+    </>,
     document.body,
   );
 }

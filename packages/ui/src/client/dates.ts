@@ -76,6 +76,37 @@ export function formatTime(time: string, format: TimeFormat = "24h", precision: 
   return `${hour % 12 || 12}${minutes} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+const clockDigits = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/**
+ * Horários que correspondem ao que foi digitado, como HH:MM, na ordem de sugestão.
+ * Aceita "9", "930", "09:30", "9h30", "14h" e "2pm" em qualquer formato de hora.
+ * Uma hora de 1 a 11 sem AM/PM também sugere a da tarde; sem minutos, sugere os quartos de hora.
+ * Devolve uma lista vazia quando o texto não é um horário.
+ */
+export function timeSuggestions(input: string): string[] {
+  const match = /^(\d{1,2})(?:[:.h]?(\d{2}))?h?(am|pm|a|p)?$/.exec(input.trim().toLowerCase().replace(/\s+/g, ""));
+  if (!match) return [];
+  const [, digits, typedMinutes, period] = match;
+  const hour = Number(digits);
+  const minute = typedMinutes === undefined ? null : Number(typedMinutes);
+  if (minute !== null && minute > 59) return [];
+  let hours: number[];
+  if (period) {
+    if (hour < 1 || hour > 12) return [];
+    hours = [hour % 12 + (period.startsWith("p") ? 12 : 0)];
+  } else {
+    if (hour > 23) return [];
+    hours = hour >= 1 && hour <= 11 ? [hour, hour + 12] : [hour];
+  }
+  return hours.flatMap((value) => (minute === null ? [0, 15, 30, 45] : [minute]).map((part) => clockDigits(value * 60 + part)));
+}
+
+/** Hora atual no fuso indicado, como HH:MM. */
+export function clockNow(timezone: string | undefined, now = new Date()) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+}
+
 export function formatInstantTime(instant: string | Date, timezone: string | undefined, format: TimeFormat = "24h") {
   return new Intl.DateTimeFormat(intlLocale(), {
     timeZone: timezone, hour: format === "12h" ? "numeric" : "2-digit", minute: "2-digit", hourCycle: format === "12h" ? "h12" : "h23",

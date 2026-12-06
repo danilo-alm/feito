@@ -58,3 +58,29 @@ for (const narrow of [false, true]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test("uma janela estreita com mouse continua usando digitação para a hora", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const created = await handleLocal(newPortugueseWorkspace(), {
+    method: "POST", path: "/tasks", body: { title: "Ligar para a oficina", dueDate: "2030-05-01" },
+  });
+  const task = created.body as TaskDetail;
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
+  await page.goto(`/#/inbox?task=${task.id}`);
+  await page.getByRole("button", { name: "Adicionar horário", exact: true }).click();
+
+  const field = page.getByRole("combobox", { name: "Horário", exact: true });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("placeholder", "14:30");
+  await expect(page.getByRole("spinbutton")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Hora", exact: true })).not.toHaveClass(/\bpop-sheet\b/);
+  await field.fill("905");
+  await expect(page.getByRole("option", { name: "09:05", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("option", { name: "21:05", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Hora: 21:05", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Hora: 21:05", exact: true }).click();
+  await expect(page.getByRole("option", { name: "21:05", exact: true })).toHaveAttribute("aria-selected", "true");
+  await field.fill("905");
+  await field.press("Enter");
+  await expect(page.getByRole("button", { name: "Hora: 09:05", exact: true })).toBeVisible();
+});
