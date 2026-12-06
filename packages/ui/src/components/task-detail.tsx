@@ -477,20 +477,20 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
       </div>
       {task && !switching && (
         <>
-          <Popover anchor={anchors.current.date ?? null} open={pop === "date"} onClose={closePop} label={t("Data")}>
+          <Popover anchor={anchors.current.date ?? null} open={pop === "date"} onClose={closePop} label={t("Data")} sheet>
             <DatePicker value={task.dueDate} reference={app.reference} onClose={closePop} allowClear={!task.recurrence}
               onPick={(date) => void save({ dueDate: date }, date ? t("Agendada para {0}", [dateInSentence(dateLabel(date, app.reference))]) : t("Data removida"))} />
           </Popover>
           <Popover anchor={anchors.current.time ?? null} open={pop === "time"} onClose={closePop} label={t("Hora")} sheet>
             <TimePicker value={task.dueTime} onPick={(time) => { void save({ dueTime: time }); closePop(); }} />
           </Popover>
-          <Popover anchor={anchors.current.repeat ?? null} open={pop === "repeat"} onClose={closePop} label={t("Repetir")}>
-            <RepeatMenu value={task.recurrenceRule?.frequency ?? null} onPick={(value) => void setRepeat(value)} />
+          <Popover anchor={anchors.current.repeat ?? null} open={pop === "repeat"} onClose={closePop} label={t("Repetir")} sheet>
+            <RepeatMenu value={task.recurrenceRule?.frequency ?? null} date={task.dueDate ?? app.reference} onPick={(value) => void setRepeat(value)} />
           </Popover>
-          <Popover anchor={anchors.current.priority ?? null} open={pop === "priority"} onClose={closePop} label={t("Prioridade")}>
+          <Popover anchor={anchors.current.priority ?? null} open={pop === "priority"} onClose={closePop} label={t("Prioridade")} sheet>
             <PriorityMenu value={task.priority} onPick={(priority) => { closePop(); if (priority !== task.priority) void save({ priority }); }} />
           </Popover>
-          <Popover anchor={anchors.current.labels ?? null} open={pop === "labels"} onClose={closePop} label={t("Etiquetas")}>
+          <Popover anchor={anchors.current.labels ?? null} open={pop === "labels"} onClose={closePop} label={t("Etiquetas")} sheet>
             <LabelPicker selected={task.labels.map((label) => label.id)} onChange={(update) => void changeLabels(update)} />
           </Popover>
         </>

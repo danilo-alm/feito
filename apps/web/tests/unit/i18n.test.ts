@@ -6,7 +6,7 @@ import { defaultLocale, defaultPreferences } from "@feito/core/domain/preference
 import { preferences, preferencesPatch } from "@feito/core/validation/preferences";
 import { getLocale, serverLocale, inSentence, knownLocale, languages, loadLocale, matchLocale, restoreLocale, setLocale, translate, translateMessage } from "@feito/ui/client/locale";
 import {
-  completedLabel, dateInSentence, dateLabel, longDate, monthShort, monthTitle, parseDueInput, rangeLabel, weekdayShort, weekHead,
+  completedLabel, dateInSentence, dateLabel, longDate, monthShort, monthTitle, parseDueInput, rangeLabel, repeatHint, weekdayShort, weekHead,
 } from "@feito/ui/client/dates";
 import type { Locale } from "@feito/core/types";
 import german from "../../../../packages/ui/src/i18n/de.json";
@@ -128,6 +128,23 @@ describe("idiomas compartilhados", () => {
     expect(dateLabel(REF, REF)).toBe("Hoje");
     expect(longDate(REF)).toBe("Quinta, 19 de novembro");
     expect(weekHead()).toEqual(["D", "S", "T", "Q", "Q", "S", "S"]);
+  });
+
+  it.each([
+    ["pt-BR", "Só uma vez", "Todos os dias", "Quinta de cada semana", "Dia 19 de cada mês"],
+    ["pt-PT", "Só uma vez", "Todos os dias", "Quinta de cada semana", "Dia 19 de cada mês"],
+    ["en", "Just once", "Every day", "Every Thursday", "Day 19 of every month"],
+    ["es", "Solo una vez", "Todos los días", "Cada jueves", "El día 19 de cada mes"],
+    ["fr", "Une seule fois", "Tous les jours", "Chaque jeudi", "Le 19 de chaque mois"],
+    ["it", "Solo una volta", "Ogni giorno", "Ogni giovedì", "Il giorno 19 di ogni mese"],
+    ["de", "Nur einmal", "Jeden Tag", "Jeden Donnerstag", "Am 19. jedes Monats"],
+  ] as const)("descreve em %s quando a repetição volta a partir da data da tarefa", async (locale, none, daily, weekly, monthly) => {
+    vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });
+    await setLocale(locale);
+    expect(repeatHint(null, REF)).toBe(none);
+    expect(repeatHint("daily", REF)).toBe(daily);
+    expect(repeatHint("weekly", REF)).toBe(weekly);
+    expect(repeatHint("monthly", REF)).toBe(monthly);
   });
 
   it.each([

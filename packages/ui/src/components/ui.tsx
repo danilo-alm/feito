@@ -339,6 +339,13 @@ function swallowNextClick() {
 
 type MenuPoint = { x: number; y: number };
 
+const SheetClose = createContext<(() => void) | null>(null);
+
+/** Dentro de um Popover aberto como folha, devolve a função que a fecha; fora dela, `null`. */
+export function useSheet() {
+  return useContext(SheetClose);
+}
+
 export function Popover({
   anchor, point, open, onClose, children, align = "start", width, label, role = "dialog", sheet = false,
 }: {
@@ -351,13 +358,12 @@ export function Popover({
   width?: number;
   label: string;
   role?: "dialog" | "menu" | "listbox";
-  /** No celular com toque, abre como folha presa à base da tela, com título e fundo escurecido. */
+  /** Na largura de celular, abre como folha presa à base da tela, com título e fundo escurecido. */
   sheet?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
-  const touch = useIsTouch();
-  const asSheet = sheet && mobile && touch;
+  const asSheet = sheet && mobile;
   const [style, setStyle] = useState<React.CSSProperties>({ visibility: "hidden" });
   // Presença: o popover fica montado durante a saída (veja docs/04-motion-and-interaction.md).
   const { mounted, state } = usePresence(open, { enter: "base", exit: "fast" });
@@ -368,9 +374,25 @@ export function Popover({
     const node = ref.current;
     if (!open || !anchor || !node) return;
     if (asSheet) {
+      // O teclado na tela encolhe só a área visível: a folha sobe junto e cabe no que sobra acima dele.
+      const lift = () => {
+        const view = window.visualViewport;
+        const visible = view && view.scale <= 1.01 ? view : null;
+        const covered = visible ? Math.max(0, Math.round(window.innerHeight - visible.offsetTop - visible.height)) : 0;
+        node.style.bottom = covered ? `${covered}px` : "";
+        if (covered) node.style.setProperty("--pop-max", `${Math.floor(visible!.height - 16)}px`);
+        else node.style.removeProperty("--pop-max");
+      };
+      lift();
       node.style.visibility = "";
       setStyle({});
-      return;
+      const view = window.visualViewport;
+      view?.addEventListener("resize", lift);
+      view?.addEventListener("scroll", lift);
+      return () => {
+        view?.removeEventListener("resize", lift);
+        view?.removeEventListener("scroll", lift);
+      };
     }
     const place = () => {
       // A largura precisa estar no DOM antes de medir; senão a 1ª abertura mede o popover largo demais.
@@ -473,7 +495,7 @@ export function Popover({
       <div ref={ref} className={`pop popover${asSheet ? " pop-sheet" : ""}`} style={style} role={role} aria-label={label}
         aria-modal={asSheet || undefined} data-state={state} {...exitingProps(state)}>
         {asSheet && <div className="pop-sheet-head" aria-hidden="true">{label}</div>}
-        {content}
+        {asSheet ? <SheetClose.Provider value={onClose}>{content}</SheetClose.Provider> : content}
       </div>
     </>,
     document.body,

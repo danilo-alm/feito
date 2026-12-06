@@ -170,7 +170,7 @@ function TaskFieldPicker({ field, task, actions, close }: {
     case "time":
       return <TimePicker value={task.dueTime} onPick={(time) => { close(); void actions.reschedule(task, task.dueDate, time); }} />;
     case "repeat":
-      return <RepeatMenu value={task.recurrence?.frequency ?? null} onPick={(frequency) => {
+      return <RepeatMenu value={task.recurrence?.frequency ?? null} date={task.dueDate ?? app.reference} onPick={(frequency) => {
         close();
         if (frequency === task.recurrence?.frequency) return;
         void app.run(() => editTask(app.taskContext, task, {

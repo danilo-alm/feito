@@ -46,6 +46,10 @@ test.describe("celular", () => {
     await detail.getByRole("button", { name: "Etiquetas: adicionar etiqueta" }).tap();
     const popover = page.getByRole("dialog", { name: "Etiquetas", exact: true });
     const input = popover.getByLabel("Buscar ou criar etiqueta");
+    // Na folha, o teclado só abre quando a pessoa toca na busca.
+    await expect(popover).toHaveClass(/\bpop-sheet\b/);
+    await expect(input).not.toBeFocused();
+    await input.tap();
     await expect(input).toBeFocused();
 
     const showKeyboard = (height: number) => page.evaluate(

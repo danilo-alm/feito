@@ -329,23 +329,23 @@ export function TaskEditor({
       <Popover anchor={anchors.current.more ?? null} open={pop === "more"} onClose={closePop} label={t("Mais opções")} role="menu">
         <MenuList items={moreItems} onClose={closePop} />
       </Popover>
-      <Popover anchor={anchors.current.date ?? null} open={pop === "date"} onClose={closePop} label={t("Data")}>
+      <Popover anchor={anchors.current.date ?? null} open={pop === "date"} onClose={closePop} label={t("Data")} sheet>
         <DatePicker value={draft.dueDate} reference={app.reference} onClose={closePop} allowClear={!draft.frequency}
           onPick={(date) => set(date ? { dueDate: date } : { dueDate: null, dueTime: null })} />
       </Popover>
       <Popover anchor={anchorOf("time")} open={pop === "time"} onClose={closePop} label={t("Horário")} sheet>
         <TimePicker value={draft.dueTime} onPick={(time) => { set({ dueTime: time }); closePop(); }} />
       </Popover>
-      <Popover anchor={anchorOf("repeat")} open={pop === "repeat"} onClose={closePop} label={t("Repetir")}>
-        <RepeatMenu value={draft.frequency} onPick={(value) => {
+      <Popover anchor={anchorOf("repeat")} open={pop === "repeat"} onClose={closePop} label={t("Repetir")} sheet>
+        <RepeatMenu value={draft.frequency} date={draft.dueDate ?? app.reference} onPick={(value) => {
           set(value && !draft.dueDate ? { frequency: value, dueDate: app.reference } : { frequency: value });
           closePop();
         }} />
       </Popover>
-      <Popover anchor={anchors.current.priority ?? null} open={pop === "priority"} onClose={closePop} label={t("Prioridade")}>
+      <Popover anchor={anchors.current.priority ?? null} open={pop === "priority"} onClose={closePop} label={t("Prioridade")} sheet>
         <PriorityMenu value={draft.priority} onPick={(value) => { set({ priority: value }); closePop(); }} />
       </Popover>
-      <Popover anchor={anchorOf("labels")} open={pop === "labels"} onClose={closePop} label={t("Etiquetas")}>
+      <Popover anchor={anchorOf("labels")} open={pop === "labels"} onClose={closePop} label={t("Etiquetas")} sheet>
         <LabelPicker selected={draft.labelIds} onChange={(update) => setDraft((current) => ({ ...current, labelIds: update(current.labelIds) }))} />
       </Popover>
       <Popover anchor={anchors.current.dest ?? null} open={pop === "dest"} onClose={closePop} label={t("Projeto")}>

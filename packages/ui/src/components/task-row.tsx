@@ -296,7 +296,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
             <IconMore />
           </MenuButton>
           {showShortcuts && (
-            <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Agendar")} align="end">
+            <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Agendar")} align="end" sheet>
               <DatePicker value={task.dueDate} reference={app.reference} onClose={() => setDateOpen(false)}
                 allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
             </Popover>

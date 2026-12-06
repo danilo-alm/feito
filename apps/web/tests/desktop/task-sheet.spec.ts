@@ -7,21 +7,21 @@ const title = "Medir a parede";
 test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
 
 /** Detalhe de uma tarefa com subtarefas suficientes para o conteúdo rolar mesmo com a folha cheia. */
-async function openSheet(page: Page) {
+async function openSheet(page: Page, steps = 10, pointer: "tap" | "click" = "tap") {
   let workspace = newPortugueseWorkspace();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: workspace.preferences.timezone }).format(new Date());
   const parent = await handleLocal(workspace, { method: "POST", path: "/tasks", body: { title, dueDate: today } });
   expect(parent.status).toBeLessThan(400);
   workspace = parent.workspace;
   const parentId = workspace.tasks[0].id;
-  for (let index = 1; index <= 10; index++) {
+  for (let index = 1; index <= steps; index++) {
     const child = await handleLocal(workspace, { method: "POST", path: "/tasks", body: { title: `Etapa ${index}`, parentId } });
     expect(child.status).toBeLessThan(400);
     workspace = child.workspace;
   }
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
   await page.goto("/#/today");
-  await page.locator(".task").filter({ hasText: title }).locator(".t-title").tap();
+  await page.locator(".task").filter({ hasText: title }).locator(".t-title")[pointer]();
   const sheet = page.getByRole("dialog", { name: title, exact: true });
   await expect(sheet.getByRole("button", { name: "Expandir painel" })).toBeVisible();
   return sheet;
@@ -131,4 +131,69 @@ test("o toque gira a roleta sem arrastar a folha da tarefa", async ({ page }) =>
   await sheet.getByRole("button", { name: `Hora: ${hour}:00`, exact: true }).tap();
   await page.getByRole("button", { name: "Sem horário", exact: true }).tap();
   await expect(sheet.getByRole("button", { name: "Adicionar horário", exact: true })).toBeVisible();
+});
+
+/** No celular com toque, o seletor abre como folha presa à base da tela, na largura toda. */
+async function expectBottomSheet(page: Page, name: string) {
+  const picker = page.getByRole("dialog", { name, exact: true });
+  await expect(picker).toHaveClass(/\bpop-sheet\b/);
+  await expect.poll(async () => {
+    const box = (await picker.boundingBox())!;
+    return [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)];
+  }).toEqual([0, 390, 700]);
+  return picker;
+}
+
+test("data, prioridade, repetição e etiquetas abrem como folhas presas à base", async ({ page }) => {
+  // Sem subtarefas, para a repetição ficar disponível.
+  const sheet = await openSheet(page, 0);
+
+  await sheet.getByRole("button", { name: "Prioridade: Sem prioridade", exact: true }).tap();
+  const priority = await expectBottomSheet(page, "Prioridade");
+  await priority.getByRole("option", { name: "P1 · Prioridade 1" }).tap();
+  await expect(priority).toBeHidden();
+  await expect(sheet.getByRole("button", { name: "Prioridade: Prioridade 1", exact: true })).toBeVisible();
+
+  await sheet.getByRole("button", { name: "Repetir: definir repetição", exact: true }).tap();
+  const repeat = await expectBottomSheet(page, "Repetir");
+  const weekly = repeat.getByRole("option", { name: /^Semanal/ });
+  await expect(weekly).toContainText("de cada semana");
+  await weekly.tap();
+  await expect(repeat).toBeHidden();
+
+  await sheet.getByRole("button", { name: "Etiquetas: adicionar etiqueta", exact: true }).tap();
+  const labels = await expectBottomSheet(page, "Etiquetas");
+  // O teclado não abre sozinho: o foco fica no painel até a pessoa tocar na busca.
+  await expect(labels.getByRole("textbox", { name: "Buscar ou criar etiqueta" })).not.toBeFocused();
+  await labels.getByRole("textbox", { name: "Buscar ou criar etiqueta" }).fill("casa");
+  await labels.getByRole("button", { name: "Criar “casa”" }).tap();
+  // Várias etiquetas podem ser marcadas: a folha só fecha no botão de concluir, que conta as escolhidas.
+  await expect(labels.getByRole("option", { name: "casa" })).toHaveAttribute("aria-selected", "true");
+  await labels.getByRole("button", { name: "Concluir · 1 etiqueta", exact: true }).tap();
+  await expect(labels).toBeHidden();
+  await expect(sheet.getByRole("button", { name: "Etiquetas: casa", exact: true })).toBeVisible();
+
+  await sheet.getByRole("button", { name: "Hoje", exact: true }).tap();
+  const date = await expectBottomSheet(page, "Data");
+  // "Sem vencimento" fica no pé da folha, abaixo do calendário. Tarefa que repete não pode ficar sem data.
+  await expect(date.getByRole("button", { name: "Sem vencimento" })).toHaveCount(0);
+  await date.getByRole("button", { name: /^Amanhã/ }).tap();
+  await expect(date).toBeHidden();
+  await expect(sheet.getByRole("button", { name: "Amanhã", exact: true })).toBeVisible();
+});
+
+test.describe("janela estreita com mouse", () => {
+  test.use({ viewport: { width: 390, height: 700 }, hasTouch: false, isMobile: false });
+
+  // No app desktop, sem tela de toque, a janela estreita também usa as folhas.
+  test("os seletores também abrem como folha", async ({ page }) => {
+    const sheet = await openSheet(page, 0, "click");
+    await sheet.getByRole("button", { name: "Prioridade: Sem prioridade", exact: true }).click();
+    await expectBottomSheet(page, "Prioridade");
+    await page.keyboard.press("Escape");
+    await sheet.getByRole("button", { name: "Etiquetas: adicionar etiqueta", exact: true }).click();
+    const labels = await expectBottomSheet(page, "Etiquetas");
+    // Sem teclado na tela, a busca recebe o foco ao abrir.
+    await expect(labels.getByRole("textbox", { name: "Buscar ou criar etiqueta" })).toBeFocused();
+  });
 });

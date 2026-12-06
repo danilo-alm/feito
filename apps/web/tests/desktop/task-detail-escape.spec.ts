@@ -73,7 +73,8 @@ test("uma janela estreita com mouse continua usando digitação para a hora", as
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("placeholder", "14:30");
   await expect(page.getByRole("spinbutton")).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "Hora", exact: true })).not.toHaveClass(/\bpop-sheet\b/);
+  // A janela estreita abre a folha, como no celular, mas sem roleta: com mouse, a hora é digitada.
+  await expect(page.getByRole("dialog", { name: "Hora", exact: true })).toHaveClass(/\bpop-sheet\b/);
   await field.fill("905");
   await expect(page.getByRole("option", { name: "09:05", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("option", { name: "21:05", exact: true }).click();

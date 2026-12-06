@@ -65,7 +65,7 @@ export function RescheduleGroupAction({ tasks, actions }: {
     <>
       <button ref={anchor} type="button" className="late-reschedule" aria-haspopup="dialog" aria-expanded={open}
         onClick={() => setOpen((value) => !value)}>{t("Reagendar")}</button>
-      <Popover anchor={anchor.current} open={open} onClose={() => setOpen(false)} label={t("Reagendar")} align="end">
+      <Popover anchor={anchor.current} open={open} onClose={() => setOpen(false)} label={t("Reagendar")} align="end" sheet>
         <DatePicker value={null} reference={app.reference} allowClear={false} onClose={() => setOpen(false)}
           onPick={(date) => { if (date) void actions.rescheduleMany(tasks, date); }} />
       </Popover>

@@ -1,10 +1,10 @@
 import { getLocale, intlLocale, translate as t } from "./locale";
-import type { Locale, TimeFormat } from "@feito/core/types";
+import type { Frequency, Locale, TimeFormat } from "@feito/core/types";
 
 // Datas civis (YYYY-MM-DD) exibidas em relação ao dia de referência do servidor.
 // Os dois portugueses usam os nomes abaixo; os demais idiomas usam `Intl` em UTC, sem deslocar o dia.
 
-type Formats = Record<"weekday" | "narrowWeekday" | "month" | "longDate" | "monthTitle" | "dayMonth", Intl.DateTimeFormat>;
+type Formats = Record<"weekday" | "weekdayLong" | "narrowWeekday" | "month" | "longDate" | "monthTitle" | "monthLong" | "dayMonth", Intl.DateTimeFormat>;
 const formatCache = new Map<Locale, Formats>();
 function formats(locale: Locale = getLocale()): Formats {
   let cached = formatCache.get(locale);
@@ -13,11 +13,13 @@ function formats(locale: Locale = getLocale()): Formats {
     const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { timeZone: "UTC", ...options });
     cached = {
       weekday: format({ weekday: "short" }),
+      weekdayLong: format({ weekday: "long" }),
       narrowWeekday: format({ weekday: "narrow" }),
       month: format({ month: "short" }),
       longDate: format({ weekday: "long", day: "numeric", month: "long" }),
       monthTitle: format({ month: "long", year: "numeric" }),
       dayMonth: format({ day: "numeric", month: "short" }),
+      monthLong: format({ month: "long" }),
     };
     formatCache.set(locale, cached);
   }
@@ -139,6 +141,19 @@ export function monthTitle(date: string) {
   const { year, month } = parts(date);
   if (!portuguese()) return capitalize(formats().monthTitle.format(utc(date)));
   return `${MONTHS_LONG[month - 1][0].toUpperCase()}${MONTHS_LONG[month - 1].slice(1)} de ${year}`;
+}
+
+/** "Dezembro 2026" ou só "Dezembro": cabeçalho do calendário na folha. */
+export function monthHeading(date: string, withYear = true) {
+  const { year, month } = parts(date);
+  const name = portuguese() ? capitalize(MONTHS_LONG[month - 1]) : capitalize(formats().monthLong.format(utc(date)));
+  return withYear ? `${name} ${year}` : name;
+}
+
+/** "7 dez" */
+export function dayMonth(date: string) {
+  const { month, day } = parts(date);
+  return portuguese() ? `${day} ${MONTHS[month - 1]}` : formats().dayMonth.format(utc(date));
 }
 
 /** "18 – 24 nov" ou "29 nov – 5 dez" */
@@ -263,6 +278,17 @@ export function monthShort(date: string, withYear = true) {
   const { year, month } = parts(date);
   const name = portuguese() ? `${MONTHS[month - 1][0].toUpperCase()}${MONTHS[month - 1].slice(1)}` : capitalize(localMonth(date));
   return withYear ? `${name} ${year}` : name;
+}
+
+/** Quando a repetição volta, a partir da data da tarefa: "Domingo de cada semana", "Dia 6 de cada mês". */
+export function repeatHint(frequency: Frequency | null, date: string) {
+  if (!frequency) return t("Só uma vez");
+  if (frequency === "daily") return t("Todos os dias");
+  if (frequency === "weekly") {
+    const name = portuguese() ? WEEKDAYS_LONG[weekday(date)].toLowerCase() : formats().weekdayLong.format(utc(date));
+    return capitalize(t("{0} de cada semana", [name]));
+  }
+  return capitalize(t("Dia {0} de cada mês", [parts(date).day]));
 }
 
 export function weekdayShort(date: string) {
