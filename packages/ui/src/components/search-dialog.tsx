@@ -171,7 +171,7 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
         {pending && <p className="search-panel-status" role="status">{t("Buscando…")}</p>}
         {!!query.error && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
         {query.data && !options.length && (
-          <div role="status"><EmptyState image="search" className="search-panel-empty" title={t("Nenhum resultado encontrado.")}>
+          <div role="status" className="search-panel-none"><EmptyState image="search" className="search-panel-empty" title={t("Nenhum resultado encontrado.")}>
             {t("Tente outro termo ou use a busca avançada.")}</EmptyState></div>
         )}
       </div>
