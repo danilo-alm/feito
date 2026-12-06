@@ -16,8 +16,8 @@ import { refreshProjects, useApp } from "./app";
 import { PageHeader } from "./chrome";
 import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
-import {
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
+import {
   IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
@@ -411,7 +411,6 @@ function ThemeSettings() {
   );
 }
 
-export function AppearanceSettings() {
 function ContentWidthSetting() {
   const t = useT();
   const custom = contentWidth(useAppearance()) !== CONTENT_WIDTH.default;
@@ -423,6 +422,7 @@ function ContentWidthSetting() {
   );
 }
 
+export function AppearanceSettings() {
   const t = useT();
   const app = useApp();
   const mobile = useIsMobile();
