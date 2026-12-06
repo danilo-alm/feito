@@ -17,6 +17,7 @@ apps/web/public/sqlite-dev
 apps/desktop
 apps/web/playwright.desktop.config.ts
 apps/web/tests/desktop
+apps/web/tests/sqlite-proof/product-benchmark-desktop.ts
 docs
 docker
 scripts
