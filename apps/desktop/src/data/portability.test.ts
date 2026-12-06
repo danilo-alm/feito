@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ImportPreview, Navigation, SourceImportPreview } from "@feito/core/types";
 import { createDesktop, type Bridge, type ImportUpload } from "./desktop";
 import { handleLocal, newWorkspace } from "./local";
+import { memoryDesktopBridge } from "./memory-bridge";
 
 const origin = "https://feito.example";
 const user = { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "feito@example.test" };
@@ -9,16 +10,7 @@ const csv = "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DA
 const todoist = () => new Blob([JSON.stringify({ files: [{ name: "Casa nova.csv", content: csv }] })], { type: "application/json" });
 
 function memoryBridge(request: Bridge["request"] = async () => { throw new Error("Sem internet"); }) {
-  let stored: Awaited<ReturnType<Bridge["read"]>> = null;
-  return {
-    read: async () => structuredClone(stored),
-    write: async (generation, value) => {
-      expect(generation).toBe(stored?.generation ?? null);
-      stored = structuredClone({ generation: (generation ?? 0) + 1, value });
-      return structuredClone(stored);
-    },
-    request,
-  } satisfies Bridge;
+  return memoryDesktopBridge(request).bridge;
 }
 
 type Client = ReturnType<typeof createDesktop>;

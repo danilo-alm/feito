@@ -34,10 +34,9 @@ async function openAgenda(page: Page, path: string, preferences: { todayLayout?:
 
 async function savedWorkspace(page: Page) {
   return page.evaluate(async () => {
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string) => Promise<{
-      value: { local: Workspace };
-    }> } }).__TAURI_INTERNALS__;
-    return (await internals.invoke("read_workspace")).value.local;
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const meta = await internals.invoke("read_meta") as { generation: number; epoch: string; spaceId: string };
+    return internals.invoke("read_layer", { selection: { spaceId: meta.spaceId, generation: meta.generation, epoch: meta.epoch }, layer: "working" }) as Promise<Workspace>;
   });
 }
 

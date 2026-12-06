@@ -10,10 +10,10 @@ import {
 } from "@feito/core/product/local-executor";
 import { buildScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
 import {
-  amendedRecord, planQueueUpdate, queuedOperation, ReplicaSyncError, type Operation, type ReplicaUpdate,
+  amendedRecord, planQueueUpdate, ReplicaSyncError, type Operation, type ReplicaUpdate,
 } from "@feito/core/product/replica";
 import type {
-  SQLiteChangesCommit, SQLiteChangesResult, SQLiteClaim, SQLiteCommit, SQLiteProfile, SQLiteSelection, SQLiteTitleEdit,
+  SQLiteChangesCommit, SQLiteChangesResult, SQLiteClaim, SQLiteProfile, SQLiteSelection,
 } from "@feito/core/product/sqlite-batches";
 import type { Preferences } from "@feito/core/types";
 
@@ -24,7 +24,6 @@ export const queryFiles = {
   projectTasks: "project-tasks.sql",
   children: "children.sql",
   selection: "check-selection.sql",
-  updateTitle: "update-task-title.sql",
   appendOperation: "append-operation.sql",
   amendOperation: "amend-operation.sql",
   nextOperation: "next-operation.sql",
@@ -250,36 +249,6 @@ export function createSqliteStorage(db: Database, sql: Queries) {
       if (!scope) return "conflict";
       if (!scope.workspace) return null;
       const result = await handleLocal(scope.workspace, { path, method: "GET" });
-      return { status: result.status, body: result.body };
-    },
-
-    async editTitle(selection: SQLiteSelection, taskId: string, input: {
-      id: string;
-      authoredAt: string;
-      taskChanges?: boolean;
-      body: { revision: number; title: string };
-    }) {
-      if (Object.keys(input.body).some((field) => field !== "revision" && field !== "title")) {
-        return { status: 400, body: { error: { code: "VALIDATION_ERROR", message: "Only title edits are supported" } } };
-      }
-      const scope = workspaceContext(selection, sql.taskContext, taskId);
-      if (!scope) return "conflict";
-      if (!scope.workspace) return null;
-      const request = {
-        ...input, path: "/tasks/" + taskId, method: "PATCH", revision: selection.generation,
-        body: { revision: input.body.revision, title: input.body.title },
-      };
-      const amends = scope.pending && amendedRecord(scope.pending, request);
-      const result = await handleLocal(scope.workspace, { ...request, amends });
-      if (result.status < 400) {
-        const task = result.workspace.tasks.find((candidate) => candidate.id === taskId);
-        if (!task) return "conflict";
-        const operation = scope.pending && queuedOperation(scope.pending, request, result);
-        const commit = storage.commitTitle({
-          selection, taskId, revision: input.body.revision, title: task.data.title, operation, amend: amends !== undefined,
-        });
-        if (typeof commit === "string") return commit;
-      }
       return { status: result.status, body: result.body };
     },
 
@@ -526,46 +495,6 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         try { db.exec("ROLLBACK"); } catch { /* already rolled back */ }
         throw error;
       }
-    },
-
-    commitTitle({ selection, taskId, revision, title, operation, amend = false }: SQLiteTitleEdit): SQLiteCommit {
-      const { spaceId, epoch } = selection;
-      return db.transaction("IMMEDIATE", (): SQLiteCommit => {
-        const current = generation(selection);
-        if (current === undefined) return "conflict";
-        const body = operation?.body === undefined ? null : JSON.stringify(operation.body);
-        const generatedIds = operation?.generatedIds === undefined ? null : JSON.stringify(operation.generatedIds);
-        if (operation && !amend) {
-          const existing = db.selectObject(sql.pendingOperation, [spaceId, operation.id]);
-          if (existing) {
-            if (existing.path !== operation.path || existing.method !== operation.method
-              || existing.authored_at !== operation.authoredAt || existing.body !== body
-              || existing.generated_ids !== generatedIds) {
-              throw new Error("Operation ID reused for a different edit");
-            }
-            return "duplicate";
-          }
-        }
-
-        if (current !== selection.generation) return "conflict";
-        const remote = db.selectValue("SELECT kind FROM spaces WHERE id = ?", [spaceId]) === "remote";
-        if (remote !== !!operation) throw new Error("Invalid operation for the selected workspace");
-        const nextRevision = db.selectValue(sql.updateTitle, [spaceId, taskId, revision, title, amend ? 0 : 1]);
-        if (typeof nextRevision !== "number") return "conflict";
-        if (operation && amend) {
-          db.exec({ sql: sql.amendOperation, bind: [spaceId, operation.id, operation.authoredAt, body] });
-          if (db.changes() !== 1) throw new Error("The pending operation can no longer change");
-        } else if (operation) {
-          db.exec({ sql: sql.appendOperation, bind: [
-            spaceId, operation.id, operation.method, operation.path, operation.authoredAt, body, generatedIds,
-          ] });
-          if (db.changes() !== 1) throw new Error("Replica has no queue");
-          db.exec({ sql: sql.advanceSequence, bind: [spaceId] });
-        }
-        const nextGeneration = db.selectValue(sql.advanceGeneration, [spaceId, epoch, selection.generation]);
-        if (typeof nextGeneration !== "number") throw new Error("Invalid workspace generation");
-        return { generation: nextGeneration, revision: nextRevision };
-      });
     },
   };
   return storage;

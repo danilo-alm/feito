@@ -10,20 +10,8 @@ export type SQLiteSelection = {
   generation: number;
 };
 
-export type SQLiteTitleEdit = {
-  selection: SQLiteSelection;
-  taskId: string;
-  revision: number;
-  title: string;
-  operation?: Operation;
-  /** `operation` replaces the unsent one with the same ID, and the task keeps its revision. */
-  amend?: boolean;
-};
-
 /** The next operation to send. `advanced` says whether marking it as sent created the generation. */
 export type SQLiteClaim = { generation: number; operation: Operation; advanced: boolean };
-
-export type SQLiteCommit = { generation: number; revision: number } | "conflict" | "duplicate";
 
 export type SQLiteChangesCommit = {
   selection: SQLiteSelection;

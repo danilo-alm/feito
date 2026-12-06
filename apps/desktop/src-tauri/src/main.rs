@@ -63,7 +63,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            workspace::read_workspace,
+            workspace::read_meta,
+            workspace::write_space,
+            workspace::read_layer,
             workspace::reset_workspace,
             workspace::recovery::has_recovery_key,
             workspace::recovery::create_recovery_key,
@@ -73,8 +75,6 @@ fn main() {
             workspace::commit_changes,
             workspace::reconcile_replica,
             workspace::apply_replay,
-            workspace::write_workspace,
-            workspace::write_workspace_title,
             workspace::mark_operation_sent,
             workspace::attachments::list_local_attachments,
             workspace::attachments::save_local_attachment,

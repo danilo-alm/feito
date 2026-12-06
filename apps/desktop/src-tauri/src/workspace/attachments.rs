@@ -575,7 +575,17 @@ pub(super) mod tests {
     pub(in crate::workspace) fn store_with(tasks: &[&str]) -> (tempfile::TempDir, WorkspaceStore) {
         let directory = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new(directory.path().into(), "app.feito.files.test".into());
-        store.write_relational(None, document(tasks), key).unwrap();
+        let workspace = document(tasks)["local"].take();
+        store
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(scoped::snapshot_for_workspace(workspace)),
+                },
+                key,
+            )
+            .unwrap();
         (directory, store)
     }
 
@@ -686,14 +696,21 @@ pub(super) mod tests {
             store.attachment_path("inbox", SECOND),
         );
 
+        let two = document(&["two"])["local"].take();
         store
-            .write_relational(Some(1), document(&["two"]), key)
+            .write_space_relational(
+                Some(1),
+                scoped::SpaceWrite::ReplaceLocal {
+                    snapshot: scoped::snapshot_for_workspace(two),
+                },
+                key,
+            )
             .unwrap();
         assert!(!first.exists());
         assert!(second.exists());
 
         store
-            .write_relational(Some(2), json!({ "version": 1, "active": "none" }), key)
+            .write_space_relational(Some(2), scoped::SpaceWrite::DeleteLocal, key)
             .unwrap();
         assert!(!second.exists());
         assert_eq!(store.open_attachment("inbox", SECOND, key).unwrap(), None);
@@ -748,7 +765,17 @@ pub(super) mod tests {
         store
             .archive_unreadable(|_| Err(KEY_MISSING_ERROR))
             .unwrap();
-        store.write_relational(None, document(&[]), key).unwrap();
+        let empty = document(&[])["local"].take();
+        store
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(scoped::snapshot_for_workspace(empty)),
+                },
+                key,
+            )
+            .unwrap();
         store.clean_attachments(key).unwrap();
 
         let recovery = fs::read_dir(directory.path().join("recovery"))

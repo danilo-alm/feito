@@ -7,25 +7,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 for (const narrow of [false, true]) {
   test(`idioma compartilhado em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
     await page.setViewportSize({ width: narrow ? 390 : 1180, height: 844 });
-    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newWorkspace() } });
-    // O cofre simulado sobrevive ao reload, tal como o armazenamento nativo.
-    await page.addInitScript(() => {
-      const native = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
-      const invoke = native.invoke;
-      native.invoke = async (command, args) => {
-        if (command === "read_workspace") {
-          const stored = sessionStorage.getItem("test:native-workspace");
-          return stored ? JSON.parse(stored) : invoke(command, args);
-        }
-        if (command === "write_workspace") {
-          const next = args as { generation: number; value: unknown };
-          const stored = { generation: next.generation + 1, value: next.value };
-          sessionStorage.setItem("test:native-workspace", JSON.stringify(stored));
-          return stored;
-        }
-        return invoke(command, args);
-      };
-    });
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newWorkspace() } }, false, undefined, true);
     await page.goto("/#/settings#aparencia");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const picker = page.getByRole("button", { name: "Language", exact: true });

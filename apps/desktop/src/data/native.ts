@@ -5,10 +5,12 @@ import { clearCache, invalidate } from "@feito/ui/client/store";
 import { memoryFiles } from "./attachments";
 import { memoryCopies } from "./attachment-copies";
 import { createDesktop, type Bridge } from "./desktop";
+import { memoryDesktopBridge } from "./memory-bridge";
 
 const nativeBridge: Bridge = {
-  read: () => invoke("read_workspace"),
-  write: (generation, value) => invoke("write_workspace", { generation, value }),
+  readMeta: () => invoke("read_meta"),
+  writeSpace: (generation, update) => invoke("write_space", { generation, update }),
+  readLayer: (selection, layer) => invoke("read_layer", { selection, layer }),
   reset: () => invoke("reset_workspace"),
   recoveryKey: {
     exists: () => invoke("has_recovery_key"),
@@ -20,7 +22,6 @@ const nativeBridge: Bridge = {
   commitChanges: (commit) => invoke("commit_changes", { commit }),
   reconcileReplica: (request) => invoke("reconcile_replica", { request }),
   applyReplay: (commit) => invoke("apply_replay", { commit }),
-  writeTitle: (edit) => invoke("write_workspace_title", { edit }),
   markSent: (selection, id) => invoke("mark_operation_sent", { selection, id }),
   request: (origin, method, path, body, upload) => invoke("server_request", { origin, method, path, body, upload }),
   // O arquivo vai como bytes; em JSON ele ocuparia várias vezes o tamanho original.
@@ -56,24 +57,21 @@ const nativeBridge: Bridge = {
 
 /** Só em desenvolvimento e fora do Tauri: guarda o espaço local e os anexos na memória para conferir a interface no navegador. */
 function previewBridge(): Bridge {
-  let stored: Awaited<ReturnType<Bridge["read"]>> = null;
   const previewCode = "7K3M9QXT2WHB5RNZ8CDV4YEP6JFA";
   let hasRecoveryKey = false;
-  return {
-    read: async () => structuredClone(stored),
-    write: async (generation, value) => {
-      stored = { generation: (generation ?? 0) + 1, value: structuredClone(value) };
-      return structuredClone(stored);
+  const mem = memoryDesktopBridge(
+    async () => { throw new Error("A prévia no navegador não conecta a servidores."); },
+    {
+      recoveryKey: {
+        exists: async () => hasRecoveryKey,
+        create: async () => { hasRecoveryKey = true; return previewCode; },
+        open: async (code) => { if (code !== previewCode) throw { code: "wrong-code" }; },
+      },
+      copies: memoryCopies(),
     },
-    recoveryKey: {
-      exists: async () => hasRecoveryKey,
-      create: async () => { hasRecoveryKey = true; return previewCode; },
-      open: async (code) => { if (code !== previewCode) throw { code: "wrong-code" }; },
-    },
-    files: memoryFiles((_space, taskId) => !!stored?.value.local?.tasks.some((task) => task.id === taskId)),
-    copies: memoryCopies(),
-    request: async () => { throw new Error("A prévia no navegador não conecta a servidores."); },
-  };
+  );
+  mem.bridge.files = memoryFiles((space, taskId) => mem.hasTask(space, taskId));
+  return mem.bridge;
 }
 
 const bridge = import.meta.env.DEV && !isTauri() ? previewBridge() : nativeBridge;

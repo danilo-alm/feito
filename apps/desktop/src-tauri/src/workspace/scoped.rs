@@ -1,4 +1,4 @@
-use super::{attachments, copies, title::Selection};
+use super::{attachments, copies};
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -14,6 +14,8 @@ macro_rules! query {
     };
 }
 
+const READ_META: &str = query!("read-meta");
+const READ_LAYER: &str = query!("read-layer");
 const LOAD_SCOPE: &str = query!("load-scope");
 const APPLY_CHANGES: &str = query!("apply-changes");
 const APPLY_SNAPSHOT: &str = query!("apply-snapshot");
@@ -25,9 +27,18 @@ const CHECK_SELECTION: &str = query!("check-selection");
 const PENDING_OPERATION: &str = query!("pending-operation");
 const APPEND_OPERATION: &str = query!("append-operation");
 const AMEND_OPERATION: &str = query!("amend-operation");
+const MARK_OPERATION_SENT: &str = query!("mark-operation-sent");
 const SET_OPERATION_TOUCHED: &str = query!("set-operation-touched");
 const ADVANCE_SEQUENCE: &str = query!("advance-sequence");
 const ADVANCE_GENERATION: &str = query!("advance-generation");
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Selection {
+    pub space_id: String,
+    pub epoch: String,
+    pub generation: i64,
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -134,13 +145,376 @@ fn split_statements(script: &str) -> impl Iterator<Item = &str> {
         .filter(|statement| !statement.is_empty())
 }
 
-fn generation(db: &Connection, selection: &Selection) -> rusqlite::Result<Option<i64>> {
+pub fn generation(db: &Connection, selection: &Selection) -> rusqlite::Result<Option<i64>> {
     db.query_row(
         CHECK_SELECTION,
         params![selection.space_id, selection.epoch],
         |row| row.get(0),
     )
     .optional()
+}
+
+/// From here on the operation keeps its content, because it may reach the server.
+pub fn mark_sent(
+    db: &mut Connection,
+    selection: &Selection,
+    id: &str,
+) -> rusqlite::Result<Option<i64>> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if generation(&tx, selection)? != Some(selection.generation)
+        || tx.execute(MARK_OPERATION_SENT, [&selection.space_id, id])? != 1
+    {
+        return Ok(None);
+    }
+    let next = tx.query_row(
+        ADVANCE_GENERATION,
+        params![selection.space_id, selection.epoch, selection.generation],
+        |row| row.get(0),
+    )?;
+    tx.commit()?;
+    Ok(Some(next))
+}
+
+pub fn read_meta(db: &Connection) -> rusqlite::Result<Option<Value>> {
+    let raw: Option<String> = db.query_row(READ_META, [], |row| row.get(0)).optional()?;
+    raw.map(|text| serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery))
+        .transpose()
+}
+
+pub fn read_layer(
+    db: &Connection,
+    selection: &Selection,
+    layer: &str,
+) -> rusqlite::Result<Option<Value>> {
+    if layer != "working" && layer != "confirmed" {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    if generation(db, selection)? != Some(selection.generation) {
+        return Ok(None);
+    }
+    let raw: Option<String> = db
+        .query_row(READ_LAYER, params![selection.space_id, layer], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    raw.map(|text| serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery))
+        .transpose()
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SpaceWrite {
+    Init {
+        #[serde(rename = "localId")]
+        local_id: Option<String>,
+        snapshot: Option<Value>,
+    },
+    CreateLocal {
+        #[serde(rename = "localId")]
+        local_id: String,
+        snapshot: Value,
+    },
+    DeleteLocal,
+    ReplaceLocal {
+        snapshot: Value,
+    },
+    SwitchSpace {
+        #[serde(rename = "spaceId")]
+        space_id: String,
+        #[serde(rename = "serverId")]
+        server_id: Option<String>,
+    },
+    ConnectServer {
+        id: String,
+        origin: String,
+        #[serde(rename = "userId")]
+        user_id: String,
+        email: String,
+        cursor: i64,
+        snapshot: Option<Value>,
+        #[serde(rename = "removeOrigin")]
+        remove_origin: Option<String>,
+    },
+    RemoveServer {
+        origin: String,
+    },
+    SetSyncPaused {
+        origin: String,
+        paused: bool,
+    },
+    DiscardPending {
+        #[serde(rename = "spaceId")]
+        space_id: String,
+        #[serde(rename = "operationId")]
+        operation_id: String,
+    },
+}
+
+fn ensure_preferences_row(
+    tx: &Transaction,
+    space_id: &str,
+    layer: &str,
+    prefs: &Value,
+) -> rusqlite::Result<()> {
+    tx.execute(
+        "INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline)
+         VALUES (?1, ?2,
+             json_extract(?3, '$.timezone'), json_extract(?3, '$.theme'), json_extract(?3, '$.locale'),
+             json_extract(?3, '$.todayLayout'), json_extract(?3, '$.upcomingLayout'),
+             json_extract(?3, '$.lightTheme'), json_extract(?3, '$.darkTheme'),
+             json_extract(?3, '$.accent'), json_extract(?3, '$.todayTimeline'))
+         ON CONFLICT (space_id, layer) DO UPDATE SET
+             timezone = excluded.timezone, theme = excluded.theme, locale = excluded.locale,
+             today_layout = excluded.today_layout, upcoming_layout = excluded.upcoming_layout,
+             light_theme = excluded.light_theme, dark_theme = excluded.dark_theme,
+             accent = excluded.accent, today_timeline = excluded.today_timeline",
+        params![space_id, layer, prefs.to_string()],
+    )?;
+    Ok(())
+}
+
+fn write_layer_snapshot(
+    tx: &Transaction,
+    space_id: &str,
+    layer: &str,
+    snapshot: &Value,
+) -> rusqlite::Result<()> {
+    let prefs = snapshot
+        .get("preferences")
+        .ok_or(rusqlite::Error::InvalidQuery)?;
+    ensure_preferences_row(tx, space_id, layer, prefs)?;
+    let payload = snapshot.to_string();
+    for statement in split_statements(APPLY_SNAPSHOT) {
+        tx.execute(statement, params![space_id, layer, payload])?;
+    }
+    Ok(())
+}
+
+pub fn write_space(
+    db: &mut Connection,
+    expected: Option<i64>,
+    update: SpaceWrite,
+) -> rusqlite::Result<Option<(Value, Vec<(String, String)>)>> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let current: Option<i64> = tx
+        .query_row("SELECT generation FROM selection WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    if current != expected {
+        return Ok(None);
+    }
+    let next_generation = current.unwrap_or(0) + 1;
+    let mut needs_cleanup = false;
+
+    match update {
+        SpaceWrite::Init { local_id, snapshot } => {
+            if let (Some(id), Some(snap)) = (local_id, snapshot) {
+                tx.execute("INSERT INTO spaces (id, kind) VALUES (?1, 'local')", [&id])?;
+                write_layer_snapshot(&tx, &id, "working", &snap)?;
+                tx.execute(
+                    "INSERT INTO selection (id, generation, epoch, space_id, current_server_id, discover_session)
+                     VALUES (1, ?1, '', ?2, NULL, 0)",
+                    params![next_generation, id],
+                )?;
+            } else {
+                tx.execute(
+                    "INSERT INTO selection (id, generation, epoch, space_id, current_server_id, discover_session)
+                     VALUES (1, ?1, '', NULL, NULL, 0)",
+                    params![next_generation],
+                )?;
+            }
+        }
+        SpaceWrite::CreateLocal { local_id, snapshot } => {
+            tx.execute("DELETE FROM spaces WHERE kind = 'local'", [])?;
+            tx.execute(
+                "INSERT INTO spaces (id, kind) VALUES (?1, 'local')",
+                [&local_id],
+            )?;
+            write_layer_snapshot(&tx, &local_id, "working", &snapshot)?;
+            tx.execute(
+                "UPDATE selection SET generation = ?1, space_id = ?2 WHERE id = 1",
+                params![next_generation, local_id],
+            )?;
+            needs_cleanup = true;
+        }
+        SpaceWrite::DeleteLocal => {
+            tx.execute(
+                "UPDATE selection SET generation = ?1, space_id = CASE WHEN space_id IN (SELECT id FROM spaces WHERE kind = 'local') THEN NULL ELSE space_id END WHERE id = 1",
+                params![next_generation],
+            )?;
+            tx.execute("DELETE FROM spaces WHERE kind = 'local'", [])?;
+            needs_cleanup = true;
+        }
+        SpaceWrite::ReplaceLocal { snapshot } => {
+            let local_id: String =
+                tx.query_row("SELECT id FROM spaces WHERE kind = 'local'", [], |row| {
+                    row.get(0)
+                })?;
+            write_layer_snapshot(&tx, &local_id, "working", &snapshot)?;
+            tx.execute(
+                "UPDATE selection SET generation = ?1 WHERE id = 1",
+                params![next_generation],
+            )?;
+            needs_cleanup = true;
+        }
+        SpaceWrite::SwitchSpace {
+            space_id,
+            server_id,
+        } => {
+            tx.execute(
+                "UPDATE selection SET generation = ?1, space_id = ?2, current_server_id = COALESCE(?3, current_server_id) WHERE id = 1",
+                params![next_generation, space_id, server_id],
+            )?;
+        }
+        SpaceWrite::ConnectServer {
+            id,
+            origin,
+            user_id,
+            email,
+            cursor,
+            snapshot,
+            remove_origin,
+        } => {
+            if let Some(old_origin) = remove_origin.filter(|old| old != &origin) {
+                tx.execute(
+                    "UPDATE selection SET space_id = CASE WHEN space_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1) THEN NULL ELSE space_id END,
+                        current_server_id = CASE WHEN current_server_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1) THEN NULL ELSE current_server_id END
+                     WHERE id = 1",
+                    [&old_origin],
+                )?;
+                tx.execute(
+                    "DELETE FROM spaces WHERE kind = 'remote' AND origin = ?1",
+                    [&old_origin],
+                )?;
+                needs_cleanup = true;
+            }
+            // Drop any earlier space bound to the same origin with a different account.
+            tx.execute(
+                "UPDATE selection SET space_id = CASE WHEN space_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1 AND id <> ?2) THEN NULL ELSE space_id END,
+                    current_server_id = CASE WHEN current_server_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1 AND id <> ?2) THEN NULL ELSE current_server_id END
+                 WHERE id = 1",
+                params![origin, id],
+            )?;
+            tx.execute(
+                "DELETE FROM spaces WHERE kind = 'remote' AND origin = ?1 AND id <> ?2",
+                params![origin, id],
+            )?;
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM spaces WHERE id = ?1)",
+                [&id],
+                |row| row.get(0),
+            )?;
+            if !exists {
+                let order: i64 = tx.query_row(
+                    "SELECT coalesce(max(server_order) + 1, 0) FROM spaces WHERE kind = 'remote'",
+                    [],
+                    |row| row.get(0),
+                )?;
+                tx.execute(
+                    "INSERT INTO spaces (id, kind, origin, account_id, account_email, server_order)
+                     VALUES (?1, 'remote', ?2, ?3, ?4, ?5)",
+                    params![id, origin, user_id, email, order],
+                )?;
+                tx.execute(
+                    "INSERT INTO replica_state (space_id, cursor, notice, next_sequence, sync_paused)
+                     VALUES (?1, ?2, NULL, 1, 0)",
+                    params![id, cursor],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE spaces SET account_email = ?2 WHERE id = ?1",
+                    params![id, email],
+                )?;
+                tx.execute(
+                    "UPDATE replica_state SET cursor = ?2 WHERE space_id = ?1",
+                    params![id, cursor],
+                )?;
+            }
+            if let Some(snap) = snapshot {
+                write_layer_snapshot(&tx, &id, "confirmed", &snap)?;
+                // Copy confirmed -> working; any remaining pending ops will be replayed by the caller.
+                let prefs = snap
+                    .get("preferences")
+                    .ok_or(rusqlite::Error::InvalidQuery)?;
+                ensure_preferences_row(&tx, &id, "working", prefs)?;
+                let all_json = json!({ "all": true }).to_string();
+                for statement in split_statements(COPY_TOUCHED) {
+                    tx.execute(statement, params![id, all_json])?;
+                }
+                needs_cleanup = true;
+            }
+            tx.execute(
+                "UPDATE selection SET generation = ?1, space_id = ?2, current_server_id = ?2 WHERE id = 1",
+                params![next_generation, id],
+            )?;
+        }
+        SpaceWrite::RemoveServer { origin } => {
+            let local_id: Option<String> = tx
+                .query_row("SELECT id FROM spaces WHERE kind = 'local'", [], |row| {
+                    row.get(0)
+                })
+                .optional()?;
+            tx.execute(
+                "UPDATE selection SET generation = ?1,
+                    space_id = CASE WHEN space_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?2) THEN ?3 ELSE space_id END,
+                    current_server_id = CASE WHEN current_server_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?2) THEN NULL ELSE current_server_id END
+                 WHERE id = 1",
+                params![next_generation, origin, local_id],
+            )?;
+            tx.execute(
+                "DELETE FROM spaces WHERE kind = 'remote' AND origin = ?1",
+                [&origin],
+            )?;
+            needs_cleanup = true;
+        }
+        SpaceWrite::SetSyncPaused { origin, paused } => {
+            tx.execute(
+                "UPDATE replica_state SET sync_paused = ?2
+                 WHERE space_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1)",
+                params![origin, i64::from(paused)],
+            )?;
+            tx.execute(
+                "UPDATE selection SET generation = ?1 WHERE id = 1",
+                params![next_generation],
+            )?;
+        }
+        SpaceWrite::DiscardPending {
+            space_id,
+            operation_id,
+        } => {
+            tx.execute(
+                "DELETE FROM pending_operations WHERE space_id = ?1 AND id = ?2",
+                params![space_id, operation_id],
+            )?;
+            // Reset working to confirmed; caller replays any remaining pending ops.
+            let all_json = json!({ "all": true }).to_string();
+            for statement in split_statements(COPY_TOUCHED) {
+                tx.execute(statement, params![space_id, all_json])?;
+            }
+            tx.execute(
+                "UPDATE replica_state SET notice = NULL WHERE space_id = ?1",
+                [&space_id],
+            )?;
+            tx.execute(
+                "UPDATE selection SET generation = ?1 WHERE id = 1",
+                params![next_generation],
+            )?;
+            needs_cleanup = true;
+        }
+    }
+
+    let removed_files = if needs_cleanup {
+        let mut removed = attachments::forget_missing_tasks(&tx)?;
+        removed.extend(copies::forget_missing_tasks(&tx)?);
+        removed
+    } else {
+        Vec::new()
+    };
+
+    let meta = read_meta(&tx)?.ok_or(rusqlite::Error::InvalidQuery)?;
+    tx.commit()?;
+    Ok(Some((meta, removed_files)))
 }
 
 fn read_preferences_json(
@@ -594,33 +968,53 @@ pub fn apply_replay(
 }
 
 #[cfg(test)]
+pub(super) fn snapshot_for_workspace(workspace: Value) -> Value {
+    let empty = json!([]);
+    json!({
+        "replace": true,
+        "preferences": workspace["preferences"],
+        "projects": { "upsert": workspace.get("projects").unwrap_or(&empty), "remove": [] },
+        "sections": { "upsert": workspace.get("sections").unwrap_or(&empty), "remove": [] },
+        "tasks": { "upsert": workspace.get("tasks").unwrap_or(&empty), "remove": [] },
+        "labels": { "upsert": workspace.get("labels").unwrap_or(&empty), "remove": [] },
+        "taskLabels": workspace.get("taskLabels").unwrap_or(&empty),
+        "occurrences": [],
+        "comments": { "upsert": workspace.get("comments").unwrap_or(&empty), "remove": [] },
+        "focusSessions": { "upsert": workspace.get("focusSessions").unwrap_or(&empty), "remove": [] },
+    })
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::workspace::WorkspaceStore;
     use std::fs;
 
     fn seed_local(store: &WorkspaceStore) -> i64 {
-        let doc = json!({
-            "version": 1,
-            "active": "local",
-            "local": {
-                "preferences": { "timezone": "UTC", "theme": "system" },
-                "projects": [{
-                    "id": "inbox", "revision": 1, "isInbox": true,
-                    "data": { "name": "Caixa de entrada", "description": "", "color": null, "icon": "hash", "archived": false, "view": { "layout": "list", "sortMode": "manual", "showCompleted": false }, "createdAt": "2026-03-10T12:00:00Z" }
-                }],
-                "sections": [],
-                "tasks": [{
-                    "id": "t1", "revision": 1, "projectId": "inbox", "sectionId": null, "parentId": null, "occurrenceId": null,
-                    "data": { "title": "Original", "description": "", "priority": 4, "position": 0, "createdAt": "2026-03-10T12:00:00Z", "completedAt": null, "dueDate": null, "dueTime": null, "recurrenceRule": null }
-                }],
-                "labels": [], "taskLabels": [], "occurrences": [], "comments": [], "focusSessions": []
-            }
+        let workspace = json!({
+            "preferences": { "timezone": "UTC", "theme": "system" },
+            "projects": [{
+                "id": "inbox", "revision": 1, "isInbox": true,
+                "data": { "name": "Caixa de entrada", "description": "", "color": null, "icon": "hash", "archived": false, "view": { "layout": "list", "sortMode": "manual", "showCompleted": false }, "createdAt": "2026-03-10T12:00:00Z" }
+            }],
+            "sections": [],
+            "tasks": [{
+                "id": "t1", "revision": 1, "projectId": "inbox", "sectionId": null, "parentId": null, "occurrenceId": null,
+                "data": { "title": "Original", "description": "", "priority": 4, "position": 0, "createdAt": "2026-03-10T12:00:00Z", "completedAt": null, "dueDate": null, "dueTime": null, "recurrenceRule": null }
+            }],
+            "labels": [], "taskLabels": [], "occurrences": [], "comments": [], "focusSessions": []
         });
-        store
-            .write_relational(None, doc, |c| store.storage_key(c))
-            .unwrap()
-            .generation
+        let meta = store
+            .write_space_relational(
+                None,
+                SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(snapshot_for_workspace(workspace)),
+                },
+                |c| store.storage_key(c),
+            )
+            .unwrap();
+        meta["generation"].as_i64().unwrap()
     }
 
     #[test]
@@ -790,23 +1184,33 @@ mod tests {
             }],
             "labels": [], "taskLabels": [], "occurrences": [], "comments": [], "focusSessions": []
         });
-        let doc = json!({
-            "version": 1,
-            "active": "server",
-            "local": workspace,
-            "server": {
-                "origin": "https://feito.test",
-                "user": { "id": "u1", "email": "ana@feito.test" },
-                "cursor": 1,
-                "confirmed": workspace,
-                "working": workspace,
-                "pending": []
-            }
-        });
-        let gen = store
-            .write_relational(None, doc, |c| store.storage_key(c))
-            .unwrap()
-            .generation;
+        let snap = snapshot_for_workspace(workspace);
+        let meta = store
+            .write_space_relational(
+                None,
+                SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(snap.clone()),
+                },
+                |c| store.storage_key(c),
+            )
+            .unwrap();
+        let meta = store
+            .write_space_relational(
+                Some(meta["generation"].as_i64().unwrap()),
+                SpaceWrite::ConnectServer {
+                    id: remote_id.into(),
+                    origin: "https://feito.test".into(),
+                    user_id: "u1".into(),
+                    email: "ana@feito.test".into(),
+                    cursor: 1,
+                    snapshot: Some(snap),
+                    remove_origin: None,
+                },
+                |c| store.storage_key(c),
+            )
+            .unwrap();
+        let gen = meta["generation"].as_i64().unwrap();
 
         let mut db = store.open_relational(|c| store.storage_key(c)).unwrap();
         // Queue a local edit on `t1` in the remote space.

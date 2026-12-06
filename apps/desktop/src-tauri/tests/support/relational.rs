@@ -1,10 +1,105 @@
 use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-#[path = "../../src/workspace/title.rs"]
-mod title;
-use title::generation;
-pub use title::{commit_title, Commit, Selection, TitleEdit};
+macro_rules! query {
+    ($name:literal) => {
+        include_str!(concat!(
+            "../../../../../packages/core/sqlite/queries/",
+            $name,
+            ".sql"
+        ))
+    };
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Selection {
+    pub space_id: String,
+    pub epoch: String,
+    pub generation: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChangesEdit {
+    pub selection: Selection,
+    pub changes: Value,
+    pub operation: Value,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum Commit {
+    Applied { generation: i64 },
+    Conflict(&'static str),
+    Duplicate(&'static str),
+}
+
+fn generation(db: &Connection, selection: &Selection) -> rusqlite::Result<Option<i64>> {
+    db.query_row(
+        query!("check-selection"),
+        params![selection.space_id, selection.epoch],
+        |row| row.get(0),
+    )
+    .optional()
+}
+
+pub fn commit_changes(db: &mut Connection, edit: ChangesEdit) -> rusqlite::Result<Commit> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let selection = &edit.selection;
+    let Some(current) = generation(&tx, selection)? else {
+        return Ok(Commit::Conflict("conflict"));
+    };
+    let space = &selection.space_id;
+    let op = &edit.operation;
+    let op_id = op["id"].as_str().ok_or(rusqlite::Error::InvalidQuery)?;
+    let existing: Option<String> = tx
+        .query_row(
+            "SELECT id FROM pending_operations WHERE space_id = ?1 AND id = ?2",
+            params![space, op_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if existing.is_some() {
+        return Ok(Commit::Duplicate("duplicate"));
+    }
+    if current != selection.generation {
+        return Ok(Commit::Conflict("conflict"));
+    }
+    let changes_json = edit.changes.to_string();
+    for stmt in query!("apply-changes")
+        .split(";\n")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        tx.execute(stmt, params![space, "working", changes_json])?;
+    }
+    let body = op.get("body").map(Value::to_string);
+    let generated_ids = op.get("generatedIds").map(Value::to_string);
+    tx.execute(
+        query!("append-operation"),
+        params![
+            space,
+            op_id,
+            op["method"].as_str().unwrap_or(""),
+            op["path"].as_str().unwrap_or(""),
+            op["authoredAt"].as_str().unwrap_or(""),
+            body,
+            generated_ids
+        ],
+    )?;
+    tx.execute(query!("advance-sequence"), [space])?;
+    let next_generation = tx.query_row(
+        query!("advance-generation"),
+        params![space, selection.epoch, selection.generation],
+        |row| row.get(0),
+    )?;
+    tx.commit()?;
+    Ok(Commit::Applied {
+        generation: next_generation,
+    })
+}
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/001-initial.sql"),
@@ -25,15 +120,6 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/016-focus-sessions.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/017-touched.sql"),
 ];
-macro_rules! query {
-    ($name:literal) => {
-        include_str!(concat!(
-            "../../../../../packages/core/sqlite/queries/",
-            $name,
-            ".sql"
-        ))
-    };
-}
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Task {

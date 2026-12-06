@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import type { SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import type { SQLiteChangesCommit } from "@feito/core/product/sqlite-batches";
 
 const mode = process.env.FEITO_SQLITE_PROOF;
 
@@ -33,17 +33,33 @@ test("opens the SQLite proof from the Next.js build after going offline", async 
   const second = await context.newPage();
   await second.goto("/browser");
   await load(second);
-  const edit = (id: string, title: string): SQLiteTitleEdit => ({
-    selection, taskId: "task", revision: 1, title,
-    operation: { id, method: "PATCH", path: "/tasks/task", authoredAt: "2026-11-22T00:00:00Z", body: { title, revision: 1 } },
+  const edit = (id: string, title: string): SQLiteChangesCommit => ({
+    selection,
+    changes: {
+      product: {
+        projects: { upsert: [], remove: [] }, sections: { upsert: [], remove: [] },
+        labels: { upsert: [], remove: [] }, taskLabels: { upsert: [], remove: [] }, occurrences: {},
+        tasks: {
+          upsert: [{
+            id: "task", projectId: "project", sectionId: null, parentId: null, occurrenceId: null, revision: 2,
+            data: { title, description: "", priority: 4, position: 0, createdAt: "2026-11-22T00:00:00Z", completedAt: null, dueDate: null, dueTime: null, recurrenceRule: null },
+          }],
+          remove: [],
+        },
+      },
+    },
+    queue: {
+      kind: "append",
+      operation: { id, method: "PATCH", path: "/tasks/task", authoredAt: "2026-11-22T00:00:00Z", body: { title, revision: 1 } },
+    },
   });
   const firstEdit = edit("operation-1", "Edited in first tab");
   const secondEdit = edit("operation-2", "Edited in second tab");
   const results = await Promise.all([
-    run(page, "commitRelationalTitle", firstEdit),
-    run(second, "commitRelationalTitle", secondEdit),
+    run(page, "commitRelationalChanges", firstEdit),
+    run(second, "commitRelationalChanges", secondEdit),
   ]);
-  expect(results).toContainEqual({ generation: 13, revision: 2 });
+  expect(results).toContainEqual({ generation: 13 });
   expect(results).toContain("conflict");
   const winner = results[0] === "conflict" ? secondEdit : firstEdit;
   await (winner === firstEdit ? page : second).close();
@@ -56,7 +72,8 @@ test("opens the SQLite proof from the Next.js build after going offline", async 
   expect(await reopened.evaluate(() => crossOriginIsolated)).toBe(true);
   await load(reopened);
   const args = { selection: { ...selection, generation: 13 }, id: "task" };
-  expect(await run(reopened, "readRelationalTask", args)).toMatchObject({ title: winner.title, revision: 2 });
-  expect(await run(reopened, "commitRelationalTitle", winner)).toBe("duplicate");
+  const winnerTitle = winner.changes.product!.tasks.upsert[0].data.title;
+  expect(await run(reopened, "readRelationalTask", args)).toMatchObject({ title: winnerTitle, revision: 2 });
+  expect(await run(reopened, "commitRelationalChanges", winner)).toBe("duplicate");
   expect(await reopened.evaluate(() => fetch("/api/health/live").then(() => true, () => false))).toBe(false);
 });

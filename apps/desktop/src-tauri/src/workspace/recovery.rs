@@ -205,15 +205,23 @@ mod tests {
         store.open_with_recovery_key(code, |key| store.replace_storage_key(key))
     }
 
-    fn read(store: &WorkspaceStore) -> StoreResult<Option<VersionedWorkspace>> {
-        store.read_relational(|can_create| store.storage_key(can_create))
+    fn read(store: &WorkspaceStore) -> StoreResult<Option<Value>> {
+        store.read_meta_relational(|can_create| store.storage_key(can_create))
     }
 
     fn with_code() -> (tempfile::TempDir, Zeroizing<String>) {
         let directory = tempfile::tempdir().unwrap();
         let store = reopen(directory.path());
+        let workspace = document()["local"].take();
         store
-            .write_relational(None, document(), |can_create| store.storage_key(can_create))
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(scoped::snapshot_for_workspace(workspace)),
+                },
+                |can_create| store.storage_key(can_create),
+            )
             .unwrap();
         assert!(!store.has_recovery_key().unwrap());
         let code = create(&store);

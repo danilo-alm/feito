@@ -172,10 +172,10 @@ fn proof_task_context(
 #[tauri::command]
 fn proof_edit(
     database: tauri::State<'_, std::sync::Mutex<Connection>>,
-    edit: relational::TitleEdit,
+    edit: relational::ChangesEdit,
 ) -> Result<relational::Commit, &'static str> {
     let mut db = database.lock().map_err(|_| "Could not open workspace")?;
-    relational::commit_title(&mut db, edit).map_err(|_| "Could not commit edit")
+    relational::commit_changes(&mut db, edit).map_err(|_| "Could not commit edit")
 }
 
 #[test]
@@ -235,7 +235,25 @@ fn relational_schema_edit_and_indexed_project_read_via_tauri_ipc() {
     let selection = json!({ "spaceId": "remote", "epoch": "epoch", "generation": 12 });
     let edit = json!({
         "selection": selection,
-        "taskId": "task", "revision": 1, "title": TITLE,
+        "changes": {
+            "product": {
+                "projects": { "upsert": [], "remove": [] },
+                "sections": { "upsert": [], "remove": [] },
+                "tasks": {
+                    "upsert": [{
+                        "id": "task", "revision": 2, "projectId": "project", "sectionId": null,
+                        "parentId": null, "occurrenceId": null,
+                        "data": { "title": TITLE, "description": "", "priority": 4, "position": 0,
+                            "createdAt": "2026-11-22T00:00:00Z", "completedAt": null, "dueDate": null,
+                            "dueTime": null, "recurrenceRule": null }
+                    }],
+                    "remove": []
+                },
+                "labels": { "upsert": [], "remove": [] },
+                "taskLabels": { "upsert": [], "remove": [] },
+                "occurrences": {}
+            }
+        },
         "operation": {
             "id": "op", "method": "PATCH", "path": "/tasks/task", "authoredAt": "2026-11-22T00:00:00Z",
             "body": { "title": TITLE, "revision": 1 }
@@ -288,7 +306,7 @@ fn relational_schema_edit_and_indexed_project_read_via_tauri_ipc() {
     }
     assert_eq!(
         invoke("proof_edit", json!({ "edit": edit })).unwrap(),
-        json!({ "generation": 13, "revision": 2 })
+        json!({ "generation": 13 })
     );
     assert_eq!(
         invoke("proof_edit", json!({ "edit": edit })).unwrap(),

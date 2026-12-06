@@ -1,8 +1,13 @@
 import { expect, test as base, type Page } from "@playwright/test";
-import { newWorkspace } from "../../../desktop/src/data/local";
+import { newWorkspace, type Workspace } from "../../../desktop/src/data/local";
 import type { StoredAttachment } from "../../../desktop/src/data/attachments";
-import type { Bridge } from "../../../desktop/src/data/desktop";
-import type { SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import type {
+  DesktopReconcileRequest, DesktopReplayCommit, DesktopScopeRequest, RemoteSpaceMeta, SpaceMeta, SpaceWrite,
+} from "../../../desktop/src/data/desktop";
+import type { LocalChanges } from "@feito/core/product/changeset";
+import type { MutationScope } from "@feito/core/product/port";
+import type { Operation, Replica, SnapshotChanges } from "@feito/core/product/replica";
+import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
 
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -13,22 +18,206 @@ export const test = base.extend({
   },
 });
 
+export type MockProfile = {
+  generation: number;
+  value: {
+    version: 1;
+    active: "local" | "server" | "none";
+    local?: Workspace;
+    server?: Replica & { origin: string; syncPaused?: boolean };
+    servers?: (Replica & { origin: string; syncPaused?: boolean })[];
+    previousServers?: (Replica & { origin: string; syncPaused?: boolean })[];
+  };
+};
+
 /** Simula a fronteira nativa, mantendo a detecção do Tauri e a barra de título reais. */
-export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge["read"]>>, simulateServer = false,
+export async function mockDesktop(
+  page: Page,
+  initial: MockProfile | null,
+  simulateServer = false,
   /** O cofre perdeu a chave; este código abre os dados. Sem código, não há chave de recuperação. */
-  lostKey?: { code?: string }) {
-  await page.addInitScript(({ initial, simulateServer, lostKey }) => {
+  lostKey?: { code?: string },
+  /** Quando verdadeiro, guarda o estado em sessionStorage para sobreviver a reloads. */
+  persist = false,
+) {
+  await page.addInitScript(({ initial, simulateServer, lostKey, persist }) => {
+    const STORAGE_KEY = "test:native-desktop-state";
     let locked = !!lostKey;
     let recoveryCode = lostKey?.code;
-    let stored = initial;
+
+    type LayerPair = { working: Workspace; confirmed?: Workspace };
+    let meta: SpaceMeta | null = null;
+    const layers = new Map<string, LayerPair>();
+
+    const saveState = () => {
+      if (!persist) return;
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ meta, layers: [...layers.entries()] }));
+    };
+
+    const persisted = persist ? sessionStorage.getItem(STORAGE_KEY) : null;
+    if (persisted) {
+      const parsed = JSON.parse(persisted) as { meta: SpaceMeta | null; layers: [string, LayerPair][] };
+      meta = parsed.meta;
+      for (const [k, v] of parsed.layers) layers.set(k, v);
+    } else if (initial) {
+      const val = initial.value;
+      const localId = val.local ? (val.local.projects.find((p) => p.isInbox)?.id ?? "local") : null;
+      if (val.local && localId) layers.set(localId, { working: structuredClone(val.local) });
+      const allServers = val.servers ?? [
+        ...(val.server ? [val.server] : []),
+        ...(val.previousServers ?? []),
+      ];
+      const remotes: RemoteSpaceMeta[] = allServers.map((s) => {
+        const id = `${s.origin}:${s.user.id}`;
+        layers.set(id, {
+          working: structuredClone(s.working),
+          confirmed: s.confirmed ? structuredClone(s.confirmed) : undefined,
+        });
+        return {
+          id, origin: s.origin, user: structuredClone(s.user), cursor: s.cursor,
+          notice: s.notice ?? null, syncPaused: s.syncPaused === true, pending: structuredClone(s.pending),
+        };
+      });
+      const currentServer = val.server ? remotes.find((r) => r.origin === val.server!.origin) : remotes[0];
+      const spaceId = val.active === "local" ? localId : val.active === "server" ? (currentServer?.id ?? null) : null;
+      meta = {
+        generation: initial.generation, epoch: "", spaceId,
+        currentServerId: currentServer?.id ?? null,
+        discoverSession: false, revokeSession: null, localId, remotes,
+      };
+      saveState();
+    }
+
+    const applyTable = <T extends { id: string }>(rows: T[], delta?: { upsert: T[]; remove: string[] }) => {
+      if (!delta) return rows;
+      const map = new Map(rows.map((r) => [r.id, r]));
+      for (const id of delta.remove) map.delete(id);
+      for (const row of delta.upsert) map.set(row.id, row);
+      return [...map.values()];
+    };
+
+    const applyChanges = (ws: Workspace, changes: LocalChanges): Workspace => {
+      let next = ws;
+      if (changes.product) {
+        const p = changes.product;
+        const tasks = applyTable(next.tasks, p.tasks);
+        const taskIds = new Set(tasks.map((t) => t.id));
+        const taskLabels = new Map(next.taskLabels);
+        for (const id of p.taskLabels.remove) taskLabels.delete(id);
+        for (const [id, ids] of p.taskLabels.upsert) {
+          if (ids.length && taskIds.has(id)) taskLabels.set(id, ids);
+          else taskLabels.delete(id);
+        }
+        for (const id of p.tasks.remove) taskLabels.delete(id);
+        const occs = next.occurrences.filter((o) =>
+          taskIds.has(o.taskId)
+          && !(p.occurrences.remove && o.taskId === p.occurrences.remove.taskId && o.occurrenceId === p.occurrences.remove.occurrenceId));
+        if (p.occurrences.insert && !occs.some((o) => o.taskId === p.occurrences.insert!.taskId && o.occurrenceId === p.occurrences.insert!.occurrenceId)) {
+          occs.push(p.occurrences.insert);
+        }
+        next = {
+          ...next,
+          projects: applyTable(next.projects, p.projects),
+          sections: applyTable(next.sections, p.sections),
+          tasks,
+          labels: applyTable(next.labels, p.labels),
+          taskLabels: [...taskLabels].filter(([id]) => taskIds.has(id)),
+          occurrences: occs,
+          comments: next.comments.filter((c) => taskIds.has(c.taskId)),
+        };
+      }
+      if (changes.preferences) next = { ...next, preferences: changes.preferences };
+      if (changes.comments) {
+        const { upsert, remove } = changes.comments;
+        const filtered = next.comments.filter((c) => c.id !== upsert?.id && c.id !== remove);
+        next = { ...next, comments: upsert ? [...filtered, upsert] : filtered };
+      }
+      if (changes.focusSessions) {
+        const { upsert = [], remove } = changes.focusSessions;
+        const changed = new Map(upsert.map((s) => [s.id, s]));
+        const filtered = next.focusSessions.filter((s) => s.id !== remove && !changed.has(s.id));
+        next = { ...next, focusSessions: [...filtered, ...changed.values()] };
+      }
+      return next;
+    };
+
+    const applySnapshot = (ws: Workspace | undefined, payload: Record<string, unknown>): Workspace => {
+      const replace = payload.replace === true;
+      const base: Workspace = replace || !ws
+        ? {
+          preferences: (payload.preferences ?? ws?.preferences) as Workspace["preferences"],
+          projects: [], sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+        }
+        : ws;
+      const c = payload as SnapshotChanges;
+      const tasks = applyTable(base.tasks, c.tasks);
+      const taskIds = new Set(tasks.map((t) => t.id));
+      const taskLabels = new Map([...base.taskLabels, ...(c.taskLabels ?? [])]);
+      const replacedOcc = new Map(c.occurrences);
+      return {
+        preferences: c.preferences ?? base.preferences,
+        projects: applyTable(base.projects, c.projects),
+        sections: applyTable(base.sections, c.sections),
+        tasks,
+        labels: applyTable(base.labels, c.labels),
+        taskLabels: [...taskLabels].filter(([id, ids]) => taskIds.has(id) && ids.length > 0),
+        occurrences: [
+          ...base.occurrences.filter((o) => taskIds.has(o.taskId) && !replacedOcc.has(o.taskId)),
+          ...[...replacedOcc].flatMap(([id, rows]) => taskIds.has(id) ? rows : []),
+        ],
+        comments: applyTable(base.comments, c.comments).filter((cm) => taskIds.has(cm.taskId)),
+        focusSessions: applyTable(base.focusSessions, c.focusSessions),
+      };
+    };
+
+    const scopePayload = (ws: Workspace, scope: MutationScope) => {
+      const commentCounts = new Map<string, number>();
+      for (const c of ws.comments) commentCounts.set(c.taskId, (commentCounts.get(c.taskId) ?? 0) + 1);
+      const activeByProject = new Map<string, number>();
+      const totalByProject = new Map<string, number>();
+      const bySection = new Map<string, number>();
+      const activeByLabel = new Map<string, number>();
+      const labelMap = new Map(ws.taskLabels);
+      for (const t of ws.tasks) {
+        totalByProject.set(t.projectId, (totalByProject.get(t.projectId) ?? 0) + 1);
+        if (t.sectionId) bySection.set(t.sectionId, (bySection.get(t.sectionId) ?? 0) + 1);
+        if (t.data.completedAt === null) {
+          activeByProject.set(t.projectId, (activeByProject.get(t.projectId) ?? 0) + 1);
+          for (const lid of labelMap.get(t.id) ?? []) activeByLabel.set(lid, (activeByLabel.get(lid) ?? 0) + 1);
+        }
+      }
+      const existing: string[] = [];
+      for (const check of scope.ids ?? []) {
+        const list = check.collection === "projects" ? ws.projects : check.collection === "sections" ? ws.sections : check.collection === "tasks" ? ws.tasks : ws.labels;
+        if (list.some((item) => item.id === check.id)) existing.push(`${check.collection}:${check.id}`);
+      }
+      const previousCompletion = scope.occurrence
+        ? ws.occurrences.find((o) => o.taskId === scope.occurrence!.taskId && o.occurrenceId === scope.occurrence!.occurrenceId) ?? null
+        : null;
+      return {
+        preferences: ws.preferences, projects: ws.projects, sections: ws.sections, tasks: ws.tasks,
+        labels: ws.labels, taskLabels: ws.taskLabels, commentCounts: [...commentCounts], existing,
+        counts: {
+          activeByProject: [...activeByProject], totalByProject: [...totalByProject],
+          bySection: [...bySection], activeByLabel: [...activeByLabel],
+        },
+        previousCompletion,
+      };
+    };
+
     const attachments = new Map<string, StoredAttachment>();
     const attachmentBytes = new Map<string, ArrayBuffer>();
-    type Document = NonNullable<typeof initial>["value"];
-    const working = (value: Document) => value.server?.working ?? (value.active === "local" ? value.local : undefined);
     let callbackId = 0;
     let claude: { kind: "app" } | { kind: "server"; origin: string; key: string } | null = null;
     let mcpKeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[] = [];
     let failNextClient = true;
+
+    const checkSelection = (selection?: SQLiteSelection) => {
+      if (!meta || !selection || meta.generation !== selection.generation || meta.spaceId !== selection.spaceId) {
+        throw new Error("Geração inválida");
+      }
+    };
+
     Object.assign(window, {
       isTauri: true,
       __TAURI_INTERNALS__: {
@@ -36,18 +225,24 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
         transformCallback: () => ++callbackId,
         unregisterCallback: () => undefined,
         async invoke(command: string, args?: {
-          generation: number | null; value: Document; path?: string; body?: { email: string; name?: string }; origin?: string;
-          selection?: SQLiteSelection; edit?: SQLiteTitleEdit; method?: string; connection?: typeof claude; request?: { action: string }; code?: string; id?: string;
+          generation?: number | null; expected?: number | null; update?: SpaceWrite;
+          layer?: "working" | "confirmed"; selection?: SQLiteSelection;
+          request?: DesktopScopeRequest & DesktopReconcileRequest & DesktopReplayCommit & { action?: string };
+          commit?: SQLiteChangesCommit;
+          path?: string; body?: { email: string; name?: string }; origin?: string;
+          method?: string; connection?: typeof claude; code?: string; id?: string;
           spaceId?: string; taskId?: string; thumbnail?: string;
         }, options?: { headers?: Record<string, string> }) {
           switch (command) {
-            case "read_workspace":
+            case "read_meta":
               if (locked) throw { code: "key-missing", message: "A chave do Feito não foi encontrada no cofre do sistema." };
-              return structuredClone(stored);
+              return structuredClone(meta);
             case "reset_workspace":
               locked = false;
               recoveryCode = undefined;
-              stored = null;
+              meta = null;
+              layers.clear();
+              saveState();
               return;
             case "has_recovery_key": return recoveryCode !== undefined;
             case "create_recovery_key": return recoveryCode = "7K3M9QXT2WHB5RNZ8CDV4YEP6JFA";
@@ -55,43 +250,195 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
               if (args?.code !== recoveryCode) throw { code: "wrong-code", message: "Este código não abre estes dados." };
               locked = false;
               return;
-            case "write_workspace": {
-              if (!args || args.generation !== (stored?.generation ?? null)) throw new Error("Geração inválida");
-              stored = { generation: (args.generation ?? 0) + 1, value: structuredClone(args.value) };
-              return structuredClone(stored);
+            case "write_space": {
+              const expected = args?.expected ?? null;
+              const update = args?.update;
+              if (!update || (meta?.generation ?? null) !== expected) throw new Error("Geração inválida");
+              const nextGen = (expected ?? 0) + 1;
+              if (update.kind === "init") {
+                if (update.localId && update.snapshot) {
+                  layers.set(update.localId, { working: applySnapshot(undefined, update.snapshot as Record<string, unknown>) });
+                  meta = {
+                    generation: nextGen, epoch: "", spaceId: update.localId, currentServerId: null,
+                    discoverSession: false, revokeSession: null, localId: update.localId, remotes: [],
+                  };
+                } else {
+                  meta = {
+                    generation: nextGen, epoch: "", spaceId: null, currentServerId: null,
+                    discoverSession: false, revokeSession: null, localId: null, remotes: [],
+                  };
+                }
+              } else if (!meta) {
+                throw new Error("Sem espaço.");
+              } else if (update.kind === "createLocal") {
+                if (meta.localId) layers.delete(meta.localId);
+                layers.set(update.localId, { working: applySnapshot(undefined, update.snapshot as Record<string, unknown>) });
+                meta = { ...meta, generation: nextGen, localId: update.localId, spaceId: update.localId };
+              } else if (update.kind === "deleteLocal") {
+                const wasLocal = meta.spaceId !== null && meta.spaceId === meta.localId;
+                if (meta.localId) layers.delete(meta.localId);
+                meta = { ...meta, generation: nextGen, localId: null, spaceId: wasLocal ? null : meta.spaceId };
+              } else if (update.kind === "replaceLocal") {
+                if (!meta.localId) throw new Error("Sem espaço local.");
+                layers.set(meta.localId, { working: applySnapshot(undefined, update.snapshot as Record<string, unknown>) });
+                meta = { ...meta, generation: nextGen };
+              } else if (update.kind === "switchSpace") {
+                meta = { ...meta, generation: nextGen, spaceId: update.spaceId, currentServerId: update.serverId ?? meta.currentServerId };
+              } else if (update.kind === "connectServer") {
+                let remotes = meta.remotes.filter((r) => {
+                  const dropOld = update.removeOrigin && update.removeOrigin !== update.origin && r.origin === update.removeOrigin;
+                  const dropDiff = r.origin === update.origin && r.id !== update.id;
+                  if (dropOld || dropDiff) layers.delete(r.id);
+                  return !dropOld && !dropDiff;
+                });
+                const existing = remotes.find((r) => r.id === update.id);
+                const nextRemote: RemoteSpaceMeta = existing
+                  ? { ...existing, user: { id: update.userId, email: update.email }, cursor: update.cursor }
+                  : {
+                    id: update.id, origin: update.origin, user: { id: update.userId, email: update.email },
+                    cursor: update.cursor, notice: null, syncPaused: false, pending: [],
+                  };
+                remotes = existing ? remotes.map((r) => r.id === update.id ? nextRemote : r) : [...remotes, nextRemote];
+                if (update.snapshot) {
+                  const confirmed = applySnapshot(undefined, update.snapshot as Record<string, unknown>);
+                  layers.set(update.id, { confirmed, working: structuredClone(confirmed) });
+                }
+                meta = { ...meta, generation: nextGen, spaceId: update.id, currentServerId: update.id, remotes };
+              } else if (update.kind === "removeServer") {
+                const removed = meta.remotes.find((r) => r.origin === update.origin);
+                if (removed) layers.delete(removed.id);
+                const remotes = meta.remotes.filter((r) => r.origin !== update.origin);
+                meta = {
+                  ...meta, generation: nextGen, remotes,
+                  currentServerId: removed && meta.currentServerId === removed.id ? null : meta.currentServerId,
+                  spaceId: removed && meta.spaceId === removed.id ? (meta.localId ?? null) : meta.spaceId,
+                };
+              } else if (update.kind === "setSyncPaused") {
+                meta = {
+                  ...meta, generation: nextGen,
+                  remotes: meta.remotes.map((r) => r.origin === update.origin ? { ...r, syncPaused: update.paused } : r),
+                };
+              } else if (update.kind === "discardPending") {
+                const entry = layers.get(update.spaceId);
+                if (entry?.confirmed) entry.working = structuredClone(entry.confirmed);
+                meta = {
+                  ...meta, generation: nextGen,
+                  remotes: meta.remotes.map((r) => r.id === update.spaceId
+                    ? { ...r, notice: null, pending: r.pending.filter((op: Operation) => op.id !== update.operationId) } : r),
+                };
+              }
+              saveState();
+              return structuredClone(meta);
             }
-            // The native store reads only the related rows; the whole working workspace is a superset for these routes.
+            case "read_layer": {
+              checkSelection(args?.selection);
+              const entry = layers.get(args!.selection!.spaceId);
+              const layer = args?.layer === "confirmed" ? entry?.confirmed : entry?.working;
+              return layer ? structuredClone(layer) : null;
+            }
             case "read_workspace_context": {
-              if (!stored || args?.selection?.generation !== stored.generation) throw new Error("Geração inválida");
-              return structuredClone(working(stored.value) ?? null);
+              checkSelection(args?.selection);
+              return structuredClone(layers.get(args!.selection!.spaceId)?.working ?? null);
             }
-            case "write_workspace_title": {
-              const edit = args?.edit;
-              if (!stored || !edit || edit.selection.generation !== stored.generation) throw new Error("Geração inválida");
-              const value = structuredClone(stored.value);
-              const task = working(value)?.tasks.find(({ id }) => id === edit.taskId);
-              if (!task || task.revision !== edit.revision) throw new Error("Conflito ao salvar");
-              task.data.title = edit.title;
-              if (!edit.amend) task.revision += 1;
-              const pending = value.server?.pending;
-              const amended = pending?.findIndex(({ id }) => id === edit.operation?.id) ?? -1;
-              if (edit.operation && amended >= 0) pending!.splice(amended, 1, edit.operation);
-              else if (edit.operation) pending?.push(edit.operation);
-              stored = { generation: stored.generation + 1, value };
-              return stored.generation;
+            case "read_scope": {
+              const req = args?.request;
+              checkSelection(req?.selection);
+              const entry = layers.get(req!.selection.spaceId);
+              const ws = req?.layer === "confirmed" ? entry?.confirmed : entry?.working;
+              if (!ws || !req) return null;
+              const q = req.query;
+              if (q.kind === "scope") return structuredClone(scopePayload(ws, q.scope as MutationScope));
+              if (q.kind === "revision") {
+                const map = {
+                  tasks: ws.tasks, projects: ws.projects, sections: ws.sections, labels: ws.labels,
+                  comments: ws.comments, "focus-sessions": ws.focusSessions,
+                };
+                return map[q.collection].find((item) => item.id === q.id)?.revision ?? null;
+              }
+              if (q.kind === "me") {
+                const inbox = ws.projects.find((p) => p.isInbox);
+                return inbox ? { preferences: structuredClone(ws.preferences), inboxProjectId: inbox.id } : null;
+              }
+              if (q.kind === "preferences") return structuredClone(ws.preferences);
+              if (q.kind === "taskComments") {
+                return { exists: ws.tasks.some((t) => t.id === q.taskId) ? 1 : 0, comments: structuredClone(ws.comments.filter((c) => c.taskId === q.taskId)) };
+              }
+              if (q.kind === "commentContext") {
+                const comment = q.commentId ? ws.comments.find((c) => c.id === q.commentId) ?? null : null;
+                const taskId = q.taskId ?? comment?.taskId;
+                const task = taskId ? ws.tasks.find((t) => t.id === taskId) : undefined;
+                const project = task ? ws.projects.find((p) => p.id === task.projectId) : undefined;
+                if (!task || !project) return null;
+                return structuredClone({ task, project, comment, count: ws.comments.filter((c) => c.taskId === task.id).length });
+              }
+              if (q.kind === "focusSessions") return structuredClone(ws.focusSessions);
+              return null;
+            }
+            case "commit_changes": {
+              const commit = args?.commit;
+              checkSelection(commit?.selection);
+              const entry = layers.get(commit!.selection.spaceId);
+              if (!entry || !meta) throw new Error("Espaço não encontrado");
+              entry.working = applyChanges(entry.working, commit!.changes);
+              if (commit!.queue) {
+                const remote = meta.remotes.find((r) => r.id === commit!.selection.spaceId);
+                if (!remote) throw new Error("Espaço remoto não encontrado");
+                if (commit!.queue.kind === "append") remote.pending = [...remote.pending, structuredClone(commit!.queue.operation)];
+                else if (commit!.queue.kind === "amend") {
+                  const target = commit!.queue.operation;
+                  remote.pending = remote.pending.map((op) => op.id === target.id ? structuredClone(target) : op);
+                } else if (commit!.queue.kind === "cancel") {
+                  const dropId = commit!.queue.operationId;
+                  remote.pending = remote.pending.filter((op) => op.id !== dropId);
+                }
+              }
+              meta = { ...meta, generation: meta.generation + 1 };
+              saveState();
+              return meta.generation;
+            }
+            case "reconcile_replica": {
+              const req = args?.request;
+              checkSelection(req?.selection);
+              const entry = layers.get(req!.selection.spaceId);
+              if (!entry || !meta) throw new Error("Espaço não encontrado");
+              if (req!.snapshot) entry.confirmed = applySnapshot(entry.confirmed, req!.snapshot as Record<string, unknown>);
+              if (entry.confirmed) entry.working = structuredClone(entry.confirmed);
+              const drop = new Set(req!.removed);
+              meta = {
+                ...meta, generation: meta.generation + 1,
+                remotes: meta.remotes.map((r) => r.id === req!.selection.spaceId ? {
+                  ...r, cursor: req!.cursor, notice: req!.notice ?? r.notice,
+                  user: req!.email ? { ...r.user, email: req!.email } : r.user,
+                  pending: r.pending.filter((op) => !drop.has(op.id)),
+                } : r),
+              };
+              saveState();
+              return meta.generation;
+            }
+            case "apply_replay": {
+              const req = args?.request;
+              checkSelection(req?.selection);
+              const entry = layers.get(req!.selection.spaceId);
+              if (!entry || !meta) throw new Error("Espaço não encontrado");
+              if (req!.changes) entry.working = applyChanges(entry.working, req!.changes);
+              meta = { ...meta, generation: meta.generation + 1 };
+              saveState();
+              return meta.generation;
             }
             case "mark_operation_sent": {
-              if (!stored || args?.selection?.generation !== stored.generation) throw new Error("Geração inválida");
-              const value = structuredClone(stored.value);
-              const operation = value.server?.pending.find(({ id }) => id === args.id);
-              if (operation) operation.sent = true;
-              stored = { generation: stored.generation + 1, value };
-              return stored.generation;
+              checkSelection(args?.selection);
+              meta = {
+                ...meta!, generation: meta!.generation + 1,
+                remotes: meta!.remotes.map((r) => r.id === args!.selection!.spaceId
+                  ? { ...r, pending: r.pending.map((op) => op.id === args?.id ? { ...op, sent: true as const } : op) } : r),
+              };
+              saveState();
+              return meta.generation;
             }
             case "server_request": {
               if (!simulateServer) throw new Error("Servidor indisponível na prévia");
-              const server = stored?.value.server;
-              if (!server) throw new Error("Servidor não configurado");
+              const remote = meta?.remotes.find((r) => r.id === meta!.currentServerId) ?? meta?.remotes[0];
+              if (!remote) throw new Error("Servidor não configurado");
               if (args?.path === "/api/v1/auth/logout") return { status: 204, body: null };
               if (args?.path?.startsWith("/api/v1/mcp-keys")) {
                 if (args.method === "GET") return { status: 200, body: { keys: mcpKeys } };
@@ -103,8 +450,8 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
                 mcpKeys = [key, ...mcpKeys];
                 return { status: 201, body: { ...key, secret: `feito_mcp_${"a".repeat(43)}` } };
               }
-              if (args?.path === "/api/v1/auth/login") return { status: 200, body: { user: { ...server.user, email: args.body?.email }, mustChangePassword: false } };
-              return { status: 200, body: { user: { ...server.user, email: args?.body?.email ?? server.user.email }, cursor: 0, workspace: server.confirmed } };
+              if (args?.path === "/api/v1/auth/login") return { status: 200, body: { user: { ...remote.user, email: args.body?.email }, mustChangePassword: false } };
+              return { status: 200, body: { user: { ...remote.user, email: args?.body?.email ?? remote.user.email }, cursor: 0, workspace: layers.get(remote.id)?.confirmed } };
             }
             case "start_product_events": return ++callbackId;
             case "stop_product_events": return;
@@ -167,7 +514,7 @@ export async function mockDesktop(page: Page, initial: Awaited<ReturnType<Bridge
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
     });
-  }, { initial, simulateServer, lostKey });
+  }, { initial, simulateServer, lostKey, persist });
 }
 
 /** Existing interaction scenarios explicitly exercise the Portuguese interface. */

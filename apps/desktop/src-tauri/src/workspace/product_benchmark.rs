@@ -38,10 +38,7 @@ fn measure(size: u64, mode: &str) {
     let store = WorkspaceStore::new_dev(directory.path().to_path_buf());
     let app = test::mock_builder()
         .manage(store.clone())
-        .invoke_handler(tauri::generate_handler![
-            write_workspace,
-            write_workspace_title
-        ])
+        .invoke_handler(tauri::generate_handler![read_scope, commit_changes])
         .build(test::mock_context(test::noop_assets()))
         .unwrap();
     let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -85,39 +82,69 @@ fn measure(size: u64, mode: &str) {
             );
             verified = false;
             scenarios += 1;
-            let profile = legacy::profile(body["value"].take(), 1).unwrap();
-            let serialized = profile.to_string();
-            let oversized = serialized.len() > MAX_DOCUMENT_BYTES;
             let mut db = store
                 .open_relational(|create| store.storage_key(create))
                 .unwrap();
-            // Seed the disposable fixture directly so an oversized replica can still
-            // test the scoped title command and the current write_workspace rejection.
             let tx = db.transaction().unwrap();
             tx.execute_batch("DELETE FROM selection; DELETE FROM spaces;")
                 .unwrap();
-            let import =
-                include_str!("../../../../../packages/core/sqlite/queries/import-profile.sql");
-            tx.execute(import, [serialized]).unwrap();
+            tx.commit().unwrap();
+            let workspace = body["workspace"].take();
+            let snap = scoped::snapshot_for_workspace(workspace);
+            let space_id = body["spaceId"].as_str().unwrap().to_owned();
+            if mode == "queued" {
+                scoped::write_space(
+                    &mut db,
+                    None,
+                    scoped::SpaceWrite::Init {
+                        local_id: None,
+                        snapshot: None,
+                    },
+                )
+                .unwrap();
+                scoped::write_space(
+                    &mut db,
+                    Some(1),
+                    scoped::SpaceWrite::ConnectServer {
+                        id: space_id,
+                        origin: body["origin"].as_str().unwrap().to_owned(),
+                        user_id: body["userId"].as_str().unwrap().to_owned(),
+                        email: body["email"].as_str().unwrap().to_owned(),
+                        cursor: 1,
+                        snapshot: Some(snap),
+                        remove_origin: None,
+                    },
+                )
+                .unwrap();
+            } else {
+                scoped::write_space(
+                    &mut db,
+                    None,
+                    scoped::SpaceWrite::Init {
+                        local_id: Some(space_id),
+                        snapshot: Some(snap),
+                    },
+                )
+                .unwrap();
+            }
             let expected_rows = if mode == "queued" { 2 * size } else { size };
-            assert_eq!(count(&tx, "SELECT count(*) FROM tasks"), expected_rows);
+            assert_eq!(count(&db, "SELECT count(*) FROM tasks"), expected_rows);
             assert_eq!(
-                count(&tx, "SELECT count(*) FROM projects"),
+                count(&db, "SELECT count(*) FROM projects"),
                 expected_rows / size * 100
             );
-            tx.commit().unwrap();
-            writeln!(
-                reply,
-                "[null,{}]",
-                json!({ "generation": 1, "oversized": oversized })
-            )
-            .unwrap();
+            let gen = count(&db, "SELECT generation FROM selection");
+            writeln!(reply, "[null,{}]", json!({ "generation": gen })).unwrap();
         } else if command == "verify" {
             let db = store
                 .open_relational(|create| store.storage_key(create))
                 .unwrap();
             let accepted = body["accepted"].as_u64().unwrap();
-            assert_eq!(count(&db, "SELECT generation FROM selection"), accepted + 1);
+            let base_gen = if mode == "queued" { 2 } else { 1 };
+            assert_eq!(
+                count(&db, "SELECT generation FROM selection"),
+                accepted + base_gen
+            );
             assert_eq!(
                 count(&db, "SELECT count(*) FROM pending_operations"),
                 if mode == "queued" { accepted } else { 0 },

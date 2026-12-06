@@ -614,22 +614,51 @@ mod tests {
     const HOME: &str = "remote:https://casa.example:ana";
     const TEAM: &str = "remote:https://equipe.example:ana";
 
-    fn server(origin: &str) -> Value {
-        let workspace = document(&["task"])["local"].take();
-        json!({
-            "origin": origin, "user": { "id": "ana", "email": "ana@feito.example" }, "cursor": 1,
-            "confirmed": workspace, "working": workspace, "pending": [],
-        })
-    }
-
     fn store() -> (tempfile::TempDir, WorkspaceStore) {
         let directory = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new(directory.path().into(), "app.feito.copies.test".into());
-        let value = json!({
-            "version": 1, "active": "server", "server": server("https://casa.example"),
-            "previousServers": [server("https://equipe.example")],
-        });
-        store.write_relational(None, value, key).unwrap();
+        let workspace = document(&["task"])["local"].take();
+        let snap = scoped::snapshot_for_workspace(workspace);
+        store
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: None,
+                    snapshot: None,
+                },
+                key,
+            )
+            .unwrap();
+        store
+            .write_space_relational(
+                Some(1),
+                scoped::SpaceWrite::ConnectServer {
+                    id: HOME.into(),
+                    origin: "https://casa.example".into(),
+                    user_id: "ana".into(),
+                    email: "ana@feito.example".into(),
+                    cursor: 1,
+                    snapshot: Some(snap.clone()),
+                    remove_origin: None,
+                },
+                key,
+            )
+            .unwrap();
+        store
+            .write_space_relational(
+                Some(2),
+                scoped::SpaceWrite::ConnectServer {
+                    id: TEAM.into(),
+                    origin: "https://equipe.example".into(),
+                    user_id: "ana".into(),
+                    email: "ana@feito.example".into(),
+                    cursor: 1,
+                    snapshot: Some(snap),
+                    remove_origin: None,
+                },
+                key,
+            )
+            .unwrap();
         (directory, store)
     }
 
@@ -812,11 +841,11 @@ mod tests {
             json!({ "action": "setKeep", "spaceId": TEAM, "keep": true }),
         );
         store
-            .write_relational(
-                Some(1),
-                json!({
-                    "version": 1, "active": "server", "server": server("https://casa.example"),
-                }),
+            .write_space_relational(
+                Some(3),
+                scoped::SpaceWrite::RemoveServer {
+                    origin: "https://equipe.example".into(),
+                },
                 key,
             )
             .unwrap();

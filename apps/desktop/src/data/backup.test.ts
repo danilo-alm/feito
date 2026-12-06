@@ -5,6 +5,7 @@ import { starterCounts } from "@feito/core/product/starter";
 import type { ImportPreview, SearchResult, TaskAttachments } from "@feito/core/types";
 import { memoryFiles, type AttachmentFiles } from "./attachments";
 import { createDesktop, type Bridge, type LocalBackup } from "./desktop";
+import { memoryDesktopBridge } from "./memory-bridge";
 
 // Gerado por `save_local_backup`, no armazenamento nativo.
 const nativeZip = "UEsDBAoAAAAAAAAAIQAnKX84FQAAABUAAAAKAAAAZGFkb3MuanNvbnsidHlwZSI6ImZlaXRvLWRhdGEifVBLAwQKAAAAAAAAACEA+BNK+ggAAAAIAAAAIAAAAGFuZXhvcy8wMDAxLUNvbnRyYXRvIHByaXZhZG8ucGRmY29udGV1ZG9QSwMECgAAAAAAAAAhAFeDmCH4AAAA+AAAAAsAAABhbmV4b3MuanNvbnsiYXR0YWNobWVudHMiOlt7ImNvbnRlbnRUeXBlIjoiYXBwbGljYXRpb24vcGRmIiwiY3JlYXRlZEF0IjoiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwiZHVyYXRpb25NcyI6bnVsbCwibmFtZSI6IkNvbnRyYXRvIHByaXZhZG8ucGRmIiwicGF0aCI6ImFuZXhvcy8wMDAxLUNvbnRyYXRvIHByaXZhZG8ucGRmIiwic2l6ZSI6OCwidGFza0lkIjoidDEifV0sInNjaGVtYVZlcnNpb24iOjEsInR5cGUiOiJmZWl0by1hdHRhY2htZW50cyJ9UEsBAgoDCgAAAAAAAAAhACcpfzgVAAAAFQAAAAoAAAAAAAAAAAAAAICBAAAAAGRhZG9zLmpzb25QSwECCgMKAAAAAAAAACEA+BNK+ggAAAAIAAAAIAAAAAAAAAAAAAAAgIE9AAAAYW5leG9zLzAwMDEtQ29udHJhdG8gcHJpdmFkby5wZGZQSwECCgMKAAAAAAAAACEAV4OYIfgAAAD4AAAACwAAAAAAAAAAAAAAgIGDAAAAYW5leG9zLmpzb25QSwUGAAAAAAMAAwC/AAAApAEAAAAA";
@@ -77,15 +78,10 @@ async function exported() {
 }
 
 function local(extra: Partial<Bridge> = {}, save?: AttachmentFiles["save"]) {
-  let stored: Awaited<ReturnType<Bridge["read"]>> = null;
-  const files = memoryFiles((_space, taskId) => !!stored?.value.local?.tasks.some((task) => task.id === taskId));
+  const memory = memoryDesktopBridge(async () => { throw new Error("Sem internet"); });
+  const files = memoryFiles((spaceId, taskId) => memory.hasTask(spaceId, taskId));
   const client = createDesktop({
-    read: async () => structuredClone(stored),
-    write: async (generation, value) => {
-      stored = structuredClone({ generation: (generation ?? 0) + 1, value });
-      return structuredClone(stored);
-    },
-    request: async () => { throw new Error("Sem internet"); },
+    ...memory.bridge,
     files: save ? { ...files, save } : files,
     ...extra,
   }, vi.fn());

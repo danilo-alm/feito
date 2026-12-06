@@ -24,15 +24,16 @@ const sidebarLabels = (page: Page) => page.locator("nav.side .proj-row").filter(
 /** Nomes guardados pela ponte nativa simulada, na ordem da navegação do espaço salvo. */
 async function savedOrder(page: Page) {
   return page.evaluate(async () => {
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string) => Promise<{
-      value: { local: { projects: { isInbox: boolean; data: { name: string; position?: number } }[];
-        labels: { data: { name: string; position?: number } }[] } };
-    }> } }).__TAURI_INTERNALS__;
-    const { value } = await internals.invoke("read_workspace");
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const meta = await internals.invoke("read_meta") as { generation: number; epoch: string; spaceId: string };
+    const local = await internals.invoke("read_layer", { selection: { spaceId: meta.spaceId, generation: meta.generation, epoch: meta.epoch }, layer: "working" }) as {
+      projects: { isInbox: boolean; data: { name: string; position?: number } }[];
+      labels: { data: { name: string; position?: number } }[];
+    };
     const byPosition = <T extends { data: { name: string; position?: number } }>(items: T[]) =>
       items.filter((item) => item.data.position !== undefined)
         .sort((a, b) => a.data.position! - b.data.position!).map((item) => item.data.name);
-    return { projects: byPosition(value.local.projects.filter((project) => !project.isInbox)), labels: byPosition(value.local.labels) };
+    return { projects: byPosition(local.projects.filter((project) => !project.isInbox)), labels: byPosition(local.labels) };
   });
 }
 
@@ -76,11 +77,12 @@ test("reordena projetos e etiquetas da barra lateral com o mouse, o teclado e o 
 /** Projeto principal de cada projeto salvo pela ponte nativa simulada, por nome. */
 async function savedParents(page: Page) {
   return page.evaluate(async () => {
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string) => Promise<{
-      value: { local: { projects: { id: string; isInbox: boolean; data: { name: string; parentId?: string } }[] } };
-    }> } }).__TAURI_INTERNALS__;
-    const { value } = await internals.invoke("read_workspace");
-    const projects = value.local.projects.filter((project) => !project.isInbox);
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const meta = await internals.invoke("read_meta") as { generation: number; epoch: string; spaceId: string };
+    const local = await internals.invoke("read_layer", { selection: { spaceId: meta.spaceId, generation: meta.generation, epoch: meta.epoch }, layer: "working" }) as {
+      projects: { id: string; isInbox: boolean; data: { name: string; parentId?: string } }[];
+    };
+    const projects = local.projects.filter((project) => !project.isInbox);
     return Object.fromEntries(projects.filter((project) => project.data.parentId).map((project) =>
       [project.data.name, projects.find((parent) => parent.id === project.data.parentId)?.data.name]));
   });

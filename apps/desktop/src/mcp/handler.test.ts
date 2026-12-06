@@ -1,26 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CompleteResponse, Navigation, TaskDetail, TodayView } from "@feito/core/types";
 import { toolList } from "@feito/core/mcp/tools";
+import { snapshotPayloadForWorkspace } from "@feito/core/product/changeset";
 import { createDesktop, type Bridge } from "../data/desktop";
 import { newWorkspace } from "../data/local";
+import { memoryDesktopBridge } from "../data/memory-bridge";
 import { createToolHandler } from "./handler";
 
-function memoryBridge(): Bridge {
-  let stored: Awaited<ReturnType<Bridge["read"]>> = {
-    generation: 1, value: { version: 1, active: "local", local: newWorkspace() },
-  };
-  return {
-    read: async () => structuredClone(stored),
-    write: async (generation, value) => {
-      stored = { generation: (generation ?? 0) + 1, value: structuredClone(value) };
-      return structuredClone(stored);
-    },
-    request: async () => { throw new Error("Sem servidor neste teste."); },
-  };
+async function memoryBridge(): Promise<Bridge> {
+  const { bridge } = memoryDesktopBridge(async () => { throw new Error("Sem servidor neste teste."); });
+  const workspace = newWorkspace();
+  await bridge.writeSpace(null, {
+    kind: "init", localId: workspace.projects[0].id, snapshot: snapshotPayloadForWorkspace(workspace),
+  });
+  return bridge;
 }
 
 async function setup() {
-  const desktop = createDesktop(memoryBridge(), () => undefined);
+  const desktop = createDesktop(await memoryBridge(), () => undefined);
   await desktop.initialize();
   const onChange = vi.fn();
   const handle = createToolHandler(desktop, onChange);

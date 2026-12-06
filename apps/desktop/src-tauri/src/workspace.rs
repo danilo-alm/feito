@@ -22,13 +22,11 @@ use zeroize::Zeroizing;
 pub mod attachments;
 pub mod backup;
 pub mod copies;
-mod legacy;
 #[cfg(all(test, feature = "sqlite-proof"))]
 mod product_benchmark;
 pub mod recovery;
 mod relational;
 mod scoped;
-mod title;
 
 const STORE_ERROR: &str = "Não foi possível acessar os dados locais.";
 const KEY_ERROR: &str = "Não foi possível acessar a chave do Feito no cofre do sistema.";
@@ -39,8 +37,6 @@ const NEWER_VERSION_ERROR: &str = "Os dados locais foram gravados por outra vers
 const WRONG_CODE_ERROR: &str = "Este código não abre estes dados.";
 const DAMAGED_ERROR: &str = "Os arquivos dos dados locais estão danificados.";
 const SAVE_CONFLICT: &str = "Os dados locais mudaram em outra janela. Recarregue e tente de novo.";
-const MAX_DOCUMENT_BYTES: usize = 64 * 1024 * 1024;
-const MAX_GENERATION: i64 = 9_007_199_254_740_991;
 const NONCE_BYTES: usize = 24;
 const KEY_ENTRY: &str = "workspace-v1";
 const DEV_KEY_FILE: &str = "workspace.key";
@@ -76,12 +72,6 @@ pub struct WorkspaceStore {
     credential_service: Option<String>,
     // Reuse the key across reads and writes to avoid repeated system prompts in packaged builds.
     key_cache: Arc<Mutex<Option<StoreKey>>>,
-}
-
-#[derive(Serialize)]
-pub struct VersionedWorkspace {
-    generation: i64,
-    value: Value,
 }
 
 impl WorkspaceStore {
@@ -259,18 +249,14 @@ fn dev_key(directory: &Path, can_create: bool) -> StoreResult<StoreKey> {
 }
 
 #[tauri::command]
-pub async fn read_workspace(
-    store: State<'_, WorkspaceStore>,
-) -> Result<Option<VersionedWorkspace>, OpenFailure> {
+pub async fn read_meta(store: State<'_, WorkspaceStore>) -> Result<Option<Value>, OpenFailure> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let result = store.read_relational(|can_create| store.storage_key(can_create));
+        let result = store.read_meta_relational(|can_create| store.storage_key(can_create));
         if matches!(result, Err(DECRYPTION_ERROR)) {
-            // The vault item may be fixed while the app is open: read it again on the next try.
             store.forget_key()?;
         }
         if result.is_ok() {
-            // Leftover files only take up space. The next opening tries again.
             let _ = store.clean_attachments(|can_create| store.storage_key(can_create));
         }
         result
@@ -294,16 +280,36 @@ pub async fn reset_workspace(store: State<'_, WorkspaceStore>) -> Result<(), Ope
 }
 
 #[tauri::command]
-pub async fn write_workspace(
+pub async fn write_space(
     store: State<'_, WorkspaceStore>,
     generation: Option<i64>,
-    value: Value,
-) -> Result<VersionedWorkspace, String> {
+    update: Value,
+) -> Result<Value, String> {
     let store = store.inner().clone();
+    let update: scoped::SpaceWrite = serde_json::from_value(update).map_err(|_| STORE_ERROR)?;
     tauri::async_runtime::spawn_blocking(move || {
-        store.write_relational(generation, value, |can_create| {
+        store.write_space_relational(generation, update, |can_create| {
             store.storage_key(can_create)
         })
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn read_layer(
+    store: State<'_, WorkspaceStore>,
+    selection: Value,
+    layer: Option<String>,
+) -> Result<Option<Value>, String> {
+    let store = store.inner().clone();
+    let selection: scoped::Selection =
+        serde_json::from_value(selection).map_err(|_| STORE_ERROR)?;
+    let layer = layer.unwrap_or_else(|| "working".to_owned());
+    tauri::async_runtime::spawn_blocking(move || -> StoreResult<Option<Value>> {
+        let db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        scoped::read_layer(&db, &selection, &layer).map_err(|_| STORE_ERROR)
     })
     .await
     .map_err(|_| STORE_ERROR)?
@@ -318,7 +324,8 @@ pub async fn read_workspace_context(
     id: String,
 ) -> Result<Option<Value>, String> {
     let store = store.inner().clone();
-    let selection: title::Selection = serde_json::from_value(selection).map_err(|_| STORE_ERROR)?;
+    let selection: scoped::Selection =
+        serde_json::from_value(selection).map_err(|_| STORE_ERROR)?;
     let query = match kind.as_str() {
         "task" => include_str!("../../../../packages/core/sqlite/queries/task-context.sql"),
         "project" => {
@@ -329,7 +336,7 @@ pub async fn read_workspace_context(
     tauri::async_runtime::spawn_blocking(move || -> StoreResult<Option<Value>> {
         let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
         let tx = db.transaction().map_err(|_| STORE_ERROR)?;
-        if title::generation(&tx, &selection).map_err(|_| STORE_ERROR)?
+        if scoped::generation(&tx, &selection).map_err(|_| STORE_ERROR)?
             != Some(selection.generation)
         {
             return Err(SAVE_CONFLICT);
@@ -343,28 +350,6 @@ pub async fn read_workspace_context(
         tx.commit().map_err(|_| STORE_ERROR)?;
         json.map(|json| serde_json::from_str(&json).map_err(|_| STORE_ERROR))
             .transpose()
-    })
-    .await
-    .map_err(|_| STORE_ERROR)?
-    .map_err(String::from)
-}
-
-#[tauri::command]
-pub async fn write_workspace_title(
-    store: State<'_, WorkspaceStore>,
-    edit: Value,
-) -> Result<i64, String> {
-    let store = store.inner().clone();
-    let edit: title::TitleEdit = serde_json::from_value(edit).map_err(|_| STORE_ERROR)?;
-    if edit.title.trim().is_empty() || edit.title.chars().count() > 500 || edit.revision < 1 {
-        return Err(STORE_ERROR.into());
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
-        match title::commit_title(&mut db, edit).map_err(|_| STORE_ERROR)? {
-            title::Commit::Applied { generation, .. } => Ok(generation),
-            _ => Err(SAVE_CONFLICT),
-        }
     })
     .await
     .map_err(|_| STORE_ERROR)?
@@ -458,13 +443,13 @@ pub async fn apply_replay(store: State<'_, WorkspaceStore>, commit: Value) -> Re
 #[tauri::command]
 pub async fn mark_operation_sent(
     store: State<'_, WorkspaceStore>,
-    selection: title::Selection,
+    selection: scoped::Selection,
     id: String,
 ) -> Result<i64, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut db = store.open_relational(|can_create| store.storage_key(can_create))?;
-        title::mark_sent(&mut db, &selection, &id)
+        scoped::mark_sent(&mut db, &selection, &id)
             .map_err(|_| STORE_ERROR)?
             .ok_or(SAVE_CONFLICT)
     })

@@ -68,8 +68,8 @@ const commands = {
   readRelationalTask(db, { selection, id }) {
     return createSqliteStorage(db, statements).readTask(selection, id);
   },
-  commitRelationalTitle(db, edit) {
-    return createSqliteStorage(db, statements).commitTitle(edit);
+  commitRelationalChanges(db, commit) {
+    return createSqliteStorage(db, statements).commitChanges(commit);
   },
   setup(db, { size }) {
     db.transaction("immediate", () => {

@@ -1,7 +1,6 @@
 use super::*;
 use hkdf::Hkdf;
 use rusqlite::{params, ErrorCode, TransactionBehavior};
-use serde_json::json;
 use sha2::Sha256;
 use std::{
     fmt::Write,
@@ -30,10 +29,6 @@ const MIGRATIONS: &[&str] = &[
 ];
 const DATABASE: &str = "feito-relational.sqlite3";
 const RECOVERY_DIRECTORY: &str = "recovery";
-const READ_PROFILE: &str =
-    include_str!("../../../../../packages/core/sqlite/queries/read-profile.sql");
-const SAVE_PROFILE: &str =
-    include_str!("../../../../../packages/core/sqlite/queries/save-profile.sql");
 fn connect(path: &Path, root: &StoreKey) -> StoreResult<Connection> {
     let mut key = Zeroizing::new([0; 32]);
     Hkdf::<Sha256>::new(None, &root[..])
@@ -67,44 +62,6 @@ fn connect(path: &Path, root: &StoreKey) -> StoreResult<Connection> {
     )
     .map_err(|_| STORE_ERROR)?;
     Ok(db)
-}
-
-fn document(profile: Value) -> Option<VersionedWorkspace> {
-    let selection = profile.get("selection")?;
-    let generation = selection["generation"].as_i64()?;
-    let selected = selection["spaceId"].as_str();
-    let current = selection["currentServerId"].as_str();
-    let local = profile.get("local").filter(|value| value.is_object());
-    let active = if selected.is_none() {
-        "none"
-    } else if selected == current {
-        "server"
-    } else if selected == local.and_then(|value| value["id"].as_str()) {
-        "local"
-    } else {
-        return None;
-    };
-    let mut value = json!({"version": 1, "active": active});
-    if let Some(local) = local {
-        value["local"] = local.get("workspace")?.clone();
-    }
-    let mut previous = Vec::new();
-    for remote in profile["remotes"].as_array()? {
-        let mut remote = remote.as_object()?.clone();
-        let id = remote.remove("id")?;
-        if remote.get("notice").is_some_and(Value::is_null) {
-            remote.remove("notice");
-        }
-        if id.as_str() == current {
-            value["server"] = Value::Object(remote);
-        } else {
-            previous.push(Value::Object(remote));
-        }
-    }
-    if !previous.is_empty() {
-        value["previousServers"] = json!(previous);
-    }
-    Some(VersionedWorkspace { generation, value })
 }
 
 impl WorkspaceStore {
@@ -241,71 +198,28 @@ impl WorkspaceStore {
         Ok(db)
     }
 
-    pub(super) fn read_relational(
+    pub(super) fn read_meta_relational(
         &self,
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
-    ) -> StoreResult<Option<VersionedWorkspace>> {
+    ) -> StoreResult<Option<Value>> {
         let db = self.open_relational(load_key)?;
-        let profile: Option<String> = db
-            .query_row(READ_PROFILE, [true], |row| row.get(0))
-            .optional()
-            .map_err(|_| STORE_ERROR)?;
-        profile
-            .map(|profile| {
-                let value = serde_json::from_str(&profile).map_err(|_| STORE_ERROR)?;
-                document(value).ok_or(STORE_ERROR)
-            })
-            .transpose()
+        scoped::read_meta(&db).map_err(|_| STORE_ERROR)
     }
 
-    pub(super) fn write_relational(
+    pub(super) fn write_space_relational(
         &self,
         expected: Option<i64>,
-        value: Value,
+        update: scoped::SpaceWrite,
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
-    ) -> StoreResult<VersionedWorkspace> {
+    ) -> StoreResult<Value> {
         let mut db = self.open_relational(load_key)?;
-        let tx = db
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|_| STORE_ERROR)?;
-        let current = tx
-            .query_row("SELECT generation FROM selection WHERE id = 1", [], |row| {
-                row.get(0)
-            })
-            .optional()
-            .map_err(|_| STORE_ERROR)?;
-        if current != expected {
+        let Some((meta, removed)) =
+            scoped::write_space(&mut db, expected, update).map_err(|_| STORE_ERROR)?
+        else {
             return Err(SAVE_CONFLICT);
-        }
-        let generation = current
-            .unwrap_or_default()
-            .checked_add(1)
-            .filter(|value| *value <= MAX_GENERATION)
-            .ok_or(STORE_ERROR)?;
-        let mut profile = super::legacy::profile(value.clone(), generation).ok_or(STORE_ERROR)?;
-        profile["replaceSpaces"] = json!(true);
-        let serialized = Zeroizing::new(profile.to_string());
-        if serialized.len() > MAX_DOCUMENT_BYTES {
-            return Err(
-                "O espaço de trabalho excede o limite de armazenamento local desta versão.",
-            );
-        }
-        tx.execute(SAVE_PROFILE, [serialized.as_str()])
-            .map_err(|_| STORE_ERROR)?;
-        tx.execute(
-            "UPDATE replica_state
-             SET sync_paused = coalesce(remote.value ->> '$.syncPaused', 0)
-             FROM json_each(?1, '$.remotes') AS remote
-             WHERE space_id = remote.value ->> '$.id'
-               AND sync_paused <> coalesce(remote.value ->> '$.syncPaused', 0)",
-            [serialized.as_str()],
-        )
-        .map_err(|_| STORE_ERROR)?;
-        let mut removed = attachments::forget_missing_tasks(&tx).map_err(|_| STORE_ERROR)?;
-        removed.extend(copies::forget_missing_tasks(&tx).map_err(|_| STORE_ERROR)?);
-        tx.commit().map_err(|_| STORE_ERROR)?;
+        };
         self.remove_attachment_files(&removed);
-        Ok(VersionedWorkspace { generation, value })
+        Ok(meta)
     }
 
     pub(super) fn read_relational_session(
@@ -347,6 +261,7 @@ impl WorkspaceStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn dev_store_reopens_with_its_file_key_and_refuses_to_replace_a_lost_key() {
@@ -401,8 +316,17 @@ mod tests {
         WorkspaceStore::new(directory.to_path_buf(), "app.feito.sqlite.test".into())
     }
 
-    fn local_document() -> Value {
-        json!({ "version": 1, "active": "local", "local": workspace() })
+    fn init_local(store: &WorkspaceStore) {
+        store
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(scoped::snapshot_for_workspace(workspace())),
+                },
+                key,
+            )
+            .unwrap();
     }
 
     fn missing_key(can_create: bool) -> StoreResult<StoreKey> {
@@ -422,11 +346,11 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path();
         let store = store_at(path);
-        store.write_relational(None, local_document(), key).unwrap();
+        init_local(&store);
         fs::write(path.join("feito-relational.sqlite3-journal"), b"journal").unwrap();
         let relational = fs::read(path.join(DATABASE)).unwrap();
         assert_eq!(
-            store.read_relational(missing_key).err(),
+            store.read_meta_relational(missing_key).err(),
             Some(KEY_MISSING_ERROR)
         );
 
@@ -438,7 +362,7 @@ mod tests {
         assert!(!path.join(DATABASE).exists());
         assert!(!path.join("feito-relational.sqlite3-journal").exists());
         let fresh = store
-            .read_relational(|can_create| {
+            .read_meta_relational(|can_create| {
                 assert!(can_create);
                 Ok(Zeroizing::new([8; 32]))
             })
@@ -448,31 +372,34 @@ mod tests {
         let restored = tempfile::tempdir().unwrap();
         fs::copy(archive.join(DATABASE), restored.path().join(DATABASE)).unwrap();
         let loaded = store_at(restored.path())
-            .read_relational(key)
+            .read_meta_relational(key)
             .unwrap()
             .unwrap();
-        assert_eq!(loaded.value["local"]["projects"][0]["id"], "inbox");
+        assert_eq!(loaded["localId"], "inbox");
     }
 
     #[test]
     fn sets_aside_data_that_the_vault_key_cannot_open() {
         let directory = tempfile::tempdir().unwrap();
         let store = store_at(directory.path());
-        store.write_relational(None, local_document(), key).unwrap();
+        init_local(&store);
         let wrong = |_| Ok(Zeroizing::new([8; 32]));
-        assert_eq!(store.read_relational(wrong).err(), Some(DECRYPTION_ERROR));
+        assert_eq!(
+            store.read_meta_relational(wrong).err(),
+            Some(DECRYPTION_ERROR)
+        );
 
         store.archive_unreadable(wrong).unwrap();
 
         assert!(archived(directory.path()).join(DATABASE).exists());
-        assert!(store.read_relational(wrong).unwrap().is_none());
+        assert!(store.read_meta_relational(wrong).unwrap().is_none());
     }
 
     #[test]
     fn keeps_data_that_opens_or_may_open_later() {
         let directory = tempfile::tempdir().unwrap();
         let store = store_at(directory.path());
-        store.write_relational(None, local_document(), key).unwrap();
+        init_local(&store);
 
         store.archive_unreadable(key).unwrap();
         assert_eq!(
@@ -481,21 +408,24 @@ mod tests {
         );
 
         assert!(!directory.path().join(RECOVERY_DIRECTORY).exists());
-        assert!(store.read_relational(key).unwrap().is_some());
+        assert!(store.read_meta_relational(key).unwrap().is_some());
     }
 
     #[test]
     fn keeps_data_written_by_a_newer_version() {
         let directory = tempfile::tempdir().unwrap();
         let store = store_at(directory.path());
-        store.write_relational(None, local_document(), key).unwrap();
+        init_local(&store);
         store
             .open_relational(key)
             .unwrap()
             .pragma_update(None, "user_version", MIGRATIONS.len() + 1)
             .unwrap();
 
-        assert_eq!(store.read_relational(key).err(), Some(NEWER_VERSION_ERROR));
+        assert_eq!(
+            store.read_meta_relational(key).err(),
+            Some(NEWER_VERSION_ERROR)
+        );
         assert_eq!(
             store.archive_unreadable(key).err(),
             Some(NEWER_VERSION_ERROR)
@@ -554,20 +484,43 @@ mod tests {
             "data": { "body": "Synthetic note", "createdAt": "2026-11-22T00:00:00Z",
                 "editedAt": "2026-11-22T01:00:00Z" }
         }]);
-        let document = json!({ "version": 1, "active": "local", "local": local });
-        store.write_relational(None, document.clone(), key).unwrap();
-        let loaded = store.read_relational(key).unwrap().unwrap();
-        assert_eq!(loaded.value["local"]["comments"], local["comments"]);
+        let expected_comments = local["comments"].clone();
+        store
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(scoped::snapshot_for_workspace(local)),
+                },
+                key,
+            )
+            .unwrap();
+        let db = store.open_relational(key).unwrap();
+        let layer = scoped::read_layer(
+            &db,
+            &scoped::Selection {
+                space_id: "inbox".into(),
+                epoch: String::new(),
+                generation: 1,
+            },
+            "working",
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(layer["comments"], expected_comments);
+        drop(db);
 
-        let mut without_task = document;
-        without_task["local"]["tasks"] = json!([]);
-        without_task["local"]
-            .as_object_mut()
-            .unwrap()
-            .remove("comments");
-        store.write_relational(Some(1), without_task, key).unwrap();
-        let loaded = store.read_relational(key).unwrap().unwrap();
-        assert_eq!(loaded.value["local"]["comments"], json!([]));
+        let mut without_task = workspace();
+        without_task["tasks"] = json!([]);
+        store
+            .write_space_relational(
+                Some(1),
+                scoped::SpaceWrite::ReplaceLocal {
+                    snapshot: scoped::snapshot_for_workspace(without_task),
+                },
+                key,
+            )
+            .unwrap();
         let db = store.open_relational(key).unwrap();
         let count: i64 = db
             .query_row("SELECT count(*) FROM task_comments", [], |row| row.get(0))
@@ -598,24 +551,42 @@ mod tests {
             session("first", json!("2026-11-22T10:25:00Z")),
             session("second", json!(null))
         ]);
-        let mut document = json!({ "version": 1, "active": "local", "local": local });
-        store.write_relational(None, document.clone(), key).unwrap();
-        let loaded = store.read_relational(key).unwrap().unwrap();
-        assert_eq!(
-            loaded.value["local"]["focusSessions"],
-            document["local"]["focusSessions"]
-        );
-
-        document["local"]["focusSessions"] =
-            json!([session("second", json!("2026-11-22T10:30:00Z"))]);
+        let initial_sessions = local["focusSessions"].clone();
         store
-            .write_relational(Some(1), document.clone(), key)
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(scoped::snapshot_for_workspace(local.clone())),
+                },
+                key,
+            )
             .unwrap();
-        let loaded = store.read_relational(key).unwrap().unwrap();
-        assert_eq!(
-            loaded.value["local"]["focusSessions"],
-            document["local"]["focusSessions"]
-        );
+        let db = store.open_relational(key).unwrap();
+        let loaded = scoped::read_layer(
+            &db,
+            &scoped::Selection {
+                space_id: "inbox".into(),
+                epoch: String::new(),
+                generation: 1,
+            },
+            "working",
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(loaded["focusSessions"], initial_sessions);
+        drop(db);
+
+        local["focusSessions"] = json!([session("second", json!("2026-11-22T10:30:00Z"))]);
+        store
+            .write_space_relational(
+                Some(1),
+                scoped::SpaceWrite::ReplaceLocal {
+                    snapshot: scoped::snapshot_for_workspace(local),
+                },
+                key,
+            )
+            .unwrap();
         let db = store.open_relational(key).unwrap();
         let count: i64 = db
             .query_row("SELECT count(*) FROM focus_sessions", [], |row| row.get(0))
@@ -624,7 +595,7 @@ mod tests {
     }
 
     #[test]
-    fn merges_a_title_into_the_unsent_operation_atomically() {
+    fn merges_a_change_into_the_unsent_operation_atomically() {
         let directory = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new(
             directory.path().to_path_buf(),
@@ -636,11 +607,34 @@ mod tests {
         ))
         .unwrap();
         let edit = |generation: i64, title: &str, revision: i64, amend: bool| {
-            serde_json::from_value::<title::TitleEdit>(json!({
+            let op = json!({
+                "id": "op", "method": "PATCH", "path": "/tasks/task",
+                "body": { "title": title, "revision": 1 },
+                "authoredAt": format!("2026-11-22T00:00:{generation}Z")
+            });
+            serde_json::from_value::<scoped::ChangesCommit>(json!({
                 "selection": { "spaceId": "remote", "epoch": "epoch", "generation": generation },
-                "taskId": "task", "revision": revision, "title": title, "amend": amend,
-                "operation": { "id": "op", "method": "PATCH", "path": "/tasks/task", "body": { "title": title, "revision": 1 },
-                    "authoredAt": format!("2026-11-22T00:00:{generation}Z") },
+                "changes": {
+                    "product": {
+                        "projects": { "upsert": [], "remove": [] },
+                        "sections": { "upsert": [], "remove": [] },
+                        "tasks": {
+                            "upsert": [{
+                                "id": "task", "revision": revision, "projectId": "project", "sectionId": null,
+                                "parentId": null, "occurrenceId": null,
+                                "data": { "title": title, "description": "", "priority": 4, "position": 0,
+                                    "createdAt": "2026-11-22T00:00:00Z", "completedAt": null, "dueDate": null,
+                                    "dueTime": null, "recurrenceRule": null }
+                            }],
+                            "remove": []
+                        },
+                        "labels": { "upsert": [], "remove": [] },
+                        "taskLabels": { "upsert": [], "remove": [] },
+                        "occurrences": {}
+                    }
+                },
+                "queue": if amend { json!({ "kind": "amend", "operation": op }) } else { json!({ "kind": "append", "operation": op }) },
+                "touched": { "tasks": ["task"] }
             }))
             .unwrap()
         };
@@ -653,13 +647,12 @@ mod tests {
             )
             .unwrap()
         };
-        title::commit_title(&mut db, edit(12, "First", 1, false)).unwrap();
+        scoped::commit_changes(&mut db, edit(12, "First", 2, false)).unwrap();
         assert_eq!(
-            title::commit_title(&mut db, edit(13, "Second", 2, true)).unwrap(),
-            title::Commit::Applied {
-                generation: 14,
-                revision: 2
-            }
+            scoped::commit_changes(&mut db, edit(13, "Second", 2, true))
+                .unwrap()
+                .0,
+            scoped::CommitOutcome::Applied { generation: 14 }
         );
         let merged = ("Second".to_string(), 2, "Second".to_string(), 0, 1);
         assert_eq!(state(&db), merged);
@@ -668,25 +661,25 @@ mod tests {
             "CREATE TEMP TRIGGER fail_queue BEFORE UPDATE ON pending_operations BEGIN SELECT RAISE(ABORT, 'forced'); END;",
         )
         .unwrap();
-        assert!(title::commit_title(&mut db, edit(14, "Lost", 2, true)).is_err());
+        assert!(scoped::commit_changes(&mut db, edit(14, "Lost", 2, true)).is_err());
         assert_eq!(state(&db), merged);
         db.execute_batch("DROP TRIGGER fail_queue").unwrap();
 
-        let selection = |generation: i64| title::Selection {
+        let selection = |generation: i64| scoped::Selection {
             space_id: "remote".into(),
             epoch: "epoch".into(),
             generation,
         };
         assert_eq!(
-            title::mark_sent(&mut db, &selection(13), "op").unwrap(),
+            scoped::mark_sent(&mut db, &selection(13), "op").unwrap(),
             None
         );
         assert_eq!(
-            title::mark_sent(&mut db, &selection(14), "op").unwrap(),
+            scoped::mark_sent(&mut db, &selection(14), "op").unwrap(),
             Some(15)
         );
         // Once sent, the content no longer changes.
-        assert!(title::commit_title(&mut db, edit(15, "Late", 2, true)).is_err());
+        assert!(scoped::commit_changes(&mut db, edit(15, "Late", 2, true)).is_err());
         assert_eq!(
             state(&db),
             ("Second".to_string(), 2, "Second".to_string(), 1, 1)
@@ -700,24 +693,42 @@ mod tests {
         let store = reopen();
         let load_key = |can_create| store.storage_key(can_create);
         let origin = "https://example.invalid";
-        let document = json!({ "version": 1, "active": "server", "local": workspace(),
-            "server": {
-                "origin": origin, "user": { "id": "account", "email": "account@example.invalid" },
-                "confirmed": workspace(), "working": workspace(), "cursor": 7,
-                "pending": [{ "id": "operation", "method": "PATCH", "path": "/tasks/task",
-                    "body": { "title": "Pending edit" }, "generatedIds": [], "authoredAt": "2026-11-22T00:00:00Z" }],
-            },
-        });
-        store.write_relational(None, document, load_key).unwrap();
+        let remote_id = format!("remote:{origin}:account");
+        let snap = scoped::snapshot_for_workspace(workspace());
+        store
+            .write_space_relational(
+                None,
+                scoped::SpaceWrite::Init {
+                    local_id: Some("inbox".into()),
+                    snapshot: Some(snap.clone()),
+                },
+                load_key,
+            )
+            .unwrap();
+        store
+            .write_space_relational(
+                Some(1),
+                scoped::SpaceWrite::ConnectServer {
+                    id: remote_id.clone(),
+                    origin: origin.into(),
+                    user_id: "account".into(),
+                    email: "account@example.invalid".into(),
+                    cursor: 7,
+                    snapshot: Some(snap),
+                    remove_origin: None,
+                },
+                load_key,
+            )
+            .unwrap();
         store
             .write_session(origin, Some(b"synthetic-cookie"))
             .unwrap();
         let store = reopen();
         let load_key = |can_create| store.storage_key(can_create);
-        let initial = store.read_relational(load_key).unwrap().unwrap();
-        assert_eq!(initial.generation, 1);
-        assert_eq!(initial.value["server"]["pending"][0]["id"], "operation");
-        assert!(initial.value["server"].get("syncPaused").is_none());
+        let initial = store.read_meta_relational(load_key).unwrap().unwrap();
+        assert_eq!(initial["generation"], 2);
+        assert_eq!(initial["remotes"][0]["cursor"], 7);
+        assert_eq!(initial["remotes"][0]["syncPaused"], false);
         assert_eq!(
             &store.read_session(origin).unwrap().unwrap()[..],
             b"synthetic-cookie"
@@ -731,34 +742,47 @@ mod tests {
             .windows(b"synthetic-cookie".len())
             .any(|bytes| bytes == b"synthetic-cookie"));
 
-        let mut next = initial.value;
-        next["server"]["syncPaused"] = json!(true);
-        next["server"]["pending"] = json!([]);
-        next["server"]["cursor"] = json!(8);
         assert_eq!(
             store
-                .write_relational(Some(0), next.clone(), load_key)
+                .write_space_relational(
+                    Some(0),
+                    scoped::SpaceWrite::SetSyncPaused {
+                        origin: origin.into(),
+                        paused: true,
+                    },
+                    load_key,
+                )
                 .err(),
             Some(SAVE_CONFLICT)
         );
-        store.write_relational(Some(1), next, load_key).unwrap();
-        let loaded = store.read_relational(load_key).unwrap().unwrap();
-        assert_eq!(loaded.value["server"]["cursor"], 8);
-        assert_eq!(loaded.value["server"]["pending"], json!([]));
-        assert_eq!(loaded.value["server"]["syncPaused"], true);
-        assert_eq!(loaded.value["local"]["projects"][0]["id"], "inbox");
-        let mut resumed = loaded.value;
-        resumed["server"]
-            .as_object_mut()
-            .unwrap()
-            .remove("syncPaused");
-        store.write_relational(Some(2), resumed, load_key).unwrap();
-        let resumed = store.read_relational(load_key).unwrap().unwrap();
-        assert!(resumed.value["server"].get("syncPaused").is_none());
+        let paused = store
+            .write_space_relational(
+                Some(2),
+                scoped::SpaceWrite::SetSyncPaused {
+                    origin: origin.into(),
+                    paused: true,
+                },
+                load_key,
+            )
+            .unwrap();
+        assert_eq!(paused["remotes"][0]["syncPaused"], true);
+        let resumed = store
+            .write_space_relational(
+                Some(3),
+                scoped::SpaceWrite::SetSyncPaused {
+                    origin: origin.into(),
+                    paused: false,
+                },
+                load_key,
+            )
+            .unwrap();
+        assert_eq!(resumed["remotes"][0]["syncPaused"], false);
         store.write_session(origin, None).unwrap();
         assert!(reopen().read_session(origin).unwrap().is_none());
         assert_eq!(
-            store.read_relational(|_| Ok(Zeroizing::new([9; 32]))).err(),
+            store
+                .read_meta_relational(|_| Ok(Zeroizing::new([9; 32])))
+                .err(),
             Some(DECRYPTION_ERROR)
         );
     }

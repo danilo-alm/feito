@@ -151,9 +151,10 @@ test("a Tabela reordena pelo título e move para outra seção", async ({ page }
 
   await expect.poll(() => page.evaluate(async (name) => {
     const bridge = (window as unknown as { __TAURI_INTERNALS__: {
-      invoke: (command: string) => Promise<{ value: { local: Workspace } }>;
+      invoke: (command: string, args?: unknown) => Promise<unknown>;
     } }).__TAURI_INTERNALS__;
-    const { value: { local } } = await bridge.invoke("read_workspace");
+    const meta = await bridge.invoke("read_meta") as { generation: number; epoch: string; spaceId: string };
+    const local = await bridge.invoke("read_layer", { selection: { spaceId: meta.spaceId, generation: meta.generation, epoch: meta.epoch }, layer: "working" }) as Workspace;
     const task = local.tasks.find(({ data }) => data.title === name);
     return local.sections.find(({ id }) => id === task?.sectionId)?.data.name;
   }, firstName)).toBe(otherSection);

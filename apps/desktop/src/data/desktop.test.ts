@@ -5,13 +5,13 @@ import { memoryCopies } from "./attachment-copies";
 import { memoryFiles } from "./attachments";
 import { createDesktop, openFailure, recoveryFailure, type Bridge } from "./desktop";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
+import { memoryDesktopBridge } from "./memory-bridge";
 
 const origin = "https://feito.example";
 const owner = { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "feito@example.test" };
 const alternate = { id: "ff7ca7e8-46ae-4f7d-aba0-6e6a27713090", email: "outra@example.test" };
 
 function testBridge(serverOrigin = origin) {
-  let stored: Awaited<ReturnType<Bridge["read"]>> = null;
   let workspace = newWorkspace();
   let cursor = 0;
   let connectedUser: typeof owner | undefined;
@@ -33,67 +33,60 @@ function testBridge(serverOrigin = origin) {
     return result.body as TaskDetail;
   }
 
-  const bridge: Bridge = {
-    async read() { return structuredClone(stored); },
-    async write(generation, value) {
-      expect(generation).toBe(stored?.generation ?? null);
-      stored = structuredClone({ generation: (generation ?? 0) + 1, value });
-      return structuredClone(stored);
-    },
-    async request(remoteOrigin, method, path, body) {
-      expect(remoteOrigin).toBe(serverOrigin);
-      if (!online) throw new Error("Sem internet");
-      if (method === "POST" && path === "/api/v1/auth/login") {
-        const { email } = body as { email: string };
-        loginEmails.push(email);
-        connectedUser = email === alternate.email ? alternate : owner;
-        return { status: 200, body: { user: connectedUser, mustChangePassword: false } };
+  const memory = memoryDesktopBridge(async (remoteOrigin, method, path, body) => {
+    expect(remoteOrigin).toBe(serverOrigin);
+    if (!online) throw new Error("Sem internet");
+    if (method === "POST" && path === "/api/v1/auth/login") {
+      const { email } = body as { email: string };
+      loginEmails.push(email);
+      connectedUser = email === alternate.email ? alternate : owner;
+      return { status: 200, body: { user: connectedUser, mustChangePassword: false } };
+    }
+    if (method === "POST" && path === "/api/v1/auth/logout") {
+      connectedUser = undefined;
+      return { status: 204, body: null };
+    }
+    if (!connectedUser) return { status: 401, body: null };
+    const url = new URL(path, serverOrigin);
+    expect(url.pathname).toBe("/api/v1/desktop-sync");
+    if (method === "GET") {
+      if (incremental && url.searchParams.get("incremental") === "1"
+        && url.searchParams.get("cursor") === String(incremental.from)) {
+        incrementalPulls++;
+        return { status: 200, body: { user: connectedUser, cursor, workspace: null, changes: incremental.changes } };
       }
-      if (method === "POST" && path === "/api/v1/auth/logout") {
-        connectedUser = undefined;
-        return { status: 204, body: null };
-      }
-      if (!connectedUser) return { status: 401, body: null };
-      const url = new URL(path, serverOrigin);
-      expect(url.pathname).toBe("/api/v1/desktop-sync");
-      if (method === "GET") {
-        if (incremental && url.searchParams.get("incremental") === "1"
-          && url.searchParams.get("cursor") === String(incremental.from)) {
-          incrementalPulls++;
-          return { status: 200, body: { user: connectedUser, cursor, workspace: null, changes: incremental.changes } };
-        }
-        return {
-          status: 200,
-          body: {
-            user: connectedUser,
-            cursor, workspace: url.searchParams.get("cursor") === String(cursor) ? null : structuredClone(workspace),
-          },
-        };
-      }
+      return {
+        status: 200,
+        body: {
+          user: connectedUser,
+          cursor, workspace: url.searchParams.get("cursor") === String(cursor) ? null : structuredClone(workspace),
+        },
+      };
+    }
 
-      if (blockedWrites) throw new Error("Não foi possível enviar a operação.");
-      const operation = body as LocalRequest & { id: string; userId?: string };
-      expect(operation.userId).toBe(connectedUser.id);
-      attempts.push(structuredClone(operation));
-      if ((operation.body as { title?: string } | undefined)?.title === rejectedTaskTitle && rejectedTaskTitle) {
-        return { status: 422, body: { error: { message: "Alteração rejeitada para o teste." } } };
-      }
-      if (receipts.has(operation.id)) {
-        expect(JSON.stringify(operation)).toBe(receipts.get(operation.id));
-      } else {
-        await changeServer({ ...operation, replay: true });
-        receipts.set(operation.id, JSON.stringify(operation));
-      }
-      if (loseNextResponse) {
-        loseNextResponse = false;
-        throw new Error("A resposta se perdeu depois da gravação.");
-      }
-      return { status: 200, body: { outcome: "applied" } };
-    },
-  };
+    if (blockedWrites) throw new Error("Não foi possível enviar a operação.");
+    const operation = body as LocalRequest & { id: string; userId?: string };
+    expect(operation.userId).toBe(connectedUser.id);
+    attempts.push(structuredClone(operation));
+    if ((operation.body as { title?: string } | undefined)?.title === rejectedTaskTitle && rejectedTaskTitle) {
+      return { status: 422, body: { error: { message: "Alteração rejeitada para o teste." } } };
+    }
+    if (receipts.has(operation.id)) {
+      expect(JSON.stringify(operation)).toBe(receipts.get(operation.id));
+    } else {
+      await changeServer({ ...operation, replay: true });
+      receipts.set(operation.id, JSON.stringify(operation));
+    }
+    if (loseNextResponse) {
+      loseNextResponse = false;
+      throw new Error("A resposta se perdeu depois da gravação.");
+    }
+    return { status: 200, body: { outcome: "applied" } };
+  });
 
   return {
-    bridge, changeServer, attempts, receipts, loginEmails,
+    bridge: memory.bridge, getMeta: memory.getMeta, getLayer: memory.getLayer,
+    changeServer, attempts, receipts, loginEmails,
     setOnline: (value: boolean) => { online = value; },
     rejectTask: (title: string) => { rejectedTaskTitle = title; },
     setBlockedWrites: (value: boolean) => { blockedWrites = value; },
@@ -117,21 +110,21 @@ function readTask(client: ReturnType<typeof createDesktop>, id: string) {
 
 describe("idioma do primeiro espaço local", () => {
   it("usa o idioma conhecido", async () => {
-    const { bridge } = testBridge();
+    const { bridge, getMeta, getLayer } = testBridge();
     const client = createDesktop(bridge, vi.fn(), vi.fn(), () => "de");
     await client.initialize();
     expect(client.getStatus()).toMatchObject({ active: "local", hasLocal: true });
-    expect((await bridge.read())?.value.local?.preferences.locale).toBe("de");
+    expect(getLayer(getMeta()!.localId!)?.preferences.locale).toBe("de");
   });
 
   it("abre sem espaço quando o idioma é desconhecido e cria no escolhido", async () => {
-    const { bridge } = testBridge();
+    const { bridge, getMeta, getLayer } = testBridge();
     const client = createDesktop(bridge, vi.fn(), vi.fn(), () => undefined);
     await client.initialize();
     expect(client.getStatus()).toMatchObject({ ready: true, active: "none", hasLocal: false });
     await client.createLocal("fr");
     expect(client.getStatus()).toMatchObject({ active: "local", hasLocal: true });
-    expect((await bridge.read())?.value.local?.preferences.locale).toBe("fr");
+    expect(getLayer(getMeta()!.localId!)?.preferences.locale).toBe("fr");
   });
 });
 
@@ -153,7 +146,7 @@ describe("sincronização do desktop", () => {
     await client.updateConnection(origin, nextOrigin, owner.email, "senha nova");
     await client.sync();
     expect(client.getStatus().servers).toEqual([expect.objectContaining({ origin: nextOrigin, email: owner.email })]);
-    expect(JSON.stringify(await bridge.read())).not.toContain("senha nova");
+    expect(JSON.stringify(await bridge.readMeta())).not.toContain("senha nova");
     const reopened = createDesktop(bridge, vi.fn());
     await reopened.initialize();
     expect(reopened.getStatus().servers).toEqual([expect.objectContaining({ origin: nextOrigin })]);
@@ -214,13 +207,13 @@ describe("sincronização do desktop", () => {
     expect(transport).not.toHaveBeenCalled();
     await client.connect(origin, owner.email, "senha de teste");
     await client.sync();
-    const stored = await server.bridge.read();
+    const stored = await server.bridge.readMeta();
 
     expect(await (await client.fetch(path, { method: "GET" })).json()).toEqual({ enabled: false, token: null });
     expect(await (await client.fetch(path, { method: "PUT" })).json()).toEqual({ enabled: true, token });
     expect(await (await client.fetch(path, { method: "GET" })).json()).toEqual({ enabled: true, token });
     expect((await client.fetch(path, { method: "DELETE" })).status).toBe(204);
-    expect(await server.bridge.read()).toEqual(stored);
+    expect(await server.bridge.readMeta()).toEqual(stored);
     expect(server.attempts).toHaveLength(0);
 
     sessionUser = alternate;
@@ -256,10 +249,10 @@ describe("sincronização do desktop", () => {
     expect((await send(task.id)).status).toBe(201);
     expect(upload.mock.calls).toEqual([[origin, task.id, file, { id, name: "nota.m4a", contentType: "audio/mp4", durationMs: "1200" }]]);
 
-    const stored = await server.bridge.read();
+    const stored = await server.bridge.readMeta();
     const content = await client.fetch(`/api/v1/attachments/${id}/content`, { method: "GET" });
     expect(await content.text()).toBe("conteúdo");
-    expect(await server.bridge.read()).toEqual(stored);
+    expect(await server.bridge.readMeta()).toEqual(stored);
   });
 
   it("guarda os anexos do espaço local neste computador, separados das contas", async () => {
@@ -500,7 +493,7 @@ describe("sincronização do desktop", () => {
     await client.sync();
     await client.removeServer(origin);
     expect(client.getStatus()).toMatchObject({ active: "local", servers: [], sync: "local" });
-    expect((await server.bridge.read())?.value.server).toBeUndefined();
+    expect((await server.bridge.readMeta())?.remotes).toEqual([]);
     expect(server.taskCount()).toBe(1);
 
     await client.connect(origin, owner.email, "senha de teste");
@@ -887,9 +880,9 @@ describe("sincronização do desktop", () => {
     for (const title of ["Um", "Dois", "Três"]) await edit(title);
     await client.sync();
     expect(client.getStatus().server?.pending).toBe(1);
-    const saved = (await server.bridge.read())!.value.server!;
+    const saved = (await server.bridge.readMeta())!.remotes[0];
     expect(saved.pending).toMatchObject([{ body: { title: "Três" } }]);
-    expect(saved.working.tasks.find(({ id }) => id === task.id)?.data.title).toBe("Três");
+    expect(server.getLayer(saved.id)?.tasks.find(({ id }) => id === task.id)?.data.title).toBe("Três");
     expect(await client.queue(origin)).toMatchObject([{ target: "task", action: "edit", fields: ["title"], name: "Três" }]);
     expect(await client.queue("https://outro.example")).toEqual([]);
 
@@ -906,9 +899,9 @@ describe("sincronização do desktop", () => {
   it("não muda a tarefa nem a fila quando a junção não pode ser gravada, e não reescreve o que já saiu", async () => {
     const server = testBridge();
     let failWrites = false;
-    const client = createDesktop({ ...server.bridge, write: async (generation, value) => {
+    const client = createDesktop({ ...server.bridge, commitChanges: async (commit) => {
       if (failWrites) throw new Error("Disco cheio");
-      return server.bridge.write(generation, value);
+      return server.bridge.commitChanges(commit);
     } }, vi.fn());
     await client.connect(origin, owner.email, "senha de teste");
     await client.sync();
@@ -917,20 +910,20 @@ describe("sincronização do desktop", () => {
     const edit = (title: string) => client.fetch(`/api/v1/tasks/${task.id}`, {
       method: "PATCH", body: JSON.stringify({ revision: task.revision, title }),
     });
-    const before = await server.bridge.read();
+    const before = await server.bridge.readMeta();
     failWrites = true;
     expect((await edit("Dois")).status).toBe(503);
-    expect(await server.bridge.read()).toEqual(before);
+    expect(await server.bridge.readMeta()).toEqual(before);
     expect(await (await readTask(client, task.id)).json()).toMatchObject({ title: "Um" });
     failWrites = false;
 
     server.setOnline(true);
     server.loseResponse();
     await client.sync();
-    expect((await server.bridge.read())!.value.server!.pending).toMatchObject([{ sent: true, body: { title: "Um" } }]);
+    expect((await server.bridge.readMeta())!.remotes[0].pending).toMatchObject([{ sent: true, body: { title: "Um" } }]);
     server.setOnline(false);
     expect((await edit("Dois")).status).toBe(200);
-    expect((await server.bridge.read())!.value.server!.pending).toMatchObject([{ sent: true, body: { title: "Um" } }, { body: { title: "Dois" } }]);
+    expect((await server.bridge.readMeta())!.remotes[0].pending).toMatchObject([{ sent: true, body: { title: "Um" } }, { body: { title: "Dois" } }]);
     server.setOnline(true);
     await client.sync();
     expect(client.getStatus()).toMatchObject({ sync: "current", server: { pending: 0 } });
@@ -1085,39 +1078,33 @@ it("mantém o idioma na reabertura offline e o envia com a fila do espaço remot
   await reopened.sync();
   expect(reopened.getStatus().server?.pending).toBe(0);
   expect(server.attempts).toContainEqual(expect.objectContaining({ path: "/preferences", body: { locale: "en" } }));
-  const saved = await server.bridge.read();
-  expect(saved?.value.server?.confirmed?.preferences.locale).toBe("en");
+  const saved = await server.bridge.readMeta();
+  expect(server.getLayer(saved!.remotes[0].id, "confirmed")?.preferences.locale).toBe("en");
 });
 
 it("commits a title through the bounded native command before publishing the updated task", async () => {
-  const workspace = newWorkspace();
-  const created = await handleLocal(workspace, { method: "POST", path: "/tasks", body: { title: "Antes" } });
-  const task = created.body as TaskDetail;
-  const existing = { generation: 5, value: {
-    version: 1 as const, active: "local" as const, local: created.workspace,
-  } };
+  const { bridge } = testBridge();
+  const client = createDesktop(bridge, vi.fn());
+  await client.initialize();
+  const task = await (await createTask(client, "Antes")).json() as TaskDetail;
+
   const confirmation = Promise.withResolvers<number>();
   const arrived = Promise.withResolvers<void>();
-  const writeTitle = vi.fn(async () => {
+  const originalCommit = bridge.commitChanges.bind(bridge);
+  const commitChanges = vi.spyOn(bridge, "commitChanges").mockImplementationOnce(async (commit) => {
     arrived.resolve();
-    return confirmation.promise;
+    const gen = await confirmation.promise;
+    await originalCommit(commit);
+    return gen;
   });
-  const write = vi.fn<Bridge["write"]>();
-  const client = createDesktop({
-    read: async () => existing, write, writeTitle,
-    request: async () => { throw new Error("Offline"); },
-  }, vi.fn());
-  await client.initialize();
+  const writeSpace = vi.spyOn(bridge, "writeSpace");
   const change = client.fetch(`/api/v1/tasks/${task.id}`, {
     method: "PATCH", body: JSON.stringify({ revision: task.revision, title: "Depois" }),
   });
   await arrived.promise;
-  expect(write).not.toHaveBeenCalled();
-  expect(writeTitle).toHaveBeenCalledWith({
-    selection: { spaceId: workspace.projects[0].id, generation: 5, epoch: "" },
-    taskId: task.id, revision: task.revision, title: "Depois", operation: undefined,
-  });
-  confirmation.resolve(6);
+  expect(writeSpace).not.toHaveBeenCalled();
+  expect(commitChanges).toHaveBeenCalledTimes(1);
+  confirmation.resolve((await bridge.readMeta())!.generation + 1);
   const reply = await change;
   expect(await reply.json()).toMatchObject({ title: "Depois", revision: task.revision + 1 });
   expect(await (await readTask(client, task.id)).json()).toMatchObject({ title: "Depois" });
@@ -1132,9 +1119,9 @@ describe("dados locais que não abrem", () => {
     const reset = vi.fn(async () => { broken = false; });
     const bridge: Bridge = {
       ...healthy,
-      async read() {
+      async readMeta() {
         if (broken) throw failure;
-        return healthy.read();
+        return healthy.readMeta();
       },
       reset,
     };
@@ -1166,10 +1153,10 @@ describe("dados locais que não abrem", () => {
     const refusal = { code: "vault-unavailable", message: "Não foi possível acessar a chave do Feito no cofre do sistema." };
     const { bridge, reset } = brokenBridge(missingKey);
     reset.mockRejectedValueOnce(refusal);
-    const write = vi.spyOn(bridge, "write");
+    const writeSpace = vi.spyOn(bridge, "writeSpace");
     const client = createDesktop(bridge, vi.fn());
     await expect(client.startOver()).rejects.toBe(refusal);
-    expect(write).not.toHaveBeenCalled();
+    expect(writeSpace).not.toHaveBeenCalled();
     expect(client.getStatus().ready).toBe(false);
   });
 
@@ -1184,7 +1171,7 @@ describe("dados locais que não abrem", () => {
     for (const code of ["wrong-code", "damaged", "vault-unavailable"]) expect(recoveryFailure({ code })).toBe(code);
     const bridge: Bridge = {
       ...testBridge().bridge,
-      read: async () => ({ generation: 1, value: { version: 2 as 1, active: "none" } }),
+      readMeta: async () => { throw { code: "newer-version", message: "Os dados foram salvos por uma versão mais nova do Feito." }; },
     };
     const failure = await createDesktop(bridge, vi.fn()).initialize().catch(openFailure);
     expect(failure).toBe("newer-version");

@@ -156,7 +156,9 @@ export async function executeQueued(replica: Replica, request: LocalRequest & { 
 }
 
 /** Takes the next operation to send. From the moment the result is saved, later changes no longer join it. */
-export function claimOperation<T extends Replica>(replica: T, done: ReadonlySet<string>): { replica: T; operation: Operation } | undefined {
+export function claimOperation<T extends Pick<Replica, "pending">>(
+  replica: T, done: ReadonlySet<string>,
+): { replica: T; operation: Operation } | undefined {
   const next = replica.pending.find(({ id }) => !done.has(id));
   if (!next) return undefined;
   if (next.sent) return { replica, operation: next };
@@ -268,7 +270,7 @@ export async function reconcileReplica(replica: Replica, { remote, fromCursor, r
 }
 
 export async function synchronizeReplica(
-  replica: Replica,
+  replica: Pick<Replica, "user" | "cursor">,
   { request, reconcile, claim }: {
     request: SyncRequest;
     reconcile: (update: ReplicaUpdate) => Promise<void>;

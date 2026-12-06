@@ -1,20 +1,19 @@
 import { starterWorkspace } from "@feito/core/product/starter";
 import {
-  applyChangeset, snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type LocalChanges, type TouchedRecords,
+  snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type LocalChanges, type TouchedRecords,
 } from "@feito/core/product/changeset";
 import { handleScopedLocal, type LocalStore, type RevisionCollection } from "@feito/core/product/local-executor";
 import { buildScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
 import { handleLocal, type Workspace } from "./local";
-import type { SQLiteChangesCommit, SQLiteSelection, SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
 import { defaultLocale } from "@feito/core/domain/preferences";
-import type { ImportPreview, Locale, Session, TaskAttachment, TaskAttachments } from "@feito/core/types";
+import type { ImportPreview, Locale, Session, TaskAttachment, TaskAttachments, User } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
 import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
-import { localDestinationIsEmpty } from "@feito/core/portability/local";
+import { exportLocalWorkspace, localDestinationIsEmpty } from "@feito/core/portability/local";
 import { openBackup, type Backup } from "@feito/core/portability/backup";
-import { exportLocalWorkspace } from "@feito/core/portability/local";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { createThumbnail } from "@feito/ui/client/thumbnail";
@@ -23,28 +22,55 @@ import {
   attachmentDto, attachmentLimit, localAttachments, maxBytes as maxFileBytes, newAttachment, thumbnailInput,
   type AttachmentFiles, type StoredAttachment,
 } from "./attachments";
-
 import { queueEntries } from "@feito/core/product/queue-entries";
 import {
-  amendedRecord, canSync, claimOperation, downloadReplica, planQueueUpdate, queuedOperation, queueOperation, reconcileReplica,
-  ReplicaSyncError, synchronizeReplica, type Replica, type ReplicaUpdate, type SyncReply,
+  amendedRecord, canSync, claimOperation, downloadReplica, planQueueUpdate, ReplicaSyncError, synchronizeReplica,
+  type Operation, type ReplicaUpdate, type SyncReply,
 } from "@feito/core/product/replica";
 
-type Connected = Replica & { origin: string; syncPaused?: boolean };
-
 type Space = "local" | "server";
-type Document = {
-  version: 1;
-  active: Space | "none";
-  local?: Workspace;
-  server?: Connected;
-  previousServers?: Connected[];
+
+export type RemoteSpaceMeta = {
+  id: string;
+  origin: string;
+  user: User;
+  cursor: number;
+  notice: string | null;
+  syncPaused: boolean;
+  pending: Operation[];
 };
-function workspaceIdentity(value: Document) {
-  if (value.active === "server") return value.server?.origin;
-  if (value.active === "local") return value.local?.projects.find((project) => project.isInbox)?.id;
-}
-type Record = { generation: number; value: Document };
+
+/** Metadata kept in the webview: selection, spaces, sync state and queues — never full workspace documents. */
+export type SpaceMeta = {
+  generation: number;
+  epoch: string;
+  spaceId: string | null;
+  currentServerId: string | null;
+  discoverSession: boolean;
+  revokeSession: string | null;
+  localId: string | null;
+  remotes: RemoteSpaceMeta[];
+};
+
+export type SpaceWrite =
+  | { kind: "init"; localId: string | null; snapshot: unknown | null }
+  | { kind: "createLocal"; localId: string; snapshot: unknown }
+  | { kind: "deleteLocal" }
+  | { kind: "replaceLocal"; snapshot: unknown }
+  | { kind: "switchSpace"; spaceId: string; serverId?: string | null }
+  | {
+    kind: "connectServer";
+    id: string;
+    origin: string;
+    userId: string;
+    email: string;
+    cursor: number;
+    snapshot: unknown | null;
+    removeOrigin?: string | null;
+  }
+  | { kind: "removeServer"; origin: string }
+  | { kind: "setSyncPaused"; origin: string; paused: boolean }
+  | { kind: "discardPending"; spaceId: string; operationId: string };
 
 const openFailures = ["key-missing", "vault-unavailable", "unreadable", "newer-version", "storage"] as const;
 /** Motivo pelo qual os dados locais não abriram; o código vem do armazenamento nativo. */
@@ -76,10 +102,10 @@ type SyncState = "local" | "login" | "offline" | "syncing" | "current" | "error"
 
 type ServerStatus = { origin: string; email: string; pending: number; syncPaused: boolean; notice?: string };
 
-function serverStatus(server: Connected): ServerStatus {
+function serverStatus(server: RemoteSpaceMeta): ServerStatus {
   return {
     origin: server.origin, email: server.user.email, pending: server.pending.length,
-    syncPaused: server.syncPaused === true, notice: server.notice,
+    syncPaused: server.syncPaused === true, notice: server.notice ?? undefined,
   };
 }
 
@@ -127,18 +153,18 @@ export type DesktopReplayCommit = {
 };
 
 export type Bridge = {
-  read(): Promise<Record | null>;
-  write(generation: number | null, value: Document): Promise<Record>;
+  readMeta(): Promise<SpaceMeta | null>;
+  writeSpace(generation: number | null, update: SpaceWrite): Promise<SpaceMeta>;
+  readLayer(selection: SQLiteSelection, layer?: "working" | "confirmed"): Promise<Workspace | null>;
   reset?(): Promise<void>;
   recoveryKey?: RecoveryKey;
   readContext?(selection: SQLiteSelection, kind: "task" | "project", id: string): Promise<Workspace | null>;
-  readScope?(request: DesktopScopeRequest): Promise<unknown>;
-  commitChanges?(commit: SQLiteChangesCommit): Promise<number>;
-  reconcileReplica?(request: DesktopReconcileRequest): Promise<number>;
-  applyReplay?(commit: DesktopReplayCommit): Promise<number>;
-  writeTitle?(edit: SQLiteTitleEdit): Promise<number>;
+  readScope(request: DesktopScopeRequest): Promise<unknown>;
+  commitChanges(commit: SQLiteChangesCommit): Promise<number>;
+  reconcileReplica(request: DesktopReconcileRequest): Promise<number>;
+  applyReplay(commit: DesktopReplayCommit): Promise<number>;
   /** Marca a operação como enviada e devolve a nova geração. */
-  markSent?(selection: SQLiteSelection, id: string): Promise<number>;
+  markSent(selection: SQLiteSelection, id: string): Promise<number>;
   /** Numa importação, `body` é o texto do arquivo, enviado sem alterações. */
   request(origin: string, method: string, path: string, body?: unknown, upload?: ImportUpload): Promise<SyncReply>;
   uploadAttachment?(origin: string, taskId: string, file: Blob, upload: AttachmentUpload): Promise<SyncReply>;
@@ -172,7 +198,7 @@ const errorOf = async (reply: Response) => (await reply.clone().json().catch(() 
 
 /** O limite padrão de uma instalação, usado sem conexão até ela informar o seu. */
 const defaultMaxBytes = 50 * 1024 * 1024;
-const remoteSpaceId = (server: Connected) => `remote:${server.origin}:${server.user.id}`;
+const remoteSpaceId = (origin: string, userId: string) => `remote:${origin}:${userId}`;
 
 const apiPrefix = "/api/v1";
 const loginPath = apiPrefix + "/auth/login";
@@ -206,12 +232,30 @@ function errorMessage(reply: SyncReply, fallback: string) {
   return typeof error === "string" ? error : fallback;
 }
 
+function activeKind(meta: SpaceMeta | undefined): Space | "none" {
+  if (!meta?.spaceId) return "none";
+  if (meta.spaceId === meta.localId) return "local";
+  return meta.remotes.some((r) => r.id === meta.spaceId) ? "server" : "none";
+}
+
+function currentServer(meta: SpaceMeta | undefined): RemoteSpaceMeta | undefined {
+  if (!meta?.currentServerId) return undefined;
+  return meta.remotes.find((r) => r.id === meta.currentServerId);
+}
+
+function activeIdentity(meta: SpaceMeta | undefined) {
+  const kind = activeKind(meta);
+  if (kind === "server") return currentServer(meta)?.origin;
+  if (kind === "local") return meta?.localId ?? undefined;
+  return undefined;
+}
+
 export function createDesktop(
   bridge: Bridge, onRemoteChange: () => void, onWorkspaceSwitch = () => {},
   /** Idioma do primeiro espaço local. Sem ele, o app abre sem espaço, e a criação pergunta o idioma. */
   firstLocale: () => Locale | undefined = () => defaultLocale,
 ) {
-  let saved: Record | undefined;
+  let saved: SpaceMeta | undefined;
   let serial: Promise<unknown> = Promise.resolve();
   let syncing: Promise<void> | undefined;
   let signingIn = false;
@@ -228,40 +272,46 @@ export function createDesktop(
   const listeners = new Set<() => void>();
 
   function publish(sync = status.sync, error?: string, blocked?: string, sending?: readonly string[]) {
-    const data = saved?.value;
-    const active = data?.active ?? "none";
-    const server = data?.server && serverStatus(data.server);
-    const previous = data?.previousServers?.map(serverStatus) ?? [];
+    const active = activeKind(saved);
+    const current = currentServer(saved);
+    const server = current && serverStatus(current);
+    const others = (saved?.remotes ?? []).filter((r) => r.id !== current?.id).map(serverStatus);
     status = {
-      ready: !!data,
+      ready: !!saved,
       active,
-      hasLocal: !!data?.local,
+      hasLocal: !!saved?.localId,
       server,
-      servers: server ? [server, ...previous] : previous,
+      servers: server ? [server, ...others] : others,
       sync: active === "server" ? sync : "local",
       error,
       blocked,
       sending,
     };
-    listeners.forEach((listener) => listener());
+    for (const listener of listeners) listener();
   }
 
   function locked<T>(run: () => Promise<T>): Promise<T> {
-    const next = serial.then(run);
+    const next = serial.then(run, run);
     serial = next.catch(() => undefined);
     return next;
   }
 
-  async function init() {
+  async function init(): Promise<SpaceMeta> {
     if (saved) return saved;
-    const existing = await bridge.read();
-    if (existing && existing.value.version !== 1) {
-      throw Object.assign(new Error("Os dados locais foram gravados por outra versão do Feito."), { code: "newer-version" });
+    const existing = await bridge.readMeta();
+    if (existing) {
+      saved = existing;
+    } else {
+      const locale = firstLocale();
+      if (locale) {
+        const ws = starterWorkspace(locale);
+        const localId = ws.projects.find((p) => p.isInbox)!.id;
+        saved = await bridge.writeSpace(null, { kind: "init", localId, snapshot: snapshotPayloadForWorkspace(ws) });
+      } else {
+        saved = await bridge.writeSpace(null, { kind: "init", localId: null, snapshot: null });
+      }
     }
-    const locale = firstLocale();
-    saved = existing ?? await bridge.write(null, locale
-      ? { version: 1, active: "local", local: starterWorkspace(locale) } : { version: 1, active: "none" });
-    publish(saved.value.active === "server" ? "syncing" : "local");
+    publish(activeKind(saved) === "server" ? "syncing" : "local");
     return saved;
   }
 
@@ -273,30 +323,14 @@ export function createDesktop(
     });
   }
 
-  async function commit(value: Document) {
+  async function writeSpace(update: SpaceWrite): Promise<SpaceMeta> {
     if (!saved) throw new Error("O armazenamento do Feito ainda não foi aberto.");
-    saved = await bridge.write(saved.generation, value);
-  }
-
-  function applyLocalChanges(workspace: Workspace, changes: LocalChanges): Workspace {
-    let next = changes.product ? applyChangeset(workspace, changes.product) : workspace;
-    if (changes.preferences) next = { ...next, preferences: changes.preferences };
-    if (changes.comments) {
-      const { upsert, remove } = changes.comments;
-      const filtered = next.comments.filter(({ id }) => id !== upsert?.id && id !== remove);
-      next = { ...next, comments: upsert ? [...filtered, upsert] : filtered };
-    }
-    if (changes.focusSessions) {
-      const { upsert = [], remove } = changes.focusSessions;
-      const changed = new Map(upsert.map((item) => [item.id, item]));
-      const filtered = next.focusSessions.filter(({ id }) => id !== remove && !changed.has(id));
-      next = { ...next, focusSessions: [...filtered, ...changed.values()] };
-    }
-    return next;
+    saved = await bridge.writeSpace(saved.generation, update);
+    return saved;
   }
 
   function createScopedStore(selection: SQLiteSelection, layer: "working" | "confirmed" = "working"): LocalStore {
-    const read = (query: DesktopScopeRequest["query"]) => bridge.readScope!({ selection, layer, query });
+    const read = (query: DesktopScopeRequest["query"]) => bridge.readScope({ selection, layer, query });
     return {
       async loadScope(scope, now) {
         const payload = await read({ kind: "scope", scope }) as SqliteScopePayload;
@@ -342,46 +376,89 @@ export function createDesktop(
     };
   }
 
+  async function hasRecord(
+    spaceId: string, layer: "working" | "confirmed", collection: "tasks" | "projects", id: string,
+  ): Promise<boolean> {
+    if (!saved || saved.spaceId !== spaceId) return false;
+    try {
+      const rev = await bridge.readScope({
+        selection: { spaceId, epoch: saved.epoch, generation: saved.generation },
+        layer, query: { kind: "revision", collection, id },
+      }) as number | null;
+      return typeof rev === "number";
+    } catch {
+      return false;
+    }
+  }
+
+  async function replayPendingOps(spaceId: string, pending: readonly Operation[]) {
+    for (const operation of pending) {
+      if (!saved) break;
+      const selection = { spaceId, epoch: saved.epoch, generation: saved.generation };
+      const replay = await handleScopedLocal(createScopedStore(selection), {
+        ...operation, replay: true, revision: saved.generation,
+      });
+      const nextGen = await bridge.applyReplay({
+        selection,
+        operationId: operation.id,
+        changes: replay.status < 400 ? replay.changes : undefined,
+        touched: replay.status < 400 ? touchedRecords(replay.changes) : {},
+      });
+      saved = { ...saved, generation: nextGen };
+    }
+  }
+
   async function reconcile(update: ReplicaUpdate) {
     let visibleChanged = false;
     await locked(async () => {
-      const { value, generation } = await init();
-      const server = value.server;
+      const meta = await init();
+      const server = currentServer(meta);
       if (!server) return;
-      const next = await reconcileReplica(server, update);
-      if (next === server) return;
-      if (bridge.reconcileReplica && bridge.readScope && bridge.applyReplay) {
-        const spaceId = remoteSpaceId(server);
-        const snapshot = update.remote?.workspace
-          ? snapshotPayloadForWorkspace(update.remote.workspace)
-          : update.remote?.changes;
-        const touched = update.remote?.changes ? touchedFromSnapshotChanges(update.remote.changes) : undefined;
-        let gen = await bridge.reconcileReplica({
-          selection: { spaceId, epoch: "", generation },
-          snapshot,
-          touched,
-          removed: update.removed ? [...update.removed] : [],
-          cursor: next.cursor,
-          notice: update.notice ?? null,
-          email: update.remote && update.remote.user.email !== server.user.email ? update.remote.user.email : undefined,
-        });
-        for (const operation of next.pending) {
-          const selection = { spaceId, epoch: "", generation: gen };
-          const replay = await handleScopedLocal(createScopedStore(selection), {
-            ...operation, replay: true, revision: gen,
-          });
-          gen = await bridge.applyReplay({
-            selection,
-            operationId: operation.id,
-            changes: replay.status < 400 ? replay.changes : undefined,
-            touched: replay.status < 400 ? touchedRecords(replay.changes) : {},
-          });
-        }
-        saved = { value: { ...value, server: { ...next, origin: server.origin } }, generation: gen };
-      } else {
-        await commit({ ...value, server: { ...next, origin: server.origin } });
+      const { remote, fromCursor, removed, notice } = update;
+      if (remote && remote.user.id !== server.user.id) {
+        throw new ReplicaSyncError("login", "Entre com a conta vinculada a este espaço.", { identityChanged: true });
       }
-      visibleChanged = value.active === "server";
+      const cursor = remote?.cursor ?? server.cursor;
+      let changes = remote?.changes;
+      if (remote && fromCursor !== undefined && fromCursor !== server.cursor && (changes || cursor < server.cursor)) {
+        if (cursor !== server.cursor) {
+          throw new ReplicaSyncError("error", "A cópia local avançou durante a sincronização. Tente novamente.");
+        }
+        changes = undefined;
+      }
+      if (cursor === server.cursor && !remote?.workspace && !changes && !removed?.size
+        && (!remote || remote.user.email === server.user.email)) return;
+      if (!remote?.workspace && !changes && cursor !== server.cursor) {
+        throw new Error("O servidor retornou uma cópia incompleta.");
+      }
+
+      const snapshot = remote?.workspace ? snapshotPayloadForWorkspace(remote.workspace) : changes;
+      const touched = changes ? touchedFromSnapshotChanges(changes) : undefined;
+      const removedIds = removed ? [...removed] : [];
+      const gen = await bridge.reconcileReplica({
+        selection: { spaceId: server.id, epoch: meta.epoch, generation: meta.generation },
+        snapshot,
+        touched,
+        removed: removedIds,
+        cursor,
+        notice: notice ?? null,
+        email: remote && remote.user.email !== server.user.email ? remote.user.email : undefined,
+      });
+      const drop = new Set(removedIds);
+      const remaining = server.pending.filter((op) => !drop.has(op.id));
+      saved = {
+        ...meta,
+        generation: gen,
+        remotes: meta.remotes.map((r) => r.id === server.id ? {
+          ...r,
+          cursor,
+          user: remote?.user ?? r.user,
+          notice: notice ?? r.notice,
+          pending: remaining,
+        } : r),
+      };
+      await replayPendingOps(server.id, remaining);
+      visibleChanged = activeKind(saved) === "server";
       publish(status.sync, undefined, undefined, status.sending);
     });
     if (visibleChanged) onRemoteChange();
@@ -390,17 +467,18 @@ export function createDesktop(
   /** Marca a próxima operação como enviada antes de ela sair. Uma mudança posterior não entra mais nela. */
   function claim(done: ReadonlySet<string>) {
     return locked(async () => {
-      if (!saved || saved.value.active !== "server" || signingIn) return undefined;
-      const { value, generation } = saved;
-      const { server } = value;
+      if (!saved || activeKind(saved) !== "server" || signingIn) return undefined;
+      const server = currentServer(saved);
       const claimed = server && !server.syncPaused ? claimOperation(server, done) : undefined;
-      if (!claimed) return undefined;
+      if (!claimed || !server) return undefined;
       if (claimed.replica !== server) {
-        const next = { ...value, server: claimed.replica };
-        if (bridge.markSent) {
-          const selection = { spaceId: remoteSpaceId(claimed.replica), epoch: "", generation };
-          saved = { value: next, generation: await bridge.markSent(selection, claimed.operation.id) };
-        } else await commit(next);
+        const selection = { spaceId: server.id, epoch: saved.epoch, generation: saved.generation };
+        const nextGen = await bridge.markSent(selection, claimed.operation.id);
+        saved = {
+          ...saved,
+          generation: nextGen,
+          remotes: saved.remotes.map((r) => r.id === server.id ? claimed.replica : r),
+        };
       }
       publish(status.sync, status.error, status.blocked, [...done, claimed.operation.id]);
       return claimed.operation;
@@ -408,9 +486,9 @@ export function createDesktop(
   }
 
   async function runSync() {
-    const current = await locked(init);
-    const server = current.value.server;
-    if (current.value.active !== "server" || !server || server.syncPaused || signingIn || needsAuthentication()) return;
+    const meta = await locked(init);
+    const server = currentServer(meta);
+    if (activeKind(meta) !== "server" || !server || server.syncPaused || signingIn || needsAuthentication()) return;
 
     publish("syncing");
     try {
@@ -452,23 +530,20 @@ export function createDesktop(
   async function syncForRevision(origin: string, revision: number) {
     // A pull already in flight may have read the previous revision.
     await syncing;
-    const value = saved?.value;
-    if (value?.active === "server" && value.server?.origin === origin && value.server.cursor !== revision) {
+    const server = currentServer(saved);
+    if (activeKind(saved) === "server" && server?.origin === origin && server.cursor !== revision) {
       await sync();
     }
   }
 
   async function setSyncPaused(origin: string, syncPaused: boolean) {
     const resume = await locked(async () => {
-      const { value } = await init();
-      const server = [value.server, ...(value.previousServers ?? [])].find((space) => space?.origin === origin);
-      if (!server || (server.syncPaused === true) === syncPaused) return false;
-      const next = { ...server, syncPaused: syncPaused || undefined };
-      await commit(server === value.server
-        ? { ...value, server: next }
-        : { ...value, previousServers: value.previousServers?.map((space) => space === server ? next : space) });
+      const meta = await init();
+      const server = meta.remotes.find((space) => space.origin === origin);
+      if (!server || server.syncPaused === syncPaused) return false;
+      await writeSpace({ kind: "setSyncPaused", origin, paused: syncPaused });
       publish(status.sync, status.error, status.blocked, status.sending);
-      return !syncPaused && value.active === "server" && server === value.server;
+      return !syncPaused && activeKind(saved) === "server" && currentServer(saved)?.origin === origin;
     });
     if (resume) {
       void (syncing ?? Promise.resolve()).then(() => {
@@ -489,18 +564,17 @@ export function createDesktop(
     try {
       await syncing;
       await Promise.all(remoteRequests);
-      const { value } = await locked(init);
-      const editing = editingOrigin ? [value.server, ...(value.previousServers ?? [])]
-        .find((server) => server?.origin === editingOrigin) : undefined;
+      const meta = await locked(init);
+      const editing = editingOrigin ? meta.remotes.find((server) => server.origin === editingOrigin) : undefined;
       if (editingOrigin && !editing) throw new Error("Esta conexão não está mais disponível.");
       if (editing && origin !== editing.origin) {
         const left = await unsent(editing);
         if (left.changes || left.uploads) throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
-        if ([value.server, ...(value.previousServers ?? [])].some((server) => server?.origin === origin)) {
+        if (meta.remotes.some((server) => server.origin === origin)) {
           throw new Error("Este endereço já tem uma conexão. Edite a conexão existente.");
         }
       }
-      const wasCurrentOrigin = value.server?.origin === origin;
+      const wasCurrentOrigin = currentServer(meta)?.origin === origin;
       const login = await bridge.request(origin, "POST", loginPath, { email: email.trim(), password });
       if (login.status !== 200) throw new Error(errorMessage(login, "Não foi possível entrar no servidor."));
 
@@ -510,37 +584,46 @@ export function createDesktop(
         if (identity?.mustChangePassword) {
           throw new Error("Troque a senha provisória no site e depois entre aqui.");
         }
-        const previous = [value.server, ...(value.previousServers ?? [])].find((space) => space?.origin === origin);
-        const linked = previous?.syncPaused && previous.user.id === identity?.user?.id
-          ? { ...previous, user: identity.user }
+        const previous = meta.remotes.find((space) => space.origin === origin);
+        const pausedSameAccount = previous?.syncPaused && previous.user.id === identity?.user?.id;
+        const downloaded = pausedSameAccount
+          ? undefined
           : await downloadReplica((method, path, body) => bridge.request(origin, method, path, body));
+        const linkedUser = pausedSameAccount ? identity!.user : downloaded!.user;
+        const linkedCursor = pausedSameAccount ? previous!.cursor : downloaded!.cursor;
 
         await locked(async () => {
-          const { value: latest } = await init();
-          const servers = latest.previousServers ?? [];
-          const latestEditing = editingOrigin ? [latest.server, ...servers].find((space) => space?.origin === editingOrigin) : undefined;
+          const latest = await init();
+          const latestEditing = editingOrigin ? latest.remotes.find((space) => space.origin === editingOrigin) : undefined;
           if (editingOrigin && !latestEditing) throw new Error("Esta conexão não está mais disponível.");
           const left = latestEditing && await unsent(latestEditing);
           if (left && origin !== editingOrigin && (left.changes || left.uploads)) {
             throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
           }
-          const previous = latest.server?.origin === origin
-            ? latest.server : servers.find((space) => space.origin === origin);
-          const accountChanged = previous && previous.user.id !== linked.user.id;
-          if (accountChanged && (!editing || previous.pending.length || left?.uploads)) {
+          const latestPrevious = latest.remotes.find((space) => space.origin === origin);
+          const accountChanged = latestPrevious && latestPrevious.user.id !== linkedUser.id;
+          if (accountChanged && (!editing || latestPrevious.pending.length || left?.uploads)) {
             if (editing) throw new Error("Sincronize as alterações pendentes antes de trocar a conta.");
             throw new Error("Use a mesma conta que já está vinculada a este endereço.");
           }
 
-          const replica = previous && !accountChanged
-            ? await reconcileReplica(previous, { remote: { user: linked.user, cursor: linked.cursor, workspace: linked.confirmed } })
-            : linked;
-          const server = { ...replica, origin };
-          const previousServers = servers.filter((space) => space.origin !== origin && space.origin !== editingOrigin);
-          if (latest.server && latest.server.origin !== origin && latest.server.origin !== editingOrigin) previousServers.push(latest.server);
-
-          await commit({ ...latest, active: "server", server, previousServers });
-          workspaceSwitched = latest.active !== "server" || latest.server?.origin !== origin || !!accountChanged;
+          const spaceId = remoteSpaceId(origin, linkedUser.id);
+          const nextMeta = await writeSpace({
+            kind: "connectServer",
+            id: spaceId,
+            origin,
+            userId: linkedUser.id,
+            email: linkedUser.email,
+            cursor: linkedCursor,
+            snapshot: downloaded ? snapshotPayloadForWorkspace(downloaded.confirmed) : null,
+            removeOrigin: editingOrigin ?? null,
+          });
+          // Replay any pending operations that were kept on the same account.
+          const connected = nextMeta.remotes.find((r) => r.id === spaceId);
+          if (downloaded && connected?.pending.length) {
+            await replayPendingOps(spaceId, connected.pending);
+          }
+          workspaceSwitched = activeKind(latest) !== "server" || currentServer(latest)?.origin !== origin || !!accountChanged;
           if (workspaceSwitched) onWorkspaceSwitch();
           authentication = "valid";
           publish("syncing");
@@ -570,9 +653,9 @@ export function createDesktop(
   async function discardRejected(id: string) {
     await syncing;
     if (status.blocked !== id) return;
-    const current = await locked(init);
-    const server = current.value.server;
-    if (current.value.active !== "server" || !server?.pending.some((operation) => operation.id === id)) return;
+    const meta = await locked(init);
+    const server = currentServer(meta);
+    if (activeKind(meta) !== "server" || !server?.pending.some((operation) => operation.id === id)) return;
     await reconcile({ removed: new Set([id]), notice: "Uma alteração rejeitada foi descartada neste dispositivo." });
     publish(authentication === "required" ? "login" : "syncing");
     void sync();
@@ -585,10 +668,11 @@ export function createDesktop(
       await syncing;
       await Promise.all(remoteRequests);
       authentication = "required";
-      const { value } = await locked(init);
-      if (value.server) {
+      const meta = await locked(init);
+      const server = currentServer(meta);
+      if (server) {
         try {
-          await bridge.request(value.server.origin, "POST", logoutPath);
+          await bridge.request(server.origin, "POST", logoutPath);
         } finally {
           publish("login");
         }
@@ -605,15 +689,12 @@ export function createDesktop(
       await syncing;
       await Promise.all(remoteRequests);
       await locked(async () => {
-        const { value } = await init();
-        const current = value.server;
-        if (value.active === "server" && current?.origin === origin) return;
-        const previous = value.previousServers ?? [];
-        const server = current?.origin === origin ? current : previous.find((space) => space.origin === origin);
-        if (!server) return;
-        const previousServers = previous.filter((space) => space.origin !== origin);
-        if (current && current.origin !== origin) previousServers.push(current);
-        await commit({ ...value, active: "server", server, previousServers });
+        const meta = await init();
+        const current = currentServer(meta);
+        if (activeKind(meta) === "server" && current?.origin === origin) return;
+        const target = meta.remotes.find((space) => space.origin === origin);
+        if (!target) return;
+        await writeSpace({ kind: "switchSpace", spaceId: target.id, serverId: target.id });
         if (current?.origin !== origin) authentication = "unknown";
         onWorkspaceSwitch();
         publish(needsAuthentication() ? "login" : "syncing");
@@ -626,14 +707,15 @@ export function createDesktop(
 
   async function switchSpace(active: Space) {
     if (active === "server") {
-      const { value } = await locked(init);
-      if (value.server) await openServer(value.server.origin);
+      const meta = await locked(init);
+      const server = currentServer(meta);
+      if (server) await openServer(server.origin);
       return;
     }
     await locked(async () => {
-      const { value } = await init();
-      if (value.active === "local" || !value.local) return;
-      await commit({ ...value, active: "local" });
+      const meta = await init();
+      if (activeKind(meta) === "local" || !meta.localId) return;
+      await writeSpace({ kind: "switchSpace", spaceId: meta.localId });
       onWorkspaceSwitch();
       publish();
     });
@@ -641,9 +723,11 @@ export function createDesktop(
 
   async function createLocal(locale?: Locale) {
     await locked(async () => {
-      const { value } = await init();
-      if (value.local) return;
-      await commit({ ...value, active: "local", local: starterWorkspace(locale) });
+      const meta = await init();
+      if (meta.localId) return;
+      const ws = starterWorkspace(locale);
+      const localId = ws.projects.find((p) => p.isInbox)!.id;
+      await writeSpace({ kind: "createLocal", localId, snapshot: snapshotPayloadForWorkspace(ws) });
       onWorkspaceSwitch();
       publish();
     });
@@ -651,10 +735,10 @@ export function createDesktop(
 
   async function deleteLocal() {
     await locked(async () => {
-      const { value } = await init();
-      if (!value.local) return;
-      const wasActive = value.active === "local";
-      await commit({ ...value, active: wasActive ? "none" : value.active, local: undefined });
+      const meta = await init();
+      if (!meta.localId) return;
+      const wasActive = activeKind(meta) === "local";
+      await writeSpace({ kind: "deleteLocal" });
       if (wasActive) {
         onWorkspaceSwitch();
         publish();
@@ -665,8 +749,8 @@ export function createDesktop(
   }
 
   /** Ação que depende do servidor e não entra na fila. Confere a conta da sessão antes de enviar. */
-  async function requestRemote(server: Connected, loginMessage: string, send: () => Promise<ServerReply>) {
-    const spaceChanged = () => saved?.value.active !== "server" || saved.value.server?.origin !== server.origin;
+  async function requestRemote(server: RemoteSpaceMeta, loginMessage: string, send: () => Promise<ServerReply>) {
+    const spaceChanged = () => activeKind(saved) !== "server" || currentServer(saved)?.origin !== server.origin;
     const changed = () => apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
     const loginRequired = () => {
       authentication = "required";
@@ -703,7 +787,7 @@ export function createDesktop(
     }
   }
 
-  async function requestImport(server: Connected, method: string, input: string, init: RequestInit) {
+  async function requestImport(server: RemoteSpaceMeta, method: string, input: string, init: RequestInit) {
     if (server.syncPaused) return apiError(409, "Retome a sincronização para importar nesta conta.", "SYNC_PAUSED");
     if (server.pending.length) return apiError(409, "Sincronize as alterações pendentes antes de importar.", "SYNC_PENDING");
     let send = () => bridge.request(server.origin, method, input);
@@ -719,7 +803,6 @@ export function createDesktop(
     }
     const reply = await trackRemote(requestRemote(server, "Entre novamente no servidor para importar nesta conta.", send));
     if (reply.ok && !input.endsWith("/preview")) {
-      // Uma leitura em andamento pode ter começado antes da importação.
       await syncing;
       await sync();
     }
@@ -729,10 +812,10 @@ export function createDesktop(
   const attachmentLogin = "Entre novamente no servidor para usar os anexos desta conta.";
   const unreachable = async (reply: Response) => reply.status === 401
     || (reply.status === 503 && (await errorOf(reply))?.code === "NETWORK_ERROR");
-  const isOpen = (server: Connected) => saved?.value.active === "server" && saved.value.server?.origin === server.origin;
+  const isOpen = (server: RemoteSpaceMeta) => activeKind(saved) === "server" && currentServer(saved)?.origin === server.origin;
   const workspaceChanged = () => apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
 
-  function uploadToServer(server: Connected, { id, taskId, name, contentType, durationMs }: StoredAttachment, file: Blob) {
+  function uploadToServer(server: RemoteSpaceMeta, { id, taskId, name, contentType, durationMs }: StoredAttachment, file: Blob) {
     return requestRemote(server, attachmentLogin, async () => {
       if (!bridge.uploadAttachment) throw new Error("Anexos indisponíveis.");
       return bridge.uploadAttachment(server.origin, taskId, file, {
@@ -741,9 +824,9 @@ export function createDesktop(
     });
   }
 
-  async function listAttachments(server: Connected, taskId: string, path: string) {
+  async function listAttachments(server: RemoteSpaceMeta, taskId: string, path: string) {
     const { copies } = bridge;
-    const spaceId = remoteSpaceId(server);
+    const spaceId = server.id;
     const reply = await requestRemote(server, attachmentLogin, () => bridge.request(server.origin, "GET", path));
     if (!copies) return reply;
     if (reply.ok) {
@@ -755,7 +838,7 @@ export function createDesktop(
     const offline = await unreachable(reply);
     // A tarefa criada aqui pode ter anexos antes de chegar ao servidor.
     const unsent = (await errorOf(reply))?.code === "NOT_FOUND"
-      && !!saved?.value.server?.working.tasks.some((task) => task.id === taskId);
+      && await hasRecord(spaceId, "working", "tasks", taskId);
     if (!offline && !unsent) return reply;
     const known = await copies.run("list", { spaceId, taskId });
     if (!isOpen(server)) return workspaceChanged();
@@ -766,10 +849,9 @@ export function createDesktop(
     } satisfies TaskAttachments);
   }
 
-  async function readServerAttachment(server: Connected, id: string) {
+  async function readServerAttachment(server: RemoteSpaceMeta, id: string) {
     const { copies } = bridge;
-    const spaceId = remoteSpaceId(server);
-    // Uma cópia que não abre não impede baixar o arquivo.
+    const spaceId = server.id;
     const copy = await copies?.read(spaceId, id).catch(() => null);
     if (copy) return isOpen(server) ? new Response(copy) : workspaceChanged();
     const reply = await requestRemote(server, attachmentLogin, async () => {
@@ -793,17 +875,16 @@ export function createDesktop(
     }
   }
 
-  async function addServerAttachment(server: Connected, taskId: string, init: RequestInit) {
+  async function addServerAttachment(server: RemoteSpaceMeta, taskId: string, init: RequestInit) {
     const { copies } = bridge;
-    const spaceId = remoteSpaceId(server);
+    const spaceId = server.id;
     const { attachment, file } = newAttachment(taskId, init, serverLimits.get(server.origin) ?? maxFileBytes);
-    const confirmed = () => !isOpen(server) || !!saved?.value.server?.confirmed.tasks.some((task) => task.id === taskId);
-    for (let attempt = 0; attempt < 2 && !confirmed(); attempt++) {
-      // A sincronização em andamento pode ter começado antes da criação da tarefa.
+    const confirmed = async () => !isOpen(server) || await hasRecord(spaceId, "confirmed", "tasks", taskId);
+    for (let attempt = 0; attempt < 2 && !(await confirmed()); attempt++) {
       await syncing;
-      if (!confirmed()) await sync();
+      if (!(await confirmed())) await sync();
     }
-    if (confirmed()) {
+    if (await confirmed()) {
       const reply = await uploadToServer(server, attachment, file);
       if (reply.ok && copies) {
         const created = await reply.clone().json() as TaskAttachment;
@@ -814,7 +895,7 @@ export function createDesktop(
       return apiError(409, "Sincronize a tarefa com o servidor para anexar arquivos.", "SYNC_PENDING");
     }
     if (!isOpen(server)) return workspaceChanged();
-    if (!saved?.value.server?.working.tasks.some((task) => task.id === taskId)) throw notFound();
+    if (!(await hasRecord(spaceId, "working", "tasks", taskId))) throw notFound();
     const limit = serverLimits.get(server.origin) ?? defaultMaxBytes;
     if (file.size > limit) throw new ApiError(413, "ATTACHMENT_TOO_LARGE", "O arquivo excede o tamanho permitido.", { maxBytes: limit });
     const known = await copies.run("list", { spaceId, taskId });
@@ -824,13 +905,12 @@ export function createDesktop(
     return Response.json(withCopy({ attachment: waiting, stored: true, pending: true, error: null }), { status: 201 });
   }
 
-  const sendThumbnail = (server: Connected, id: string, thumbnail: string) => requestRemote(server, attachmentLogin, () =>
+  const sendThumbnail = (server: RemoteSpaceMeta, id: string, thumbnail: string) => requestRemote(server, attachmentLogin, () =>
     bridge.request(server.origin, "PUT", `${apiPrefix}/attachments/${id}/thumbnail`, { thumbnail }));
 
-  /** O anexo que ainda não foi enviado guarda a miniatura aqui e a envia depois do arquivo. */
-  async function setServerThumbnail(server: Connected, id: string, init: RequestInit) {
+  async function setServerThumbnail(server: RemoteSpaceMeta, id: string, init: RequestInit) {
     const { copies } = bridge;
-    const spaceId = remoteSpaceId(server);
+    const spaceId = server.id;
     const { thumbnail } = thumbnailInput(init);
     const keep = () => copies?.run("setThumbnail", { spaceId, id, thumbnail });
     if ((await copies?.run("find", { spaceId, id }))?.pending) {
@@ -842,17 +922,16 @@ export function createDesktop(
     return reply;
   }
 
-  async function removeServerAttachment(server: Connected, id: string, path: string) {
+  async function removeServerAttachment(server: RemoteSpaceMeta, id: string, path: string) {
     const { copies } = bridge;
-    const spaceId = remoteSpaceId(server);
+    const spaceId = server.id;
     if (await copies?.run("discardPending", { spaceId, id })) return new Response(null, { status: 204 });
     const reply = await requestRemote(server, attachmentLogin, () => bridge.request(server.origin, "DELETE", path));
     if (reply.ok || reply.status === 404) await copies?.run("remove", { spaceId, id });
     return reply;
   }
 
-  /** Anexos da conta: o servidor tem os originais. A transferência pode ser longa e não impede trocar de espaço. */
-  async function requestAttachment(server: Connected, method: string, kind: string, id: string, action: string | undefined, init: RequestInit) {
+  async function requestAttachment(server: RemoteSpaceMeta, method: string, kind: string, id: string, action: string | undefined, init: RequestInit) {
     const path = `${apiPrefix}/${kind}/${id}${action ? `/${action}` : ""}`;
     if (method === "GET") return action === "content" ? readServerAttachment(server, id) : listAttachments(server, id, path);
     if (method === "POST" && kind === "tasks") return addServerAttachment(server, id, init);
@@ -861,34 +940,29 @@ export function createDesktop(
     throw notFound();
   }
 
-  /** Envia, um por vez, os anexos guardados enquanto o servidor não respondia. */
   async function runPendingUploads() {
-    const server = saved?.value.server;
+    const server = currentServer(saved);
     const { copies } = bridge;
     if (!copies || !server || !isOpen(server)) return;
-    const spaceId = remoteSpaceId(server);
-    const ready = () => isOpen(server) && !saved?.value.server?.syncPaused && !signingIn && !needsAuthentication();
+    const spaceId = server.id;
+    const ready = () => isOpen(server) && !currentServer(saved)?.syncPaused && !signingIn && !needsAuthentication();
     let changed = false;
     for (const { attachment, error } of await copies.run("pending", { spaceId })) {
       if (!ready()) break;
-      if (error !== null || !saved?.value.server?.confirmed.tasks.some((task) => task.id === attachment.taskId)) continue;
+      if (error !== null || !(await hasRecord(spaceId, "confirmed", "tasks", attachment.taskId))) continue;
       const bytes = await copies.read(spaceId, attachment.id);
       if (!bytes) continue;
       const reply = await uploadToServer(server, attachment, new Blob([bytes], { type: attachment.contentType }));
-      // O que pode se resolver sozinho continua na fila.
       if (reply.status === 401 || reply.status === 408 || reply.status === 429 || reply.status >= 500 || !isOpen(server)) break;
       const failure = reply.ok ? undefined : await errorOf(reply);
-      // A conexão ou o espaço mudou antes do envio, ou o arquivo não chegou inteiro.
       if (failure?.code && ["DESKTOP_ERROR", "WORKSPACE_CHANGED", "UPLOAD_INTERRUPTED"].includes(failure.code)) break;
       const kept = await copies.run("settle", {
         spaceId, id: attachment.id, error: reply.ok ? null : failure?.message ?? "O servidor recusou o anexo.",
       });
       if (reply.ok && kept) {
-        // Sem a miniatura no servidor, abrir a foto a envia de novo.
         const thumbnail = (await copies.run("find", { spaceId, id: attachment.id }))?.attachment.thumbnail;
         if (thumbnail) await sendThumbnail(server, attachment.id, thumbnail);
       }
-      // Excluído aqui enquanto o envio terminava.
       if (reply.ok && !kept) {
         await requestRemote(server, attachmentLogin, () =>
           bridge.request(server.origin, "DELETE", `${apiPrefix}/attachments/${attachment.id}`));
@@ -903,27 +977,39 @@ export function createDesktop(
     return uploading;
   }
 
-  /** O que esta conta ainda não enviou. */
-  async function unsent(server: Connected) {
-    const uploads = await bridge.copies?.run("pending", { spaceId: remoteSpaceId(server) }) ?? [];
+  async function unsent(server: RemoteSpaceMeta) {
+    const uploads = await bridge.copies?.run("pending", { spaceId: server.id }) ?? [];
     return { changes: server.pending.length, uploads: uploads.length };
   }
 
-  const findServer = (value: Document, origin: string) =>
-    [value.server, ...(value.previousServers ?? [])].find((space) => space?.origin === origin);
-
   /** A fila de uma conta deste computador, aberta ou não. */
   async function queue(origin: string) {
-    const server = findServer((await locked(init)).value, origin);
-    return server ? queueEntries(server) : [];
+    return locked(async () => {
+      const meta = await init();
+      const server = meta.remotes.find((space) => space.origin === origin);
+      if (!server || !server.pending.length) return [];
+      const sel = { spaceId: server.id, epoch: meta.epoch, generation: meta.generation };
+      // Temporarily read confirmed/working layers if this space is active; otherwise return basic entries.
+      if (meta.spaceId === server.id) {
+        const [confirmed, working] = await Promise.all([
+          bridge.readLayer(sel, "confirmed"), bridge.readLayer(sel, "working"),
+        ]);
+        if (confirmed && working) return queueEntries({ ...server, notice: server.notice ?? undefined, confirmed, working });
+      }
+      const empty = {
+        preferences: { timezone: "UTC", theme: "system" as const },
+        projects: [], sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+      };
+      return queueEntries({ ...server, notice: server.notice ?? undefined, confirmed: empty, working: empty });
+    });
   }
 
   async function unsentItems(origin: string) {
-    const server = findServer((await locked(init)).value, origin);
+    const meta = await locked(init);
+    const server = meta.remotes.find((space) => space.origin === origin);
     return server ? unsent(server) : { changes: 0, uploads: 0 };
   }
 
-  /** Abre a conta e envia as mudanças e os anexos que faltam. Devolve o que não foi enviado. */
   async function sendUnsent(origin: string) {
     await openServer(origin);
     await setSyncPaused(origin, false);
@@ -939,7 +1025,6 @@ export function createDesktop(
     return left;
   }
 
-  /** Apaga deste computador as tarefas, a fila e as cópias da conta. Nada muda no servidor. */
   async function removeServer(origin: string) {
     if (signingIn) throw new Error("Já há uma conexão em andamento.");
     signingIn = true;
@@ -948,15 +1033,11 @@ export function createDesktop(
       await uploading;
       await Promise.all(remoteRequests);
       await locked(async () => {
-        const { value } = await init();
-        if (!findServer(value, origin)) return;
-        const current = value.server?.origin === origin;
-        const wasOpen = current && value.active === "server";
-        await commit({
-          ...value, active: !wasOpen ? value.active : value.local ? "local" : "none",
-          server: current ? undefined : value.server,
-          previousServers: value.previousServers?.filter((space) => space.origin !== origin),
-        });
+        const meta = await init();
+        if (!meta.remotes.some((space) => space.origin === origin)) return;
+        const current = currentServer(meta)?.origin === origin;
+        const wasOpen = current && activeKind(meta) === "server";
+        await writeSpace({ kind: "removeServer", origin });
         if (current) authentication = "unknown";
         if (wasOpen) {
           onWorkspaceSwitch();
@@ -965,7 +1046,6 @@ export function createDesktop(
           publish(status.sync, status.error, status.blocked, status.sending);
         }
       });
-      // A sessão local é apagada mesmo quando o servidor não responde.
       await bridge.request(origin, "POST", logoutPath).catch(() => undefined);
     } finally {
       signingIn = false;
@@ -973,21 +1053,21 @@ export function createDesktop(
   }
 
   async function attachmentUsage() {
-    const { value } = await locked(init);
+    const meta = await locked(init);
     const usage = await bridge.copies?.run("usage", {});
     return usage && {
       limit: usage.limit, free: usage.free, local: usage.local,
-      servers: new Map([value.server, ...(value.previousServers ?? [])].flatMap((server) => {
-        if (!server) return [];
-        const space = usage.spaces.find(({ spaceId }) => spaceId === remoteSpaceId(server));
-        return [[server.origin, { bytes: space?.bytes ?? 0, pending: space?.pending ?? 0, keep: space?.keep ?? true }] as const];
+      servers: new Map(meta.remotes.map((server) => {
+        const space = usage.spaces.find(({ spaceId }) => spaceId === server.id);
+        return [server.origin, { bytes: space?.bytes ?? 0, pending: space?.pending ?? 0, keep: space?.keep ?? true }] as const;
       })),
     };
   }
 
   async function withServerCopies(origin: string, run: (copies: AttachmentCopies, spaceId: string) => Promise<unknown>) {
-    const server = findServer((await locked(init)).value, origin);
-    if (server && bridge.copies) await run(bridge.copies, remoteSpaceId(server));
+    const meta = await locked(init);
+    const server = meta.remotes.find((space) => space.origin === origin);
+    if (server && bridge.copies) await run(bridge.copies, server.id);
   }
 
   const attachments = {
@@ -998,24 +1078,23 @@ export function createDesktop(
   };
 
   async function saveBackup() {
-    const { value } = await locked(init);
-    const spaceId = value.local?.projects.find((project) => project.isInbox)?.id;
-    if (!bridge.saveBackup || !value.local || !spaceId) return undefined;
-    const { document, referenceDate, taskIds } = exportLocalWorkspace(value.local);
+    const meta = await locked(init);
+    if (!bridge.saveBackup || !meta.localId) return undefined;
+    const local = await bridge.readLayer({ spaceId: meta.localId, epoch: meta.epoch, generation: meta.generation }, "working");
+    if (!local) return undefined;
+    const { document, referenceDate, taskIds } = exportLocalWorkspace(local);
     return bridge.saveBackup({
-      spaceId, name: `feito-dados-${referenceDate}`, document: JSON.stringify(document), tasks: Object.fromEntries(taskIds),
+      spaceId: meta.localId, name: `feito-dados-${referenceDate}`, document: JSON.stringify(document), tasks: Object.fromEntries(taskIds),
     });
   }
 
-  /** Guarda os anexos nas tarefas recém-restauradas, um por vez. */
   async function restoreAttachments({ tasks, attachments }: Backup, spaceId: string, restored: Workspace) {
     const ids = new Map(tasks.map(({ id }, index) => [id, restored.tasks[index].id]));
     for (const { file, taskId, ...attachment } of attachments) {
       const id = crypto.randomUUID();
       const contents = await file();
-      const saved = await bridge.files?.save(spaceId, { ...attachment, id, taskId: ids.get(taskId)!, thumbnail: null }, contents);
-      if (saved !== "stored") throw new Error("O anexo não foi guardado.");
-      // O backup não leva miniaturas.
+      const result = await bridge.files?.save(spaceId, { ...attachment, id, taskId: ids.get(taskId)!, thumbnail: null }, contents);
+      if (result !== "stored") throw new Error("O anexo não foi guardado.");
       const thumbnail = attachmentKind(attachment.contentType) === "image" ? await createThumbnail(contents) : null;
       if (thumbnail) await bridge.files?.setThumbnail(spaceId, id, thumbnail);
     }
@@ -1027,7 +1106,7 @@ export function createDesktop(
     const path = input.slice(apiPrefix.length);
     const share = shareRoute.exec(path);
     const taskChanges = new Headers(initRequest.headers).get("X-Feito-Task-Changes") === "1";
-    const startedIn = saved && workspaceIdentity(saved.value);
+    const startedIn = activeIdentity(saved);
     let body: unknown;
     try {
       body = typeof initRequest.body === "string" ? JSON.parse(initRequest.body) : initRequest.body;
@@ -1041,16 +1120,13 @@ export function createDesktop(
         if (!projectId.success || body !== undefined || !["GET", "PUT", "DELETE"].includes(method)) {
           return apiError(400, "Requisição de compartilhamento inválida.");
         }
-        const initialized = await locked(init);
-        const { value } = saved ?? initialized;
-        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+        const meta = await locked(init);
+        if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
         }
-        if (value.active !== "server" || !value.server) {
-          return apiError(422, "Conecte-se a um servidor para compartilhar este projeto.");
-        }
-        const { server } = value;
-        if (!server.confirmed.projects.some((project) => project.id === projectId.data && !project.isInbox)) {
+        const server = activeKind(meta) === "server" ? currentServer(meta) : undefined;
+        if (!server) return apiError(422, "Conecte-se a um servidor para compartilhar este projeto.");
+        if (!(await hasRecord(server.id, "confirmed", "projects", projectId.data))) {
           return apiError(409, "Sincronize o projeto com o servidor para compartilhar.");
         }
         return await trackRemote(requestRemote(server, "Entre novamente no servidor para compartilhar este projeto.",
@@ -1061,59 +1137,66 @@ export function createDesktop(
       if (isAttachment) {
         const id = entityId.safeParse(attachment[2]);
         if (!id.success) return apiError(404, "Recurso não encontrado.", "NOT_FOUND");
-        const initialized = await locked(init);
-        const { value } = saved ?? initialized;
-        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+        const meta = await locked(init);
+        if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
         }
-        if (value.active === "server" && value.server) {
-          return await requestAttachment(value.server, method, attachment[1], id.data, attachment[3], initRequest);
+        const server = activeKind(meta) === "server" ? currentServer(meta) : undefined;
+        if (server) {
+          return await requestAttachment(server, method, attachment[1], id.data, attachment[3], initRequest);
         }
-        const space = workspaceIdentity(value);
-        if (!value.local || !space) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        if (activeKind(meta) !== "local" || !meta.localId) {
+          return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        }
         if (!bridge.files) return apiError(503, "O armazenamento de anexos está indisponível.", "ATTACHMENTS_UNAVAILABLE");
-        // Gravar um arquivo grande pode demorar e não impede mudar as tarefas.
-        const reply = await localAttachments(bridge.files, space, value.local, {
+        const local = await bridge.readLayer({ spaceId: meta.localId, epoch: meta.epoch, generation: meta.generation }, "working");
+        if (!local) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        const space = meta.localId;
+        const reply = await localAttachments(bridge.files, space, local, {
           method, kind: attachment[1], id: id.data, action: attachment[3], init: initRequest,
         });
-        return saved && workspaceIdentity(saved.value) === space ? reply
+        return activeIdentity(saved) === space ? reply
           : apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
       }
       const mcpKeys = mcpKeysRoute.exec(path);
       if (mcpKeys) {
         if (mcpKeys[1] && !entityId.safeParse(mcpKeys[1]).success) return apiError(404, "Recurso não encontrado.", "NOT_FOUND");
-        const initialized = await locked(init);
-        const { value } = saved ?? initialized;
-        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+        const meta = await locked(init);
+        if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
         }
-        const server = value.active === "server" ? value.server : undefined;
+        const server = activeKind(meta) === "server" ? currentServer(meta) : undefined;
         if (!server) return apiError(422, "Conecte-se a um servidor para usar esta opção.");
         return await trackRemote(requestRemote(server, "Entre novamente no servidor para usar esta opção.",
           () => bridge.request(server.origin, method, input, body)));
       }
       if (importRoute.test(path)) {
-        const initialized = await locked(init);
-        const { value } = saved ?? initialized;
-        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+        const meta = await locked(init);
+        if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
         }
-        if (value.active === "server" && value.server) return await requestImport(value.server, method, input, initRequest);
+        const server = activeKind(meta) === "server" ? currentServer(meta) : undefined;
+        if (server) return await requestImport(server, method, input, initRequest);
       }
       return await locked(async () => {
-        const { value, generation } = await init();
-        if (startedIn !== undefined && startedIn !== workspaceIdentity(value)) {
+        const meta = await init();
+        if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
         }
-        const server = value.active === "server" ? value.server : undefined;
-        const workspace = server?.working ?? (value.active === "local" ? value.local : undefined);
-        if (!workspace) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        const kind = activeKind(meta);
+        if (kind === "none" || !meta.spaceId) {
+          return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        }
+        const server = kind === "server" ? currentServer(meta) : undefined;
+        const selection: SQLiteSelection = { spaceId: meta.spaceId, epoch: meta.epoch, generation: meta.generation };
+
         if (isLocalPortability(path.split("?")[0], !server)) {
-          const space = workspaceIdentity(value);
+          const workspace = await bridge.readLayer(selection, "working");
+          if (!workspace) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+          const space = activeIdentity(meta);
           if (localImports.space !== space) localImports = { space, previews: new Map(), receipts: {} };
           const backup = !server && backupRoute.test(path) && initRequest.body instanceof Blob
             ? await openBackup(initRequest.body, maxFileBytes) : null;
-          // Um espaço que conta como vazio pode ter só as tarefas iniciais, que são poucas.
           const hasAttachments = !server && backupRoute.test(path) && !!bridge.files && localDestinationIsEmpty(workspace)
             && (await Promise.all(workspace.tasks.map((task) => bridge.files!.list(space!, task.id)))).some((files) => files.length);
           const reply = await localPortability({
@@ -1122,15 +1205,14 @@ export function createDesktop(
             previews: localImports.previews,
             hasAttachments,
             commit: async (run) => {
-              const { value: result, next } = await run({ workspace, imports: localImports.receipts, revision: generation + 1 });
+              const { value: result, next } = await run({ workspace, imports: localImports.receipts, revision: meta.generation + 1 });
               if (next) {
-                await commit({ ...value, local: next.workspace });
+                await writeSpace({ kind: "replaceLocal", snapshot: snapshotPayloadForWorkspace(next.workspace) });
                 if (backup?.attachments.length) {
                   try {
                     await restoreAttachments(backup, space!, next.workspace);
                   } catch (error) {
-                    // Sem todos os anexos, o espaço volta a ficar vazio. Os já guardados saem com as tarefas.
-                    await commit(value);
+                    await writeSpace({ kind: "replaceLocal", snapshot: snapshotPayloadForWorkspace(workspace) });
                     if (error instanceof ApiError) throw error;
                     throw new ApiError(507, "ATTACHMENTS_NOT_RESTORED", "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.");
                   }
@@ -1147,74 +1229,56 @@ export function createDesktop(
             attachments: { count: backup.attachments.length, size: backup.attachments.reduce((total, { size }) => total + size, 0) },
           } satisfies ImportPreview);
         }
+
         if (server && !read && !canSync(method, path)) {
           return apiError(422, "Esta ação ainda não está disponível no espaço sincronizado.");
         }
-        const spaceId = server ? remoteSpaceId(server) : workspaceIdentity(value);
-        if (bridge.readContext && method === "GET" && spaceId) {
-          const scope = /^\/(tasks|projects)\/([^/?]+)(?:\?|$)/.exec(path);
-          const id = scope && entityId.safeParse(scope[2]).data;
-          if (scope && id) {
-            const context = await bridge.readContext(
-              { spaceId, epoch: "", generation }, scope[1] === "tasks" ? "task" : "project", id,
-            );
-            return context ? response(await handleLocal(context, { method, path }))
-              : apiError(404, "Recurso não encontrado.", "NOT_FOUND");
-          }
-        }
-        const authoredAt = read ? undefined : new Date().toISOString();
-        const request = { id: crypto.randomUUID(), method, path, body };
-        const amends = server && authoredAt ? amendedRecord(server.pending, { ...request, authoredAt }) : undefined;
-        if (!read && authoredAt && bridge.readScope && bridge.commitChanges && spaceId) {
-          const selection = { spaceId, epoch: "", generation };
+
+        if (!read) {
+          const authoredAt = new Date().toISOString();
+          const req = { id: crypto.randomUUID(), method, path, body };
+          const amends = server ? amendedRecord(server.pending, { ...req, authoredAt }) : undefined;
           const scopedResult = await handleScopedLocal(createScopedStore(selection), {
-            method, path, body, taskChanges, authoredAt, revision: generation, amends,
+            method, path, body, taskChanges, authoredAt, revision: meta.generation, amends,
           });
           if (scopedResult.status < 400) {
-            const queue = server ? planQueueUpdate(server.pending, { ...request, authoredAt }, scopedResult) : undefined;
+            const queueUpdate = server ? planQueueUpdate(server.pending, { ...req, authoredAt }, scopedResult) : undefined;
             const touched = server ? touchedRecords(scopedResult.changes) : undefined;
-            const persisted = await bridge.commitChanges({ selection, changes: scopedResult.changes, queue, touched });
-            const nextWorkspace = applyLocalChanges(workspace, scopedResult.changes);
-            const next = server
-              ? {
-                ...value,
-                server: {
-                  ...queueOperation(server, { ...request, authoredAt }, { ...scopedResult, workspace: nextWorkspace }),
-                  origin: server.origin,
-                },
-              }
-              : { ...value, local: nextWorkspace };
-            saved = { value: next, generation: persisted };
+            const persisted = await bridge.commitChanges({ selection, changes: scopedResult.changes, queue: queueUpdate, touched });
+            if (server && queueUpdate) {
+              let pending = server.pending;
+              if (queueUpdate.kind === "append") pending = [...pending, queueUpdate.operation];
+              else if (queueUpdate.kind === "amend") pending = pending.map((op) => op.id === queueUpdate.operation.id ? queueUpdate.operation : op);
+              else pending = pending.filter((op) => op.id !== queueUpdate.operationId);
+              saved = {
+                ...meta,
+                generation: persisted,
+                remotes: meta.remotes.map((r) => r.id === server.id ? { ...r, pending } : r),
+              };
+            } else {
+              saved = { ...meta, generation: persisted };
+            }
             publish(status.sync, status.error, status.blocked, status.sending);
             if (server && authentication !== "required") void sync();
           }
           return response(scopedResult);
         }
-        const result = await handleLocal(workspace, { method, path, body, taskChanges, authoredAt, revision: generation, amends });
-        if (result.status < 400 && !read) {
-          const replica = server && authoredAt ? queueOperation(server, { ...request, authoredAt }, result) : undefined;
-          const next = replica && server
-            ? { ...value, server: { ...replica, origin: server.origin } }
-            : { ...value, local: result.workspace };
-          const taskSegment = method === "PATCH" && /^\/tasks\/([^/]+)$/.exec(path)?.[1];
-          const taskId = taskSegment && entityId.safeParse(taskSegment).data;
-          const fields = body && typeof body === "object" ? body as { title?: unknown; revision?: unknown } : undefined;
-          if (bridge.writeTitle && taskId && fields && Object.keys(fields).length === 2
-            && typeof fields.title === "string" && typeof fields.revision === "number") {
-            const task = result.workspace.tasks.find(({ id }) => id === taskId);
-            if (!spaceId || !task) throw new Error("Espaço ou tarefa mudou durante a ação.");
-            const persisted = await bridge.writeTitle({
-              selection: { spaceId, epoch: "", generation }, taskId, revision: fields.revision,
-              title: task.data.title, amend: amends ? true : undefined,
-              operation: server && authoredAt ? queuedOperation(server.pending, { ...request, authoredAt }, result) : undefined,
-            });
-            saved = { value: next, generation: persisted };
-          } else {
-            await commit(next);
+
+        // Scoped reads for task detail and project page.
+        if (bridge.readContext && method === "GET") {
+          const scope = /^\/(tasks|projects)\/([^/?]+)(?:\?|$)/.exec(path);
+          const id = scope && entityId.safeParse(scope[2]).data;
+          if (scope && id) {
+            const context = await bridge.readContext(selection, scope[1] === "tasks" ? "task" : "project", id);
+            return context ? response(await handleLocal(context, { method, path }))
+              : apiError(404, "Recurso não encontrado.", "NOT_FOUND");
           }
-          publish(status.sync, status.error, status.blocked, status.sending);
-          if (server && authentication !== "required") void sync();
         }
+
+        // Full-layer reads (Today, Upcoming, search, navigation, history, etc.) read on demand and are not retained.
+        const workspace = await bridge.readLayer(selection, "working");
+        if (!workspace) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
+        const result = await handleLocal(workspace, { method, path, body, taskChanges, revision: meta.generation });
         if (path === "/me" && server && result.status === 200) {
           return response({ status: 200, body: { ...(result.body as object), user: server.user } });
         }
@@ -1229,7 +1293,8 @@ export function createDesktop(
   }
 
   return {
-    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent, attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected, queue,
+    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent,
+    attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected, queue,
     initialize: () => locked(init).then(() => undefined),
     startOver,
     recoveryKey: bridge.recoveryKey,

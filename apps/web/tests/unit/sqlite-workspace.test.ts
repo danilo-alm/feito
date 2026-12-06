@@ -6,7 +6,7 @@ import { createSqliteProduct } from "../../src/browser/sqlite/product";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browser/sqlite/storage";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
 import type { Replica } from "@feito/core/product/replica";
-import type { SQLiteTitleEdit } from "@feito/core/product/sqlite-batches";
+import type { SQLiteChangesCommit } from "@feito/core/product/sqlite-batches";
 import { DARK_THEMES, LIGHT_THEMES, type SearchResult } from "@feito/core/types";
 
 const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
@@ -34,13 +34,26 @@ const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relationa
 const queries = Object.fromEntries(
   Object.entries(queryFiles).map(([key, file]) => [key, readSql("queries/" + file)]),
 ) as Parameters<typeof createSqliteStorage>[1];
-const edit: SQLiteTitleEdit = {
+const editOperation = {
+  id: "op", method: "PATCH", path: "/tasks/task", authoredAt: "2026-11-22T00:00:00Z",
+  body: { title: "Updated title", revision: 1 },
+};
+const edit: SQLiteChangesCommit = {
   selection: { spaceId: "remote", epoch: "epoch", generation: 12 },
-  taskId: "task", revision: 1, title: "Updated title",
-  operation: {
-    id: "op", method: "PATCH", path: "/tasks/task", authoredAt: "2026-11-22T00:00:00Z",
-    body: { title: "Updated title", revision: 1 },
+  changes: {
+    product: {
+      projects: { upsert: [], remove: [] }, sections: { upsert: [], remove: [] },
+      labels: { upsert: [], remove: [] }, taskLabels: { upsert: [], remove: [] }, occurrences: {},
+      tasks: {
+        upsert: [{
+          id: "task", projectId: "project", sectionId: null, parentId: null, occurrenceId: null, revision: 2,
+          data: { title: "Updated title", description: "", priority: 4, position: 0, createdAt: "2026-11-22T00:00:00Z", completedAt: null, dueDate: null, dueTime: null, recurrenceRule: null },
+        }],
+        remove: [],
+      },
+    },
   },
+  queue: { kind: "append", operation: editOperation },
 };
 
 describe("shared offline SQLite workspace", () => {
@@ -157,16 +170,16 @@ describe("shared offline SQLite workspace", () => {
 
   it("rolls back task, generation and queue when an operation cannot be persisted", () => {
     db.exec("CREATE TEMP TRIGGER fail_queue BEFORE INSERT ON pending_operations BEGIN SELECT RAISE(ABORT, 'forced'); END");
-    expect(() => store.commitTitle(edit)).toThrow(/forced/);
+    expect(() => store.commitChanges(edit)).toThrow(/forced/);
     expect(store.readTask(edit.selection, "task")).toMatchObject({ title: "Original task", revision: 1 });
     expect(db.selectValue("SELECT count(*) FROM pending_operations")).toBe(0);
     expect(db.selectValue("SELECT next_sequence FROM replica_state WHERE space_id = 'remote'")).toBe(1);
   });
 
   it("commits one working task and operation and handles a retry with the same ID", () => {
-    expect(store.commitTitle(edit)).toEqual({ generation: 13, revision: 2 });
-    expect(store.commitTitle(edit)).toBe("duplicate");
-    expect(() => store.commitTitle({ ...edit, operation: { ...edit.operation!, path: "/tasks/another" } })).toThrow(/ID reused/);
+    expect(store.commitChanges(edit)).toEqual({ generation: 13 });
+    expect(store.commitChanges(edit)).toBe("duplicate");
+    expect(() => store.commitChanges({ ...edit, queue: { kind: "append", operation: { ...editOperation, path: "/tasks/another" } } })).toThrow(/ID reused/);
     expect(db.selectValues("SELECT title FROM tasks ORDER BY space_id, layer"))
       .toEqual(["Original task", "Original task", "Updated title"]);
     expect(db.selectObjects("SELECT id, sequence FROM pending_operations")).toEqual([{ id: "op", sequence: 1 }]);
@@ -175,22 +188,26 @@ describe("shared offline SQLite workspace", () => {
   });
 
   it("rejects stale selection after logout and preserves other spaces", () => {
-    expect(store.commitTitle(edit)).toEqual({ generation: 13, revision: 2 });
+    expect(store.commitChanges(edit)).toEqual({ generation: 13 });
     db.transaction(() => db.exec(`
       UPDATE selection SET generation = 14, epoch = 'signed-out', space_id = NULL, current_server_id = NULL,
           revoke_session = 'account';
       DELETE FROM spaces WHERE id = 'remote';
     `));
-    expect(store.commitTitle(edit)).toBe("conflict");
+    expect(store.commitChanges(edit)).toBe("conflict");
     expect(db.selectValue("SELECT count(*) FROM task_labels")).toBe(0);
     expect(db.selectValue("SELECT count(*) FROM pending_operations")).toBe(0);
     expect(db.selectValue("SELECT count(*) FROM import_receipts")).toBe(0);
     expect(db.selectValue("SELECT title FROM tasks WHERE space_id = 'other'")).toBe("Original task");
   });
 
-  it("rejects a late edit after a task is deleted", () => {
+  it("rejects a late edit after a task is deleted", async () => {
     db.exec("DELETE FROM tasks WHERE space_id = 'remote' AND layer = 'working'");
-    expect(store.commitTitle(edit)).toBe("conflict");
+    const result = await store.executeMutation(edit.selection, {
+      id: "op", method: "PATCH", path: "/tasks/task", authoredAt: "2026-11-22T00:00:00Z",
+      body: { title: "Updated title", revision: 1 },
+    });
+    expect(result).toMatchObject({ status: 404 });
     expect(db.selectValue("SELECT count(*) FROM pending_operations")).toBe(0);
   });
 });
@@ -233,12 +250,12 @@ it("converts working and confirmed layers, pending operations and receipts in on
         {
           id: "account:one", origin: "https://synthetic.invalid", user: { id: "one", email: "one@example.invalid" },
           cursor: 777, confirmed: { ...workspace, tasks: [{ ...task, revision: 6 }] }, working: workspace,
-          pending: [{ ...edit.operation!, generatedIds: ["stable-id"] }, { ...edit.operation!, id: "next" }],
+          pending: [{ ...editOperation, generatedIds: ["stable-id"] }, { ...editOperation, id: "next" }],
         },
         {
           id: "account:two", origin: "https://synthetic.invalid", user: { id: "two", email: "two@example.invalid" },
           cursor: 778, confirmed: workspace, working: workspace,
-          pending: [{ ...edit.operation!, id: "other" }],
+          pending: [{ ...editOperation, id: "other" }],
         },
       ],
     };
@@ -306,7 +323,8 @@ it("uses the same task detail, validation and optimistic changes as the complete
       body: { revision: workspace.tasks[0].revision, title: " Renamed root " },
     };
     const expected = await handleLocal(workspace, { ...request, ...input, method: "PATCH", revision: selection.generation });
-    expect(await store.editTitle(selection, taskId, input)).toEqual({ status: expected.status, body: expected.body });
+    expect(await store.executeMutation(selection, { ...request, ...input, method: "PATCH" }))
+      .toEqual({ status: expected.status, body: expected.body });
     expect(store.readQueue({ ...selection, generation: 13 })).toMatchObject([{ id: input.id, body: JSON.stringify(input.body) }]);
   } finally {
     db.close();
@@ -423,7 +441,7 @@ it("persists product mutations, reconciles the pending prefix and erases the acc
       method: "POST", path: "/tasks", body: { title },
     })).workspace;
     const working = await make(await make(confirmed, "Task one"), "Task two");
-    const op = edit.operation!;
+    const op = editOperation;
     const replica = { user, cursor: 12, working, confirmed, pending: [
       { ...op, id: "first", body: null },
       { ...op, id: "second", body: undefined },
@@ -466,9 +484,9 @@ it("keeps the workspace readable after SQLite reports a full database", async ()
     const store = createSqliteStorage(db, queries);
     const pages = Number(db.selectValue("PRAGMA page_count"));
     db.exec(`PRAGMA max_page_count = ${pages}`);
-    const op = edit.operation!;
-    expect(() => store.commitTitle({
-      ...edit, operation: { ...op, body: { ...op.body as object, synthetic: "x".repeat(256 * 1024) } },
+    expect(() => store.commitChanges({
+      ...edit,
+      queue: { kind: "append", operation: { ...editOperation, body: { ...editOperation.body, synthetic: "x".repeat(256 * 1024) } } },
     })).toThrow(/SQLITE_FULL|database or disk is full/i);
     expect(store.readTask(edit.selection, "task")).toMatchObject({ title: "Original task", revision: 1 });
     expect(store.readQueue(edit.selection)).toEqual([]);
