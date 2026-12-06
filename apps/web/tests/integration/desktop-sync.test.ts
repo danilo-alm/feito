@@ -283,3 +283,15 @@ test("valida e sincroniza o formato de hora pela edição mais recente", async (
   expect(await push(client, command("PATCH", "/preferences", { timeFormat: "24h" }))).toEqual({ outcome: "applied" });
   expect((await payload<{ preferences: Preferences }>(await client("GET", "/me"))).preferences).toMatchObject({ timeFormat: "24h" });
 });
+
+test("valida e sincroniza o perfil da conta", async () => {
+  const client = await accountFixture();
+  const initial = await pull(client);
+  await failure(await client("PATCH", "/preferences", { avatar: "dragao" }), 422, "VALIDATION_FAILED");
+  await failure(await client("PATCH", "/preferences", { nickname: "x".repeat(41) }), 422, "VALIDATION_FAILED");
+  await payload(await client("PATCH", "/preferences", { displayName: "  Ana Souza ", nickname: "Ana", avatar: "novelo" }));
+  expect((await pull(client, initial.cursor, true)).changes?.preferences)
+    .toMatchObject({ displayName: "Ana Souza", nickname: "Ana", avatar: "novelo" });
+  expect(await push(client, command("PATCH", "/preferences", { nickname: "" }))).toEqual({ outcome: "applied" });
+  expect((await payload<{ preferences: Preferences }>(await client("GET", "/me"))).preferences).toMatchObject({ nickname: "", avatar: "novelo" });
+});

@@ -26,6 +26,7 @@ const fieldLabels: Record<string, string> = {
   defaultSectionName: "Seção", body: "Texto", timezone: "Fuso horário", timeFormat: "Formato de hora", locale: "Idioma",
   todayLayout: "Visualização", upcomingLayout: "Visualização", todayTimeline: "Visualização",
   theme: "Aparência", lightTheme: "Aparência", darkTheme: "Aparência", accent: "Aparência",
+  displayName: "Perfil", nickname: "Perfil", avatar: "Perfil",
 };
 /** Uma fila maior que isto aparece cortada. O fim dela só muda depois de o começo sair. */
 const maxRows = 200;

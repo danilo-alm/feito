@@ -160,6 +160,9 @@ export type ProjectPage = {
 export type Label = { id: string; revision: number; name: string; activeCount: number };
 export type Locale = "pt-BR" | "pt-PT" | "en" | "es" | "fr" | "it" | "de";
 export type TimeFormat = "12h" | "24h";
+/** Avatares pré-feitos do perfil: os mascotes e os ícones. */
+export const AVATARS = ["broto", "novelo", "castanha", "pipoca", "livros", "codigo", "computador", "terminal", "tux", "cafe", "planta", "musica", "camera", "lua"] as const;
+export type Avatar = (typeof AVATARS)[number];
 // Ausente nos documentos anteriores à internacionalização: usar o idioma padrão.
 export type Preferences = {
   timezone: string; theme: Theme; locale?: Locale; todayLayout?: Layout; upcomingLayout?: Layout;
@@ -168,6 +171,8 @@ export type Preferences = {
   // Hoje abre na Agenda, a menos que seja false (escolheu-se outro layout, guardado em todayLayout).
   todayTimeline?: boolean;
   timeFormat?: TimeFormat; // Padrão: 24h.
+  // Perfil: nome, como prefere ser chamado e avatar. Vazios ou ausentes, a saudação não usa nome.
+  displayName?: string; nickname?: string; avatar?: Avatar;
 };
 export type User = { id: string; email: string };
 

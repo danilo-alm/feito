@@ -21,17 +21,19 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
   function writeLayer(spaceId: string, layer: "working" | "confirmed", workspace: Workspace) {
     const p = workspace.preferences;
     db.exec({
-      sql: `INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+      sql: `INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format, display_name, nickname, avatar)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
             ON CONFLICT (space_id, layer) DO UPDATE SET
               timezone = excluded.timezone, theme = excluded.theme, locale = excluded.locale,
               today_layout = excluded.today_layout, upcoming_layout = excluded.upcoming_layout,
               light_theme = excluded.light_theme, dark_theme = excluded.dark_theme,
-              accent = excluded.accent, today_timeline = excluded.today_timeline, time_format = excluded.time_format`,
+              accent = excluded.accent, today_timeline = excluded.today_timeline, time_format = excluded.time_format,
+              display_name = excluded.display_name, nickname = excluded.nickname, avatar = excluded.avatar`,
       bind: [
         spaceId, layer, p.timezone, p.theme, p.locale ?? null, p.todayLayout ?? null,
         p.upcomingLayout ?? null, p.lightTheme ?? null, p.darkTheme ?? null, p.accent ?? null,
         p.todayTimeline === undefined ? null : p.todayTimeline ? 1 : 0, p.timeFormat ?? null,
+        p.displayName ?? null, p.nickname ?? null, p.avatar ?? null,
       ],
     });
     const payload = JSON.stringify(snapshotPayloadForWorkspace(workspace));

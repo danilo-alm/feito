@@ -296,17 +296,19 @@ fn ensure_preferences_row(
     prefs: &Value,
 ) -> rusqlite::Result<()> {
     tx.execute(
-        "INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format)
+        "INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline, time_format, display_name, nickname, avatar)
          VALUES (?1, ?2,
              json_extract(?3, '$.timezone'), json_extract(?3, '$.theme'), json_extract(?3, '$.locale'),
              json_extract(?3, '$.todayLayout'), json_extract(?3, '$.upcomingLayout'),
              json_extract(?3, '$.lightTheme'), json_extract(?3, '$.darkTheme'),
-             json_extract(?3, '$.accent'), json_extract(?3, '$.todayTimeline'), json_extract(?3, '$.timeFormat'))
+             json_extract(?3, '$.accent'), json_extract(?3, '$.todayTimeline'), json_extract(?3, '$.timeFormat'),
+             json_extract(?3, '$.displayName'), json_extract(?3, '$.nickname'), json_extract(?3, '$.avatar'))
          ON CONFLICT (space_id, layer) DO UPDATE SET
              timezone = excluded.timezone, theme = excluded.theme, locale = excluded.locale,
              today_layout = excluded.today_layout, upcoming_layout = excluded.upcoming_layout,
              light_theme = excluded.light_theme, dark_theme = excluded.dark_theme,
-             accent = excluded.accent, today_timeline = excluded.today_timeline, time_format = excluded.time_format",
+             accent = excluded.accent, today_timeline = excluded.today_timeline, time_format = excluded.time_format,
+             display_name = excluded.display_name, nickname = excluded.nickname, avatar = excluded.avatar",
         params![space_id, layer, prefs.to_string()],
     )?;
     Ok(())
@@ -568,7 +570,7 @@ fn read_preferences_json(
                 json_object('locale', locale, 'todayLayout', today_layout, 'upcomingLayout', upcoming_layout,
                     'lightTheme', light_theme, 'darkTheme', dark_theme, 'accent', accent,
                     'todayTimeline', CASE today_timeline WHEN 1 THEN json('true') WHEN 0 THEN json('false') END,
-                    'timeFormat', time_format)
+                    'timeFormat', time_format, 'displayName', display_name, 'nickname', nickname, 'avatar', avatar)
              ) FROM preferences WHERE space_id = ?1 AND layer = ?2",
             params![space_id, layer],
             |row| row.get(0),
@@ -1180,7 +1182,7 @@ mod tests {
                     generation: gen,
                 },
                 changes: json!({
-                    "preferences": { "timezone": "UTC", "theme": "system", "timeFormat": "12h" },
+                    "preferences": { "timezone": "UTC", "theme": "system", "timeFormat": "12h", "nickname": "Dani", "avatar": "novelo" },
                     "product": {
                         "projects": { "upsert": [], "remove": [] },
                         "sections": { "upsert": [], "remove": [] },
@@ -1227,6 +1229,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(preferences["timeFormat"], "12h");
+        assert_eq!(preferences["nickname"], "Dani");
+        assert_eq!(preferences["avatar"], "novelo");
     }
 
     #[test]

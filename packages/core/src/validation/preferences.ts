@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ACCENTS, DARK_THEMES, isHexAccent, LIGHT_THEMES, type HexAccent, type Locale } from "../types";
+import { ACCENTS, AVATARS, DARK_THEMES, isHexAccent, LIGHT_THEMES, type HexAccent, type Locale } from "../types";
 
 const timezone = z.string().min(1).max(128).refine((value) => {
   if (!/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/.test(value)) return false;
@@ -22,6 +22,8 @@ export const preferences = z.strictObject({
   lightTheme: z.enum(LIGHT_THEMES).optional(), darkTheme: z.enum(DARK_THEMES).optional(), accent: accent.optional(),
   todayTimeline: z.boolean().optional(),
   timeFormat: z.enum(["12h", "24h"]).optional(),
+  displayName: z.string().trim().max(80).optional(), nickname: z.string().trim().max(40).optional(),
+  avatar: z.enum(AVATARS).optional(),
 });
 export const preferencesPatch = preferences.partial();
 export type Preferences = z.infer<typeof preferences>;
