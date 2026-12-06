@@ -583,7 +583,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           onDragEnd={onDragEnd} onDragCancel={onDragCancel}
           accessibility={{ screenReaderInstructions: { draggable: t("Para mover sem arrastar, use Alt e as setas ou o menu de ações da tarefa.") } }}>
           {table ? (
-            <TableLayout page={page} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived}
+            <TableLayout page={page} filtering={filter.active} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived}
               collapsedSections={shownCollapsedSections} onToggleSection={filter.active ? undefined : toggleSection} arrangement={manual && !archived ? {
               sourceId: drag?.activeId, moving, dropGap, onKeyArrange, onArrange: arrange,
               menuItems: (task) => menuActions(page, task.id, tasks),
@@ -592,7 +592,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
             ? <BoardLayout page={page} collapsed={collapsed} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />
             : <ListLayout page={page} collapsed={collapsed} collapsedSections={shownCollapsedSections} onToggleSection={filter.active ? undefined : toggleSection}
-              filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
+              filtering={filter.active} filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} dragging={drag?.live ?? false} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
           <DragOverlay dropAnimation={null} style={{ pointerEvents: "none" }}>
             {dragActive && (
@@ -938,11 +938,13 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
   );
 }
 
-function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filterEmpty, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & {
+function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filtering, filterEmpty, tasks, renderTask, targetSection, dropGap, dragging, sectionMenu, renameSection, archived }: LayoutProps & {
   collapsedSections: ReadonlySet<string>;
   onToggleSection?: (sectionId: string | null) => void;
   dragging: boolean;
-  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas somem. */
+  /** Com o filtro da tela em uso, as seções sem tarefas somem. */
+  filtering: boolean;
+  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. */
   filterEmpty: ReactNode;
 }) {
   const t = useT();
@@ -1010,7 +1012,7 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
           );
           return (
             <GroupDrop key={group.sectionId ?? "none"} sectionId={group.sectionId} label={title ?? (project.isInbox ? t("Entrada") : t("Tarefas do projeto"))}
-              className={`list-group${over ? " over" : ""}`} hidden={!!filterEmpty && !active.length && !done.length}>
+              className={`list-group${over ? " over" : ""}`} hidden={filtering && !active.length && !done.length}>
               {hasHeader ? (
                 <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu}

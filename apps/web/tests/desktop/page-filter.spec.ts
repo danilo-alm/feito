@@ -107,6 +107,18 @@ for (const layout of ["board", "table"] as const) {
   });
 }
 
+test("oculta uma seção sem resultados na tabela enquanto outra tarefa corresponde", async ({ page }) => {
+  await openProject(page, "table");
+  const section = page.getByRole("rowgroup", { name: "Jardim", exact: true });
+  await expect(section).toBeVisible();
+  await page.keyboard.press("Control+f");
+  await field(page).fill("pão");
+  await expect(task(page, "Comprar pão")).toBeVisible();
+  await expect(section).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(section).toBeVisible();
+});
+
 test("filtra Hoje, Em breve e etiquetas, e trocar de tela desfaz o filtro", async ({ page }) => {
   let workspace = newPortugueseWorkspace();
   const write = async (path: string, body: object) => {

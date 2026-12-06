@@ -138,10 +138,12 @@ type TableArrangement = {
   menuItems: (task: TaskItem) => ArrangeItem[];
 };
 
-export function TableLayout({ page, actions, archived, arrangement, filterEmpty, collapsedSections, onToggleSection }: {
+export function TableLayout({ page, actions, archived, arrangement, filtering = false, filterEmpty, collapsedSections, onToggleSection }: {
   page: ProjectPage; actions: Actions; archived: boolean; arrangement?: TableArrangement;
   collapsedSections: ReadonlySet<string>; onToggleSection?: (sectionId: string | null) => void;
-  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. As seções sem tarefas saem da tabela. */
+  /** Com o filtro da tela em uso, as seções sem tarefas saem da tabela. */
+  filtering?: boolean;
+  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. */
   filterEmpty?: ReactNode;
 }) {
   const t = useT();
@@ -150,7 +152,7 @@ export function TableLayout({ page, actions, archived, arrangement, filterEmpty,
   const showGroupHeaders = !project.isInbox && (page.sections.length > 0 || !!project.defaultSectionName);
   const groups = page.groups.flatMap((group): TableGroup[] => {
     const roots = group.rootIds.map((id) => tasks.get(id)).filter((task): task is TaskItem => !!task);
-    if (filterEmpty && !roots.length) return [];
+    if (filtering && !roots.length) return [];
     if (showGroupHeaders && group.sectionId === null && !project.defaultSectionName && !roots.length) return [];
     const name = group.sectionId === null ? project.defaultSectionName : sectionName(page, group.sectionId);
     return [{
