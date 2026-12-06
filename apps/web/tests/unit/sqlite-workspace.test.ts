@@ -54,7 +54,7 @@ describe("shared offline SQLite workspace", () => {
   });
   afterEach(() => db?.close());
 
-  it("reads the workspace once while paging search until the SQLite selection changes", async () => {
+  it("pages search directly in SQLite without ever reading the full workspace layer", async () => {
     const profileQueries = {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
@@ -87,7 +87,7 @@ describe("shared offline SQLite workspace", () => {
     const second = await search(first.nextCursor!);
     expect(second.results.map(({ id }) => id)).toEqual([ids[1]]);
     expect(second.nextCursor).toBeTruthy();
-    expect(reads()).toBe(1);
+    expect(reads()).toBe(0);
 
     const third = workspace.tasks.find(({ id }) => id === ids[2])!;
     const changed = await handleLocal(workspace, {
@@ -97,7 +97,7 @@ describe("shared offline SQLite workspace", () => {
     const otherTab = createProfileStorage(db, profileQueries, "https://feito.invalid");
     expect(otherTab.commit(13, { data: { workspace: changed.workspace } })).toBe(true);
     expect(await search(second.nextCursor!)).toMatchObject({ results: [], nextCursor: null });
-    expect(reads()).toBe(2);
+    expect(reads()).toBe(0);
   });
 
   it("applies the version transactionally and rejects unknown storage without overwriting it", () => {
@@ -857,6 +857,93 @@ describe("scoped SQLite commits", () => {
       expect(stored.focusSessions.map((f: { id: string; data: { segments: unknown[] } }) => [f.id, f.data.segments.length]))
         .toEqual(memory.focusSessions.map((f) => [f.id, f.data.segments.length]));
       expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("matches handleLocal on every read route without ever calling read-layer.sql", async () => {
+    const sqlite = await sqlite3InitModule();
+    const db = new sqlite.oo1.DB(":memory:", "ct");
+    try {
+      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+      const store = createSqliteStorage(db, queries);
+      const profileQueries = {
+        "read-layer.sql": readSql("queries/read-layer.sql"),
+        "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+      };
+      const profile = createProfileStorage(db, profileQueries, "https://feito.test");
+      const product = createSqliteProduct(profile, store);
+
+      let workspace = newWorkspace();
+      const mutate = async (method: string, path: string, body?: unknown) => {
+        const res = await handleLocal(workspace, { method, path, body });
+        expect(res.status, `${method} ${path}`).toBeLessThan(400);
+        workspace = res.workspace;
+        return res.body as Record<string, unknown>;
+      };
+      const today = (await mutate("GET", "/me")).referenceDate as string;
+      const proj = await mutate("POST", "/projects", { name: "Trabalho" }) as { id: string };
+      const archived = await mutate("POST", "/projects", { name: "Arquivo" }) as { id: string; revision: number };
+      const sec = await mutate("POST", `/projects/${proj.id}/sections`, { name: "Backlog" }) as { id: string };
+      const lbl = await mutate("POST", "/labels", { name: "foco" }) as { id: string };
+      const tToday = await mutate("POST", "/tasks", {
+        title: "Revisar orçamento", description: "Café e relatório", projectId: proj.id, sectionId: sec.id,
+        dueDate: today, priority: 1, labelIds: [lbl.id],
+      }) as { id: string; revision: number };
+      const tSub = await mutate("POST", "/tasks", { title: "Subtarefa", parentId: tToday.id }) as { id: string; revision: number };
+      await mutate("POST", `/tasks/${tSub.id}/complete`, { revision: tSub.revision });
+      const tOverdue = await mutate("POST", "/tasks", { title: "Atrasada", dueDate: "2020-01-01", labelIds: [lbl.id] }) as { id: string };
+      await mutate("POST", "/tasks", { title: "No arquivo", projectId: archived.id, dueDate: today, labelIds: [lbl.id] });
+      await mutate("POST", `/projects/${archived.id}/archive`, { revision: archived.revision });
+      await mutate("POST", `/tasks/${tToday.id}/comments`, { body: "Comentário" });
+      const session = await mutate("POST", "/focus-sessions", {
+        scope: { kind: "project", projectId: proj.id },
+        settings: { focusMinutes: 25, breakMinutes: 5, longBreakMinutes: 15, longBreakEvery: 4 },
+      }) as { id: string };
+
+      const epoch = "reads-parity";
+      store.importProfile({
+        selection: { generation: 1, epoch, spaceId: "local", discoverSession: false },
+        local: { id: "local", workspace },
+        remotes: [],
+      });
+
+      const select = vi.spyOn(db, "selectValue");
+      const routes: Array<{ method: "GET" | "POST"; path: string; body?: unknown }> = [
+        { method: "GET", path: "/me" },
+        { method: "GET", path: "/navigation" },
+        { method: "GET", path: "/projects" },
+        { method: "GET", path: "/projects?status=archived" },
+        { method: "GET", path: `/projects/${proj.id}?includeCompleted=true` },
+        { method: "GET", path: "/labels" },
+        { method: "GET", path: `/labels/${lbl.id}/tasks?limit=1` },
+        { method: "GET", path: `/tasks/${tToday.id}` },
+        { method: "GET", path: `/tasks/${tToday.id}/comments` },
+        { method: "GET", path: `/tasks/${tSub.id}/history` },
+        { method: "GET", path: "/views/today?includeCompleted=true" },
+        { method: "GET", path: "/views/upcoming" },
+        { method: "GET", path: "/views/postponed" },
+        { method: "GET", path: "/views/activity" },
+        { method: "GET", path: `/views/completed?from=${today}&to=${today}` },
+        { method: "GET", path: "/focus-sessions/current" },
+        { method: "GET", path: `/focus-sessions/${session.id}` },
+        { method: "GET", path: `/focus-sessions?from=${today}&to=${today}` },
+        { method: "POST", path: "/search", body: { text: "cafe", includeCompleted: true } },
+        { method: "POST", path: "/search", body: { labelId: lbl.id, limit: 1 } },
+        { method: "POST", path: "/search", body: { date: { kind: "overdue" } } },
+        { method: "POST", path: "/search", body: { priority: 1 } },
+      ];
+      for (const { method, path, body } of routes) {
+        const expected = await handleLocal(workspace, { method, path, body });
+        const actual = await product({
+          epoch, read: true, method, path, body, authoredAt: new Date().toISOString(), taskChanges: false,
+        });
+        expect(actual.status, `${method} ${path}`).toBe(expected.status);
+        expect(actual.body, `${method} ${path}`).toEqual(expected.body);
+      }
+      expect(select.mock.calls.filter(([sql]) => sql === profileQueries["read-layer.sql"])).toEqual([]);
+      void tOverdue;
     } finally {
       db.close();
     }

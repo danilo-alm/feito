@@ -677,6 +677,27 @@ export function buildSqliteHistory(
   };
 }
 
+export type SqliteSearchSpec = {
+  projectId: string | null;
+  labelId: string | null;
+  priority: number | null;
+  includeCompleted: 0 | 1;
+  dateKind: "today" | "overdue" | "none" | "range" | null;
+  dateFrom: string | null;
+  dateTo: string | null;
+  today: string;
+  hasText: 0 | 1;
+  afterCompleted: 0 | 1 | null;
+  afterId: string | null;
+  limit: number;
+};
+
+export type SqliteSearchPayload = {
+  projectExists: number;
+  labelExists: number;
+  rows: [id: string, title: string, description: string, completed: number][];
+};
+
 export async function readHistory({ workspace }: ProductAccess, taskId?: string): Promise<HistoryView> {
   const { projects, tasks, timezone, referenceDate } = asProduct(workspace);
   if (!taskId) return { projects, tasks, timezone, referenceDate, occurrences: workspace.occurrences };

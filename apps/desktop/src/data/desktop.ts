@@ -5,8 +5,8 @@ import {
 import { handleScopedLocal, type LocalStore, type RevisionCollection } from "@feito/core/product/local-executor";
 import {
   buildScopedProduct, buildSqliteHistory, buildSqliteSummary, buildSqliteTaskView, summaryDateWindow, taskViewSpec,
-  type SqliteHistoryPayload, type SqliteScopePayload, type SqliteSummaryPayload, type SqliteTaskViewPayload,
-  type SqliteTaskViewSpec,
+  type SqliteHistoryPayload, type SqliteScopePayload, type SqliteSearchPayload, type SqliteSearchSpec,
+  type SqliteSummaryPayload, type SqliteTaskViewPayload, type SqliteTaskViewSpec,
 } from "@feito/core/product/local-workspace";
 import { handleLocal, type Workspace } from "./local";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
@@ -134,6 +134,7 @@ export type DesktopScopeRequest = {
     | { kind: "summary"; dates: [string, string, string] }
     | { kind: "taskView"; spec: SqliteTaskViewSpec }
     | { kind: "history"; taskId: string | null }
+    | { kind: "search"; spec: SqliteSearchSpec }
     | { kind: "revision"; collection: RevisionCollection; id: string }
     | { kind: "me" }
     | { kind: "preferences" }
@@ -356,6 +357,9 @@ export function createDesktop(
       async readHistory(taskId, now) {
         const payload = await read({ kind: "history", taskId: taskId ?? null }) as SqliteHistoryPayload;
         return buildSqliteHistory(payload, now);
+      },
+      async readSearch(spec) {
+        return await read({ kind: "search", spec }) as SqliteSearchPayload;
       },
       async revisionOf(collection, id) {
         const rev = await read({ kind: "revision", collection, id }) as number | null;
@@ -1285,24 +1289,7 @@ export function createDesktop(
           return response(scopedResult);
         }
 
-        const pathname = path.split("?")[0];
-        if (method === "GET" && (
-          pathname === "/me" || pathname === "/auth/session" || pathname === "/navigation"
-          || pathname === "/projects" || pathname === "/labels"
-          || pathname === "/views/today" || pathname === "/views/upcoming" || pathname === "/views/postponed"
-          || pathname === "/views/activity" || pathname === "/views/completed"
-          || pathname === "/focus-sessions" || pathname.startsWith("/focus-sessions/")
-          || /^\/labels\/[^/]+\/tasks$/.test(pathname)
-          || /^\/tasks\/[^/]+\/(comments|history)$/.test(pathname)
-        )) {
-          const result = await handleScopedLocal(createScopedStore(selection), {
-            method, path, revision: meta.generation,
-            session: server ? { user: server.user, mustChangePassword: false } : undefined,
-          });
-          return response(result);
-        }
-
-        // Scoped reads for task detail and project page.
+        // Scoped reads for task detail and project page (dedicated context SQL).
         if (bridge.readContext && method === "GET") {
           const scope = /^\/(tasks|projects)\/([^/?]+)(?:\?|$)/.exec(path);
           const id = scope && entityId.safeParse(scope[2]).data;
@@ -1313,13 +1300,12 @@ export function createDesktop(
           }
         }
 
-        // Full-layer reads (Today, Upcoming, search, navigation, history, etc.) read on demand and are not retained.
-        const workspace = await bridge.readLayer(selection, "working");
-        if (!workspace) return apiError(404, "Abra ou crie um espaço de trabalho.", "WORKSPACE_REQUIRED");
-        const result = await handleLocal(workspace, { method, path, body, taskChanges, revision: meta.generation });
-        if (path === "/me" && server && result.status === 200) {
-          return response({ status: 200, body: { ...(result.body as object), user: server.user } });
-        }
+        // All other reads (navigation, projects, labels, agenda, history, focus, comments, search, /me)
+        // execute directly by scope against SQLite without loading the whole workspace.
+        const result = await handleScopedLocal(createScopedStore(selection), {
+          method, path, body, revision: meta.generation,
+          session: server ? { user: server.user, mustChangePassword: false } : undefined,
+        });
         return response(result);
       });
     } catch (error) {

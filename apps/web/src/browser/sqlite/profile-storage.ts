@@ -2,7 +2,6 @@ import type { Database } from "@sqlite.org/sqlite-wasm";
 import { snapshotPayloadForWorkspace } from "@feito/core/product/changeset";
 import type { Workspace } from "@feito/core/product/local-executor";
 import type { Operation, Replica } from "@feito/core/product/replica";
-import type { SQLiteSelection } from "@feito/core/product/sqlite-batches";
 import type { ImportResult } from "@feito/core/types";
 import { type BrowserRecord, type BrowserSummary, type BrowserUpdate, type LocalSpace, type Space } from "../storage";
 
@@ -11,7 +10,6 @@ function splitStatements(script: string) {
 }
 
 export function createProfileStorage(db: Database, queries: Record<string, string>, origin: string) {
-  let searchSnapshot: (SQLiteSelection & { workspace: Workspace }) | undefined;
   const applySnapshotStatements = splitStatements(queries["apply-snapshot.sql"]);
   const readLayerSql = queries["read-layer.sql"];
 
@@ -107,8 +105,6 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
       FROM selection LEFT JOIN spaces ON spaces.id = selection.space_id
       LEFT JOIN replica_state ON replica_state.space_id = selection.space_id WHERE selection.id = 1
     `);
-    if (searchSnapshot && (row?.generation !== searchSnapshot.generation
-      || row?.space_id !== searchSnapshot.spaceId || row?.epoch !== searchSnapshot.epoch)) clearSearch();
     if (!row) return undefined;
     const space: Space = row.kind === "local" ? { kind: "local" } : row.kind === "remote"
       ? { kind: "account", user: { id: String(row.account_id), email: String(row.account_email) } }
@@ -124,29 +120,12 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
     };
   }
 
-  function clearSearch() {
-    searchSnapshot = undefined;
-  }
-
-  function searchWorkspace(selection: SQLiteSelection) {
-    if (searchSnapshot?.spaceId === selection.spaceId && searchSnapshot.epoch === selection.epoch
-      && searchSnapshot.generation === selection.generation) return searchSnapshot.workspace;
-    const current = db.selectValue(
-      "SELECT generation FROM selection WHERE id = 1 AND space_id = ?1 AND epoch = ?2",
-      [selection.spaceId, selection.epoch],
-    );
-    if (current !== selection.generation) return;
-    const workspace = readLayer(selection.spaceId, "working");
-    if (workspace) searchSnapshot = { ...selection, workspace };
-    return workspace;
-  }
-
   function localExists() {
     return db.selectValue("SELECT 1 FROM spaces WHERE id = 'local'") === 1;
   }
 
   return {
-    read, summary, searchWorkspace, clearSearch,
+    read, summary,
     initialize() {
       db.transaction("IMMEDIATE", () => {
         if (db.selectValue("SELECT 1 FROM selection WHERE id = 1") === 1) return;
@@ -240,7 +219,6 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
         });
         return true;
       });
-      if (committed) clearSearch();
       return committed;
     },
   };

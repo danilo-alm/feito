@@ -446,6 +446,36 @@ export async function mockDesktop(
                   occurrences: ws.occurrences,
                 });
               }
+              if (q.kind === "search") {
+                const spec = q.spec;
+                const projects = new Map(ws.projects.map((p) => [p.id, p]));
+                const labelMap = new Map(ws.taskLabels);
+                let rows = ws.tasks
+                  .filter((t) => projects.get(t.projectId)?.data.archived === false)
+                  .filter((t) => !spec.projectId || t.projectId === spec.projectId)
+                  .filter((t) => !spec.labelId || (labelMap.get(t.id)?.includes(spec.labelId) ?? false))
+                  .filter((t) => spec.includeCompleted === 1 || t.data.completedAt === null)
+                  .filter((t) => spec.priority === null || t.data.priority === spec.priority)
+                  .filter((t) => {
+                    if (!spec.dateKind) return true;
+                    if (spec.dateKind === "today") return t.data.dueDate === spec.today;
+                    if (spec.dateKind === "overdue") return t.data.completedAt === null && t.data.dueDate !== null && t.data.dueDate < spec.today;
+                    if (spec.dateKind === "none") return t.data.dueDate === null;
+                    return t.data.dueDate !== null && t.data.dueDate >= spec.dateFrom! && t.data.dueDate <= spec.dateTo!;
+                  })
+                  .map((t) => [t.id, t.data.title, t.data.description, t.data.completedAt !== null ? 1 : 0] as [string, string, string, number]);
+                if (spec.hasText === 0) {
+                  rows = rows
+                    .filter(([id, , , completed]) => !spec.afterId || completed > spec.afterCompleted! || (completed === spec.afterCompleted! && id > spec.afterId))
+                    .sort((a, b) => a[3] - b[3] || (a[0] < b[0] ? -1 : Number(a[0] > b[0])))
+                    .slice(0, spec.limit);
+                }
+                return structuredClone({
+                  projectExists: !spec.projectId || ws.projects.some((p) => p.id === spec.projectId) ? 1 : 0,
+                  labelExists: !spec.labelId || ws.labels.some((l) => l.id === spec.labelId) ? 1 : 0,
+                  rows,
+                });
+              }
               if (q.kind === "revision") {
                 const map = {
                   tasks: ws.tasks, projects: ws.projects, sections: ws.sections, labels: ws.labels,

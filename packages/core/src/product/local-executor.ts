@@ -4,7 +4,7 @@ import type { FocusSession } from "../domain/focus";
 import type { CompletedOccurrence, Product, TaskComment } from "../domain/product";
 import type { Me, Preferences, Session, TaskChanges } from "../types";
 import { referenceDate } from "../domain/preferences";
-import { compareSearchKey, descriptionMatch, normalizeSearchText, searchKey, type SearchKey } from "../domain/search";
+import { compareSearchKey, descriptionMatch, normalizeSearchText, searchKey, taskTextMatchRank, type SearchKey } from "../domain/search";
 import { ApiError, notFound } from "./errors";
 import { inboxProject, taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
@@ -30,7 +30,8 @@ import { createProjectsService } from "./projects";
 import { createTasksService } from "./tasks";
 import {
   asProduct, copyProduct, holdRevision, mutateComments, mutateFocus, mutateProduct, readComments, readFocusSessions, readHistory,
-  readProductSummary, readProjectView, readTaskDetail, readTaskView, type ProductAccess, type Workspace,
+  readProductSummary, readProjectView, readTaskDetail, readTaskView,
+  type ProductAccess, type SqliteSearchPayload, type SqliteSearchSpec, type Workspace,
 } from "./local-workspace";
 
 export { newWorkspace, type Workspace } from "./local-workspace";
@@ -52,6 +53,7 @@ export type LocalStore = {
   readSummary?(now: Temporal.Instant): Promise<{ summary: ProductSummary; calendar: ProductCalendar }>;
   readTaskView?(scope: TaskViewScope, now: Temporal.Instant): Promise<TaskView>;
   readHistory?(taskId: string | undefined, now: Temporal.Instant): Promise<HistoryView>;
+  readSearch?(spec: SqliteSearchSpec): Promise<SqliteSearchPayload>;
   workspace(): Promise<Workspace>;
 };
 
@@ -547,7 +549,83 @@ const handleScopedRoute = createLocalRouter<ScopedAccess>({
     access.changes.preferences = preferences;
     return preferences;
   },
-  search: async (access, input) => getSearch(await workspaceAccess(access), input),
+  search: async (access, input) => {
+    if (!access.store.readSearch || !access.store.readTaskView) {
+      return getSearch(await workspaceAccess(access), input);
+    }
+    const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+    const prefs = await access.store.preferences();
+    const today = referenceDate(prefs.timezone, now);
+    const text = normalizeSearchText(input.text ?? "");
+    const { projectId, labelId, priority, date, includeCompleted, cursor, limit, order } = input;
+    let after: SearchKey | undefined;
+    if (cursor) {
+      const [rank, completed, id, extra] = cursor.split(".");
+      if (extra !== undefined || !/^[0-7]$/.test(rank) || !/^[01]$/.test(completed) || !entityId.safeParse(id).success) {
+        throw validation("cursor", "A página solicitada é inválida.");
+      }
+      after = { rank: Number(rank), completed: completed === "1", id };
+    }
+    const hasCriteria = Boolean(text || projectId || labelId || priority !== undefined || date);
+    if (!hasCriteria) {
+      if (projectId || labelId) {
+        const check = await access.store.readSearch({
+          projectId: projectId ?? null, labelId: labelId ?? null, priority: null, includeCompleted: 0,
+          dateKind: null, dateFrom: null, dateTo: null, today, hasText: 0, afterCompleted: null, afterId: null, limit: 0,
+        });
+        if (!check.projectExists || !check.labelExists) throw notFound();
+      }
+      return { referenceDate: today, results: [], nextCursor: null };
+    }
+    const hasText: 0 | 1 = text ? 1 : 0;
+    const payload = await access.store.readSearch({
+      projectId: projectId ?? null,
+      labelId: labelId ?? null,
+      priority: priority ?? null,
+      includeCompleted: includeCompleted ? 1 : 0,
+      dateKind: date?.kind ?? null,
+      dateFrom: date?.kind === "range" ? date.from : null,
+      dateTo: date?.kind === "range" ? date.to : null,
+      today,
+      hasText,
+      afterCompleted: !hasText && after ? (after.completed ? 1 : 0) : null,
+      afterId: !hasText && after ? after.id : null,
+      limit: limit + 1,
+    });
+    if (!payload.projectExists || !payload.labelExists) throw notFound();
+    let ranked: { id: string; key: SearchKey }[];
+    if (!hasText) {
+      ranked = payload.rows.map(([id, , , completed]) => ({
+        id, key: { rank: 0, completed: completed === 1, id },
+      }));
+      if (after && after.rank > 0) ranked = [];
+    } else {
+      ranked = payload.rows
+        .flatMap(([id, title, description, completed]) => {
+          const rank = taskTextMatchRank(title, description, text);
+          if (rank === null) return [];
+          const key: SearchKey = { rank: order === "relevance" ? rank : 0, completed: completed === 1, id };
+          if (after && compareSearchKey(key, after) <= 0) return [];
+          return [{ id, key }];
+        })
+        .sort((a, b) => compareSearchKey(a.key, b.key));
+    }
+    const page = ranked.slice(0, limit);
+    const last = page.at(-1);
+    const nextCursor = last && ranked.length > limit
+      ? `${last.key.rank}.${Number(last.key.completed)}.${last.key.id}` : null;
+    if (!page.length) return { referenceDate: today, results: [], nextCursor: null };
+    const view = await access.store.readTaskView({ operation: "search", taskIds: page.map(({ id }) => id) }, now);
+    const item = taskItemsWithOrigin(await view.contextFor([]));
+    return {
+      referenceDate: today,
+      results: page.flatMap(({ id, key }) => {
+        const task = view.candidates.get(id);
+        return task ? [{ ...item(task), matchRank: key.rank, descriptionMatch: descriptionMatch(task.data, text) }] : [];
+      }),
+      nextCursor,
+    };
+  },
 });
 
 function asFields(body: unknown) {
