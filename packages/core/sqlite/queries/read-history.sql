@@ -36,11 +36,11 @@ SELECT json_object(
         SELECT json_group_array(json_object(
             'id', t.id, 'revision', t.revision, 'projectId', t.project_id, 'parentId', t.parent_id,
             'sectionId', t.section_id, 'occurrenceId', t.occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'title', t.title, 'description', t.description, 'priority', t.priority, 'position', t.position,
                 'createdAt', t.created_at, 'completedAt', t.completed_at,
                 'dueDate', t.due_date, 'dueTime', t.due_time, 'recurrenceRule', json(t.recurrence_rule)
-            )
+            ), json_object('postponements', json(t.postponements)))
         )) FROM tasks AS t
         WHERE t.space_id = ?1 AND t.layer = ?2
           AND t.id IN (SELECT id FROM history_task_ids)
@@ -48,10 +48,10 @@ SELECT json_object(
     'occurrences', json((
         SELECT json_group_array(json_object(
             'taskId', task_id, 'occurrenceId', occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'nominalDate', nominal_date, 'dueDate', due_date, 'dueTime', due_time,
                 'completedAt', completed_at, 'nextOccurrenceId', next_occurrence_id
-            )
+            ), json_object('postponements', json(postponements)))
         )) FROM completed_occurrences
         WHERE space_id = ?1 AND layer = ?2
           AND (?3 IS NULL OR task_id = ?3)

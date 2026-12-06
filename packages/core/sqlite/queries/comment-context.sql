@@ -10,11 +10,11 @@ SELECT json_object(
     'task', json_object(
         'id', t.id, 'revision', t.revision, 'projectId', t.project_id,
         'parentId', t.parent_id, 'sectionId', t.section_id, 'occurrenceId', t.occurrence_id,
-        'data', json_object(
+        'data', json_patch(json_object(
             'title', t.title, 'description', t.description, 'priority', t.priority,
             'position', t.position, 'createdAt', t.created_at, 'completedAt', t.completed_at,
             'dueDate', t.due_date, 'dueTime', t.due_time, 'recurrenceRule', json(t.recurrence_rule)
-        )
+        ), json_object('postponements', json(t.postponements)))
     ),
     'project', json_object(
         'id', p.id, 'revision', p.revision, 'isInbox', json(IIF(p.is_inbox, 'true', 'false')),

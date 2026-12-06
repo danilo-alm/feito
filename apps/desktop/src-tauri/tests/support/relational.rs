@@ -101,9 +101,10 @@ pub fn commit_changes(db: &mut Connection, edit: ChangesEdit) -> rusqlite::Resul
     })
 }
 
-const MIGRATIONS: &[&str] = &[include_str!(
-    "../../../../../packages/core/sqlite/migrations/001-schema.sql"
-)];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../../../../packages/core/sqlite/migrations/001-schema.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/002-postponements.sql"),
+];
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Task {

@@ -8,9 +8,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const MIGRATIONS: &[&str] = &[include_str!(
-    "../../../../../packages/core/sqlite/migrations/001-schema.sql"
-)];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../../../../packages/core/sqlite/migrations/001-schema.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/002-postponements.sql"),
+];
 const DATABASE: &str = "feito-workspace.sqlite3";
 const LEGACY_DATABASE: &str = "feito-relational.sqlite3";
 const RECOVERY_DIRECTORY: &str = "recovery";

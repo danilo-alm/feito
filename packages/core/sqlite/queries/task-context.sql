@@ -51,11 +51,11 @@ SELECT json_object(
         SELECT json_group_array(json_object(
             'id', task.id, 'revision', task.revision, 'projectId', task.project_id,
             'parentId', task.parent_id, 'sectionId', task.section_id, 'occurrenceId', task.occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'title', task.title, 'description', task.description, 'priority', task.priority,
                 'position', task.position, 'createdAt', task.created_at, 'completedAt', task.completed_at,
                 'dueDate', task.due_date, 'dueTime', task.due_time, 'recurrenceRule', json(task.recurrence_rule)
-            )
+            ), json_object('postponements', json(task.postponements)))
         )) FROM related AS task
     )),
     'labels', json((

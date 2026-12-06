@@ -56,13 +56,13 @@ ON CONFLICT (space_id, layer, id) DO UPDATE SET
     position = excluded.position;
 
 INSERT INTO tasks (space_id, layer, id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule)
+    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule, postponements)
 SELECT ?1, ?2, value ->> '$.id', value ->> '$.projectId',
     value ->> '$.sectionId', value ->> '$.parentId', value ->> '$.revision',
     value ->> '$.occurrenceId', value ->> '$.data.title', value ->> '$.data.description',
     value ->> '$.data.priority', value ->> '$.data.position', value ->> '$.data.createdAt',
     value ->> '$.data.completedAt', value ->> '$.data.dueDate', value ->> '$.data.dueTime',
-    value ->> '$.data.recurrenceRule'
+    value ->> '$.data.recurrenceRule', value -> '$.data.postponements'
 FROM json_each(?3, '$.product.tasks.upsert')
 WHERE true
 ON CONFLICT (space_id, layer, id) DO UPDATE SET
@@ -79,7 +79,8 @@ ON CONFLICT (space_id, layer, id) DO UPDATE SET
     completed_at = excluded.completed_at,
     due_date = excluded.due_date,
     due_time = excluded.due_time,
-    recurrence_rule = excluded.recurrence_rule;
+    recurrence_rule = excluded.recurrence_rule,
+    postponements = excluded.postponements;
 
 DELETE FROM task_labels
 WHERE space_id = ?1 AND layer = ?2 AND task_id IN (
@@ -106,7 +107,7 @@ WHERE space_id = ?1 AND layer = ?2 AND (
 );
 
 INSERT INTO completed_occurrences (space_id, layer, task_id, occurrence_id, nominal_date,
-    due_date, due_time, completed_at, next_occurrence_id)
+    due_date, due_time, completed_at, next_occurrence_id, postponements)
 SELECT ?1, ?2,
     ?3 ->> '$.product.occurrences.insert.taskId',
     ?3 ->> '$.product.occurrences.insert.occurrenceId',
@@ -114,14 +115,16 @@ SELECT ?1, ?2,
     ?3 ->> '$.product.occurrences.insert.data.dueDate',
     ?3 ->> '$.product.occurrences.insert.data.dueTime',
     ?3 ->> '$.product.occurrences.insert.data.completedAt',
-    ?3 ->> '$.product.occurrences.insert.data.nextOccurrenceId'
+    ?3 ->> '$.product.occurrences.insert.data.nextOccurrenceId',
+    ?3 -> '$.product.occurrences.insert.data.postponements'
 WHERE json_type(?3, '$.product.occurrences.insert') = 'object'
 ON CONFLICT (space_id, layer, task_id, occurrence_id) DO UPDATE SET
     nominal_date = excluded.nominal_date,
     due_date = excluded.due_date,
     due_time = excluded.due_time,
     completed_at = excluded.completed_at,
-    next_occurrence_id = excluded.next_occurrence_id;
+    next_occurrence_id = excluded.next_occurrence_id,
+    postponements = excluded.postponements;
 
 DELETE FROM task_comments
 WHERE space_id = ?1 AND layer = ?2 AND (

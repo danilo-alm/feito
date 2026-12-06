@@ -13,6 +13,7 @@ const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const readSql = (file: string) => readFileSync(new URL(file, common), "utf8");
 const migrations = [
   readSql("migrations/001-schema.sql"),
+  readSql("migrations/002-postponements.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -162,6 +163,33 @@ describe("shared offline SQLite workspace", () => {
     expect(db.selectValue("SELECT view ->> '$.layout' FROM projects WHERE space_id = 'remote' AND layer = 'working'"))
       .toBe("board");
     expect(children()).toEqual(["section", "task"]);
+  });
+
+  it("keeps postponements and lists the postponed tasks", () => {
+    const postponements = [
+      { from: "2026-11-22", to: "2026-11-23", at: "2026-11-22T10:00:00Z" },
+      { from: "2026-11-23", to: "2026-11-25", at: "2026-11-23T10:00:00Z" },
+    ];
+    const [task] = edit.changes.product!.tasks.upsert;
+    const postponed: SQLiteChangesCommit = { ...edit, changes: { product: { ...edit.changes.product!, tasks: {
+      upsert: [{ ...task, data: { ...task.data, dueDate: "2026-11-25", postponements } }], remove: [],
+    } } } };
+    expect(store.commitChanges(postponed)).toEqual({ generation: 13 });
+
+    const view = (mode: string) => JSON.parse(String(db.selectValue(queries.readTaskView, [
+      "remote", "working", JSON.stringify({ mode, checkProjectId: null, checkLabelId: null }),
+    ]))) as { candidateIds: string[]; tasks: { id: string; data: { postponements?: unknown } }[] };
+    expect(view("postponed").candidateIds).toEqual(["task"]);
+    expect(view("postponed").tasks[0].data.postponements).toEqual(postponements);
+    expect(JSON.parse(String(db.selectValue(queries.readTaskView, [
+      "remote", "confirmed", JSON.stringify({ mode: "postponed", checkProjectId: null, checkLabelId: null }),
+    ]))).candidateIds).toEqual([]);
+    const layer = JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), ["remote", "working"]))) as {
+      tasks: { data: Record<string, unknown> }[];
+    };
+    expect(layer.tasks[0].data.postponements).toEqual(postponements);
+    expect(Object.keys(JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), ["remote", "confirmed"]))).tasks[0].data))
+      .not.toContain("postponements");
   });
 
   it("rolls back task, generation and queue when an operation cannot be persisted", () => {

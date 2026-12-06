@@ -25,11 +25,11 @@ SELECT json_object(
         SELECT json_group_array(json_object(
             'id', id, 'revision', revision, 'projectId', project_id, 'parentId', parent_id,
             'sectionId', section_id, 'occurrenceId', occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'title', title, 'description', description, 'priority', priority, 'position', position,
                 'createdAt', created_at, 'completedAt', completed_at,
                 'dueDate', due_date, 'dueTime', due_time, 'recurrenceRule', json(recurrence_rule)
-            )
+            ), json_object('postponements', json(postponements)))
         )) FROM tasks WHERE space_id = ?1 AND layer = ?2
     )),
     'labels', json((
@@ -52,10 +52,10 @@ SELECT json_object(
     'occurrences', json((
         SELECT json_group_array(json_object(
             'taskId', task_id, 'occurrenceId', occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'nominalDate', nominal_date, 'dueDate', due_date, 'dueTime', due_time,
                 'completedAt', completed_at, 'nextOccurrenceId', next_occurrence_id
-            )
+            ), json_object('postponements', json(postponements)))
         )) FROM completed_occurrences WHERE space_id = ?1 AND layer = ?2
     )),
     'comments', json((

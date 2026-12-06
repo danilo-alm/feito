@@ -103,9 +103,9 @@ WHERE space_id = ?1 AND layer = 'confirmed' AND (
 );
 
 INSERT INTO tasks (space_id, layer, id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule)
+    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule, postponements)
 SELECT space_id, 'working', id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule
+    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule, postponements
 FROM tasks
 WHERE space_id = ?1 AND layer = 'confirmed' AND (
     json_type(?2, '$.all') = 'true'
@@ -123,9 +123,9 @@ WHERE space_id = ?1 AND layer = 'confirmed' AND (
 );
 
 INSERT INTO completed_occurrences (space_id, layer, task_id, occurrence_id, nominal_date,
-    due_date, due_time, completed_at, next_occurrence_id)
+    due_date, due_time, completed_at, next_occurrence_id, postponements)
 SELECT space_id, 'working', task_id, occurrence_id, nominal_date,
-    due_date, due_time, completed_at, next_occurrence_id
+    due_date, due_time, completed_at, next_occurrence_id, postponements
 FROM completed_occurrences
 WHERE space_id = ?1 AND layer = 'confirmed' AND (
     json_type(?2, '$.all') = 'true'

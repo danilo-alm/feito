@@ -164,11 +164,11 @@ SELECT json_object(
         SELECT json_group_array(json_object(
             'id', t.id, 'revision', t.revision, 'projectId', t.project_id,
             'parentId', t.parent_id, 'sectionId', t.section_id, 'occurrenceId', t.occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'title', t.title, 'description', t.description, 'priority', t.priority,
                 'position', t.position, 'createdAt', t.created_at, 'completedAt', t.completed_at,
                 'dueDate', t.due_date, 'dueTime', t.due_time, 'recurrenceRule', json(t.recurrence_rule)
-            )
+            ), json_object('postponements', json(t.postponements)))
         )) FROM loaded_tasks AS t
     )),
     'labels', json((
@@ -242,10 +242,10 @@ SELECT json_object(
     'previousCompletion', json((
         SELECT json_object(
             'taskId', o.task_id, 'occurrenceId', o.occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'nominalDate', o.nominal_date, 'dueDate', o.due_date, 'dueTime', o.due_time,
                 'completedAt', o.completed_at, 'nextOccurrenceId', o.next_occurrence_id
-            )
+            ), json_object('postponements', json(o.postponements)))
         )
         FROM completed_occurrences AS o
         WHERE json_type(?3, '$.occurrence') = 'object'

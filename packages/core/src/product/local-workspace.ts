@@ -547,6 +547,7 @@ export type SqliteTaskViewSpec =
   | { mode: "label"; labelId: string; after: string | null; limit: number; checkProjectId: string | null; checkLabelId: string | null }
   | { mode: "taskIds"; ids: string[]; checkProjectId: string | null; checkLabelId: string | null }
   | { mode: "projectIds"; ids: string[]; doneIds: string[]; checkProjectId: string | null; checkLabelId: string | null }
+  | { mode: "postponed"; checkProjectId: string | null; checkLabelId: string | null }
   | { mode: "empty"; checkProjectId: string | null; checkLabelId: string | null };
 
 export type SqliteTaskViewPayload = {
@@ -598,7 +599,7 @@ export function taskViewSpec(scope: TaskViewScope, now = Temporal.Now.instant())
       checkProjectId, checkLabelId,
     };
   }
-  if (scope.postponedOnly) return { mode: "empty", checkProjectId, checkLabelId };
+  if (scope.postponedOnly) return { mode: "postponed", checkProjectId, checkLabelId };
   if (scope.taskIds) return { mode: "taskIds", ids: scope.taskIds, checkProjectId, checkLabelId };
   if (scope.projectIds) return { mode: "projectIds", ids: scope.projectIds, doneIds: scope.doneIds ?? [], checkProjectId, checkLabelId };
   return { mode: "empty", checkProjectId, checkLabelId };

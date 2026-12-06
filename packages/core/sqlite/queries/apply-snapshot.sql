@@ -72,13 +72,13 @@ ON CONFLICT (space_id, layer, id) DO UPDATE SET
     position = excluded.position;
 
 INSERT INTO tasks (space_id, layer, id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule)
+    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule, postponements)
 SELECT ?1, ?2, value ->> '$.id', value ->> '$.projectId',
     value ->> '$.sectionId', value ->> '$.parentId', value ->> '$.revision',
     value ->> '$.occurrenceId', value ->> '$.data.title', value ->> '$.data.description',
     value ->> '$.data.priority', value ->> '$.data.position', value ->> '$.data.createdAt',
     value ->> '$.data.completedAt', value ->> '$.data.dueDate', value ->> '$.data.dueTime',
-    value ->> '$.data.recurrenceRule'
+    value ->> '$.data.recurrenceRule', value -> '$.data.postponements'
 FROM json_each(?3, '$.tasks.upsert')
 WHERE true
 ON CONFLICT (space_id, layer, id) DO UPDATE SET
@@ -95,7 +95,8 @@ ON CONFLICT (space_id, layer, id) DO UPDATE SET
     completed_at = excluded.completed_at,
     due_date = excluded.due_date,
     due_time = excluded.due_time,
-    recurrence_rule = excluded.recurrence_rule;
+    recurrence_rule = excluded.recurrence_rule,
+    postponements = excluded.postponements;
 
 DELETE FROM task_labels
 WHERE space_id = ?1 AND layer = ?2 AND task_id IN (
@@ -139,11 +140,12 @@ CROSS JOIN json_each(link.value, '$[1]') AS label
 WHERE EXISTS (SELECT 1 FROM tasks AS t WHERE t.space_id = ?1 AND t.layer = ?2 AND t.id = link.value ->> '$[0]');
 
 INSERT INTO completed_occurrences (space_id, layer, task_id, occurrence_id, nominal_date,
-    due_date, due_time, completed_at, next_occurrence_id)
+    due_date, due_time, completed_at, next_occurrence_id, postponements)
 SELECT ?1, ?2,
     occ.value ->> '$.taskId', occ.value ->> '$.occurrenceId',
     occ.value ->> '$.data.nominalDate', occ.value ->> '$.data.dueDate', occ.value ->> '$.data.dueTime',
-    occ.value ->> '$.data.completedAt', occ.value ->> '$.data.nextOccurrenceId'
+    occ.value ->> '$.data.completedAt', occ.value ->> '$.data.nextOccurrenceId',
+    occ.value -> '$.data.postponements'
 FROM json_each(?3, '$.occurrences') AS entry
 CROSS JOIN json_each(entry.value, '$[1]') AS occ
 WHERE EXISTS (SELECT 1 FROM tasks AS t WHERE t.space_id = ?1 AND t.layer = ?2 AND t.id = occ.value ->> '$.taskId')
@@ -152,7 +154,8 @@ ON CONFLICT (space_id, layer, task_id, occurrence_id) DO UPDATE SET
     due_date = excluded.due_date,
     due_time = excluded.due_time,
     completed_at = excluded.completed_at,
-    next_occurrence_id = excluded.next_occurrence_id;
+    next_occurrence_id = excluded.next_occurrence_id,
+    postponements = excluded.postponements;
 
 INSERT INTO task_comments (space_id, layer, id, task_id, revision, body, created_at, edited_at)
 SELECT ?1, ?2, value ->> '$.id', value ->> '$.taskId', value ->> '$.revision',

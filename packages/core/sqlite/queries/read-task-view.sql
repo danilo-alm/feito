@@ -41,6 +41,12 @@ WITH selected_tasks AS (
       AND t.parent_id IS NULL
       AND t.project_id IN (SELECT value FROM json_each(?3, '$.ids'))
       AND (t.completed_at IS NULL OR t.id IN (SELECT value FROM json_each(?3, '$.doneIds')))
+    UNION ALL
+    SELECT t.* FROM tasks AS t
+    JOIN projects AS pr ON pr.space_id = t.space_id AND pr.layer = t.layer AND pr.id = t.project_id
+    WHERE t.space_id = ?1 AND t.layer = ?2 AND pr.archived = 0
+      AND (?3 ->> '$.mode') = 'postponed'
+      AND t.completed_at IS NULL AND t.postponements IS NOT NULL
 ),
 candidate_ids AS (
     SELECT DISTINCT id FROM selected_tasks
@@ -69,11 +75,11 @@ SELECT json_object(
         SELECT json_group_array(json_object(
             'id', id, 'revision', revision, 'projectId', project_id, 'parentId', parent_id,
             'sectionId', section_id, 'occurrenceId', occurrence_id,
-            'data', json_object(
+            'data', json_patch(json_object(
                 'title', title, 'description', description, 'priority', priority, 'position', position,
                 'createdAt', created_at, 'completedAt', completed_at,
                 'dueDate', due_date, 'dueTime', due_time, 'recurrenceRule', json(recurrence_rule)
-            )
+            ), json_object('postponements', json(postponements)))
         )) FROM related_tasks
     )),
     'projects', json((
