@@ -11,6 +11,7 @@ for (const width of [1180, 390]) {
   test(`troca de tarefa reaproveita o detalhe e anima a altura em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
+    await page.addInitScript(() => localStorage.setItem("feito:show-scrollbars", "true"));
     const first = await handleLocal(newPortugueseWorkspace(), {
       method: "POST", path: "/tasks", body: { title: "Tarefa breve", description: "Um parágrafo." },
     });
@@ -54,6 +55,7 @@ for (const width of [1180, 390]) {
           effect instanceof KeyframeEffect && effect.getKeyframes().some((frame) => "height" in frame));
         const frames = (resize?.effect as KeyframeEffect | undefined)?.getKeyframes();
         node.dataset.resizeHeights = frames?.map(({ height }) => height).join(",") ?? "";
+        if (resize) node.dataset.resizeScrollbar = getComputedStyle(node).scrollbarWidth;
         const sidebar = node.querySelector(".d-side");
         if (resize?.effect && sidebar && frames && parseFloat(String(frames[0].height)) > parseFloat(String(frames[1].height))) {
           // Meça o fundo da lateral enquanto o diálogo ainda está mais alto que o conteúdo novo.
@@ -95,11 +97,14 @@ for (const width of [1180, 390]) {
     const heights = (await dialog.getAttribute("data-resize-heights"))?.split(",").map(parseFloat);
     expect(heights?.[0]).toBe(initialHeight);
     expect(heights?.[1]).toBeGreaterThan(initialHeight);
-    await expect.poll(() => height(dialog)).toBe(heights?.[1]);
+    await expect(dialog).toHaveAttribute("data-resize-scrollbar", "none");
+    await expect(dialog).toHaveCSS("scrollbar-width", "auto");
+    const settledHeight = await height(dialog);
+    expect(settledHeight).toBeGreaterThan(initialHeight);
 
     await page.keyboard.press("ArrowUp");
     await expect(title).toHaveValue("Tarefa breve");
-    await expect(dialog).toHaveAttribute("data-resize-heights", `${heights?.[1]}px,${initialHeight}px`);
+    await expect(dialog).toHaveAttribute("data-resize-heights", `${settledHeight}px,${initialHeight}px`);
     if (width === 1180) {
       const gap = await dialog.getAttribute("data-sidebar-bottom-gap");
       expect(gap).not.toBeNull();
@@ -141,13 +146,13 @@ test("anima a altura mesmo quando a troca chega no fim exato da animação anter
     press("ArrowDown");
     while (!resize()) await new Promise(requestAnimationFrame);
     const growing = resize()!;
+    const targetHeight = (growing.effect as KeyframeEffect).getKeyframes().at(-1)?.height;
     growing.currentTime = Number(growing.effect!.getTiming().duration);
-    const tall = (node as HTMLElement).offsetHeight;
     press("ArrowUp");
     for (let turn = 0; turn < 20 && node.getAttribute("aria-label") !== "Tarefa breve"; turn += 1) await Promise.resolve();
     const shrinking = resize();
-    return { tall, heights: (shrinking?.effect as KeyframeEffect | undefined)?.getKeyframes().map((frame) => frame.height) };
+    return { targetHeight, heights: (shrinking?.effect as KeyframeEffect | undefined)?.getKeyframes().map((frame) => frame.height) };
   });
-  expect(frames.tall).toBeGreaterThan(shortHeight);
-  expect(frames.heights).toEqual([`${frames.tall}px`, `${shortHeight}px`]);
+  expect(parseFloat(String(frames.targetHeight))).toBeGreaterThan(shortHeight);
+  expect(frames.heights).toEqual([frames.targetHeight, `${shortHeight}px`]);
 });

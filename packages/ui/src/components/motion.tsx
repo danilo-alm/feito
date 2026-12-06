@@ -116,6 +116,7 @@ export function useContentResize(ref: RefObject<HTMLElement | null>, open: boole
       observer.disconnect();
       animation.current?.cancel();
       animation.current = null;
+      node.removeAttribute("data-transient-overflow");
     };
   }, [ref, open]);
 
@@ -128,11 +129,14 @@ export function useContentResize(ref: RefObject<HTMLElement | null>, open: boole
     const from = animation.current?.playState === "running" ? node.offsetHeight : height.current;
     animation.current?.cancel();
     animation.current = null;
+    node.removeAttribute("data-transient-overflow");
     const to = node.offsetHeight;
     height.current = to;
     if (!previous || !contentKey || from === to) return;
     const duration = motionMs("slow");
     if (!duration) return;
+    // O conteúdo novo entra antes de a caixa atingir a altura final. Evita piscar a barra nesse intervalo.
+    if (from < to) node.setAttribute("data-transient-overflow", "");
     // Libera a altura ao terminar para que edições e mudanças da janela sigam o layout natural.
     const resize = node.animate([{ height: `${from}px` }, { height: `${to}px` }], {
       duration, easing: motionEasing("in-out"),
@@ -141,6 +145,7 @@ export function useContentResize(ref: RefObject<HTMLElement | null>, open: boole
     resize.onfinish = () => {
       if (animation.current !== resize) return;
       animation.current = null;
+      node.removeAttribute("data-transient-overflow");
       height.current = node.offsetHeight;
     };
   }, [ref, open, contentKey]);

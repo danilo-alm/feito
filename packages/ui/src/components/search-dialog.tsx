@@ -141,7 +141,7 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
   };
 
   return (
-    <div className="search-panel">
+    <div className="search-panel" data-shortcuts={!normalized ? "" : undefined}>
       <header className="search-panel-head">
         <label className="search-field">
           <IconSearch aria-hidden="true" />

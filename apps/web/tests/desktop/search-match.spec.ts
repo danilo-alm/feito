@@ -13,6 +13,7 @@ async function openSearch(page: Page, route: string) {
   const project = await write("/projects", { name: "Contratos" });
   await write("/projects", { name: "A" });
   await write("/projects", { name: "Agenda" });
+  await write("/projects", { name: "Equipe" });
   await write("/labels", { name: "Assunto" });
   await write("/tasks", { title: "Agendar" });
   await write("/tasks", { title: "Reunir", description: "A" });
@@ -28,6 +29,28 @@ async function openSearch(page: Page, route: string) {
 }
 
 for (const width of [1100, 390]) {
+  test(`Os atalhos da pesquisa cabem sem rolagem em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const dialog = await openSearch(page, width < 600 ? "browse" : "today");
+    const input = dialog.getByRole("combobox");
+    const shortcuts = dialog.getByRole("option");
+    const body = dialog.locator(".search-panel-body");
+    const scrollRange = () => body.evaluate((element) => element.scrollHeight - element.clientHeight);
+
+    await expect(input).toHaveValue("");
+    await expect(shortcuts).toHaveCount(10);
+    await expect.poll(scrollRange).toBe(0);
+    await expect(shortcuts.last()).toBeInViewport({ ratio: 1 });
+
+    await page.setViewportSize({ width, height: 480 });
+    await expect.poll(scrollRange).toBeGreaterThan(0);
+    await input.press("ArrowUp");
+    await expect(shortcuts.last()).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(shortcuts.last()).toBeInViewport({ ratio: 0.95 });
+    await expect(dialog.getByRole("button", { name: "Busca avançada" })).toBeInViewport({ ratio: 1 });
+  });
+
   test(`A pesquisa prioriza projetos e títulos em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     const dialog = await openSearch(page, width < 600 ? "browse" : "today");

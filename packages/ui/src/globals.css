@@ -1281,6 +1281,8 @@ html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
 /* Oculta as barras de rolagem por padrão. */
 :root:not([data-show-scrollbars]),:root:not([data-show-scrollbars]) *{scrollbar-width:none}
 :root:not([data-show-scrollbars])::-webkit-scrollbar,:root:not([data-show-scrollbars]) ::-webkit-scrollbar{display:none}
+[data-transient-overflow]{scrollbar-width:none}
+[data-transient-overflow]::-webkit-scrollbar{display:none}
 :root[data-show-scrollbars]{
   --scrollbar-thumb:color-mix(in srgb,var(--text) 15%,transparent);
   scrollbar-color:var(--scrollbar-thumb) transparent;
@@ -1372,6 +1374,7 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .dialog.wide{width:min(840px,100%)}
 .dialog:focus{outline:none}
 .dialog.search-dialog{height:min(570px,calc(100dvh - 32px));overflow:hidden}
+.dialog.search-dialog:has(>.search-panel[data-shortcuts]){height:auto}
 .page-filter{position:fixed;z-index:30;top:calc(var(--desktop-titlebar-height,56px) + 8px);right:24px;display:flex;align-items:center;gap:8px;width:min(340px,calc(100vw - 32px));height:44px;padding:0 6px 0 13px;border:1px solid var(--overlay-line);border-radius:12px;background:var(--overlay);box-shadow:var(--pop-shadow);transform-origin:top right;
   transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
 @starting-style{.page-filter[data-state=entering]{opacity:0;transform:scale(.96)}}
@@ -1387,6 +1390,7 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 @media (max-width:599px){.page-filter{right:16px}.page-filter input{font-size:16px}}
 @media (pointer:coarse){.page-filter{height:48px;padding-right:2px}.page-filter .icon-btn{width:44px;height:44px}}
 .search-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-height:0}
+.search-panel[data-shortcuts]{flex-basis:auto}
 .search-panel-head{display:flex;align-items:center;gap:8px;padding:14px 12px 14px 16px;border-bottom:1px solid var(--line)}
 /* O campo inteiro mostra o foco: um anel suave no lugar do contorno quadrado do input. */
 .search-field{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-sunken);cursor:text;transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out)}
