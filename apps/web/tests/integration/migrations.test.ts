@@ -12,6 +12,30 @@ const payloadTables = ["preferences", "projects", "sections", "tasks", "labels",
 
 class Rollback extends Error {}
 
+/**
+ * The test alters shared tables while other files query them, and taking those locks one by one
+ * can deadlock with a concurrent request. It takes every lock up front and gives up before the
+ * server's deadlock check (1 s) can pick the concurrent request, then tries again.
+ */
+const lockedTables = ["tenants", "tenant_keys", ...payloadTables].map((table) => `domain.${table}`).join(", ");
+const lockConflict = (error: unknown) => {
+  const code = (error as { cause?: { code?: string } }).cause?.code;
+  return code === "55P03" || code === "40P01";
+};
+async function withLockedTables(run: () => Promise<void>) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= 20 || !lockConflict(error)) throw error;
+    }
+  }
+}
+const lockAll = (tx: Transaction) => tx.execute(sql.raw(`
+  SET LOCAL lock_timeout = '500ms';
+  LOCK TABLE ${lockedTables} IN ACCESS EXCLUSIVE MODE;
+`));
+
 const guarded = new Set(["tenant_keys", ...payloadTables]);
 const forced = (tx: Transaction) => tx.execute<{ relname: string }>(sql`
   SELECT relname FROM pg_class WHERE relnamespace = 'domain'::regnamespace AND relforcerowsecurity ORDER BY relname`)
@@ -35,7 +59,8 @@ describe("migração 0001_drop_legacy_aad", () => {
         await inner.execute(sql.raw(guard));
       });
     try {
-      await migrator.db.transaction(async (tx) => {
+      await withLockedTables(() => migrator.db.transaction(async (tx) => {
+        await lockAll(tx);
         // The column exists only before the migration runs.
         await tx.execute(sql.raw("ALTER TABLE domain.tenant_keys ADD COLUMN aad_version integer NOT NULL DEFAULT 2"));
         const before = await forced(tx);
@@ -63,9 +88,9 @@ describe("migração 0001_drop_legacy_aad", () => {
         await tx.execute(sql.raw(guard));
         expect(await forced(tx)).toEqual(before);
         throw new Rollback();
-      });
-    } catch (error) {
-      if (!(error instanceof Rollback)) throw error;
+      }).catch((error: unknown) => {
+        if (!(error instanceof Rollback)) throw error;
+      }));
     } finally {
       await migrator.close();
     }
