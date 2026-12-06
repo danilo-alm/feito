@@ -9,7 +9,7 @@ const EVENT = "feito:ambience-reaction";
 
 export function reactToTask(reaction: AmbienceReaction) {
   if (typeof window === "undefined") return;
-  if (getAmbience().sounds) playSoftTone(reaction);
+  if (getAmbience().sounds) playSoftTone(reaction === "complete" ? [659.25, 987.77] : [523.25]);
   window.dispatchEvent(new CustomEvent<AmbienceReaction>(EVENT, { detail: reaction }));
 }
 
@@ -19,14 +19,19 @@ export function onTaskReaction(listener: (reaction: AmbienceReaction) => void) {
   return () => window.removeEventListener(EVENT, handle);
 }
 
+/** Som do mascote quando alguém brinca com ele: um "boop" ao cutucar, um baque leve ao aterrissar. */
+export function playMascotSound(kind: "poke" | "land") {
+  if (typeof window === "undefined" || !getAmbience().sounds) return;
+  playSoftTone(kind === "poke" ? [783.99] : [196], kind === "land" ? 0.035 : 0.04);
+}
+
 let audio: AudioContext | undefined;
 
 /** Um toque baixinho: duas notas para concluir, uma para criar. */
-function playSoftTone(reaction: AmbienceReaction) {
+function playSoftTone(notes: number[], volume = 0.05) {
   try {
     audio ??= new AudioContext();
     if (audio.state === "suspended") void audio.resume();
-    const notes = reaction === "complete" ? [659.25, 987.77] : [523.25];
     const start = audio.currentTime + 0.01;
     notes.forEach((frequency, index) => {
       const at = start + index * 0.09;
@@ -35,7 +40,7 @@ function playSoftTone(reaction: AmbienceReaction) {
       oscillator.type = "sine";
       oscillator.frequency.value = frequency;
       gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.05, at + 0.015);
+      gain.gain.linearRampToValueAtTime(volume, at + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
       oscillator.connect(gain).connect(audio!.destination);
       oscillator.start(at);

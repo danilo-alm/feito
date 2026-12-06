@@ -2948,12 +2948,29 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 .mascot .mc-body{transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}.mascot .mc-face{transition:transform .3s ease-out}.mascot .mc-eyes{transform-origin:center;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .mascot .mc-sprout,.mascot .mc-ears{transform-origin:50% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}.mascot .mc-tail{transform-origin:0% 85%;transition:transform .35s ease-out}.mascot .mc-armL{transform-origin:100% 20%;transition:transform .3s ease-out}.mascot .mc-armR{transform-origin:0% 20%;transition:transform .3s ease-out}
 .mascot .mc-legL,.mascot .mc-legR{transform-origin:50% 0%}.mascot .mc-blink{transform-origin:center;animation:mc-blink 5.2s infinite}
-.mc-e-happy,.mc-e-closed,.mc-mo-o,.mc-mo-open,.mc-mo-sleep,.mc-confetti,.mc-zzz{display:none}
+.mc-e-happy,.mc-e-closed,.mc-e-dizzy,.mc-mo-o,.mc-mo-open,.mc-mo-sleep,.mc-confetti,.mc-zzz,.mc-hearts,.mc-stars,.mc-sweat{display:none}
 .mascot.mc-walk .mc-legL{animation:mc-step .46s ease-in-out infinite}.mascot.mc-walk .mc-legR{animation:mc-step .46s ease-in-out infinite -.23s}.mascot.mc-walk .mc-body{animation:mc-waddle .46s ease-in-out infinite}.mascot.mc-walk .mc-sprout{animation:mc-sway .92s ease-in-out infinite}.mascot.mc-walk .mc-tail{animation:mc-tail .92s ease-in-out infinite}
 .mascot.mc-look .mc-face{transform:translate(3px,-3px)}.mascot.mc-look .mc-eyes{transform:scale(1.14)}.mascot.mc-look .mc-body{transform:rotate(-4deg)}.mascot.mc-look .mc-sprout,.mascot.mc-look .mc-ears{animation:mc-perk .7s ease-out}.mascot.mc-look .mc-tail{transform:rotate(-14deg)}.mascot.mc-look .mc-mo-smile{display:none}.mascot.mc-look .mc-mo-o{display:inline}
 .mascot.mc-party .mc-body{animation:mc-hop .95s ease-out 2}.mascot.mc-party .mc-armL{transform:rotate(115deg)}.mascot.mc-party .mc-armR{transform:rotate(-115deg)}.mascot.mc-party .mc-sprout{animation:mc-sway .32s ease-in-out 6}.mascot.mc-party .mc-tail{transform:rotate(-28deg)}
 .mascot.mc-party .mc-e-open,.mascot.mc-party .mc-mo-smile,.mascot.mc-sleep .mc-e-open,.mascot.mc-sleep .mc-mo-smile{display:none}.mascot.mc-party .mc-e-happy,.mascot.mc-party .mc-mo-open,.mascot.mc-party .mc-confetti{display:inline}.mascot.mc-party .mc-confetti *{animation:mc-pop .95s ease-out 2;transform-origin:center}
 .mascot.mc-sleep .mc-body{animation:mc-breath 3.4s ease-in-out infinite}.mascot.mc-sleep .mc-sprout{transform:rotate(30deg)}.mascot.mc-sleep .mc-ears{transform:scale(1,.82)}.mascot.mc-sleep .mc-e-closed,.mascot.mc-sleep .mc-mo-sleep,.mascot.mc-sleep .mc-zzz{display:inline}.mascot.mc-sleep .mc-zzz *{animation:mc-zz 2.7s ease-in-out infinite}.mascot.mc-sleep .mc-zzz .mc-z2{animation-delay:.9s}.mascot.mc-sleep .mc-zzz .mc-z3{animation-delay:1.8s}
+/* Brincadeiras: cutucar, ficar tonto, ser carregado, cair, aterrissar e se sacudir. */
+.mascot.mc-poke .mc-body{animation:mc-squish .5s cubic-bezier(.3,1.6,.5,1)}.mascot.mc-poke .mc-sprout,.mascot.mc-poke .mc-ears{animation:mc-perk .6s ease-out}.mascot.mc-poke .mc-armL{transform:rotate(40deg)}.mascot.mc-poke .mc-armR{transform:rotate(-40deg)}
+.mascot.mc-poke .mc-e-open,.mascot.mc-poke .mc-mo-smile{display:none}.mascot.mc-poke .mc-e-happy,.mascot.mc-poke .mc-mo-open,.mascot.mc-poke .mc-hearts{display:inline}.mascot.mc-poke .mc-hearts *{animation:mc-pop .9s ease-out both;transform-origin:center}
+.mascot.mc-dizzy .mc-body{animation:mc-wobble .7s ease-in-out infinite}.mascot.mc-dizzy .mc-e-open,.mascot.mc-dizzy .mc-mo-smile{display:none}.mascot.mc-dizzy .mc-e-dizzy,.mascot.mc-dizzy .mc-mo-o,.mascot.mc-dizzy .mc-stars{display:inline}
+.mascot.mc-dizzy .mc-orbit{transform-box:view-box;transform-origin:40px 9px;animation:mc-orbit 1.1s linear infinite}.mascot.mc-dizzy .mc-sprout{transform:rotate(-24deg)}.mascot.mc-dizzy .mc-ears{transform:rotate(-10deg)}
+.mascot.mc-held .mc-shadow,.mascot.mc-fall .mc-shadow{display:none}.mascot.mc-held .mc-armL{transform:rotate(150deg)}.mascot.mc-held .mc-armR{transform:rotate(-150deg)}.mascot.mc-held .mc-legL{animation:mc-kick .34s ease-in-out infinite alternate}.mascot.mc-held .mc-legR{animation:mc-kick .34s ease-in-out infinite alternate-reverse}
+.mascot.mc-held .mc-eyes{transform:scale(1.18)}.mascot.mc-held .mc-mo-smile{display:none}.mascot.mc-held .mc-mo-o,.mascot.mc-held .mc-sweat{display:inline}.mascot.mc-held .mc-sprout{animation:mc-sway .4s ease-in-out infinite}.mascot.mc-held .mc-tail{transform:rotate(30deg)}
+.mascot.mc-fall .mc-armL{transform:rotate(165deg)}.mascot.mc-fall .mc-armR{transform:rotate(-165deg)}.mascot.mc-fall .mc-body{transform:scale(.94,1.07)}.mascot.mc-fall .mc-eyes{transform:scale(1.25)}.mascot.mc-fall .mc-mo-smile{display:none}.mascot.mc-fall .mc-mo-open{display:inline}
+.mascot.mc-fall .mc-sprout{transform:rotate(12deg) scale(1.08)}.mascot.mc-fall .mc-ears{transform:scale(1,1.12)}.mascot.mc-fall .mc-tail{transform:rotate(-30deg)}
+.mascot.mc-land .mc-body{animation:mc-land .45s cubic-bezier(.3,1.5,.5,1)}.mascot.mc-land .mc-e-open{display:none}.mascot.mc-land .mc-e-closed{display:inline}.mascot.mc-land .mc-sprout,.mascot.mc-land .mc-ears{animation:mc-perk .5s ease-out}
+.mascot.mc-shake .mc-body{animation:mc-shake .5s ease-in-out}.mascot.mc-shake .mc-e-open{display:none}.mascot.mc-shake .mc-e-happy{display:inline}.mascot.mc-shake .mc-sprout{animation:mc-sway .16s ease-in-out 3}
+@keyframes mc-squish{0%{transform:scale(1)}30%{transform:scale(1.16,.82)}60%{transform:scale(.94,1.08)}100%{transform:scale(1)}}
+@keyframes mc-wobble{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes mc-orbit{to{transform:rotate(360deg)}}
+@keyframes mc-kick{0%{transform:rotate(-16deg)}100%{transform:rotate(16deg)}}
+@keyframes mc-land{0%{transform:scale(1.28,.68)}45%{transform:scale(.92,1.1)}75%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
+@keyframes mc-shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-9deg)}40%{transform:rotate(8deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(4deg)}}
 @keyframes mc-blink{0%,93%,97%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
 @keyframes mc-step{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3.5px) rotate(-14deg)}50%{transform:translateY(0) rotate(0)}}
 @keyframes mc-waddle{0%,50%,100%{transform:scale(1.025,.975) rotate(0)}25%{transform:scale(.99,1.015) translateY(-1px) rotate(-2.5deg)}75%{transform:scale(.99,1.015) translateY(-1px) rotate(2.5deg)}}
@@ -2969,7 +2986,10 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
    No celular, fica logo acima da pílula das abas. */
 .mascot-walk{position:fixed;bottom:0;right:0;left:calc(var(--sidebar-width) + 24px);height:64px;margin-right:24px;z-index:3;pointer-events:none}
 html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-slow) var(--ease-out)}
-.mascot-pos{position:absolute;bottom:0;left:0;transform:translateX(var(--mascot-x,0));transition:transform 100ms linear}
+.mascot-pos{position:absolute;bottom:0;left:0;transform:translate(var(--mascot-x,0px),calc(-1 * var(--mascot-y,0px))) rotate(var(--mascot-tilt,0deg));transform-origin:50% 8%;transition:transform 100ms linear}
+/* Só o mascote recebe o ponteiro: a faixa em volta continua deixando os cliques passarem. */
+.mascot-grab{display:block;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;line-height:0;pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.mascot-walk.is-free{z-index:40}.mascot-walk.is-free .mascot-pos{transition:none}.mascot-walk.is-held .mascot-grab{cursor:grabbing}
 .mascot-walk .mc-sleep{filter:saturate(.9)}
 @media (prefers-reduced-motion:reduce){.mascot-pos{transition:none}}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
