@@ -10,14 +10,15 @@ import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
 import { setShowScrollbars, setSyncIndicatorHidden, useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
-import { setAppearance, useAppearance } from "../client/appearance";
+import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
 import { chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, systemColorScheme, themeName, type ThemeName } from "../client/themes";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader } from "./chrome";
 import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import {
-  IconArchive, IconCheck, IconChevronDown, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
+import { ContentWidthPreview, resetContentWidth } from "./content-width";
+  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { PickerGrid } from "./project-style";
@@ -411,6 +412,17 @@ function ThemeSettings() {
 }
 
 export function AppearanceSettings() {
+function ContentWidthSetting() {
+  const t = useT();
+  const custom = contentWidth(useAppearance()) !== CONTENT_WIDTH.default;
+  return (
+    <SettingsRow icon={<IconColumnWidth />} label={t("Largura do conteúdo")}
+      hint={t("Arraste uma das bordas para ajustar o espaço das telas. A outra acompanha.")}
+      control={<button type="button" className="btn ghost" disabled={!custom} onClick={resetContentWidth}>{t("Restaurar padrão")}</button>}
+      extra={<ContentWidthPreview />} />
+  );
+}
+
   const t = useT();
   const app = useApp();
   const mobile = useIsMobile();
@@ -452,6 +464,7 @@ export function AppearanceSettings() {
         {language}
         <ThemeSettings />
         {device}
+        <ContentWidthSetting />
       </div>
     </SettingsGroup>
   );

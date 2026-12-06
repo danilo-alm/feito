@@ -1440,5 +1440,17 @@
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Enthält die offenen Aufgaben der Unterprojekte in Projektreihenfolge.",
   "Tempo": "Zeit",
   "Como funciona o Pomodoro": "So funktioniert die Pomodoro-Technik",
-  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Du konzentrierst dich für die gewählte Zeit und machst dann eine kurze Pause. Nach je {0} Fokusphasen ist die Pause lang. Am Ende jeder Phase melden sich ein Ton und eine Benachrichtigung, und du startest die nächste, wann du willst."
+  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Du konzentrierst dich für die gewählte Zeit und machst dann eine kurze Pause. Nach je {0} Fokusphasen ist die Pause lang. Am Ende jeder Phase melden sich ein Ton und eine Benachrichtigung, und du startest die nächste, wann du willst.",
+  "Largura do conteúdo": "Inhaltsbreite",
+  "Arraste uma das bordas para ajustar o espaço das telas. A outra acompanha.": "Ziehe einen der Ränder, um den Platz der Ansichten anzupassen. Der andere folgt.",
+  "Restaurar padrão": "Standard wiederherstellen",
+  "Borda esquerda do conteúdo": "Linker Inhaltsrand",
+  "Borda direita do conteúdo": "Rechter Inhaltsrand",
+  "{0} pixels": "{0} Pixel",
+  "Largura total": "Volle Breite",
+  "Revisar a proposta do cliente": "Kundenangebot prüfen",
+  "Comprar café e pão": "Kaffee und Brot kaufen",
+  "Responder os e-mails pendentes": "Offene E-Mails beantworten",
+  "Agendar a consulta no dentista": "Zahnarzttermin vereinbaren",
+  "Saúde": "Gesundheit"
 }

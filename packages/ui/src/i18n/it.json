@@ -1440,5 +1440,17 @@
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Include le attività aperte dei sottoprogetti, nell’ordine del progetto.",
   "Tempo": "Tempo",
   "Como funciona o Pomodoro": "Come funziona il Pomodoro",
-  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Ti concentri per il tempo scelto, poi fai una breve pausa. Ogni {0} focus, la pausa è lunga. Alla fine di ogni fase, un suono e una notifica ti avvisano, e inizi la successiva quando vuoi."
+  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Ti concentri per il tempo scelto, poi fai una breve pausa. Ogni {0} focus, la pausa è lunga. Alla fine di ogni fase, un suono e una notifica ti avvisano, e inizi la successiva quando vuoi.",
+  "Largura do conteúdo": "Larghezza del contenuto",
+  "Arraste uma das bordas para ajustar o espaço das telas. A outra acompanha.": "Trascina uno dei bordi per regolare lo spazio delle schermate. L’altro lo segue.",
+  "Restaurar padrão": "Ripristina predefinito",
+  "Borda esquerda do conteúdo": "Bordo sinistro del contenuto",
+  "Borda direita do conteúdo": "Bordo destro del contenuto",
+  "{0} pixels": "{0} pixel",
+  "Largura total": "Larghezza piena",
+  "Revisar a proposta do cliente": "Rivedere la proposta del cliente",
+  "Comprar café e pão": "Comprare caffè e pane",
+  "Responder os e-mails pendentes": "Rispondere alle email in sospeso",
+  "Agendar a consulta no dentista": "Prenotare la visita dal dentista",
+  "Saúde": "Salute"
 }

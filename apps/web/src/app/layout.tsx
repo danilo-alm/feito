@@ -30,7 +30,8 @@ export const viewport: Viewport = {
 const deviceTheme = `{let a;try{a=JSON.parse(localStorage.getItem("feito:appearance"))}catch{}
 const r=document.documentElement,d=a?.theme==="dark"||a?.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches;
 r.classList.toggle("dark",d);r.dataset.theme=(d?a?.darkTheme:a?.lightTheme)??(d?"feito-dark":"feito-light");
-if(a?.accent&&a.accent!=="green"&&a.accent[0]!=="#")r.dataset.accent=a.accent}`;
+if(a?.accent&&a.accent!=="green"&&a.accent[0]!=="#")r.dataset.accent=a.accent;
+const w=a?.contentWidth;if(w>=560&&w<=1600)r.style.setProperty("--content-width",Math.round(w)+"px")}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -1440,5 +1440,17 @@
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Inclui as tarefas abertas dos subprojetos, pela ordem do projeto.",
   "Tempo": "Tempo",
   "Como funciona o Pomodoro": "Como funciona o Pomodoro",
-  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Concentra-se durante o tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. No fim de cada fase, um som e uma notificação avisam-no, e começa a seguinte quando quiser."
+  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Concentra-se durante o tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. No fim de cada fase, um som e uma notificação avisam-no, e começa a seguinte quando quiser.",
+  "Largura do conteúdo": "Largura do conteúdo",
+  "Arraste uma das bordas para ajustar o espaço das telas. A outra acompanha.": "Arraste uma das margens para ajustar o espaço dos ecrãs. A outra acompanha.",
+  "Restaurar padrão": "Repor predefinição",
+  "Borda esquerda do conteúdo": "Margem esquerda do conteúdo",
+  "Borda direita do conteúdo": "Margem direita do conteúdo",
+  "{0} pixels": "{0} píxeis",
+  "Largura total": "Largura total",
+  "Revisar a proposta do cliente": "Rever a proposta do cliente",
+  "Comprar café e pão": "Comprar café e pão",
+  "Responder os e-mails pendentes": "Responder aos e-mails pendentes",
+  "Agendar a consulta no dentista": "Marcar a consulta no dentista",
+  "Saúde": "Saúde"
 }

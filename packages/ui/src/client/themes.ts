@@ -1,7 +1,8 @@
 import { DARK_THEMES, LIGHT_THEMES, type Accent, type DarkTheme, type LightTheme, type Preferences } from "@feito/core/types";
 
 export type ThemeName = LightTheme | DarkTheme;
-export type Appearance = Pick<Preferences, "theme" | "lightTheme" | "darkTheme" | "accent">;
+/** `contentWidth`: largura máxima, em pixels, da coluna principal das telas. */
+export type Appearance = Pick<Preferences, "theme" | "lightTheme" | "darkTheme" | "accent"> & { contentWidth?: number };
 
 // Nomes próprios dos temas de editor ficam no original; só os temas do Feito são traduzidos.
 const NAMES: Record<ThemeName, string> = {

@@ -8,6 +8,8 @@ import { chosenDark, chosenLight, isFeitoTheme, systemColorScheme, type Appearan
 // O tema pertence ao aparelho: não entra nas preferências da conta nem na sincronização.
 // O script em apps/web/src/app/layout.tsx lê a mesma chave antes da primeira pintura.
 const KEY = "feito:appearance";
+/** Limites da largura da coluna principal; o padrão acompanha `.col` em globals.css. */
+export const CONTENT_WIDTH = { min: 560, max: 1600, default: 780 } as const;
 const initial: Appearance = { theme: "system" };
 const listeners = new Set<() => void>();
 let raw: string | null = null;
@@ -58,9 +60,14 @@ export function setAppearance(patch: Partial<Appearance>) {
   listeners.forEach((listener) => listener());
 }
 
+export const contentWidth = (value: Appearance) =>
+  typeof value.contentWidth === "number" && Number.isFinite(value.contentWidth)
+    ? Math.round(Math.min(CONTENT_WIDTH.max, Math.max(CONTENT_WIDTH.min, value.contentWidth)))
+    : CONTENT_WIDTH.default;
+
 export const useAppearance = () => useSyncExternalStore(subscribe, getAppearance, () => initial);
 
-/** Aplica o modo, o tema claro ou escuro escolhido e a cor de destaque no elemento raiz. */
+/** Aplica o modo, o tema claro ou escuro escolhido, a cor de destaque e a largura do conteúdo no elemento raiz. */
 export function applyAppearance() {
   const value = getAppearance();
   const dark = value.theme === "dark" || (value.theme === "system" && systemColorScheme().matches);
@@ -68,6 +75,9 @@ export function applyAppearance() {
   root.classList.toggle("dark", dark);
   const theme = dark ? chosenDark(value) : chosenLight(value);
   root.dataset.theme = theme;
+  const width = contentWidth(value);
+  if (width === CONTENT_WIDTH.default) root.style.removeProperty("--content-width");
+  else root.style.setProperty("--content-width", `${width}px`);
   if (isHexAccent(value.accent) && isFeitoTheme(theme)) {
     const { accent, hover, foreground } = customAccentTokens(value.accent, dark);
     root.dataset.accent = "custom";

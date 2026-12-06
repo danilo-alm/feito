@@ -482,7 +482,8 @@ h1,h2,h3,p{margin:0}
 .crumb{font-size:13px;color:var(--text-2);display:flex;gap:6px;align-items:center}
 .tools{display:flex;gap:4px;align-items:center}
 .content{flex:1;overflow:hidden;padding:4px 32px 48px}
-.col{max-width:780px;margin:0 auto}
+/* A largura vem de Ajustes → Aparência. */
+.col{max-width:var(--content-width,780px);margin:0 auto}
 .page-h{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:8px 0 6px}
 .title{font-size:26px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
 .nav-title{display:flex;align-items:center;gap:10px}
@@ -1057,7 +1058,8 @@ button.t-origin:hover{background:var(--hover)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
 
 /* ===== Ajustes: grupos de linhas, iguais no web e no desktop ===== */
-.settings{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:28px;padding-bottom:48px}
+/* Ajustes acompanham a largura escolhida e animam a mudança enquanto ela é feita. */
+.settings{max-width:var(--content-width,780px);margin:0 auto;transition:max-width var(--dur-slow) var(--ease-in-out);display:flex;flex-direction:column;gap:28px;padding-bottom:48px}
 .settings .page-h{gap:4px;margin-bottom:0}
 .set-group{display:flex;flex-direction:column;gap:8px;scroll-margin-top:24px}
 .set-group>h2{padding:0 4px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-2)}
@@ -1087,6 +1089,32 @@ button.t-origin:hover{background:var(--hover)}
 .copy-block{display:flex;align-items:flex-start;gap:8px;min-width:0}
 .copy-block pre{flex:1;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-sunken);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .copy-block .btn{flex:none}
+/* Largura do conteúdo: prévia da área principal com a coluna centralizada e duas bordas simétricas. */
+.set-extra:has(>.cw-frame){padding-left:0}
+.cw-frame{position:relative;display:flex;justify-content:center;height:184px;padding:0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  background:repeating-linear-gradient(135deg,var(--surface-sunken) 0 6px,color-mix(in srgb,var(--surface-sunken) 70%,var(--line)) 6px 7px)}
+.cw-page{position:relative;min-width:0;height:100%;transition:width var(--dur-slow) var(--ease-in-out);background:var(--bg);box-shadow:-1px 0 0 var(--line),1px 0 0 var(--line)}
+.cw-sample{display:flex;flex-direction:column;padding:14px 12px 0;overflow:hidden;pointer-events:none;user-select:none;-webkit-user-select:none}
+.cw-title{font-size:15px;font-weight:700;letter-spacing:-.01em;margin:0 4px 6px}
+.cw-task{display:flex;align-items:center;gap:8px;min-width:0;height:30px;padding:0 4px;border-bottom:1px solid var(--line);font-size:12px}
+.cw-check{flex:none;width:13px;height:13px;border:1.5px solid var(--line-strong);border-radius:50%}
+.cw-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-meta{flex:none;color:var(--text-2);font-size:11px}
+.cw-size{position:absolute;top:14px;right:14px;padding:2px 8px;border-radius:999px;background:var(--surface-raised);border:1px solid var(--line);
+  color:var(--text-2);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.cw-handle{position:absolute;top:0;bottom:0;width:20px;display:grid;place-items:center;cursor:col-resize;touch-action:none;outline:none}
+.cw-handle.start{left:-10px}
+.cw-handle.end{right:-10px}
+.cw-grip{width:6px;height:40px;border-radius:999px;background:var(--surface-raised);border:1px solid var(--line-strong);box-shadow:0 1px 2px rgb(0 0 0/.12);
+  transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),height var(--dur-fast) var(--ease-out)}
+.cw-handle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--accent);opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
+.cw-grip{position:relative}
+@media (hover:hover){.cw-handle:hover::before{opacity:.5}.cw-handle:hover .cw-grip{border-color:var(--accent)}}
+.cw-frame.dragging .cw-handle::before,.cw-handle:focus-visible::before{opacity:1}
+.cw-frame.dragging .cw-grip,.cw-handle:focus-visible .cw-grip{background:var(--accent);border-color:var(--accent);height:52px}
+.cw-handle:focus-visible .cw-grip{outline:2px solid var(--focus);outline-offset:2px}
+.cw-frame.dragging,.cw-frame.dragging *{cursor:col-resize}
+.cw-frame.dragging .cw-page{transition:none}
 /* Abas dos ajustes: pílulas finas; o título do primeiro grupo repetiria o da aba e fica oculto. */
 .set-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:-8px 0 4px}
 .set-tab{height:28px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:var(--text-2);font-size:13px;font-weight:600;transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
@@ -1821,7 +1849,7 @@ html.dark .tooltip{background:var(--surface-raised);color:var(--text)}
 
 
 /* ---------- Agenda (Hoje) ---------- */
-.col.col-wide{max-width:1080px;container-type:inline-size}
+.col.col-wide{max-width:max(1080px,var(--content-width,780px));container-type:inline-size}
 .tl-wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:4px}
 .tl-h{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 4px;font-size:14px;font-weight:700}
 .tl-h .count{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);display:inline-grid;place-items:center;font-size:11px;font-weight:600}
