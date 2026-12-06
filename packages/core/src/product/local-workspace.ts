@@ -541,6 +541,100 @@ export async function readProductSummary<T>(
   return select(summary, projection === "navigation" ? { referenceDate, timezone } : undefined);
 }
 
+export type SqliteTaskViewSpec =
+  | { mode: "today"; maxDue: string; includeCompleted: 0 | 1; minCompleted: string; checkProjectId: string | null; checkLabelId: string | null }
+  | { mode: "upcoming"; minDue: string; maxDue: string; checkProjectId: string | null; checkLabelId: string | null }
+  | { mode: "label"; labelId: string; after: string | null; limit: number; checkProjectId: string | null; checkLabelId: string | null }
+  | { mode: "taskIds"; ids: string[]; checkProjectId: string | null; checkLabelId: string | null }
+  | { mode: "projectIds"; ids: string[]; doneIds: string[]; checkProjectId: string | null; checkLabelId: string | null }
+  | { mode: "empty"; checkProjectId: string | null; checkLabelId: string | null };
+
+export type SqliteTaskViewPayload = {
+  timezone: string;
+  projectExists: number;
+  labelExists: number;
+  candidateIds: string[];
+  tasks: Task[];
+  projects: Project[];
+  sections: Section[];
+  taskLabels: [string, string[]][];
+  labels: Label[];
+};
+
+export function taskViewSpec(scope: TaskViewScope, now = Temporal.Now.instant()): SqliteTaskViewSpec {
+  const checkProjectId = scope.projectId ?? null;
+  const checkLabelId = scope.labelId ?? null;
+  if (scope.skipTasks) return { mode: "empty", checkProjectId, checkLabelId };
+  const utc = now.toZonedDateTimeISO("UTC").toPlainDate();
+  if (scope.operation === "today") {
+    return {
+      mode: "today",
+      maxDue: utc.add({ days: 1 }).toString(),
+      includeCompleted: scope.includeCompleted ? 1 : 0,
+      minCompleted: `${utc.subtract({ days: 2 }).toString()}T00:00:00.000Z`,
+      checkProjectId, checkLabelId,
+    };
+  }
+  if (scope.operation === "upcoming") {
+    let minDue = utc.toString();
+    let maxDue = utc.add({ days: 8 }).toString();
+    if (scope.start) {
+      try {
+        const first = Temporal.PlainDate.from(scope.start);
+        minDue = scope.start;
+        maxDue = first.year >= 9999 && first.month === 12 && first.day > 25 ? "9999-12-31" : first.add({ days: 6 }).toString();
+      } catch {
+        return { mode: "empty", checkProjectId, checkLabelId };
+      }
+    }
+    return { mode: "upcoming", minDue, maxDue, checkProjectId, checkLabelId };
+  }
+  if (scope.operation === "label") {
+    return {
+      mode: "label",
+      labelId: scope.labelId,
+      after: scope.page.after() ?? null,
+      limit: scope.page.limit,
+      checkProjectId, checkLabelId,
+    };
+  }
+  if (scope.postponedOnly) return { mode: "empty", checkProjectId, checkLabelId };
+  if (scope.taskIds) return { mode: "taskIds", ids: scope.taskIds, checkProjectId, checkLabelId };
+  if (scope.projectIds) return { mode: "projectIds", ids: scope.projectIds, doneIds: scope.doneIds ?? [], checkProjectId, checkLabelId };
+  return { mode: "empty", checkProjectId, checkLabelId };
+}
+
+export function buildSqliteTaskView(
+  payload: SqliteTaskViewPayload,
+  scope: TaskViewScope,
+  now = Temporal.Now.instant(),
+): TaskView {
+  if (!payload.projectExists || !payload.labelExists) throw notFound();
+  const ref = referenceDate(payload.timezone, now);
+  const allTasks = records(payload.tasks);
+  const candidateList = payload.candidateIds
+    .flatMap((id) => allTasks.get(id) ?? []);
+  if (scope.operation === "label") candidateList.sort((a, b) => a.id.localeCompare(b.id));
+  const product: Product = {
+    referenceDate: ref,
+    timezone: payload.timezone,
+    now,
+    projects: records(payload.projects),
+    sections: records(payload.sections),
+    tasks: allTasks,
+    labels: records(payload.labels),
+    taskLabels: new Map(payload.taskLabels),
+    commentCounts: new Map(),
+    ...fullScope,
+  };
+  return {
+    referenceDate: ref,
+    timezone: payload.timezone,
+    candidates: records(candidateList),
+    contextFor: async () => product,
+  };
+}
+
 export async function readTaskView<T>(access: ProductAccess, scope: TaskViewScope, run: (view: TaskView) => Promise<T>) {
   const product = asProduct(access.workspace);
   if (scope.projectId && !product.projects.has(scope.projectId)) throw notFound();

@@ -24,7 +24,7 @@ import { createHistoryService } from "./history";
 import { createLabelsService } from "./labels";
 import type {
   CommentContext, CommentPort, CommentTarget, FocusContext, FocusPort, MutationHistory, MutationScope,
-  ProductCalendar, ProductPort, ProductSummary, TaskAccess,
+  ProductCalendar, ProductPort, ProductSummary, TaskAccess, TaskView, TaskViewScope,
 } from "./port";
 import { createProjectsService } from "./projects";
 import { createTasksService } from "./tasks";
@@ -50,6 +50,7 @@ export type LocalStore = {
   readFocusSessions(): Promise<FocusSession[]>;
   loadFocusContext(sessionId: string | null, now: string): Promise<FocusContext | undefined>;
   readSummary?(now: Temporal.Instant): Promise<{ summary: ProductSummary; calendar: ProductCalendar }>;
+  readTaskView?(scope: TaskViewScope, now: Temporal.Instant): Promise<TaskView>;
   workspace(): Promise<Workspace>;
 };
 
@@ -481,7 +482,13 @@ const scopedProduct: ProductPort<ScopedAccess> = {
   },
   readProjectView: async (access, id) => readProjectView(await workspaceAccess(access), id),
   readTaskDetail: async (access, id) => readTaskDetail(await workspaceAccess(access), id),
-  readTaskView: async (access, scope, run) => readTaskView(await workspaceAccess(access), scope, run),
+  readTaskView: async (access, scope, run) => {
+    if (access.store.readTaskView) {
+      const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+      return run(await access.store.readTaskView(scope, now));
+    }
+    return readTaskView(await workspaceAccess(access), scope, run);
+  },
   readHistory: async (access, taskId) => readHistory(await workspaceAccess(access), taskId),
 };
 

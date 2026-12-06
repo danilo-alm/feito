@@ -123,6 +123,8 @@ CREATE INDEX tasks_by_project ON tasks (space_id, layer, project_id, section_id,
 CREATE INDEX tasks_by_parent ON tasks (space_id, layer, parent_id, position, id);
 CREATE INDEX tasks_by_due_date ON tasks (space_id, layer, due_date, id)
     WHERE completed_at IS NULL AND due_date IS NOT NULL;
+CREATE INDEX tasks_by_completed ON tasks (space_id, layer, completed_at, id)
+    WHERE completed_at IS NOT NULL;
 
 CREATE TABLE labels (
     space_id TEXT NOT NULL,
@@ -165,6 +167,8 @@ CREATE TABLE completed_occurrences (
     FOREIGN KEY (space_id, layer, task_id) REFERENCES tasks (space_id, layer, id)
         ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
+
+CREATE INDEX completed_occurrences_by_completed ON completed_occurrences (space_id, layer, completed_at, task_id);
 
 CREATE TABLE pending_operations (
     space_id TEXT NOT NULL REFERENCES replica_state (space_id) ON DELETE CASCADE,

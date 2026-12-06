@@ -17,6 +17,7 @@ macro_rules! query {
 const READ_META: &str = query!("read-meta");
 const READ_LAYER: &str = query!("read-layer");
 const READ_SUMMARY: &str = query!("read-summary");
+const READ_TASK_VIEW: &str = query!("read-task-view");
 const LOAD_SCOPE: &str = query!("load-scope");
 const APPLY_CHANGES: &str = query!("apply-changes");
 const APPLY_SNAPSHOT: &str = query!("apply-snapshot");
@@ -57,6 +58,9 @@ pub enum ScopeQuery {
     },
     Summary {
         dates: [String; 3],
+    },
+    TaskView {
+        spec: Value,
     },
     Revision {
         collection: String,
@@ -573,6 +577,21 @@ pub fn read_scope(db: &Connection, request: ScopeRequest) -> rusqlite::Result<Op
                 .query_row(
                     READ_SUMMARY,
                     params![space, layer, &dates[0], &dates[1], &dates[2]],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            match raw {
+                Some(text) => {
+                    serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery)?
+                }
+                None => return Ok(None),
+            }
+        }
+        ScopeQuery::TaskView { spec } => {
+            let raw: Option<String> = db
+                .query_row(
+                    READ_TASK_VIEW,
+                    params![space, layer, spec.to_string()],
                     |row| row.get(0),
                 )
                 .optional()?;

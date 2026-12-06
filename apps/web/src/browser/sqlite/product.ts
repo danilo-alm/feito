@@ -55,7 +55,10 @@ export function createSqliteProduct(
       const pathname = path.split("?")[0];
       if (method === "GET" && (
         pathname === "/me" || pathname === "/auth/session" || pathname === "/navigation"
-        || pathname === "/projects" || pathname === "/labels" || /^\/tasks\/[^/]+\/comments$/.test(pathname)
+        || pathname === "/projects" || pathname === "/labels"
+        || pathname === "/views/today" || pathname === "/views/upcoming" || pathname === "/views/postponed"
+        || /^\/labels\/[^/]+\/tasks$/.test(pathname)
+        || /^\/tasks\/[^/]+\/comments$/.test(pathname)
       )) {
         const result = await scoped.executeRead(selected, { method, path, session });
         if (result === "conflict") continue;

@@ -103,16 +103,17 @@ export function createFocusService<Access>(port: FocusPort<Access>) {
   async function plan(access: Access, session: FocusSession, view: HistoryView, completions: FocusCompletion[]) {
     const { scope } = session.data;
     if (scope.kind === "free") return [];
-    return readTaskView(access, { operation: "search" }, async ({ candidates, contextFor }) => {
+    const projects = scope.kind === "project" ? projectSubtree(view.projects, scope.projectId) : undefined;
+    const done = new Set(completions.map(({ taskId }) => taskId));
+    const hint = scope.kind === "tasks" ? { taskIds: scope.taskIds } : { projectIds: [...projects!], doneIds: [...done] };
+    return readTaskView(access, { operation: "search", ...hint }, async ({ candidates, contextFor }) => {
       let tasks: Task[];
       if (scope.kind === "tasks") {
         tasks = scope.taskIds.flatMap((id) => candidates.get(id) ?? []);
       } else {
-        const projects = projectSubtree(view.projects, scope.projectId);
-        const done = new Set(completions.map(({ taskId }) => taskId));
         const order = new Map(historyProjects(view).map(({ id }, index) => [id, index]));
         tasks = [...candidates.values()]
-          .filter((task) => task.parentId === null && projects.has(task.projectId) && (isActive(task) || done.has(task.id)))
+          .filter((task) => task.parentId === null && projects!.has(task.projectId) && (isActive(task) || done.has(task.id)))
           .sort((a, b) => (order.get(a.projectId) ?? 0) - (order.get(b.projectId) ?? 0)
             || a.data.position - b.data.position || a.id.localeCompare(b.id))
           .slice(0, maxProjectPlan);

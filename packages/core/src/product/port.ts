@@ -71,7 +71,7 @@ export type TaskViewScope = {
 } & (
   | { operation: "today"; includeCompleted?: boolean }
   | { operation: "upcoming"; start?: string }
-  | { operation: "search" }
+  | { operation: "search"; taskIds?: string[]; projectIds?: string[]; doneIds?: string[]; postponedOnly?: boolean }
   | { operation: "label"; labelId: string; page: { after: () => string | undefined; limit: number } }
 );
 

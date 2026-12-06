@@ -76,7 +76,7 @@ export function createHistoryService<Access>({ readHistory, readTaskView }: Pick
   }
 
   function getPostponed(access: Access): Promise<PostponedPage> {
-    return readTaskView(access, { operation: "search" }, async (view) => {
+    return readTaskView(access, { operation: "search", postponedOnly: true }, async (view) => {
       const tasks = [...view.candidates.values()]
         .filter((task) => isActive(task) && (task.data.postponements?.length ?? 0) >= MIN_POSTPONEMENTS)
         .sort((a, b) => b.data.postponements!.length - a.data.postponements!.length

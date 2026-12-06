@@ -236,6 +236,52 @@ export function memoryDesktopBridge(
           projectCounts: [...projectCounts], labelCounts: [...labelCounts], todayBuckets: [base, today, tomorrow],
         });
       }
+      if (query.kind === "taskView") {
+        const spec = query.spec;
+        const projects = new Map(ws.projects.map((p) => [p.id, p]));
+        const labelMap = new Map(ws.taskLabels);
+        const visible = ws.tasks.filter((t) => projects.get(t.projectId)?.data.archived === false);
+        let candidates = [] as Workspace["tasks"];
+        if (spec.mode === "today") {
+          candidates = visible.filter((t) =>
+            (t.data.completedAt === null && t.data.dueDate !== null && t.data.dueDate <= spec.maxDue)
+            || (spec.includeCompleted === 1 && t.data.completedAt !== null && t.data.completedAt >= spec.minCompleted));
+        } else if (spec.mode === "upcoming") {
+          candidates = visible.filter((t) =>
+            t.data.completedAt === null && t.data.dueDate !== null && t.data.dueDate >= spec.minDue && t.data.dueDate <= spec.maxDue);
+        } else if (spec.mode === "label") {
+          candidates = visible
+            .filter((t) => t.data.completedAt === null && (labelMap.get(t.id)?.includes(spec.labelId) ?? false) && (!spec.after || t.id > spec.after))
+            .sort((a, b) => a.id.localeCompare(b.id))
+            .slice(0, spec.limit);
+        } else if (spec.mode === "taskIds") {
+          const wanted = new Set(spec.ids);
+          candidates = visible.filter((t) => wanted.has(t.id));
+        } else if (spec.mode === "projectIds") {
+          const wanted = new Set(spec.ids);
+          const done = new Set(spec.doneIds);
+          candidates = visible.filter((t) => t.parentId === null && wanted.has(t.projectId) && (t.data.completedAt === null || done.has(t.id)));
+        }
+        const candidateIds = candidates.map((t) => t.id);
+        const candidateSet = new Set(candidateIds);
+        const parentIds = new Set(candidates.flatMap((t) => t.parentId ? [t.parentId] : []));
+        const related = ws.tasks.filter((t) => candidateSet.has(t.id) || parentIds.has(t.id) || (t.parentId !== null && candidateSet.has(t.parentId)));
+        const projIds = new Set(related.map((t) => t.projectId));
+        const secIds = new Set(related.flatMap((t) => t.sectionId ? [t.sectionId] : []));
+        const taskLabels = ws.taskLabels.filter(([id]) => candidateSet.has(id));
+        const usedLabels = new Set(taskLabels.flatMap(([, ids]) => ids));
+        return structuredClone({
+          timezone: ws.preferences.timezone,
+          projectExists: !spec.checkProjectId || ws.projects.some((p) => p.id === spec.checkProjectId) ? 1 : 0,
+          labelExists: !spec.checkLabelId || ws.labels.some((l) => l.id === spec.checkLabelId) ? 1 : 0,
+          candidateIds,
+          tasks: related,
+          projects: ws.projects.filter((p) => projIds.has(p.id)),
+          sections: ws.sections.filter((s) => secIds.has(s.id)),
+          taskLabels,
+          labels: ws.labels.filter((l) => usedLabels.has(l.id)),
+        });
+      }
       if (query.kind === "revision") {
         const map = {
           tasks: ws.tasks, projects: ws.projects, sections: ws.sections, labels: ws.labels,
