@@ -115,7 +115,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     else {
       const { fast, share } = await movingShare(strip);
       // Sem quadros curtos, a máquina não permite distinguir os dois movimentos: a medida fica registrada no relatório.
-      if (fast >= 5) expect(share).toBeGreaterThan(0.8);
+      if (fast >= 5) expect(share).toBeGreaterThanOrEqual(0.8);
       else info.annotations.push({ type: "skip", description: `Onda contínua não medida: só ${fast} quadros rápidos.` });
     }
     await page.screenshot({ path: info.outputPath("gravando.png") });

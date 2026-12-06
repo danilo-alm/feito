@@ -97,6 +97,9 @@ test.describe("celular", () => {
     test(`${name}: o histórico cabe na largura e responde ao toque`, async ({ page }) => {
       const history = await open(page, name, seed);
       const cell = history.locator(".amap-cell[data-date]").last();
+      // Role o detalhe antes do toque para tirar o quadrado de trás do campo fixo de comentário.
+      await cell.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(cell).toBeInViewport({ ratio: 1 });
       await cell.tap();
       await expect(history.locator(".amap-foot")).toContainText((await cell.getAttribute("aria-label"))!);
       const box = (await history.boundingBox())!;
