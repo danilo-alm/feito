@@ -98,7 +98,7 @@ export type FocusCommand = "pause" | "resume" | "next" | "end";
  * another device already acted, or the phase ended before the command was authored.
  */
 export function applyFocusCommand(
-  session: FocusSessionPayload, command: FocusCommand, segment: number | undefined, at: string,
+  session: FocusSessionPayload, command: FocusCommand, segment: number | undefined, at: string, startPaused = false,
 ): FocusSessionPayload | undefined {
   if (session.endedAt) return undefined;
   const index = session.segments.length - 1;
@@ -121,7 +121,7 @@ export function applyFocusCommand(
       return {
         ...session,
         segments: [...replace(closeSegment(current, at)), {
-          phase: state.nextPhase, startedAt: at, endedAt: null, pausedAt: null, pausedMs: 0,
+          phase: state.nextPhase, startedAt: at, endedAt: null, pausedAt: startPaused ? at : null, pausedMs: 0,
         }],
       };
     case "end":

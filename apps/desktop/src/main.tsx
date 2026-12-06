@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
 import { configureFocusAlerts } from "@feito/ui/client/focus";
+import { cacheScope } from "@feito/ui/client/store";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { applyAppearance } from "@feito/ui/client/appearance";
 import { AppProviders, AppShell, useApp } from "@feito/ui/components/app";
@@ -24,6 +25,7 @@ import { openSpaceLabel, openSpaceState, SpaceQueue } from "./space-queue";
 import { SpaceManager } from "./spaces";
 import { StorageError, type StorageFailure } from "./storage-error";
 import { detectTitlebar, Titlebar } from "./titlebar";
+import { FocusTray, focusTrayPlatform } from "./focus-tray";
 import "@feito/ui/globals.css";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
@@ -57,11 +59,10 @@ function OpenSpaceQueue({ status }: { status: DesktopStatus }) {
   );
 }
 
-function WorkspaceScreen() {
+function WorkspaceScreen({ status }: { status: DesktopStatus }) {
   const t = useT();
   const route = useRoute();
   const router = useRouter();
-  const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
   const remoteOrigin = status.active === "server" && status.sync !== "login" ? status.server?.origin : undefined;
   const [storageError, setStorageError] = useState<StorageFailure>();
   const openStorage = (open: () => Promise<void>) => {
@@ -178,12 +179,17 @@ document.addEventListener("contextmenu", (event) => event.preventDefault(), { ca
 function DesktopApp() {
   const pathname = usePathname();
   const router = useRouter();
+  const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
+  const workspace = <AppProviders contextMenus>
+    {focusTrayPlatform && <FocusTray key={cacheScope()} platform={focusTrayPlatform} workspaceReady={status.ready && status.active !== "none"} />}
+    <WorkspaceScreen status={status} />
+  </AppProviders>;
   return (
     <NavigationProvider pathname={pathname} router={router} Link={Link}>
       <SkipToContent />
       {titlebar ? (
-        <Titlebar platform={titlebar}><AppProviders contextMenus><WorkspaceScreen /></AppProviders></Titlebar>
-      ) : <AppProviders contextMenus><WorkspaceScreen /></AppProviders>}
+        <Titlebar platform={titlebar}>{workspace}</Titlebar>
+      ) : workspace}
     </NavigationProvider>
   );
 }

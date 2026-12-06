@@ -209,6 +209,8 @@ export async function mockDesktop(
     const attachments = new Map<string, StoredAttachment>();
     const attachmentBytes = new Map<string, ArrayBuffer>();
     let callbackId = 0;
+    const callbacks = new Map<number, (data: unknown) => void>();
+    const focusTrayListeners = new Map<number, EventListener>();
     let claude: { kind: "app" } | { kind: "server"; origin: string; key: string } | null = null;
     let mcpKeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[] = [];
     let failNextClient = true;
@@ -223,8 +225,12 @@ export async function mockDesktop(
       isTauri: true,
       __TAURI_INTERNALS__: {
         metadata: { currentWindow: { label: "main" } },
-        transformCallback: () => ++callbackId,
-        unregisterCallback: () => undefined,
+        transformCallback: (callback?: (data: unknown) => void) => {
+          const id = ++callbackId;
+          if (callback) callbacks.set(id, callback);
+          return id;
+        },
+        unregisterCallback: (id: number) => callbacks.delete(id),
         async invoke(command: string, args?: {
           generation?: number | null; expected?: number | null; update?: SpaceWrite;
           layer?: "working" | "confirmed"; selection?: SQLiteSelection;
@@ -233,6 +239,8 @@ export async function mockDesktop(
           path?: string; body?: { email: string; name?: string }; origin?: string;
           method?: string; connection?: typeof claude; code?: string; id?: string;
           spaceId?: string; taskId?: string; thumbnail?: string;
+          presentation?: { clock: { mode: string }; tooltip: string };
+          event?: string; handler?: number; eventId?: number;
         }, options?: { headers?: Record<string, string> }) {
           switch (command) {
             case "read_meta":
@@ -586,6 +594,9 @@ export async function mockDesktop(
             }
             case "start_product_events": return ++callbackId;
             case "stop_product_events": return;
+            case "update_focus_tray":
+              document.documentElement.dataset.testFocusTray = JSON.stringify(args?.presentation ?? null);
+              return;
             case "list_local_attachments":
               return [...attachments.entries()]
                 .filter(([key, attachment]) => key.startsWith(`${args?.spaceId}:`) && attachment.taskId === args?.taskId)
@@ -637,8 +648,23 @@ export async function mockDesktop(
             case "plugin:window|is_maximized":
             case "plugin:window|is_fullscreen": return false;
             case "plugin:window|is_focused": return true;
-            case "plugin:event|listen": return ++callbackId;
-            case "plugin:event|unlisten": return;
+            case "plugin:event|listen": {
+              const id = ++callbackId;
+              if (args?.event === "focus-tray-action") {
+                const listener = (event: Event) => callbacks.get(args.handler!)?.({
+                  id, event: args.event, payload: (event as CustomEvent).detail,
+                });
+                window.addEventListener("test:focus-tray-action", listener);
+                focusTrayListeners.set(id, listener);
+              }
+              return id;
+            }
+            case "plugin:event|unlisten": {
+              const listener = focusTrayListeners.get(args?.eventId ?? -1);
+              if (listener) window.removeEventListener("test:focus-tray-action", listener);
+              focusTrayListeners.delete(args?.eventId ?? -1);
+              return;
+            }
             default: throw new Error(`Comando inesperado: ${command}`);
           }
         },

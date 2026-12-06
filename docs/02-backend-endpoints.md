@@ -659,7 +659,8 @@ Uma sessão de foco guarda o plano, os tempos do ciclo e as fases como segmentos
 | `GET /api/v1/focus-sessions/{id}` | Vazio. | `200 FocusSessionView` da sessão. |
 | `PATCH /api/v1/focus-sessions/{id}` | `{ revision, note?, taskIds? }`, com ao menos um dos dois campos. `taskIds` só vale para um plano de tarefas. | `200 FocusSession`. |
 | `DELETE /api/v1/focus-sessions/{id}?revision=N` | Vazio. | `204`. As tarefas continuam concluídas. |
-| `POST /api/v1/focus-sessions/{id}/pause`, `resume` ou `next` | `{ segment }`, o índice da fase que a pessoa via. | `200 FocusSession`. `next` encerra a fase atual e começa a seguinte. |
+| `POST /api/v1/focus-sessions/{id}/pause` ou `resume` | `{ segment }`, o índice da fase que a pessoa via. | `200 FocusSession`. |
+| `POST /api/v1/focus-sessions/{id}/next` | `{ segment, startPaused? }`, com `startPaused` opcional. | `200 FocusSession`. Encerra a fase atual e abre a seguinte. Com `startPaused: true`, a nova fase fica pausada com a duração inteira disponível. |
 | `POST /api/v1/focus-sessions/{id}/end` | Vazio. | `200 FocusSession` encerrada. |
 
 Os comandos usam o instante em que foram feitos, que nas operações sincronizadas é o `authoredAt`. Um comando que já não se aplica, porque outro aparelho mudou a fase, a sessão terminou ou o comando é anterior ao início da fase, devolve `409 FOCUS_STATE_CHANGED`. Pela sincronização, ele vira `{ outcome: "ignored" }`. O plano e a nota usam a revisão da sessão.

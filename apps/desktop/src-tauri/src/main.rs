@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod download;
+mod focus_tray;
 mod mcp;
 mod mcp_clients;
 mod server;
@@ -40,6 +41,7 @@ fn main() {
             app.manage(store.clone());
             app.manage(mcp::McpServer::default());
             app.manage(server::ServerSessions::new(store));
+            focus_tray::setup(app.handle());
 
             let window = &app.config().app.windows[0];
             WebviewWindowBuilder::from_config(app, window)?
@@ -96,6 +98,7 @@ fn main() {
             server::stop_product_events,
             server::open_public_project,
             server::open_support_page,
+            focus_tray::update_focus_tray,
             server::server_request,
             server::upload_attachment,
             server::read_attachment

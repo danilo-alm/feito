@@ -9,7 +9,7 @@ import { ApiError, notFound } from "./errors";
 import { inboxProject, taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
 import { preferencesPatch } from "../validation/preferences";
-import { editFocusInput, focusCommandInput, focusHistoryQuery, startFocusInput } from "../validation/focus";
+import { editFocusInput, focusCommandInput, focusHistoryQuery, nextFocusInput, startFocusInput } from "../validation/focus";
 import {
   completedQuery, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, labelTasksQuery, nameInput, projectListQuery,
@@ -301,7 +301,11 @@ async function focusRoute({ access, method, url, body }: RouteRequest, idText?: 
       return json(null, 204);
     }
   }
-  if (method === "POST" && (action === "pause" || action === "resume" || action === "next")) {
+  if (method === "POST" && action === "next") {
+    const { segment, startPaused } = parse(nextFocusInput, body);
+    return json(await commandFocus(access, id, action, segment, startPaused));
+  }
+  if (method === "POST" && (action === "pause" || action === "resume")) {
     return json(await commandFocus(access, id, action, parse(focusCommandInput, body).segment));
   }
   if (method === "POST" && action === "end") return json(await commandFocus(access, id, "end"));

@@ -89,6 +89,25 @@ describe("executor local: sessões de foco", () => {
     workspace = newWorkspace();
   });
 
+  it("avança em uma gravação e mantém a nova fase parada até retomar", async () => {
+    const session = (await call("POST", "/focus-sessions", { scope: { kind: "free" }, settings })).body as FocusSession;
+    const path = `/focus-sessions/${session.id}`;
+    const advanced = await call("POST", `${path}/next`, { segment: 0, startPaused: true }, { authoredAt: at(15) });
+    expect(advanced.status).toBe(200);
+    expect(advanced.body).toMatchObject({
+      revision: 2,
+      segments: [
+        { phase: "focus", endedAt: at(15) },
+        { phase: "break", startedAt: at(15), pausedAt: at(15) },
+      ],
+    });
+    const current = (await call("GET", "/focus-sessions/current")).body as FocusSessionView;
+    expect(focusState(current.session!, time(25))).toMatchObject({ status: "paused", remainingMs: 5 * minute });
+    const resumed = await call("POST", `${path}/resume`, { segment: 1 }, { authoredAt: at(25) });
+    expect(resumed.status).toBe(200);
+    expect(focusState(resumed.body as FocusSession, time(26))).toMatchObject({ status: "running", remainingMs: 4 * minute });
+  });
+
   it("começa, comanda, edita e apaga uma sessão; uma nova sessão encerra a anterior", async () => {
     const started = await call("POST", "/focus-sessions", { scope: { kind: "free" }, settings });
     expect(started.status).toBe(201);

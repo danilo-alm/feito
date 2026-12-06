@@ -46,3 +46,4 @@ function deviceToggle(key: string) {
 export const { set: setSyncIndicatorHidden, useValue: useSyncIndicatorHidden } = deviceToggle("feito:hide-sync-indicator");
 export const { set: setShowScrollbars, useValue: useShowScrollbars } = deviceToggle("feito:show-scrollbars");
 export const { set: setLocalNoticeSeen, useValue: useLocalNoticeSeen } = deviceToggle("feito:local-notice-seen");
+export const { set: setFocusTrayAlwaysVisible, useValue: useFocusTrayAlwaysVisible } = deviceToggle("feito:focus-tray-always-visible");

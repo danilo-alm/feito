@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 for (const width of [320, 390]) {
-  test(`no celular, os Ajustes listam as seções e cada uma abre em tela própria (${width} px)`, async ({ page }) => {
+  test(`no celular, os Ajustes listam as seções e cada uma abre em tela própria (${width} px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 700 });
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
     await page.goto("/#/settings");
@@ -10,7 +10,10 @@ for (const width of [320, 390]) {
     await expect(title("Ajustes")).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
     const rows = page.locator(".set-list a");
-    await expect(rows).toHaveCount(6);
+    const supportsFocusTray = testInfo.project.name !== "windows";
+    await expect(rows).toHaveCount(supportsFocusTray ? 7 : 6);
+    await expect(page.getByRole("link", { name: "Misc", exact: true })).toHaveCount(supportsFocusTray ? 1 : 0);
+    if (supportsFocusTray) await expect(rows.last()).toHaveText("Misc");
     await expect(rows.first()).toContainText("Espaços de trabalho");
     for (const label of await rows.locator(".set-label").all()) {
       expect(await label.evaluate((node) => node.getClientRects()[0].height)).toBeLessThan(24);

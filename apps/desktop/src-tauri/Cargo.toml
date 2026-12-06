@@ -33,6 +33,7 @@ rusqlite = { version = "0.37", features = ["bundled-sqlcipher"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6.3", features = ["apple-native"] }
+tauri = { version = "2", features = ["tray-icon"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 rusqlite = { version = "0.37", features = ["bundled-sqlcipher-vendored-openssl"] }
@@ -40,3 +41,4 @@ keyring = { version = "3.6.3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+tauri = { version = "2", features = ["tray-icon"] }

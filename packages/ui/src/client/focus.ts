@@ -105,15 +105,15 @@ export async function startFocus(input: StartFocusInput) {
  * Applies the command to the timer on screen right away and confirms it with the stored session.
  * A command another device made obsolete reloads the session instead of showing an error.
  */
-export async function commandFocus(session: FocusSession, command: FocusCommand) {
+export async function commandFocus(session: FocusSession, command: FocusCommand, { startPaused = false } = {}) {
   const segment = session.segments.length - 1;
-  const predicted = applyFocusCommand(session, command, segment, new Date().toISOString());
+  const predicted = applyFocusCommand(session, command, segment, new Date().toISOString(), startPaused);
   const projection = beginProjection((data) => {
     const view = data.get(currentFocusKey) as FocusSessionView | undefined;
     if (predicted) data.set(currentFocusKey, withSession(view, { ...session, ...predicted }));
   });
   try {
-    const saved = await api.focus.command(session.id, command, command === "end" ? undefined : segment);
+    const saved = await api.focus.command(session.id, command, command === "end" ? undefined : segment, startPaused);
     setQueryData<FocusSessionView>(currentFocusKey, (view) => withSession(view, saved));
     projection.finish();
     if (saved.endedAt) void refreshFocus();

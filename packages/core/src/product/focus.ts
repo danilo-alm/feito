@@ -185,10 +185,10 @@ export function createFocusService<Access>(port: FocusPort<Access>) {
     });
   }
 
-  function commandFocus(access: Access, id: string, command: FocusCommand, segment?: number) {
+  function commandFocus(access: Access, id: string, command: FocusCommand, segment?: number, startPaused?: boolean) {
     return mutateFocus(access, id, (context) => {
       const session = existing(context);
-      const data = applyFocusCommand(session.data, command, segment, context.now);
+      const data = applyFocusCommand(session.data, command, segment, context.now, startPaused);
       if (!data) stateChanged();
       const next = sessionWrite(session, data);
       return { value: focusDto(next), upsert: [next] };

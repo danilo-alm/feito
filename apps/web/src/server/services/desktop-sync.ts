@@ -11,7 +11,7 @@ import {
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, instant, nameInput, orderMoveInput, projectMoveInput, projectViewPatch,
   revisionInput, sectionMoveInput, setRecurrenceInput, taskDeleteQuery, taskMoveInput, undoTaskCompletionInput,
 } from "@feito/core/validation/product";
-import { editFocusInput, focusCommandInput, startFocusInput } from "@feito/core/validation/focus";
+import { editFocusInput, focusCommandInput, nextFocusInput, startFocusInput } from "@feito/core/validation/focus";
 import { createComment, deleteComment, editComment } from "./comments";
 import { commandFocus, deleteFocus, editFocus, startFocus } from "./focus";
 import { createLabel, deleteLabel, moveLabel, renameLabel } from "./labels";
@@ -169,8 +169,11 @@ function dispatch(access: ProductAccess, operation: DesktopOperation, input: Inp
           return deleteFocus(bind(), id, validate(query, deleteQuery).revision);
         case "POST pause":
         case "POST resume":
-        case "POST next":
-          return commandFocus(bind(), id, action as "pause" | "resume" | "next", validate(input.body, focusCommandInput).segment);
+          return commandFocus(bind(), id, action as "pause" | "resume", validate(input.body, focusCommandInput).segment);
+        case "POST next": {
+          const { segment, startPaused } = validate(input.body, nextFocusInput);
+          return commandFocus(bind(), id, "next", segment, startPaused);
+        }
         case "POST end":
           return commandFocus(bind(), id, "end");
         default:

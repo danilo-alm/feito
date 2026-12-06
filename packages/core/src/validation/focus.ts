@@ -51,6 +51,7 @@ export const focusSessionPayload = z.strictObject({
 export const startFocusInput = z.strictObject({ scope: focusScope, settings: focusSettings });
 /** `segment` is the phase the person saw. A command meant for another phase does not apply. */
 export const focusCommandInput = z.strictObject({ segment: z.number().int().min(0).max(maxFocusSegments - 1) });
+export const nextFocusInput = focusCommandInput.extend({ startPaused: z.boolean().optional() });
 export const editFocusInput = z.strictObject({
   revision,
   note: focusNote.optional(),

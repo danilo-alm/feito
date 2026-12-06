@@ -80,6 +80,10 @@ test("valida a entrada e trata sessões de outra conta como ausentes", async () 
   await failure(await send("GET", "/focus-sessions/current"), 401, "UNAUTHENTICATED");
   await failure(await client("POST", `/focus-sessions/${session.id}/end`, undefined,
     { headers: { Origin: "https://other.example.test" } }), 403, "FORBIDDEN_ORIGIN");
+
+  await failure(await client("POST", `/focus-sessions/${session.id}/pause`, { segment: 0, startPaused: true }), 422, "VALIDATION_FAILED");
+  const advanced = await payload<FocusSession>(await client("POST", `/focus-sessions/${session.id}/next`, { segment: 0, startPaused: true }));
+  expect(advanced.segments[1]).toMatchObject({ phase: "break", pausedAt: advanced.segments[1].startedAt });
 });
 
 test("sincroniza comandos do desktop pela ordem em que foram escritos e ignora os que já não se aplicam", async () => {
@@ -106,12 +110,13 @@ test("sincroniza comandos do desktop pela ordem em que foram escritos e ignora o
   expect(delta.changes?.focusSessions).toMatchObject({ upsert: [{ id, revision: 1 }], remove: [] });
 
   // Dois aparelhos encerram a mesma fase: o segundo comando chega tarde e é ignorado.
-  expect(await push(client, operation("POST", `/focus-sessions/${id}/next`, 26, { segment: 0 }))).toEqual({ outcome: "applied" });
+  expect(await push(client, operation("POST", `/focus-sessions/${id}/next`, 26, { segment: 0, startPaused: true }))).toEqual({ outcome: "applied" });
   expect(await push(client, operation("POST", `/focus-sessions/${id}/next`, 27, { segment: 0 })))
     .toEqual({ outcome: "ignored", message: "A sessão de foco já tinha mudado em outro aparelho." });
   const view = (await current(client)).session!;
   expect(view.segments.map(({ phase }) => phase)).toEqual(["focus", "break"]);
   expect(view.segments[0].endedAt).toBe(authoredAt(26).replace(".000Z", "Z"));
+  expect(view.segments[1].pausedAt).toBe(view.segments[1].startedAt);
 
   // Um comando escrito antes do início da fase atual não se aplica a ela.
   expect(await push(client, operation("POST", `/focus-sessions/${id}/pause`, 20, { segment: 1 })))

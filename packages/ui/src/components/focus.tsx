@@ -116,7 +116,7 @@ export function FocusTimer({ session, onEnded }: { session: FocusSession; onEnde
             {state.phase === "focus" ? t("Encerrar este foco") : t("Pular pausa")}
           </button>
         )}
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => void send("end")}><IconX />{t("Encerrar sessão")}</button>
+        <button type="button" className="btn danger" disabled={busy} onClick={() => void send("end")}><IconX />{t("Encerrar sessão")}</button>
       </div>
       <p className="focus-tally">
         {state.pomodoros === 1 ? t("1 pomodoro") : t("{0} pomodoros", [state.pomodoros])} · {t("{0} de foco", [focusMinutes(state.focusedMs)])}

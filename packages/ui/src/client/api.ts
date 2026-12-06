@@ -226,8 +226,9 @@ export const api = {
     get: (id: string) => request<FocusSessionView>("GET", `/focus-sessions/${enc(id)}`),
     history: (from: string, to: string) => request<FocusHistory>("GET", `/focus-sessions${query({ from, to })}`),
     start: (input: StartFocusInput) => request<FocusSession>("POST", "/focus-sessions", input),
-    command: (id: string, action: "pause" | "resume" | "next" | "end", segment?: number) =>
-      request<FocusSession>("POST", `/focus-sessions/${enc(id)}/${action}`, action === "end" ? undefined : { segment }),
+    command: (id: string, action: "pause" | "resume" | "next" | "end", segment?: number, startPaused = false) =>
+      request<FocusSession>("POST", `/focus-sessions/${enc(id)}/${action}`, action === "end" ? undefined
+        : action === "next" && startPaused ? { segment, startPaused } : { segment }),
     edit: (id: string, input: EditFocusInput) => request<FocusSession>("PATCH", `/focus-sessions/${enc(id)}`, input),
     remove: (id: string, revision: number) => request<void>("DELETE", `/focus-sessions/${enc(id)}${query({ revision })}`),
   },
