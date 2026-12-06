@@ -1,23 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { ambienceForFace, COZY_AMBIENCE, parseAmbience } from "@feito/ui/client/ambience";
+import { COZY_AMBIENCE, parseAmbience } from "@feito/ui/client/ambience";
 import { greetingName, greetingPeriod, hourIn } from "@feito/ui/client/greeting";
 
 describe("ambiente do aparelho", () => {
   it("começa na cara aconchegante e descarta valores desconhecidos", () => {
-    expect(parseAmbience(null)).toEqual(COZY_AMBIENCE);
-    expect(parseAmbience("{corrompido")).toEqual(COZY_AMBIENCE);
-    expect(parseAmbience(JSON.stringify({ wallpaper: "neve", mascot: "dragao", wallpaperIntensity: 250, greeting: "sim", sounds: false })))
+    expect(parseAmbience(null).active).toEqual(COZY_AMBIENCE);
+    expect(parseAmbience("{corrompido").active).toEqual(COZY_AMBIENCE);
+    expect(parseAmbience(JSON.stringify({ wallpaper: "neve", mascot: "dragao", wallpaperIntensity: 250, greeting: "sim", sounds: false })).active)
       .toEqual({ ...COZY_AMBIENCE, wallpaperIntensity: 100, sounds: false });
-    expect(parseAmbience(JSON.stringify({ wallpaper: "none", mascot: "none", titleFont: "classic" })))
-      .toMatchObject({ wallpaper: "none", mascot: "none", titleFont: "classic" });
   });
 
-  it("a cara clássica desliga o aconchego e a aconchegante devolve o que estava escolhido", () => {
-    const chosen = { ...COZY_AMBIENCE, wallpaper: "tux" as const, mascot: "pipoca" as const, sounds: false };
-    const classic = ambienceForFace(chosen, "classic");
-    expect(classic).toEqual({ ...chosen, face: "classic", titleFont: "classic", greeting: false, wallpaper: "none", mascot: "none" });
-    expect(ambienceForFace(classic, "cozy")).toEqual({ ...classic, face: "cozy", titleFont: "cozy", greeting: true, wallpaper: "folhas", mascot: "broto" });
-    expect(ambienceForFace(chosen, "cozy")).toMatchObject({ wallpaper: "tux", mascot: "pipoca", sounds: false });
+  it("mantém as escolhas já gravadas no estilo ativo e inicia o outro com seus padrões", () => {
+    const saved = { ...COZY_AMBIENCE, face: "classic", wallpaper: "tux", mascot: "pipoca", sounds: false };
+    expect(parseAmbience(JSON.stringify(saved))).toEqual({ active: saved, alternate: COZY_AMBIENCE });
+    expect(parseAmbience(JSON.stringify(COZY_AMBIENCE)).alternate)
+      .toMatchObject({ face: "classic", titleFont: "classic", greeting: false, wallpaper: "none", mascot: "none" });
   });
 });
 

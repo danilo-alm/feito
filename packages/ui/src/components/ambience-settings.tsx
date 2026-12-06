@@ -80,7 +80,7 @@ export function AmbienceSettings() {
       <SettingsGroup id="ambiente" title={t("Estilo")}>
         <div className="set-card">
           <SettingsRow icon={<IconSun />} tone="brand" label={t("Cara do app")}
-            hint={t("A aconchegante liga o papel de parede, o mascote, a saudação e a fonte dos títulos. A clássica volta ao Feito de sempre. Dá para ajustar cada item abaixo.")}
+            hint={t("Cada estilo lembra as escolhas que você fizer abaixo.")}
             extra={(
               <div className="opt-grid two" role="group" aria-label={t("Cara do app")}>
                 <Option on={ambience.face === "cozy"} onPick={() => setAmbienceFace("cozy")}

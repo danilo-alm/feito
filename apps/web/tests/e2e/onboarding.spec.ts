@@ -33,6 +33,14 @@ test("o primeiro acesso pede o nome, aplica a aparência e abre o Hoje com o men
   // O mascote começa igual ao avatar.
   await expect(page.getByRole("heading", { name: "Escolha a sua companhia", level: 1 })).toBeVisible();
   await expect(card.getByRole("button", { name: "Novelo" })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "Pipoca" }).click();
+  await card.getByRole("button", { name: "Estrelas" }).click();
+  await card.getByRole("button", { name: "Voltar" }).click();
+  await card.getByRole("button", { name: /^Clássica/ }).click();
+  await card.getByRole("button", { name: /^Aconchegante/ }).click();
+  await card.getByRole("button", { name: "Continuar" }).click();
+  await expect(card.getByRole("button", { name: "Pipoca" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("button", { name: "Estrelas" })).toHaveAttribute("aria-pressed", "true");
   await card.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page.getByRole("heading", { name: "Tudo pronto, Ana!", level: 1 })).toBeVisible();

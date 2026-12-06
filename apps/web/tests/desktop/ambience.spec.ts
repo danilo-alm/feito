@@ -1,0 +1,51 @@
+import { expect } from "@playwright/test";
+import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+
+for (const width of [1180, 390]) {
+  test(`restaura os ajustes dos dois estilos após reabrir a janela (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+    await page.goto("/#/settings#ambiente");
+
+    const faces = page.getByRole("group", { name: "Cara do app" });
+    const cozy = faces.getByRole("button", { name: /^Aconchegante/ });
+    const classic = faces.getByRole("button", { name: /^Clássica/ });
+    const wallpapers = page.getByRole("group", { name: "Papel de parede" });
+    const pets = page.getByRole("group", { name: "Mascote" });
+    const greeting = page.getByRole("switch", { name: "Saudação no Hoje" });
+    const sounds = page.getByRole("switch", { name: "Sons suaves" });
+    const intensity = page.getByRole("slider", { name: "Intensidade" });
+    const font = page.getByRole("group", { name: "Fonte dos títulos" });
+
+    await wallpapers.getByRole("button", { name: "Tux" }).click();
+    await pets.getByRole("button", { name: "Pipoca" }).click();
+    await intensity.press("End");
+    await greeting.click();
+    await sounds.click();
+    await font.getByRole("button", { name: "Clássica" }).click();
+    await cozy.click();
+    await expect(greeting).not.toBeChecked();
+    await expect(page.locator("html")).not.toHaveAttribute("data-title-font");
+
+    await classic.click();
+    await expect(wallpapers.getByRole("button", { name: "Nenhum" })).toHaveAttribute("aria-pressed", "true");
+    await expect(pets.getByRole("button", { name: "Nenhum" })).toHaveAttribute("aria-pressed", "true");
+    await pets.getByRole("button", { name: "Novelo" }).click();
+    await greeting.click();
+    await page.reload();
+    await expect(classic).toHaveAttribute("aria-pressed", "true");
+
+    await cozy.click();
+    await expect(wallpapers.getByRole("button", { name: "Tux" })).toHaveAttribute("aria-pressed", "true");
+    await expect(pets.getByRole("button", { name: "Pipoca" })).toHaveAttribute("aria-pressed", "true");
+    await expect(intensity).toHaveValue("100");
+    await expect(greeting).not.toBeChecked();
+    await expect(sounds).not.toBeChecked();
+    await expect(font.getByRole("button", { name: "Clássica" })).toHaveAttribute("aria-pressed", "true");
+
+    await classic.click();
+    await expect(pets.getByRole("button", { name: "Novelo" })).toHaveAttribute("aria-pressed", "true");
+    await expect(greeting).toBeChecked();
+    await expect(sounds).toBeChecked();
+  });
+}

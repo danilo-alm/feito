@@ -102,12 +102,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
   const pickAvatar = (next: Avatar) => {
     setAvatar(next);
     // Na aconchegante, o mascote começa igual ao avatar, quando o avatar é um mascote.
-    if (isMascot(next)) setAmbience({ mascot: next });
-  };
-
-  const pickCozy = () => {
-    setAmbienceFace("cozy");
-    if (isMascot(avatar)) setAmbience({ mascot: avatar });
+    if (isMascot(next)) setAmbience({ mascot: next }, "cozy");
   };
 
   const finish = async (then?: string) => {
@@ -260,7 +255,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
 
           {step === "estilo" && <>
             <div className="opt-grid two" role="group" aria-label={t("Cara do app")}>
-              <Option on={cozy} onPick={pickCozy}
+              <Option on={cozy} onPick={() => setAmbienceFace("cozy")}
                 label={<><span className="opt-label">{t("Aconchegante")}</span><span className="opt-desc">{t("Papel de parede, mascote, saudação e Fraunces nos títulos.")}</span></>}>
                 <FacePreview face="cozy" />
               </Option>

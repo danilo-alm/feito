@@ -45,25 +45,31 @@ export const COZY_AMBIENCE: Ambience = {
   sounds: true,
 };
 
+const CLASSIC_AMBIENCE: Ambience = {
+  ...COZY_AMBIENCE,
+  face: "classic",
+  titleFont: "classic",
+  greeting: false,
+  wallpaper: "none",
+  mascot: "none",
+};
+
+type AmbienceSelection = { active: Ambience; alternate: Ambience };
+type AmbiencePatch = Partial<Omit<Ambience, "face">>;
+
 const listeners = new Set<() => void>();
 let raw: string | null | undefined;
-let current = COZY_AMBIENCE;
+let current: AmbienceSelection = { active: COZY_AMBIENCE, alternate: CLASSIC_AMBIENCE };
 
 const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
 
-export function parseAmbience(value: string | null): Ambience {
-  let saved: Partial<Record<keyof Ambience, unknown>> | null = null;
-  try {
-    saved = JSON.parse(value ?? "null");
-  } catch {
-    // Valor corrompido: volta ao padrão.
-  }
-  if (!saved || typeof saved !== "object") return COZY_AMBIENCE;
-  const d = COZY_AMBIENCE;
+function parseOptions(value: unknown, d: Ambience): Ambience {
+  if (!value || typeof value !== "object") return d;
+  const saved = value as Partial<Record<keyof Ambience, unknown>>;
   const intensity = Number(saved.wallpaperIntensity);
   return {
-    face: saved.face === "classic" ? "classic" : "cozy",
-    titleFont: saved.titleFont === "classic" ? "classic" : "cozy",
+    face: d.face,
+    titleFont: saved.titleFont === "classic" || saved.titleFont === "cozy" ? saved.titleFont : d.titleFont,
     greeting: bool(saved.greeting, d.greeting),
     wallpaper: saved.wallpaper === "none" || WALLPAPERS.includes(saved.wallpaper as Wallpaper) ? saved.wallpaper as Ambience["wallpaper"] : d.wallpaper,
     wallpaperIntensity: Number.isFinite(intensity) ? Math.round(Math.min(100, Math.max(0, intensity))) : d.wallpaperIntensity,
@@ -75,7 +81,21 @@ export function parseAmbience(value: string | null): Ambience {
   };
 }
 
-export function getAmbience() {
+export function parseAmbience(value: string | null): AmbienceSelection {
+  let saved: { face?: unknown; alternate?: unknown } | null = null;
+  try {
+    saved = JSON.parse(value ?? "null");
+  } catch {
+    // Valor corrompido: volta ao padrão.
+  }
+  const classic = saved?.face === "classic";
+  return {
+    active: parseOptions(saved, classic ? CLASSIC_AMBIENCE : COZY_AMBIENCE),
+    alternate: parseOptions(saved?.alternate, classic ? COZY_AMBIENCE : CLASSIC_AMBIENCE),
+  };
+}
+
+function readSelection() {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved !== raw) {
@@ -86,6 +106,10 @@ export function getAmbience() {
     // Sem armazenamento disponível, vale a escolha desta sessão.
   }
   return current;
+}
+
+export function getAmbience() {
+  return readSelection().active;
 }
 
 function subscribe(listener: () => void) {
@@ -100,36 +124,28 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** A cara aconchegante liga tudo o que estava desligado; a clássica volta ao Feito de sempre. Os sons e os ajustes do mascote ficam como estão. */
-export function ambienceForFace(previous: Ambience, face: AmbienceFace): Ambience {
-  if (face === "classic") return { ...previous, face, titleFont: "classic", greeting: false, wallpaper: "none", mascot: "none" };
-  return {
-    ...previous,
-    face,
-    titleFont: "cozy",
-    greeting: true,
-    wallpaper: previous.wallpaper === "none" ? COZY_AMBIENCE.wallpaper : previous.wallpaper,
-    mascot: previous.mascot === "none" ? COZY_AMBIENCE.mascot : previous.mascot,
-  };
-}
-
-function save(next: Ambience) {
+function save(next: AmbienceSelection) {
   current = next;
   try {
-    raw = JSON.stringify(next);
-    localStorage.setItem(KEY, raw);
+    // Mantém as opções ativas na raiz para o script da primeira pintura da web.
+    const saved = JSON.stringify({ ...next.active, alternate: next.alternate });
+    localStorage.setItem(KEY, saved);
+    raw = saved;
   } catch {
     // Sem armazenamento disponível, mantém a escolha durante esta sessão.
   }
   listeners.forEach((listener) => listener());
 }
 
-export function setAmbience(patch: Partial<Ambience>) {
-  save({ ...getAmbience(), ...patch });
+export function setAmbience(patch: AmbiencePatch, face?: AmbienceFace) {
+  const selection = readSelection();
+  const target = !face || face === selection.active.face ? "active" : "alternate";
+  save({ ...selection, [target]: { ...selection[target], ...patch } });
 }
 
 export function setAmbienceFace(face: AmbienceFace) {
-  save(ambienceForFace(getAmbience(), face));
+  const { active, alternate } = readSelection();
+  if (active.face !== face) save({ active: alternate, alternate: active });
 }
 
 export const useAmbience = () => useSyncExternalStore(subscribe, getAmbience, () => COZY_AMBIENCE);
