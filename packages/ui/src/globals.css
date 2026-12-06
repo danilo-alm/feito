@@ -1229,6 +1229,14 @@ button.t-origin:hover{background:var(--hover)}
 .set-foot{padding:0 4px;font-size:13px;color:var(--text-2)}
 .set-foot-action{display:inline-block;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
 .set-foot-action:hover{color:var(--text)}
+/* Rodapé fixo dos Ajustes em telas largas: versão à esquerda, apoio à direita, na largura da página. */
+.set-bar{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:8px 32px}
+.set-bar-in{max-width:var(--content-width,780px);margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;transition:max-width var(--dur-slow) var(--ease-in-out)}
+.set-support{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 12px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out)}
+.set-support:hover{background:color-mix(in srgb,var(--accent-soft),var(--accent) 10%)}
+.set-support:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.set-support svg{width:18px;height:18px}
+.set-ext{color:var(--text-3)}
 .licenses-text{margin:0;max-height:min(60vh,560px);overflow:auto;overscroll-behavior:contain;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 /* Seletor de temas: cada miniatura usa os tokens do próprio tema (data-theme no elemento). */
 .theme-groups{display:flex;flex-direction:column;gap:10px;padding-top:4px}

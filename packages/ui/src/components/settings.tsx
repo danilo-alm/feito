@@ -20,7 +20,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
+  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { PickerGrid } from "./project-style";
@@ -108,11 +108,29 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
                 {group(t("Preferências"), preferences)}
                 {group(t("Suas tarefas"), tasks)}
                 {group(t("Conexões"), connections)}
+                <ul className="set-card set-list">
+                  <li>
+                    <SupportLink className="set-row set-link" openSupportPage={openSupportPage}>
+                      <RowText icon={<IconCoffee />} tone="brand" label={t("Apoie o Feito")} />
+                      <span className="set-ext" aria-hidden="true">↗</span>
+                    </SupportLink>
+                  </li>
+                </ul>
+                <SettingsVersion version={version} />
               </>
             ) : <SettingsTabs tabs={sections} linked={linked} base={base} />}
-          {!opened && <SettingsVersion version={version} openSupportPage={openSupportPage} />}
         </div>
       </div>
+      {!mobile && (
+        <footer className="set-bar">
+          <div className="set-bar-in">
+            <SettingsVersion version={version} />
+            <SupportLink className="set-support" openSupportPage={openSupportPage}>
+              <IconCoffee />{t("Apoie o Feito")}<span aria-hidden="true">↗</span>
+            </SupportLink>
+          </div>
+        </footer>
+      )}
     </>
   );
 }
@@ -162,23 +180,24 @@ function SettingsTabs({ tabs, linked, base }: { tabs: SettingsSection[]; linked?
   );
 }
 
-function SettingsVersion({ version, openSupportPage }: { version: string; openSupportPage?: () => Promise<void> }) {
+/** Versão e licenças: no rodapé fixo em telas largas e no fim da lista no celular. */
+function SettingsVersion({ version }: { version: string }) {
+  const t = useT();
+  return <p className="set-foot">Feito · {t("Versão")} {version} · <LicensesButton /></p>;
+}
+
+/** No desktop, o Tauri abre a página no navegador do sistema; no web, ela abre numa aba nova. */
+function SupportLink({ className, openSupportPage, children }: {
+  className: string; openSupportPage?: () => Promise<void>; children: ReactNode;
+}) {
   const t = useT();
   const toast = useToast();
-  const supportLabel = <>{t("Apoiar o Feito")} <span aria-hidden="true">↗</span></>;
-  return (
-    <p className="set-foot">
-      Feito · {t("Versão")} {version} · <LicensesButton /> ·{" "}
-      {openSupportPage ? (
-        <button type="button" className="set-foot-action" onClick={() => {
-          void openSupportPage().catch(() => toast(t("Não foi possível abrir a página de apoio no navegador."), { bad: true }));
-        }}>{supportLabel}</button>
-      ) : (
-        <a className="set-foot-action" href="https://buymeacoffee.com/daniloalm" target="_blank" rel="noopener noreferrer">
-          {supportLabel}
-        </a>
-      )}
-    </p>
+  return openSupportPage ? (
+    <button type="button" className={className} onClick={() => {
+      void openSupportPage().catch(() => toast(t("Não foi possível abrir a página de apoio no navegador."), { bad: true }));
+    }}>{children}</button>
+  ) : (
+    <a className={className} href="https://buymeacoffee.com/daniloalm" target="_blank" rel="noopener noreferrer">{children}</a>
   );
 }
 
