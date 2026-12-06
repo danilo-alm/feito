@@ -25,6 +25,7 @@ import { TaskDescription } from "./task-description";
 import { ProjectGlyph } from "./project-style";
 import { DatePicker, DestinationPicker, FREQUENCIES, LabelPicker, PriorityMenu, RepeatMenu, TimePicker, destinationLabel } from "./pickers";
 import { ReadFallback, MenuList, Popover, useIsMobile, type MenuItem } from "./ui";
+import { reactToTask } from "../client/ambience-events";
 
 export type TaskDraft = {
   title: string;
@@ -78,6 +79,7 @@ export async function createFromDraft(draft: TaskDraft, place: { parentId?: stri
     beforeId: place.beforeId,
     afterId: place.afterId,
   });
+  reactToTask("create");
   if (draft.files?.length) attachFiles(task.id, draft.files);
   return task;
 }

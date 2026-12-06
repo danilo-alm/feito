@@ -1,0 +1,126 @@
+"use client";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { Mascot } from "../client/ambience";
+import { onTaskReaction } from "../client/ambience-events";
+import { hourIn } from "../client/greeting";
+
+export type MascotMood = "idle" | "walk" | "look" | "party" | "sleep";
+
+// Desenho dos quatro mascotes num quadro de 80 px. Cada espécie mostra só as suas partes (.mc-only-*);
+// o humor e a direção vêm das classes do elemento de fora. Os desenhos são fixos e vêm deste arquivo.
+const RIG = "<ellipse cx=\"40\" cy=\"76\" rx=\"19\" ry=\"3.2\" fill=\"rgba(42,41,38,.14)\"/><g class=\"mc-legL\"><rect class=\"mc-only-broto\" x=\"27\" y=\"63\" width=\"10\" height=\"12\" rx=\"5\" fill=\"#D6BD8E\" stroke=\"#9C8460\" stroke-width=\"1.6\"/><rect class=\"mc-only-novelo\" x=\"27\" y=\"63\" width=\"10\" height=\"12\" rx=\"5\" fill=\"#E39A5E\" stroke=\"#8E5A2E\" stroke-width=\"1.6\"/><rect class=\"mc-only-castanha\" x=\"28\" y=\"64\" width=\"9\" height=\"11\" rx=\"4.5\" fill=\"#A8805C\" stroke=\"#5E4230\" stroke-width=\"1.6\"/><path class=\"mc-only-pipoca\" d=\"M33 65 V73.5 M29.5 75 L33 73 L36.5 75\" fill=\"none\" stroke=\"#D9692A\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g class=\"mc-legR\"><rect class=\"mc-only-broto\" x=\"43\" y=\"63\" width=\"10\" height=\"12\" rx=\"5\" fill=\"#D6BD8E\" stroke=\"#9C8460\" stroke-width=\"1.6\"/><rect class=\"mc-only-novelo\" x=\"43\" y=\"63\" width=\"10\" height=\"12\" rx=\"5\" fill=\"#E39A5E\" stroke=\"#8E5A2E\" stroke-width=\"1.6\"/><rect class=\"mc-only-castanha\" x=\"43\" y=\"64\" width=\"9\" height=\"11\" rx=\"4.5\" fill=\"#A8805C\" stroke=\"#5E4230\" stroke-width=\"1.6\"/><path class=\"mc-only-pipoca\" d=\"M47 65 V73.5 M43.5 75 L47 73 L50.5 75\" fill=\"none\" stroke=\"#D9692A\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g class=\"mc-body\"><g class=\"mc-only-novelo\"><g class=\"mc-tail\"><path d=\"M60 64 C74 64 78 48 71 40 C69 37.5 65.5 39 66.5 42 C70 49 68 58 59 58Z\" fill=\"#F0B276\" stroke=\"#8E5A2E\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M70 44.5 L67.2 45.8 M71 50 L68 50 M69.5 55 L66.8 54\" stroke=\"#C77B3E\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></g></g><g class=\"mc-armL\"><path class=\"mc-only-broto\" d=\"M18 51 C11 52 8.5 58 12.5 61 C15.5 62.5 18.5 59 19.5 55.5\" fill=\"#E3CB9D\" stroke=\"#9C8460\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path class=\"mc-only-novelo\" d=\"M18 51 C11 52 8.5 58 12.5 61 C15.5 62.5 18.5 59 19.5 55.5\" fill=\"#F0B276\" stroke=\"#8E5A2E\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path class=\"mc-only-castanha\" d=\"M19 52 C13 53 11 58 14 60.5 C16.5 61.5 19 58.5 20 55.5\" fill=\"#E8CFA8\" stroke=\"#5E4230\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path class=\"mc-only-pipoca\" d=\"M19 44 C10 46 7 55 12.5 61 C15.5 58.5 19 54 20.5 49.5Z\" fill=\"#E8B83A\" stroke=\"#A87A10\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/></g><g class=\"mc-armR\"><path class=\"mc-only-broto\" d=\"M62 51 C69 52 71.5 58 67.5 61 C64.5 62.5 61.5 59 60.5 55.5\" fill=\"#E3CB9D\" stroke=\"#9C8460\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path class=\"mc-only-novelo\" d=\"M62 51 C69 52 71.5 58 67.5 61 C64.5 62.5 61.5 59 60.5 55.5\" fill=\"#F0B276\" stroke=\"#8E5A2E\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path class=\"mc-only-castanha\" d=\"M61 52 C67 53 69 58 66 60.5 C63.5 61.5 61 58.5 60 55.5\" fill=\"#E8CFA8\" stroke=\"#5E4230\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path class=\"mc-only-pipoca\" d=\"M61 44 C70 46 73 55 67.5 61 C64.5 58.5 61 54 59.5 49.5Z\" fill=\"#E8B83A\" stroke=\"#A87A10\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/></g><g class=\"mc-only-broto\"><path d=\"M14 50 C14 31 26 21 40 21 C54 21 66 31 66 50 C66 64 56 71 40 71 C24 71 14 64 14 50Z\" fill=\"#EBD8B0\"/><path d=\"M57 31 C64 39 66 55 59 63 C53 69 45 71 36 70.6 C51 66 60 54 57 31Z\" fill=\"#DCC395\"/><ellipse cx=\"29\" cy=\"32.5\" rx=\"7\" ry=\"3.6\" transform=\"rotate(-28 29 32.5)\" fill=\"#F8EDD5\"/><ellipse cx=\"40\" cy=\"58\" rx=\"13\" ry=\"9\" fill=\"#F3E4C3\" opacity=\".8\"/><path d=\"M14 50 C14 31 26 21 40 21 C54 21 66 31 66 50 C66 64 56 71 40 71 C24 71 14 64 14 50Z\" fill=\"none\" stroke=\"#9C8460\" stroke-width=\"1.8\"/><g class=\"mc-sprout\"><path d=\"M40 22 C40 17 41 14 42.5 10.5\" fill=\"none\" stroke=\"#2F6B4A\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M41 13 C34 5 25.5 7 25 12.5 C31 16.5 37 15.5 41 13Z\" fill=\"#62AB7B\" stroke=\"#2F6B4A\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M40 13 C36 11.5 32 11 28.5 11.5\" fill=\"none\" stroke=\"#2F6B4A\" stroke-width=\".9\" stroke-linecap=\"round\" opacity=\".55\"/><path d=\"M42.5 11 C47 2 56 2.5 57.5 8 C52.5 13 46.5 13.5 42.5 11Z\" fill=\"#3F8A61\" stroke=\"#2F6B4A\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M43.5 10.5 C47 8.5 51 7.5 54.5 7.5\" fill=\"none\" stroke=\"#2F6B4A\" stroke-width=\".9\" stroke-linecap=\"round\" opacity=\".55\"/></g></g><g class=\"mc-only-novelo\"><g class=\"mc-ears\"><path d=\"M19.5 35 L17.5 14 L33 23.5Z\" fill=\"#F0B276\" stroke=\"#8E5A2E\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M21.5 29 L20.5 19 L28.5 24Z\" fill=\"#F2A69E\"/><path d=\"M60.5 35 L62.5 14 L47 23.5Z\" fill=\"#F0B276\" stroke=\"#8E5A2E\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M58.5 29 L59.5 19 L51.5 24Z\" fill=\"#F2A69E\"/></g><path d=\"M14 50 C14 31 26 22 40 22 C54 22 66 31 66 50 C66 64 56 71 40 71 C24 71 14 64 14 50Z\" fill=\"#F0B276\"/><path d=\"M57 32 C64 40 66 55 59 63 C53 69 45 71 36 70.6 C51 66 60 54 57 32Z\" fill=\"#DB955A\"/><ellipse cx=\"29\" cy=\"33\" rx=\"6.5\" ry=\"3.4\" transform=\"rotate(-28 29 33)\" fill=\"#F9D3A6\"/><ellipse cx=\"40\" cy=\"59\" rx=\"12.5\" ry=\"9\" fill=\"#FBE8CF\"/><path d=\"M34.5 25.5 L36 30.5 M40 24 V30 M45.5 25.5 L44 30.5 M15.5 47 L20 48 M15 53 L19.5 52.5 M64.5 47 L60 48 M65 53 L60.5 52.5\" stroke=\"#C77B3E\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><path d=\"M14 50 C14 31 26 22 40 22 C54 22 66 31 66 50 C66 64 56 71 40 71 C24 71 14 64 14 50Z\" fill=\"none\" stroke=\"#8E5A2E\" stroke-width=\"1.8\"/></g><g class=\"mc-only-castanha\"><path d=\"M12 52 L6.5 46.5 L11.5 42 L6 35.5 L13.5 33 L10.5 25 L18.5 25 L18.5 17 L26.5 20 L29.5 12 L35.5 18 L41 10 L45.5 18 L51.5 12.5 L53.5 21 L61.5 18.5 L59.5 27 L67.5 28 L63.5 35 L70.5 39 L64.5 44 L69.5 50 L63.5 54 C61 65 52 71 40 71 C28 71 18 66 12 52Z\" fill=\"#8E6A4C\" stroke=\"#5E4230\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M16 30 L21 33 M24 22 L27 27 M37 17 L38 23 M48 18 L46.5 24 M58 24 L54.5 28 M64 34 L59 36\" stroke=\"#B08A66\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"23.5\" cy=\"35\" r=\"4.2\" fill=\"#C9A27E\" stroke=\"#5E4230\" stroke-width=\"1.5\"/><circle cx=\"56.5\" cy=\"35\" r=\"4.2\" fill=\"#C9A27E\" stroke=\"#5E4230\" stroke-width=\"1.5\"/><path d=\"M19.5 52 C19.5 39 29 33 40 33 C51 33 60.5 39 60.5 52 C60.5 63 51.5 70 40 70 C28.5 70 19.5 63 19.5 52Z\" fill=\"#F2DEC0\" stroke=\"#5E4230\" stroke-width=\"1.5\"/><path d=\"M54 40 C59 46 60 56 55 63 C51 67 46 69.5 40 70 C50 64 56 54 54 40Z\" fill=\"#E4C9A3\"/><ellipse cx=\"31\" cy=\"38.5\" rx=\"5\" ry=\"2.4\" transform=\"rotate(-20 31 38.5)\" fill=\"#FBEEDB\"/><g class=\"mc-sprout\"><path d=\"M44 17 C41.5 10 46.5 5 52.5 5.5 C53 11 49.5 16 44 17Z\" fill=\"#E0873A\" stroke=\"#9A4F1E\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M44.5 16.5 L50.5 8\" stroke=\"#9A4F1E\" stroke-width=\".9\" stroke-linecap=\"round\"/></g></g><g class=\"mc-only-pipoca\"><g class=\"mc-sprout\"><path d=\"M38.5 23 C35.5 16 37.5 11 41 9.5 C40.5 14 41.5 18.5 43 22.5Z\" fill=\"#F4CC52\" stroke=\"#A87A10\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M41.5 22.5 C42.5 14.5 47.5 11 51 12 C48 15 46 19 45 23Z\" fill=\"#E8B83A\" stroke=\"#A87A10\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></g><path d=\"M15 50 C15 32 26 22 40 22 C54 22 65 32 65 50 C65 64 55 71 40 71 C25 71 15 64 15 50Z\" fill=\"#F4CC52\"/><path d=\"M56 32 C63 40 65 55 58 63 C52 69 45 71 36 70.6 C50 66 59 54 56 32Z\" fill=\"#E0AE2C\"/><ellipse cx=\"29\" cy=\"33\" rx=\"6.5\" ry=\"3.4\" transform=\"rotate(-28 29 33)\" fill=\"#FBE59A\"/><ellipse cx=\"40\" cy=\"59\" rx=\"13\" ry=\"9.5\" fill=\"#FBEBB5\"/><path d=\"M33 58 Q35 60.5 37 58 M38 61.5 Q40 64 42 61.5 M43 58 Q45 60.5 47 58\" fill=\"none\" stroke=\"#E0AE2C\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><path d=\"M15 50 C15 32 26 22 40 22 C54 22 65 32 65 50 C65 64 55 71 40 71 C25 71 15 64 15 50Z\" fill=\"none\" stroke=\"#A87A10\" stroke-width=\"1.8\"/></g><g class=\"mc-face\"><ellipse cx=\"27\" cy=\"49.5\" rx=\"4.4\" ry=\"2.8\" fill=\"#F29A8E\" opacity=\".55\"/><ellipse cx=\"53\" cy=\"49.5\" rx=\"4.4\" ry=\"2.8\" fill=\"#F29A8E\" opacity=\".55\"/><g class=\"mc-eyes\"><g class=\"mc-e-open\"><g class=\"mc-blink\"><ellipse cx=\"32\" cy=\"42\" rx=\"3.3\" ry=\"3.9\" fill=\"#2A2926\"/><circle cx=\"33.3\" cy=\"40.5\" r=\"1.25\" fill=\"#FFFFFF\"/><circle cx=\"31.2\" cy=\"43.8\" r=\".6\" fill=\"#FFFFFF\"/></g><g class=\"mc-blink\"><ellipse cx=\"48\" cy=\"42\" rx=\"3.3\" ry=\"3.9\" fill=\"#2A2926\"/><circle cx=\"49.3\" cy=\"40.5\" r=\"1.25\" fill=\"#FFFFFF\"/><circle cx=\"47.2\" cy=\"43.8\" r=\".6\" fill=\"#FFFFFF\"/></g></g><g class=\"mc-e-happy\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"2.3\" stroke-linecap=\"round\"><path d=\"M28.5 43.5 Q32 38.5 35.5 43.5\"/><path d=\"M44.5 43.5 Q48 38.5 51.5 43.5\"/></g><g class=\"mc-e-closed\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M28.5 43 Q32 46 35.5 43\"/><path d=\"M44.5 43 Q48 46 51.5 43\"/></g></g><g class=\"mc-only-broto\"><path class=\"mc-mo-smile\" d=\"M37 48.5 Q40 51.8 43 48.5\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><ellipse class=\"mc-mo-o\" cx=\"40\" cy=\"50\" rx=\"2\" ry=\"2.5\" fill=\"#6B2F2A\"/><g class=\"mc-mo-open\"><path d=\"M35.5 47.5 Q40 56.5 44.5 47.5Z\" fill=\"#8C3B33\" stroke=\"#2A2926\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><ellipse cx=\"40\" cy=\"52.3\" rx=\"2.2\" ry=\"1.3\" fill=\"#E58376\"/></g><path class=\"mc-mo-sleep\" d=\"M38.3 50 Q40 51.2 41.7 50\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></g><g class=\"mc-only-novelo\"><path d=\"M22 47.5 L13 45.5 M22 50.5 L13.5 51.5 M58 47.5 L67 45.5 M58 50.5 L66.5 51.5\" stroke=\"#8E5A2E\" stroke-width=\".9\" stroke-linecap=\"round\" opacity=\".6\"/><path d=\"M38 46.4 L42 46.4 L40 48.6Z\" fill=\"#E07A80\" stroke=\"#8E5A2E\" stroke-width=\".8\" stroke-linejoin=\"round\"/><path class=\"mc-mo-smile\" d=\"M40 48.6 Q38.5 51.2 36.5 49.8 M40 48.6 Q41.5 51.2 43.5 49.8\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><ellipse class=\"mc-mo-o\" cx=\"40\" cy=\"51.2\" rx=\"1.8\" ry=\"2.1\" fill=\"#6B2F2A\"/><g class=\"mc-mo-open\"><path d=\"M36 49.4 Q40 57 44 49.4 Q40 50.6 36 49.4Z\" fill=\"#8C3B33\" stroke=\"#2A2926\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><ellipse cx=\"40\" cy=\"53.4\" rx=\"2\" ry=\"1.2\" fill=\"#E58376\"/></g><path class=\"mc-mo-sleep\" d=\"M40 48.6 Q39 50.2 37.8 49.6 M40 48.6 Q41 50.2 42.2 49.6\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></g><g class=\"mc-only-castanha\"><ellipse cx=\"40\" cy=\"47.6\" rx=\"2.7\" ry=\"2\" fill=\"#3A2A22\"/><circle cx=\"39.2\" cy=\"47\" r=\".7\" fill=\"#FFFFFF\" opacity=\".7\"/><path class=\"mc-mo-smile\" d=\"M37.5 51 Q40 53.6 42.5 51\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><ellipse class=\"mc-mo-o\" cx=\"40\" cy=\"52.6\" rx=\"1.7\" ry=\"2\" fill=\"#6B2F2A\"/><g class=\"mc-mo-open\"><path d=\"M36.5 50.6 Q40 58 43.5 50.6Z\" fill=\"#8C3B33\" stroke=\"#2A2926\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><ellipse cx=\"40\" cy=\"54.6\" rx=\"1.9\" ry=\"1.1\" fill=\"#E58376\"/></g><path class=\"mc-mo-sleep\" d=\"M38.6 52 Q40 53 41.4 52\" fill=\"none\" stroke=\"#2A2926\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></g><g class=\"mc-only-pipoca\"><path class=\"mc-mo-smile\" d=\"M36.5 46.8 L43.5 46.8 L40 51.6Z\" fill=\"#F08A2C\" stroke=\"#A8520E\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><g class=\"mc-mo-o\"><path d=\"M36.5 46.4 L43.5 46.4 L40 49.4Z\" fill=\"#F08A2C\" stroke=\"#A8520E\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><path d=\"M37.6 50.4 L42.4 50.4 L40 53Z\" fill=\"#E07A20\" stroke=\"#A8520E\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/></g><g class=\"mc-mo-open\"><path d=\"M36.5 51 L43.5 51 L40 56Z\" fill=\"#E07A20\" stroke=\"#A8520E\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><path d=\"M37.5 48.5 L42.5 48.5 L40 51Z\" fill=\"#8C3B33\"/><path d=\"M36 45.8 L44 45.8 L40 49Z\" fill=\"#F08A2C\" stroke=\"#A8520E\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/></g><path class=\"mc-mo-sleep\" d=\"M36.5 46.8 L43.5 46.8 L40 51.6Z\" fill=\"#F08A2C\" stroke=\"#A8520E\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/></g></g></g><g class=\"mc-confetti\"><path d=\"M10 16 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8Z\" fill=\"#E8B33E\"/><path d=\"M68 9 l1.4 3 3 1.4 -3 1.4 -1.4 3 -1.4 -3 -3 -1.4 3 -1.4Z\" fill=\"#E8B33E\" style=\"animation-delay: .08s\"/><circle cx=\"20\" cy=\"6\" r=\"2\" fill=\"#F08DB6\" style=\"animation-delay: .12s\"/><circle cx=\"73\" cy=\"28\" r=\"1.8\" fill=\"#74AAFF\" style=\"animation-delay: .05s\"/><rect x=\"5\" y=\"31\" width=\"4\" height=\"2.4\" rx=\"1\" fill=\"#6CCB98\" transform=\"rotate(-30 7 32)\" style=\"animation-delay: .16s\"/><rect x=\"56\" y=\"0\" width=\"4\" height=\"2.4\" rx=\"1\" fill=\"#F59A4E\" transform=\"rotate(25 58 1)\" style=\"animation-delay: .1s\"/></g><g class=\"mc-zzz\" fill=\"#67625A\" font-family=\"Inter, sans-serif\" font-weight=\"700\"><text class=\"mc-z1\" x=\"61\" y=\"22\" font-size=\"9\">z</text><text class=\"mc-z2\" x=\"67\" y=\"13\" font-size=\"11\">z</text><text class=\"mc-z3\" x=\"73\" y=\"4\" font-size=\"13\">z</text></g>";
+
+/** O mascote parado num humor, sem andar: serve ao passeio e aos cartões dos Ajustes e do Perfil. */
+export function MascotFigure({ species, mood = "idle", facing = "right", size = 64 }: {
+  species: Mascot; mood?: MascotMood; facing?: "left" | "right"; size?: number;
+}) {
+  return (
+    <span className={`mascot mc-${species} mc-${mood}${facing === "left" ? " mc-left" : ""}`} style={{ width: size, height: size }}>
+      <svg className="mascot-svg" viewBox="0 0 80 80" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: RIG }} />
+    </span>
+  );
+}
+
+const SIZE = 64;
+const TICK = 100;
+const between = (min: number, max: number) => min + Math.random() * (max - min);
+const ticks = (min: number, max: number) => Math.round(between(min, max) * 1000 / TICK);
+
+type Walk = { x: number; target: number; speed: number; mood: MascotMood; facing: "left" | "right"; wait: number };
+
+/**
+ * Passeio pela borda de baixo da área principal: anda só para os lados, para quieto, olha para o meio da tela
+ * quando presta atenção e cochila de vez em quando. Com movimento reduzido, fica parado no canto.
+ */
+export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mascot; reacts: boolean; sleeps: boolean; timezone: string }) {
+  const area = useRef<HTMLDivElement>(null);
+  const walk = useRef<Walk>({ x: 24, target: 24, speed: 0, mood: "idle", facing: "right", wait: ticks(2, 5) });
+  const [shown, setShown] = useState<Pick<Walk, "x" | "mood" | "facing">>(() => ({ ...walk.current }));
+  const reaction = useRef(0);
+
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const width = () => Math.max(0, (area.current?.clientWidth ?? 0) - SIZE);
+    const faceCenter = (state: Walk) => { state.facing = state.x < width() / 2 ? "right" : "left"; };
+    const night = () => {
+      if (!sleeps) return false;
+      const hour = hourIn(timezone);
+      return hour >= 22 || hour < 6;
+    };
+    const publish = () => {
+      const { x, mood, facing } = walk.current;
+      setShown((current) => current.x === x && current.mood === mood && current.facing === facing ? current : { x, mood, facing });
+    };
+
+    const step = () => {
+      if (document.hidden) return;
+      const state = walk.current;
+      const max = width();
+      state.x = Math.min(state.x, max);
+      if (reaction.current > 0) {
+        reaction.current -= 1;
+        if (reaction.current === 0) { state.mood = "idle"; state.wait = ticks(1, 3); }
+        return publish();
+      }
+      if (night()) {
+        state.mood = "sleep";
+        return publish();
+      }
+      if (reduced.matches) {
+        state.mood = "idle";
+        return publish();
+      }
+      if (state.mood === "walk") {
+        const distance = state.target - state.x;
+        if (Math.abs(distance) <= state.speed) {
+          state.x = state.target;
+          state.mood = Math.random() < 0.3 ? "look" : "idle";
+          if (state.mood === "look") faceCenter(state);
+          state.wait = ticks(2, 6);
+        } else {
+          state.x += Math.sign(distance) * state.speed;
+          state.facing = distance > 0 ? "right" : "left";
+          // De vez em quando para no meio do caminho.
+          if (Math.random() < 0.015) { state.mood = "idle"; state.wait = ticks(1, 3); }
+        }
+        return publish();
+      }
+      if (state.wait > 0) {
+        state.wait -= 1;
+        // Parado, às vezes dá uma olhada para o meio da tela.
+        if (state.mood === "idle" && Math.random() < 0.01) { state.mood = "look"; faceCenter(state); }
+        return publish();
+      }
+      if (state.mood === "sleep" || Math.random() >= 0.12) {
+        state.target = Math.round(between(0, max));
+        state.speed = between(1.2, 3);
+        state.mood = Math.abs(state.target - state.x) > 4 ? "walk" : "idle";
+        state.wait = state.mood === "idle" ? ticks(2, 5) : 0;
+      } else {
+        state.mood = "sleep";
+        state.wait = ticks(8, 20);
+      }
+      publish();
+    };
+    const timer = window.setInterval(step, TICK);
+    const stop = reacts ? onTaskReaction((kind) => {
+      const state = walk.current;
+      state.mood = kind === "complete" ? "party" : "look";
+      faceCenter(state);
+      reaction.current = kind === "complete" ? ticks(1.9, 1.9) : ticks(1.6, 1.6);
+      publish();
+    }) : undefined;
+    return () => {
+      window.clearInterval(timer);
+      stop?.();
+    };
+  }, [reacts, sleeps, timezone]);
+
+  return (
+    <div ref={area} className="mascot-walk" aria-hidden="true">
+      <div className="mascot-pos" style={{ "--mascot-x": `${shown.x}px` } as CSSProperties}>
+        <MascotFigure species={species} mood={shown.mood} facing={shown.facing} size={SIZE} />
+      </div>
+    </div>
+  );
+}

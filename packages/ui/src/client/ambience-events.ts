@@ -1,0 +1,47 @@
+"use client";
+
+import { getAmbience } from "./ambience";
+
+// Reações do ambiente às tarefas: o mascote olha quando uma tarefa é criada e comemora quando uma é concluída,
+// e os sons suaves tocam junto. Nada disso sai do aparelho.
+export type AmbienceReaction = "create" | "complete";
+const EVENT = "feito:ambience-reaction";
+
+export function reactToTask(reaction: AmbienceReaction) {
+  if (typeof window === "undefined") return;
+  if (getAmbience().sounds) playSoftTone(reaction);
+  window.dispatchEvent(new CustomEvent<AmbienceReaction>(EVENT, { detail: reaction }));
+}
+
+export function onTaskReaction(listener: (reaction: AmbienceReaction) => void) {
+  const handle = (event: Event) => listener((event as CustomEvent<AmbienceReaction>).detail);
+  window.addEventListener(EVENT, handle);
+  return () => window.removeEventListener(EVENT, handle);
+}
+
+let audio: AudioContext | undefined;
+
+/** Um toque baixinho: duas notas para concluir, uma para criar. */
+function playSoftTone(reaction: AmbienceReaction) {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+    const notes = reaction === "complete" ? [659.25, 987.77] : [523.25];
+    const start = audio.currentTime + 0.01;
+    notes.forEach((frequency, index) => {
+      const at = start + index * 0.09;
+      const oscillator = audio!.createOscillator();
+      const gain = audio!.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.05, at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+      oscillator.connect(gain).connect(audio!.destination);
+      oscillator.start(at);
+      oscillator.stop(at + 0.4);
+    });
+  } catch {
+    // Sem áudio disponível: segue em silêncio.
+  }
+}

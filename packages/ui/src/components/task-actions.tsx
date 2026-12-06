@@ -15,6 +15,7 @@ import { IconCheck, IconInbox, IconSearch } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
 import { ReadFallback, Dialog, useToast } from "./ui";
+import { reactToTask } from "../client/ambience-events";
 
 export function useTaskActions() {
   const t = useT();
@@ -47,6 +48,7 @@ export function useTaskActions() {
             ? t("Concluída com {0} subtarefa(s)", [result.completedChildIds.length])
             : t("Concluída");
         if (result.alreadyProcessed) return message;
+        reactToTask("complete");
         return {
           message,
           action: {

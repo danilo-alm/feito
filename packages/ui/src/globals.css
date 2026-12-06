@@ -616,7 +616,7 @@ h1,h2,h3,p{margin:0}
 .sec-collapse:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .flat-group-content,.section-contents{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows var(--dur-base) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
 .flat-group-content[data-collapsed],.section-contents[data-collapsed]{grid-template-rows:0fr;opacity:0;pointer-events:none;transition-duration:var(--dur-fast);transition-timing-function:var(--ease-in)}
-.flat-group-content-inner,.section-contents-inner{min-height:0;overflow:hidden}
+.flat-group-content-inner,.section-contents-inner{min-height:0;min-width:0;overflow:hidden}
 .sec-h .count{font-weight:500;color:var(--text-2);font-size:13px}
 .sec-h .icon-btn{width:28px;height:28px;margin-left:auto}
 .task{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line);position:relative;background:var(--bg)}
@@ -2939,3 +2939,40 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 svg.wallpaper-svg{display:block;width:100%;height:100%;fill:none;stroke:none}
 .app:has(>.wallpaper) .main{background:transparent}
 @media (forced-colors:active){.wallpaper{display:none}}
+
+/* Mascote (Ajustes › Ambiente). O desenho tem as próprias cores; a regra geral de svg dos ícones não vale aqui. */
+.mascot{display:inline-block;flex:none;line-height:0}
+svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
+.mascot svg *{transform-box:fill-box}.mascot svg{overflow:visible;transition:transform .25s ease-out}.mascot.mc-left svg{transform:scaleX(-1)}
+.mc-only-broto,.mc-only-novelo,.mc-only-castanha,.mc-only-pipoca{display:none}.mascot.mc-broto .mc-only-broto,.mascot.mc-novelo .mc-only-novelo,.mascot.mc-castanha .mc-only-castanha,.mascot.mc-pipoca .mc-only-pipoca{display:inline}
+.mascot .mc-body{transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}.mascot .mc-face{transition:transform .3s ease-out}.mascot .mc-eyes{transform-origin:center;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.mascot .mc-sprout,.mascot .mc-ears{transform-origin:50% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}.mascot .mc-tail{transform-origin:0% 85%;transition:transform .35s ease-out}.mascot .mc-armL{transform-origin:100% 20%;transition:transform .3s ease-out}.mascot .mc-armR{transform-origin:0% 20%;transition:transform .3s ease-out}
+.mascot .mc-legL,.mascot .mc-legR{transform-origin:50% 0%}.mascot .mc-blink{transform-origin:center;animation:mc-blink 5.2s infinite}
+.mc-e-happy,.mc-e-closed,.mc-mo-o,.mc-mo-open,.mc-mo-sleep,.mc-confetti,.mc-zzz{display:none}
+.mascot.mc-walk .mc-legL{animation:mc-step .46s ease-in-out infinite}.mascot.mc-walk .mc-legR{animation:mc-step .46s ease-in-out infinite -.23s}.mascot.mc-walk .mc-body{animation:mc-waddle .46s ease-in-out infinite}.mascot.mc-walk .mc-sprout{animation:mc-sway .92s ease-in-out infinite}.mascot.mc-walk .mc-tail{animation:mc-tail .92s ease-in-out infinite}
+.mascot.mc-look .mc-face{transform:translate(3px,-3px)}.mascot.mc-look .mc-eyes{transform:scale(1.14)}.mascot.mc-look .mc-body{transform:rotate(-4deg)}.mascot.mc-look .mc-sprout,.mascot.mc-look .mc-ears{animation:mc-perk .7s ease-out}.mascot.mc-look .mc-tail{transform:rotate(-14deg)}.mascot.mc-look .mc-mo-smile{display:none}.mascot.mc-look .mc-mo-o{display:inline}
+.mascot.mc-party .mc-body{animation:mc-hop .95s ease-out 2}.mascot.mc-party .mc-armL{transform:rotate(115deg)}.mascot.mc-party .mc-armR{transform:rotate(-115deg)}.mascot.mc-party .mc-sprout{animation:mc-sway .32s ease-in-out 6}.mascot.mc-party .mc-tail{transform:rotate(-28deg)}
+.mascot.mc-party .mc-e-open,.mascot.mc-party .mc-mo-smile,.mascot.mc-sleep .mc-e-open,.mascot.mc-sleep .mc-mo-smile{display:none}.mascot.mc-party .mc-e-happy,.mascot.mc-party .mc-mo-open,.mascot.mc-party .mc-confetti{display:inline}.mascot.mc-party .mc-confetti *{animation:mc-pop .95s ease-out 2;transform-origin:center}
+.mascot.mc-sleep .mc-body{animation:mc-breath 3.4s ease-in-out infinite}.mascot.mc-sleep .mc-sprout{transform:rotate(30deg)}.mascot.mc-sleep .mc-ears{transform:scale(1,.82)}.mascot.mc-sleep .mc-e-closed,.mascot.mc-sleep .mc-mo-sleep,.mascot.mc-sleep .mc-zzz{display:inline}.mascot.mc-sleep .mc-zzz *{animation:mc-zz 2.7s ease-in-out infinite}.mascot.mc-sleep .mc-zzz .mc-z2{animation-delay:.9s}.mascot.mc-sleep .mc-zzz .mc-z3{animation-delay:1.8s}
+@keyframes mc-blink{0%,93%,97%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+@keyframes mc-step{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3.5px) rotate(-14deg)}50%{transform:translateY(0) rotate(0)}}
+@keyframes mc-waddle{0%,50%,100%{transform:scale(1.025,.975) rotate(0)}25%{transform:scale(.99,1.015) translateY(-1px) rotate(-2.5deg)}75%{transform:scale(.99,1.015) translateY(-1px) rotate(2.5deg)}}
+@keyframes mc-sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes mc-tail{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+@keyframes mc-perk{0%{transform:rotate(0) scale(1)}25%{transform:rotate(-16deg) scale(1.15)}55%{transform:rotate(9deg) scale(1.05)}80%{transform:rotate(-4deg)}100%{transform:rotate(0) scale(1)}}
+@keyframes mc-hop{0%{transform:scale(1)}14%{transform:scale(1.12,.84)}34%{transform:translateY(-24px) scale(.92,1.1)}52%{transform:translateY(-27px) scale(1)}74%{transform:translateY(0) scale(1.1,.88)}88%{transform:scale(.97,1.04)}100%{transform:scale(1)}}
+@keyframes mc-pop{0%,20%{transform:scale(0);opacity:0}40%{transform:scale(1.25);opacity:1}100%{transform:scale(.9) translateY(-7px);opacity:0}}
+@keyframes mc-zz{0%{opacity:0;transform:translate(0,5px) scale(.7)}30%{opacity:1}100%{opacity:0;transform:translate(5px,-8px) scale(1.1)}}
+@keyframes mc-breath{0%,100%{transform:scale(1.07,.9)}50%{transform:scale(1.09,.93)}}
+@media (prefers-reduced-motion:reduce){.mascot *{animation:none!important;transition:none!important}}
+/* Passeio pela borda de baixo da área principal, na frente do conteúdo e sem receber cliques.
+   No celular, fica logo acima da pílula das abas. */
+.mascot-walk{position:fixed;bottom:0;right:0;left:calc(var(--sidebar-width) + 24px);height:64px;margin-right:24px;z-index:3;pointer-events:none}
+html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-slow) var(--ease-out)}
+.mascot-pos{position:absolute;bottom:0;left:0;transform:translateX(var(--mascot-x,0));transition:transform 100ms linear}
+.mascot-walk .mc-sleep{filter:saturate(.9)}
+@media (prefers-reduced-motion:reduce){.mascot-pos{transition:none}}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
+  .mascot-walk{left:16px;margin-right:16px;bottom:calc(var(--mobile-tabbar-height) + 6px);z-index:5}
+}
+@media (forced-colors:active){.mascot-walk{display:none}}
