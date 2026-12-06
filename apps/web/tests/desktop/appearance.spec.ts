@@ -1,10 +1,27 @@
 import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
-test("o vidro do topo recupera o contraste gradualmente abaixo dos controles", async ({ page }) => {
+test("a faixa superior não altera o contraste da saudação em Hoje", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  const greeting = page.locator(".main .greet");
+
+  for (const width of [1180, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(greeting).toBeVisible();
+    const withGlass = await greeting.screenshot({ animations: "disabled" });
+    const noGlass = await page.addStyleTag({ content: ".tb-glass { visibility: hidden; }" });
+    const withoutGlass = await greeting.screenshot({ animations: "disabled" });
+    await noGlass.evaluate((node) => { node.parentNode?.removeChild(node); });
+    expect(withGlass.equals(withoutGlass), `saudação em ${width}px`).toBe(true);
+  }
+});
+
+test("o vidro do topo recupera o contraste gradualmente até chegar ao conteúdo", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");
   await expect(page.locator(".tb-glass-main")).toBeVisible();
+  await page.addStyleTag({ content: ".tb-row { visibility: hidden; }" });
 
   // As faixas dão uma referência de contraste constante para medir o efeito do vidro.
   await page.evaluate(() => {
@@ -17,14 +34,14 @@ test("o vidro do topo recupera o contraste gradualmente abaixo dos controles", a
   for (const width of [1180, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const x = Math.floor((width - 64) / 32) * 32;
-    const screenshot = await page.screenshot({ clip: { x, y: 40, width: 32, height: 64 }, scale: "css" });
+    const screenshot = await page.screenshot({ clip: { x, y: 20, width: 32, height: 32 }, scale: "css" });
     const [underBar, middle, tail, clear] = await page.evaluate(async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
       const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
       const context = canvas.getContext("2d")!;
       context.drawImage(bitmap, 0, 0);
-      return [4, 16, 34, 50].map((y) =>
+      return [4, 13, 22, 31].map((y) =>
         context.getImageData(24, y, 1, 1).data[0] - context.getImageData(8, y, 1, 1).data[0]);
     }, screenshot.toString("base64"));
     expect(underBar).toBeLessThan(middle);
