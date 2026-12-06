@@ -2561,6 +2561,7 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .focus-help{width:24px;height:24px;margin:-4px 0;border:0;border-radius:6px;background:none;color:var(--text-3);display:inline-grid;place-items:center;cursor:help}
 .focus-help:hover{background:var(--hover);color:var(--text)}
 .focus-help svg{width:15px;height:15px}
+@media (pointer:coarse){.focus-help{width:40px;height:40px;margin:-12px -8px}}
 .focus-durations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .focus-duration{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;row-gap:2px;padding:8px 4px 4px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}
 .focus-duration:focus-within{border-color:var(--focus)}

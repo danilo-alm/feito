@@ -486,7 +486,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
         <fieldset className="focus-time">
           <legend className="focus-list-h focus-time-h">
             {t("Tempo")}
-            <button type="button" className="focus-help" aria-label={t("Como funciona o Pomodoro")}
+            <button type="button" className="focus-help" data-tooltip-tap aria-label={t("Como funciona o Pomodoro")}
               data-tooltip={t("Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.", [settings.longBreakEvery])}>
               <IconHelp />
             </button>

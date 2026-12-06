@@ -27,6 +27,8 @@ export function TooltipLayer() {
   useEffect(() => {
     let hovered: HTMLElement | null = null;
     let focused: HTMLElement | null = null;
+    // Controles com `data-tooltip-tap` também mostram o balão com um toque, e o próximo toque o fecha.
+    let tapped: HTMLElement | null = null;
     let showing: Tip | null = null;
     let timer: number | undefined;
 
@@ -47,7 +49,7 @@ export function TooltipLayer() {
 
     const update = (delay: number) => {
       window.clearTimeout(timer);
-      const anchor = hovered ?? focused;
+      const anchor = hovered ?? focused ?? tapped;
       if (anchor === (showing?.anchor ?? null)) return;
       if (anchor && showing && delay) show(null);
       if (!delay) show(anchor);
@@ -55,7 +57,14 @@ export function TooltipLayer() {
     };
 
     const dismiss = () => {
+      hovered = focused = tapped = null;
+      update(0);
+    };
+    const onDown = (event: PointerEvent) => {
+      const anchor = event.pointerType === "touch" ? trigger(event.target) : null;
+      if (!anchor?.hasAttribute("data-tooltip-tap") || showing?.anchor === anchor) return dismiss();
       hovered = focused = null;
+      tapped = anchor;
       update(0);
     };
 
@@ -106,7 +115,7 @@ export function TooltipLayer() {
     const observer = new MutationObserver(onChange);
     document.addEventListener("pointerover", onOver, true);
     document.addEventListener("pointerout", onOut, true);
-    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onBlur);
     window.addEventListener("keydown", onKey, true);
@@ -118,7 +127,7 @@ export function TooltipLayer() {
       observer.disconnect();
       document.removeEventListener("pointerover", onOver, true);
       document.removeEventListener("pointerout", onOut, true);
-      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("focusout", onBlur);
       window.removeEventListener("keydown", onKey, true);
