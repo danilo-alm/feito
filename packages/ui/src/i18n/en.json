@@ -1438,7 +1438,6 @@
   "1 aberta": "1 open",
   "{0} abertas": "{0} open",
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Includes the open tasks of subprojects, in project order.",
-  "Sem plano. O resumo mostra tudo o que você concluir durante a sessão, em qualquer lista.": "No plan. The summary shows everything you complete during the session, in any list.",
   "Tempo": "Time",
   "A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados.": "The long break comes every {0} focus periods. Feito remembers the last times you used."
 }

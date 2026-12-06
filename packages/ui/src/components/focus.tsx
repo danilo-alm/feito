@@ -339,7 +339,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
   const open = defaults !== null;
   const panel = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [scope, setScope] = useState<Scope>("tasks");
+  const [scope, setScope] = useState<Scope>("free");
   const [picked, setPicked] = useState<PlanTask[]>([]);
   const [projectId, setProjectId] = useState("");
   const [settings, setSettings] = useState<FocusSettings>(defaultFocusSettings);
@@ -355,7 +355,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
     if (!defaults) return;
     setPicked((defaults.tasks ?? []).map((task) => ({ projectId: "", ...task })));
     setProjectId(defaults.projectId ?? "");
-    setScope(defaults.tasks?.length ? "tasks" : defaults.projectId ? "project" : "tasks");
+    setScope(defaults.tasks?.length ? "tasks" : defaults.projectId ? "project" : "free");
     setSettings(savedSettings());
     setText("");
   }, [defaults]);
@@ -423,13 +423,13 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
           <span className="focus-tab-ind" aria-hidden="true" />
           {SCOPES.map((value, index) => (
             <button key={value} ref={(node) => { tabs.current[index] = node; }} type="button" role="tab" id={`focus-tab-${value}`}
-              aria-selected={scope === value} aria-controls="focus-scope" tabIndex={scope === value ? 0 : -1}
+              aria-selected={scope === value} aria-controls={value === "free" ? undefined : "focus-scope"} tabIndex={scope === value ? 0 : -1}
               data-autofocus={scope === value || undefined}
               className="focus-tab" onClick={() => choose(value)}>{t(SCOPE_LABELS[value])}</button>
           ))}
         </div>
 
-        <div key={scope} id="focus-scope" role="tabpanel" aria-labelledby={`focus-tab-${scope}`} className="focus-scope">
+        {scope !== "free" && <div key={scope} id="focus-scope" role="tabpanel" aria-labelledby={`focus-tab-${scope}`} className="focus-scope">
           {scope === "tasks" && <>
             <label className="focus-search">
               <IconSearch />
@@ -481,11 +481,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
             </div>
             <p className="hint">{t("Inclui as tarefas abertas dos subprojetos, na ordem do projeto.")}</p>
           </>}
-
-          {scope === "free" && <p className="focus-free">
-            {t("Sem plano. O resumo mostra tudo o que você concluir durante a sessão, em qualquer lista.")}
-          </p>}
-        </div>
+        </div>}
 
         <fieldset className="focus-time">
           <legend className="focus-list-h">{t("Tempo")}</legend>
