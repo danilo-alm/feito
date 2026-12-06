@@ -395,6 +395,79 @@ html[data-accent="custom"]{--accent:var(--custom-accent);--accent-hover:var(--cu
   font-family:var(--font-inter),Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);
   font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;box-sizing:border-box;
 }
+/* Cores interpoladas na raiz, incluindo o fundo sob o vidro da barra de título. */
+@property --bg{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --sidebar{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --surface{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --surface-raised{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --surface-sunken{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --overlay{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --overlay-line{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --hover{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --line{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --line-strong{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --text{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --text-2{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --text-3{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --accent{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --accent-hover{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --accent-text{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --on-accent{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --focus{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --late{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --warn{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --ok{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --p1{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --p2{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --p3{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --p4{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --scrim{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --toast{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --on-toast{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-cereja{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-vermelho{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-coral{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-salmao{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-laranja{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-terracota{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-ambar{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-amarelo{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-oliva{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-limao{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-verde{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-floresta{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-menta{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-turquesa{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-petroleo{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-ceu{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-azul{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-marinho{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-indigo{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-uva{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-violeta{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-lavanda{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-magenta{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-rosa{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-marrom{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-taupe{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-grafite{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --proj-cinza{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --accent-soft{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --tint{syntax:"<percentage>";inherits:true;initial-value:0%}
+@media (prefers-reduced-motion:no-preference){
+  :root[data-theme-transition]{
+    transition-property:
+      --bg,--sidebar,--surface,--surface-raised,--surface-sunken,--overlay,--overlay-line,--hover,
+      --line,--line-strong,--text,--text-2,--text-3,--accent,--accent-hover,--accent-text,
+      --on-accent,--focus,--late,--warn,--ok,--p1,--p2,--p3,
+      --p4,--scrim,--toast,--on-toast,--proj-cereja,--proj-vermelho,--proj-coral,--proj-salmao,
+      --proj-laranja,--proj-terracota,--proj-ambar,--proj-amarelo,--proj-oliva,--proj-limao,--proj-verde,--proj-floresta,
+      --proj-menta,--proj-turquesa,--proj-petroleo,--proj-ceu,--proj-azul,--proj-marinho,--proj-indigo,--proj-uva,
+      --proj-violeta,--proj-lavanda,--proj-magenta,--proj-rosa,--proj-marrom,--proj-taupe,--proj-grafite,--proj-cinza,
+      --accent-soft,--tint;
+    transition-duration:var(--dur-slow);transition-timing-function:var(--ease-in-out);
+  }
+}
 *,*::before,*::after{box-sizing:border-box}
 svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 svg.fill{fill:currentColor;stroke:none}

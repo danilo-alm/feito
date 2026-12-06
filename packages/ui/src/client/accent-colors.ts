@@ -11,6 +11,11 @@ function hex(channels: Rgb): HexAccent {
   return `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
 }
 
+export function computedRgbToHex(color: string): HexAccent | undefined {
+  const match = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
+  if (match) return hex([Number(match[1]), Number(match[2]), Number(match[3])]);
+}
+
 export function toHsv(color: HexAccent, previousHue = 0): Hsv {
   const [red, green, blue] = rgb(color).map((channel) => channel / 255);
   const max = Math.max(red, green, blue);

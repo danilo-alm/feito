@@ -1,6 +1,41 @@
 import { expect, test } from "@playwright/test";
 import { openPortugueseLocalWorkspace } from "./fixtures";
 
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`troca o tema ativo com movimento ${reducedMotion === "reduce" ? "reduzido" : "habilitado"}`, async ({ page, isMobile }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion });
+    await page.addInitScript(() => {
+      document.addEventListener("transitionrun", (event) => {
+        if (event.target === document.documentElement && event.propertyName === "--bg") {
+          document.documentElement.dataset.themeAnimated = document.documentElement.dataset.theme;
+        }
+      });
+    });
+    await page.goto("/sign-in");
+    await openPortugueseLocalWorkspace(page);
+    await page.goto("/settings#aparencia");
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-theme", "feito-light");
+    const dark = page.getByRole("radiogroup", { name: "Quando o sistema estiver escuro" });
+    await dark.getByRole("radio", { name: "Feito Preto" }).click();
+    await expect(root).toHaveAttribute("data-theme", "feito-light");
+    await expect(root).not.toHaveAttribute("data-theme-animated");
+
+    const light = page.getByRole("radiogroup", { name: "Quando o sistema estiver claro" });
+    const latte = light.getByRole("radio", { name: "Catppuccin Latte" });
+    if (isMobile) await latte.tap();
+    else await latte.press("Enter");
+    await expect(latte).toBeChecked();
+    await expect(root).toHaveAttribute("data-theme", "catppuccin-latte");
+    if (reducedMotion === "no-preference" && await page.evaluate(() => !!CSS.registerProperty)) {
+      await expect(root).toHaveAttribute("data-theme-animated", "catppuccin-latte");
+    } else {
+      await expect(root).not.toHaveAttribute("data-theme-animated");
+    }
+    if (!isMobile) await expect(latte).toBeFocused();
+  });
+}
+
 test("mostra as barras de rolagem ao ativar a opção e lembra a escolha", async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
   await page.goto("/sign-in");
@@ -70,12 +105,12 @@ test("personaliza o destaque apenas quando o tema ativo é do Feito", async ({ p
   }
   await expect(trigger).toHaveText("Verde-azulado");
   await expect(palette).toBeHidden();
-  await expect(root).toHaveCSS("--accent", /^#0f766e$/i);
+  await expect(root).toHaveCSS("--accent", "rgb(15, 118, 110)");
 
   const light = page.getByRole("radiogroup", { name: "Quando o sistema estiver claro" });
   await light.getByRole("radio", { name: "Catppuccin Latte" }).click();
   await expect(root).toHaveAttribute("data-theme", "catppuccin-latte");
-  await expect(root).toHaveCSS("--accent", /^#8839ef$/i);
+  await expect(root).toHaveCSS("--accent", "rgb(136, 57, 239)");
   await expect(trigger).toBeDisabled();
   await expect(trigger).toHaveAccessibleDescription("O tema atual usa uma cor de destaque própria.");
   await expect(palette).toBeHidden();
@@ -96,7 +131,7 @@ test("personaliza o destaque apenas quando o tema ativo é do Feito", async ({ p
   await trigger.click();
   await sky.click();
   await expect(trigger).toHaveText("Azul céu");
-  await expect(root).toHaveCSS("--accent", /^#38bdf8$/i);
+  await expect(root).toHaveCSS("--accent", "rgb(56, 189, 248)");
 
   await page.reload();
   await expect(trigger).toHaveText("Azul céu");
@@ -134,7 +169,7 @@ test("personaliza o destaque apenas quando o tema ativo é do Feito", async ({ p
   await save.click();
   await expect(trigger).toHaveText("#000000");
   await expect(root).toHaveAttribute("data-accent", "custom");
-  await expect(root).not.toHaveCSS("--accent", /^#000000$/i);
+  await expect(root).not.toHaveCSS("--accent", "rgb(0, 0, 0)");
   await page.reload();
   await expect(trigger).toHaveText("#000000");
   await expect(root).toHaveAttribute("data-accent", "custom");

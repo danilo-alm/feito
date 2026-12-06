@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { isHexAccent } from "@feito/core/types";
 import { customAccentTokens } from "./accent-colors";
+import { MOTION_FALLBACK_MS, parseDuration } from "./presence";
 import { chosenDark, chosenLight, isFeitoTheme, systemColorScheme, type Appearance } from "./themes";
 
 // O tema pertence ao aparelho: não entra nas preferências da conta nem na sincronização.
@@ -14,6 +15,7 @@ const initial: Appearance = { theme: "system" };
 const listeners = new Set<() => void>();
 let raw: string | null = null;
 let current = initial;
+let themeTransitionTimer: number | undefined;
 
 function parse(value: string | null): Appearance {
   try {
@@ -51,11 +53,21 @@ function subscribe(listener: () => void) {
 }
 
 export function setAppearance(patch: Partial<Appearance>) {
-  const next = { ...getAppearance(), ...patch };
+  const previous = getAppearance();
+  const next = { ...previous, ...patch };
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     current = next;
+  }
+  const systemDark = systemColorScheme().matches;
+  const themeChanged = displayedTheme(previous, systemDark) !== displayedTheme(next, systemDark);
+  if (themeChanged && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const root = document.documentElement;
+    const duration = parseDuration(getComputedStyle(root).getPropertyValue("--dur-slow"), MOTION_FALLBACK_MS.slow);
+    root.dataset.themeTransition = "";
+    window.clearTimeout(themeTransitionTimer);
+    themeTransitionTimer = window.setTimeout(() => { delete root.dataset.themeTransition; }, duration + 16);
   }
   listeners.forEach((listener) => listener());
 }
@@ -67,13 +79,22 @@ export const contentWidth = (value: Appearance) =>
 
 export const useAppearance = () => useSyncExternalStore(subscribe, getAppearance, () => initial);
 
+function isDark(value: Appearance, systemDark: boolean) {
+  return value.theme === "system" ? systemDark : value.theme === "dark";
+}
+
+function displayedTheme(value: Appearance, systemDark: boolean) {
+  return isDark(value, systemDark) ? chosenDark(value) : chosenLight(value);
+}
+
 /** Aplica o modo, o tema claro ou escuro escolhido, a cor de destaque e a largura do conteúdo no elemento raiz. */
 export function applyAppearance() {
   const value = getAppearance();
-  const dark = value.theme === "dark" || (value.theme === "system" && systemColorScheme().matches);
+  const systemDark = systemColorScheme().matches;
+  const dark = isDark(value, systemDark);
   const root = document.documentElement;
   root.classList.toggle("dark", dark);
-  const theme = dark ? chosenDark(value) : chosenLight(value);
+  const theme = displayedTheme(value, systemDark);
   root.dataset.theme = theme;
   const width = contentWidth(value);
   if (width === CONTENT_WIDTH.default) root.style.removeProperty("--content-width");

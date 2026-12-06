@@ -11,6 +11,7 @@ import { cacheScope, setQueryData, useQuery } from "../client/store";
 import { setShowScrollbars, setSyncIndicatorHidden, useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
+import { computedRgbToHex } from "../client/accent-colors";
 import { chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, systemColorScheme, themeName, type ThemeName } from "../client/themes";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader } from "./chrome";
@@ -288,6 +289,7 @@ const accentOptions = [
 function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accent; onPick: (accent: Accent) => void }) {
   const t = useT();
   const id = useId();
+  const swatch = useRef<HTMLSpanElement>(null);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [customStart, setCustomStart] = useState<HexAccent | null>(null);
@@ -307,10 +309,10 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
     if (accent !== value) onPick(accent);
   };
   const openCustom = () => {
-    const current = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const current = swatch.current && computedRgbToHex(getComputedStyle(swatch.current).backgroundColor);
     setOpen(false);
     anchor?.focus();
-    setCustomStart(custom ? value : isHexAccent(current) ? current : "#1e6b4e");
+    setCustomStart(custom ? value : current ?? "#1e6b4e");
   };
   return (
     <SettingsRow icon={<IconMonitor />} label={<span id={id}>{t("Cor de destaque")}</span>}
@@ -322,7 +324,7 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
           <button ref={setAnchor} type="button" className="select accent-trigger" disabled={!enabled}
             aria-labelledby={enabled ? `${id} ${id}-value` : id} aria-describedby={`${id}-hint`}
             aria-haspopup="dialog" aria-expanded={enabled && open} onClick={() => setOpen(!open)}>
-            <span className="accent-swatch" data-theme={theme} data-accent={enabled && !custom ? value : undefined}
+            <span ref={swatch} className="accent-swatch" data-theme={theme} data-accent={enabled && !custom ? value : undefined}
               style={enabled && custom ? { backgroundColor: value } : undefined} aria-hidden="true" />
             {enabled ? <><span id={`${id}-value`}>{custom ? value.toUpperCase() : t(accentNames[value])}</span><IconChevronDown /></> : <IconLock />}
           </button>
