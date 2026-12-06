@@ -2727,6 +2727,8 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .focus-opt[data-on]{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .focus-opt:focus-visible{outline-offset:-2px}
 .focus-opt input{width:16px;height:16px;margin:0;accent-color:var(--accent);flex:none}
+.focus-actions .btn.danger{background:color-mix(in srgb,var(--late) 8%,transparent);border-color:color-mix(in srgb,var(--late) 25%,transparent)}
+.focus-actions .btn.danger:hover:not(:disabled){background:color-mix(in srgb,var(--late) 14%,transparent)}
 .focus-opt>svg{width:16px;height:16px;flex:none}
 .focus-opt-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .focus-opt[data-on] .focus-opt-name{font-weight:600}

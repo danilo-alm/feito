@@ -37,11 +37,12 @@ const TAB_KEY = "feito:settings-tab";
  * Ajustes do web e do desktop. Em telas largas, as seções são abas e a última aberta volta na próxima visita.
  * No celular, a página é uma lista de seções e cada uma abre em tela própria, pela âncora da rota.
  */
-export function SettingsScreen({ route, crumb, hint, version, account, data, mcp, openSupportPage }: {
+export function SettingsScreen({ route, crumb, hint, version, account, data, mcp, misc, openSupportPage }: {
   route: URL; crumb: string; hint: string; version: string;
-  /** Conta no web, espaços de trabalho no desktop: última aba e primeira linha da lista. */
+  /** Conta no web, espaços de trabalho no desktop: primeira linha da lista em telas estreitas. */
   account: SettingsSection;
   data: ReactNode; mcp: ReactNode;
+  misc?: SettingsSection;
   openSupportPage?: () => Promise<void>;
 }) {
   const t = useT();
@@ -60,7 +61,7 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
   const connections: SettingsSection[] = [
     { id: "mcp", label: "MCP", icon: <IconLink />, hint: t("Assistentes como o Claude"), content: mcp },
   ];
-  const sections = [...preferences, ...tasks, ...connections, account];
+  const sections = [...preferences, ...tasks, ...connections, account, ...(misc ? [misc] : [])];
   const anchor = route.hash.slice(1);
   const linked = sections.find((section) => section.id === anchor || section.anchors?.includes(anchor));
   const opened = mobile ? linked : undefined;
@@ -108,6 +109,7 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
                 {group(t("Preferências"), preferences)}
                 {group(t("Suas tarefas"), tasks)}
                 {group(t("Conexões"), connections)}
+                {misc && <ul className="set-card set-list">{row(misc)}</ul>}
                 <ul className="set-card set-list">
                   <li>
                     <SupportLink className="set-row set-link" openSupportPage={openSupportPage}>
