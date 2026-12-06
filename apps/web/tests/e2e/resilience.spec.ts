@@ -61,7 +61,7 @@ test.describe("recuperação e concorrência na interface", () => {
       .toMatchObject({ description: "Meu rascunho", priority: 1 });
   });
 
-  test("aplica etiquetas em sequência e mantém o foco durante a atualização", async ({ page, api }) => {
+  test("aplica etiquetas em sequência e mantém o foco durante a atualização", async ({ page, api, isMobile }) => {
     const [first, second] = await Promise.all([
       api<Label>("POST", "/labels", { name: "Primeira etiqueta" }),
       api<Label>("POST", "/labels", { name: "Segunda etiqueta" }),
@@ -85,7 +85,12 @@ test.describe("recuperação e concorrência na interface", () => {
     // No celular o nome do botão passa a listar as etiquetas aplicadas.
     const trigger = detail.getByRole("button", { name: /^Etiquetas: / });
     await trigger.click();
-    await expect(page.getByRole("textbox", { name: "Buscar ou criar etiqueta" })).toBeFocused();
+    const search = page.getByRole("textbox", { name: "Buscar ou criar etiqueta" });
+    if (isMobile) {
+      await expect(page.locator(".label-pop")).toBeFocused();
+      await search.tap();
+    }
+    await expect(search).toBeFocused();
     const options = page.getByRole("listbox", { name: "Etiquetas" });
     const firstOption = options.getByRole("option", { name: first.name, exact: true });
     const secondOption = options.getByRole("option", { name: second.name, exact: true });
