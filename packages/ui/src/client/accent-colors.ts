@@ -58,15 +58,15 @@ export function customAccentTokens(color: HexAccent, dark: boolean) {
   let low = 0;
   let high = 1;
   const target = dark ? 255 : 0;
-  const foreground = dark ? "#141518" : "#ffffff";
+  const foreground = dark ? "#1b1a18" : "#ffffff";
   const readable = (candidate: HexAccent) => {
     const level = luminance(candidate) + 0.05;
     const onButton = luminance(foreground) + 0.05;
     // The accent doubles as text on tinted surfaces in all three Feito themes.
     return dark
-      ? level >= 4.5 * Math.max(onButton, luminance(tint(candidate, "#1d1f23", 0.16)) + 0.05,
+      ? level >= 4.5 * Math.max(onButton, luminance(tint(candidate, "#242320", 0.16)) + 0.05,
         luminance(tint(candidate, "#0b0c0e", 0.2)) + 0.05)
-      : Math.min(onButton, luminance(tint(candidate, "#efefea", 0.12)) + 0.05) >= 4.5 * level;
+      : Math.min(onButton, luminance(tint(candidate, "#eeebe4", 0.12)) + 0.05) >= 4.5 * level;
   };
   if (!readable(color)) {
     for (let step = 0; step < 9; step++) {

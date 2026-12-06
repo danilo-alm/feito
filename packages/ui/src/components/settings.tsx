@@ -309,7 +309,7 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
     const current = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
     setOpen(false);
     anchor?.focus();
-    setCustomStart(custom ? value : isHexAccent(current) ? current : "#0b7a54");
+    setCustomStart(custom ? value : isHexAccent(current) ? current : "#1e6b4e");
   };
   return (
     <SettingsRow icon={<IconMonitor />} label={<span id={id}>{t("Cor de destaque")}</span>}

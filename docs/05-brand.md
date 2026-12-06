@@ -34,18 +34,27 @@ Os SVGs horizontais escrevem o nome com `<text>` em Inter Tight. Eles aparecem c
 
 ## 3. Cores
 
-Os tons são os da interface (`src/app/globals.css`). A marca não usa nenhuma cor nova.
+Os temas Feito Claro e Feito Escuro (`packages/ui/src/globals.css`) partem destes tons, e os neutros da interface puxam para o papel e para a noite. A marca não usa nenhuma cor nova.
 
 | Nome | Hex | Papel |
 | --- | --- | --- |
 | Verde Feito | `#1E5B45` | Símbolo em fundo claro e placa dos ícones. Contraste de 7,2:1 sobre o papel. |
 | Verde claro | `#8CD1AB` | Símbolo e texto de marca em fundo escuro. Contraste de 9,8:1 sobre a noite. |
-| Verde noite | `#2F7D5A` | Botões no modo escuro. Não é cor do símbolo. |
+| Verde noite | `#2F7D5A` | Folhas das ilustrações. Não é cor do símbolo. |
 | Papel | `#F6F4EF` | Fundo claro e símbolo sobre a placa verde. |
 | Tinta | `#2A2926` | Nome em fundo claro e versão monocromática. |
 | Noite | `#1B1A18` | Fundo escuro. Sobre ele, o nome usa `#EDE9E2`. |
 
 Vermelho, âmbar e azul são cores de prioridade e não aparecem na marca.
+
+Na interface, o destaque verde se adapta ao fundo para manter contraste AA:
+
+| Tema | Destaque (botões) | Texto e foco | Fundo | Texto |
+| --- | --- | --- | --- | --- |
+| Feito Claro | `#1E6B4E`, com texto branco | `#1E6449` | `#F6F4EF` | `#2A2926` |
+| Feito Escuro | `#6CCB98`, com texto `#10241A` | `#8CD1AB` | `#1B1A18` | `#EDE9E2` |
+
+Os temas de terceiros (Catppuccin, Nord e outros) mantêm as próprias paletas.
 
 ## 4. Tipografia
 
