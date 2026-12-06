@@ -28,6 +28,7 @@ import { SidebarName, useSidebarResize } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
 import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
+import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
 
 export function PageTaskCount({ count, more = false }: { count: number; more?: boolean }) {
   const t = useT();
@@ -171,6 +172,8 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         )}
       </div>
       <div className="side-foot">
+        <NavLink href="/settings#perfil" icon={<AvatarImage avatar={app.me.preferences.avatar ?? DEFAULT_AVATAR} size={22} />}
+          label={app.me.preferences.displayName || t("Perfil")} active={false} />
         <NavLink href="/settings" icon={<IconGear />} label={t("Ajustes")} active={is("/settings")} />
       </div>
       {projectDetails.dialog}

@@ -2976,3 +2976,53 @@ html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-
   .mascot-walk{left:16px;margin-right:16px;bottom:calc(var(--mobile-tabbar-height) + 6px);z-index:5}
 }
 @media (forced-colors:active){.mascot-walk{display:none}}
+
+/* Ajustes › Ambiente: cartões de escolha com miniatura, como os de tema. */
+.opt-grid{display:grid;gap:8px}
+.opt-grid.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt-grid.wallpapers,.opt-grid.mascots{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.opt{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+@media (hover:hover){.opt:hover{border-color:var(--line-strong)}}
+.opt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.opt:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.opt.small{padding:6px}
+.opt.pet{align-items:center;padding:10px 6px 8px}
+.opt-label{font-size:12px;font-weight:600;padding:0 2px}
+.opt-desc{font-size:12px;line-height:16px;color:var(--text-2);padding:0 2px}
+.opt-tick{position:absolute;top:6px;right:6px;z-index:2;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:none;place-items:center}
+.opt.on>.opt-tick{display:grid}
+.opt-tick svg{width:11px;height:11px;stroke-width:3}
+.opt-thumb{position:relative;display:block;height:56px;border-radius:8px;overflow:hidden;background:var(--bg);border:1px solid var(--line);color:var(--accent-text)}
+.wall-thumb>svg{opacity:.3}
+.face-thumb{height:72px}
+.face-wall{position:absolute;inset:0;opacity:.16}
+.face-pet{position:absolute;left:10px;bottom:2px;line-height:0}
+.face-title{position:absolute;left:12px;top:8px;font-size:18px;font-weight:700;color:var(--text)}
+.face-title.cozy{font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600}
+.opt-pet{height:60px;display:flex;align-items:flex-end;justify-content:center}
+.opt-empty{width:44px;height:44px;margin-bottom:6px;border-radius:50%;border:1.5px dashed var(--line-strong)}
+.opt-credit{margin-top:10px;font-size:12px}
+.font-seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface-sunken);border:1px solid var(--line)}
+.font-seg button{height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--text-2);font:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.font-seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.font-seg button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.font-aa{font-size:16px;line-height:1;font-weight:700}
+.font-aa.cozy{font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600}
+.amb-range{width:180px;accent-color:var(--accent)}
+
+/* Avatar da conta: mascote saindo da borda de baixo ou ícone de duas cores. */
+.avatar{position:relative;display:inline-flex;align-items:flex-end;justify-content:center;flex:none;border-radius:50%;overflow:hidden;line-height:0}
+.avatar-pet{display:block;line-height:0}
+svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
+.avatar-opt{width:70px;height:70px;padding:0;border-radius:50%;border:3px solid transparent;background:transparent;display:grid;place-items:center;cursor:pointer}
+.avatar-opt.on{border-color:var(--accent)}
+.avatar-opt:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.avatar-pick{display:block;padding:16px}
+.avatar-h{margin:2px 0 8px;font-size:12px;font-weight:600;color:var(--text-2)}
+.avatar-row+.avatar-h{margin-top:16px}
+.avatar-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:12px;justify-items:center}
+.profile-preview{gap:18px;padding:20px 16px;flex-wrap:nowrap}
+.profile-preview .greet{margin:0;font-size:22px;line-height:1.2;color:var(--text)}
+.profile-input{width:260px;max-width:100%;height:38px;font-size:14px}
+.set-icon>.avatar{width:22px!important;height:22px!important}
+.nav>.avatar{margin:-2px 0}

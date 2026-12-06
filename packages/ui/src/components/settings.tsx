@@ -20,9 +20,12 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSun,
+  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
+import { AmbienceSettings, ProfileSettings } from "./ambience-settings";
+import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
+import { useAmbience } from "../client/ambience";
 import { PickerGrid } from "./project-style";
 import { TimezonePicker, zoneCity } from "./timezone-picker";
 import { Dialog, Popover, ReadFallback, useIsMobile, useToast } from "./ui";
@@ -52,6 +55,8 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
   const title = useRef<HTMLHeadingElement>(null);
   const preferences: SettingsSection[] = [
     { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings /> },
+    { id: "ambiente", label: t("Ambiente"), icon: <IconSofa />, value: <CurrentFaceName />, content: <AmbienceSettings />, anchors: ["papel-de-parede", "mascote", "sons"] },
+    { id: "perfil", label: t("Perfil"), icon: <CurrentAvatar />, value: <CurrentProfileName />, content: <ProfileSettings />, anchors: ["avatar"] },
     { id: "fuso", label: t("Data e hora"), icon: <IconClock />, value: <CurrentZone />, content: <DateTimeSettings /> },
   ];
   const tasks: SettingsSection[] = [
@@ -251,7 +256,7 @@ export function SettingsLinkRow({ href, onClick, trailing, ...content }: RowCont
 }
 
 
-function useSavePreferences() {
+export function useSavePreferences() {
   const t = useT();
   const app = useApp();
   return async (patch: Partial<Preferences>) => {
@@ -415,6 +420,19 @@ function useCurrentTheme(): ThemeName {
   const systemDark = useSyncExternalStore(subscribeSystemColorScheme, () => systemColorScheme().matches, () => false);
   const dark = appearance.theme === "system" ? systemDark : appearance.theme === "dark";
   return dark ? chosenDark(appearance) : chosenLight(appearance);
+}
+
+function CurrentFaceName() {
+  const t = useT();
+  return <>{useAmbience().face === "cozy" ? t("Aconchegante") : t("Clássica")}</>;
+}
+
+function CurrentAvatar() {
+  return <AvatarImage avatar={useApp().me.preferences.avatar ?? DEFAULT_AVATAR} size={22} />;
+}
+
+function CurrentProfileName() {
+  return <>{useApp().me.preferences.displayName}</>;
 }
 
 function CurrentThemeName() {
