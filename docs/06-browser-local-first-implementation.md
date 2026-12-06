@@ -60,7 +60,7 @@ Informe arquitetura final, arquivos alterados, testes executados e resultados, r
 
 A tela Entrar oferece **Usar neste navegador, sem conta**. Na primeira abertura desse espaço, um aviso explica os limites dele: sem sincronização, anexos, compartilhamento ou cópia no servidor. Depois de fechado, o aviso não volta a aparecer neste navegador. O espaço sem conta pode ser aberto de novo em Ajustes ou na tela Entrar. Entrar com uma conta abre um espaço separado, identificado pelo ID da conta na origem HTTPS. Abrir o espaço sem conta desativa a sincronização da conta aberta e guarda sua fila. Entre novamente com a conta correspondente para abrir sua cópia.
 
-O SQLite em OPFS guarda a seleção, o espaço sem conta e as réplicas por conta. Cada réplica inclui sua cópia confirmada, o cursor, a cópia de trabalho, as preferências e as operações pendentes. A seleção e as gravações usam uma geração lida e verificada na transação de escrita. A seleção também tem um identificador aleatório que muda ao trocar de espaço, entrar ou sair. Uma resposta ou gravação iniciada em outra seleção perde acesso à cópia. Uma ação só é confirmada na interface depois do commit de SQLite.
+O SQLite em OPFS (`/feito.sqlite3`, em esquema relacional único sem views nem gatilhos) guarda a seleção, o espaço sem conta e as réplicas por conta. Cada réplica inclui sua cópia confirmada, o cursor, a cópia de trabalho, as preferências e as operações pendentes (com marca de envio `sent` e os registros tocados `touched`). A seleção e as gravações usam uma geração lida e verificada na transação de escrita. A seleção também tem um identificador aleatório que muda ao trocar de espaço, entrar ou sair. Uma resposta ou gravação iniciada em outra seleção perde acesso à cópia. Uma ação só é confirmada na interface depois do commit de SQLite. Ao abrir pela primeira vez com o esquema atual, o worker remove um eventual `/feito-workspace.sqlite3` anterior do OPFS.
 
 As abas recebem apenas uma notificação de mudança, leem os dados na origem e atualizam as projeções. O canal é BroadcastChannel, com evento de armazenamento como alternativa. A aba também revalida a seleção ao recuperar foco ou visibilidade. Em navegadores com Web Locks, só uma aba envia operações por vez. O controle de geração, os cursores e os IDs idempotentes também protegem o documento quando mais de uma aba tenta sincronizar.
 
@@ -68,7 +68,7 @@ Os dados de produto ficam disponíveis ao navegador, inclusive offline. O OPFS s
 
 ### Sincronização e saída
 
-O navegador e o desktop executam os mesmos comandos e projeções locais e reutilizam o motor de fila em `@feito/core/product/replica`. A gravação do produto e da operação pendente acontece na mesma transação. A sincronização usa `/api/v1/desktop-sync` e preserva o ID da operação, a hora de autoria e os IDs gerados. Ela aplica a base ou o delta e retira operações confirmadas da fila na mesma gravação. O navegador usa `/api/v1/product-events` como sinal para atualizar, com retomada por foco, reconexão e verificação periódica quando o canal está indisponível.
+O navegador e o desktop executam os mesmos comandos e projeções locais e reutilizam o motor de fila em `@feito/core/product/replica`. Cada escrita carrega apenas o escopo declarado pelo comando (`MutationScope`) e grava somente o changeset resultante junto com a operação pendente e seus registros tocados (`touched`) na mesma transação. A sincronização usa `/api/v1/desktop-sync` e preserva o ID da operação, a hora de autoria e os IDs gerados. A reconciliação aplica o snapshot ou delta linha a linha na camada confirmada, restaura na camada de trabalho apenas os registros afetados e reaplica as operações pendentes restantes por escopo na mesma transação. O navegador usa `/api/v1/product-events` como sinal para atualizar, com retomada por foco, reconexão e verificação periódica quando o canal está indisponível.
 
 #### Junção de alterações na fila
 
@@ -84,7 +84,7 @@ A junção cobre título, descrição, prioridade, data, horário e etiquetas de
 
 A alteração resultante mantém o ID, a posição na fila e os IDs gerados da primeira, que o servidor ainda não conhece. A edição usa a hora da última mudança: com a hora da primeira, o valor final perderia para uma edição feita em outro aparelho entre as duas. A criação conserva a hora da primeira, que define quando o registro foi criado. A edição juntada não avança de novo a `revision` local, porque o servidor vai avançá-la uma vez só.
 
-Antes de cada envio, o aplicativo grava que a operação foi enviada (`sent`). Uma operação enviada nunca muda, mesmo que a resposta se perca ou o aplicativo feche, porque o servidor compara o conteúdo inteiro de cada ID. A migração `014-sent-operations` acrescenta essa marca ao abrir a cópia local e considera enviadas as operações que já estavam na fila. Elas são enviadas como estão, sem junção e sem descarte.
+Antes de cada envio, o aplicativo grava que a operação foi enviada (`sent`). Uma operação enviada nunca muda, mesmo que a resposta se perca ou o aplicativo feche, porque o servidor compara o conteúdo inteiro de cada ID. O esquema único (`001-schema.sql`) já cria `pending_operations` com `sent` e `touched`.
 
 #### Tela da fila
 
