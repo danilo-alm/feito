@@ -1268,12 +1268,16 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 @media (max-width:599px){.page-filter{right:16px}.page-filter input{font-size:16px}}
 @media (pointer:coarse){.page-filter{height:48px;padding-right:2px}.page-filter .icon-btn{width:44px;height:44px}}
 .search-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-height:0}
-.search-panel-head{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 20px;border-bottom:1px solid var(--line)}
-.search-panel-head>svg{width:22px;height:22px;color:var(--accent-text)}
-.search-panel-head input{flex:1;min-width:0;height:42px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:17px}
-.search-panel-head input::placeholder{color:var(--text-2);opacity:1}
-.search-panel-head input:focus{outline-offset:-1px}
-.search-panel-head button{flex:none}
+.search-panel-head{display:flex;align-items:center;gap:8px;padding:14px 12px 14px 16px;border-bottom:1px solid var(--line)}
+/* O campo inteiro mostra o foco: um anel suave no lugar do contorno quadrado do input. */
+.search-field{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-sunken);cursor:text;transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out)}
+.search-field:hover{border-color:var(--line-strong)}
+.search-field:focus-within{border-color:color-mix(in srgb,var(--accent) 70%,transparent);background:var(--surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.search-field>svg{flex:none;width:20px;height:20px;color:var(--text-2);transition:color var(--dur-fast) var(--ease-out)}
+.search-field:focus-within>svg{color:var(--accent-text)}
+.search-field input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;outline:none}
+.search-field input::placeholder{color:var(--text-3);opacity:1}
+.search-panel-head>button{flex:none}
 .search-panel-body{overflow:auto;overscroll-behavior:contain;padding:6px 12px 14px}
 .search-option-group{padding-top:8px}
 .search-option-group + .search-option-group{margin-top:8px;border-top:1px solid var(--line)}
@@ -1295,15 +1299,17 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .search-option-date.late{color:var(--late)}
 .search-option-arrow{grid-column:4;color:var(--text-2)}
 .search-panel-status{padding:16px 8px;color:var(--text-2)}
+.search-panel-empty{padding:28px 16px 20px}
+.search-panel-empty>img{width:min(150px,44vw)}
 .search-panel-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 16px;border-top:1px solid var(--line);background:var(--surface-sunken)}
 .search-panel-footer button{color:var(--accent-text)}
 .search-panel-keys{display:flex;align-items:center;gap:12px;color:var(--text-2);font-size:12px}
 .search-panel-keys span{white-space:nowrap}
 @media (max-width:599px), (pointer:coarse) and (max-height:499px){
   .dialog.search-dialog{height:min(570px,calc(100dvh - 44px))}
-  .search-panel-head{gap:6px;padding:6px 10px}
-  .search-panel-head input{font-size:16px}
-  .search-panel-head button{width:44px;height:44px}
+  .search-panel-head{gap:4px;padding:10px 6px 10px 12px}
+  .search-field{height:46px;padding:0 12px}
+  .search-panel-head>button{width:44px;height:44px}
   .search-panel-body{padding-inline:8px}
   .search-option{gap:0 6px}
   .search-option-snippet{display:-webkit-box;overflow-wrap:anywhere;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}

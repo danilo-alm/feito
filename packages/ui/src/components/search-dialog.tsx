@@ -9,6 +9,7 @@ import { dateLabel } from "../client/dates";
 import { useQuery } from "../client/store";
 import { useRouter } from "../navigation";
 import { useApp } from "./app";
+import { EmptyState } from "./empty-state";
 import { IconCalendar, IconCheckCircle, IconChevronRight, IconGear, IconInbox, IconPlus, IconSearch, IconSliders,
   IconTag, IconTaskList, IconToday, IconUpcoming, IconX } from "./icons";
 import { useT } from "./language";
@@ -136,8 +137,9 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
   return (
     <div className="search-panel">
       <header className="search-panel-head">
-        <IconSearch />
-        <input ref={input} type="text" role="combobox" aria-label={t("Buscar tarefas, projetos e etiquetas")}
+        <label className="search-field">
+          <IconSearch aria-hidden="true" />
+          <input ref={input} type="text" role="combobox" aria-label={t("Buscar tarefas, projetos e etiquetas")}
           aria-expanded={options.length > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={current && optionId(current.id)} placeholder={t("Buscar tarefas, projetos e etiquetas")}
           autoComplete="off" enterKeyHint="search" value={text} onKeyDown={onKeyDown}
@@ -145,6 +147,7 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
             setText(event.target.value); setSelectedId(undefined);
             if (list.current) list.current.scrollTop = 0;
           }} />
+        </label>
         <button type="button" className="icon-btn" aria-label={t("Fechar (Esc)")} onClick={onClose}><IconX /></button>
       </header>
       <div className="search-panel-body" ref={list}>
@@ -167,7 +170,10 @@ export default function SearchPanel({ panel, onClose }: { panel: RefObject<HTMLD
         </div>
         {pending && <p className="search-panel-status" role="status">{t("Buscando…")}</p>}
         {!!query.error && <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} />}
-        {query.data && !options.length && <p className="search-panel-status" role="status">{t("Nenhum resultado encontrado.")}</p>}
+        {query.data && !options.length && (
+          <div role="status"><EmptyState image="search" className="search-panel-empty" title={t("Nenhum resultado encontrado.")}>
+            {t("Tente outro termo ou use a busca avançada.")}</EmptyState></div>
+        )}
       </div>
       <footer className="search-panel-footer">
         <button type="button" className="text-btn" onClick={() => { onClose(); app.openAdvancedSearch(term); }}>
