@@ -11,7 +11,7 @@ import { useT } from "./language";
 import { IconChevronDown } from "./icons";
 
 /** Grupo de tarefas sem hierarquia (agenda, busca, etiqueta), com origem de cada item. */
-export function FlatGroup({ title, count, tasks, actions, aside, muted, late, empty, showOrigin = true, timeOnly, rescheduleAll, collapsible }: {
+export function FlatGroup({ title, count, tasks, actions, aside, muted, late, empty, footer, showOrigin = true, timeOnly, rescheduleAll, collapsible }: {
   title?: ReactNode;
   count?: number;
   tasks: TaskItem[];
@@ -21,6 +21,8 @@ export function FlatGroup({ title, count, tasks, actions, aside, muted, late, em
   /** Grupo de atrasadas: título e contagem na cor de atraso. */
   late?: boolean;
   empty?: ReactNode;
+  /** Fica no fim do cartão das tarefas, como o botão de adicionar e o editor de criação. */
+  footer?: ReactNode;
   showOrigin?: boolean;
   timeOnly?: boolean;
   rescheduleAll?: boolean;
@@ -30,7 +32,10 @@ export function FlatGroup({ title, count, tasks, actions, aside, muted, late, em
   const [expanded, setExpanded] = useState(true);
   const content = <>
     {!tasks.length && empty}
-    {tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} showOrigin={showOrigin} timeOnly={timeOnly} />)}
+    {(tasks.length > 0 || footer) && <div className="task-card">
+      {tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} showOrigin={showOrigin} timeOnly={timeOnly} />)}
+      {footer}
+    </div>}
   </>;
   return (
     <section className="task-group" aria-label={typeof title === "string" ? title : undefined}>

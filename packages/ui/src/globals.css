@@ -2894,3 +2894,31 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .sk-tabs .sk-shapes>div{display:grid;place-items:center;gap:5px}
 .sk-search-screen{padding-top:8px}
 .sk-search-screen .sk-shapes>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+/* Cartão sólido das listas, nas duas caras: o papel de parede e o mascote ficam atrás, e a leitura das tarefas não muda.
+   O título do grupo fica fora do cartão; por dentro, as linhas são separadas por um traço mais claro que a borda. */
+.task-card{--sep:color-mix(in srgb,var(--line) 75%,var(--surface));position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(20,20,15,.04),0 6px 18px rgba(20,20,15,.05)}
+.dark .task-card{box-shadow:none}
+.task-card:empty{display:none}
+.task-card+.task-card{margin-top:10px}
+.task-group>.sec-h,.list-group .sec-h,.agenda-read .sec-h{border-bottom:0}
+.task-card .task{padding:12px 14px;border-bottom:1px solid var(--sep);background:transparent}
+.task-card .task.sub{padding-inline-start:calc(14px + var(--task-depth,1) * var(--task-indent-step,30px))}
+.task-card>.task:last-child{border-bottom:0}
+.task-card>.task:first-child{border-start-start-radius:13px;border-start-end-radius:13px}
+.task-card>.task:last-child{border-end-start-radius:13px;border-end-end-radius:13px}
+.task-card .task.selected{background:color-mix(in srgb,var(--hover) 70%,var(--surface))}
+/* A seta das subtarefas continua pendurada à esquerda da bolinha, na mesma distância da borda da linha. */
+.task-card .task>.sub-toggle{margin-inline:-30px 4px}
+.task-card .add-task{height:44px;padding:0 14px}
+.task-card .t-editor.te-inline{margin:8px 10px}
+.task-card .drop-gap>.ins{inset-inline:14px}
+/* Aberto, o grupo deixa a sombra do cartão e o puxador aparecerem; a troca espera a abertura terminar. */
+.flat-group-content:not([data-collapsed])>.flat-group-content-inner,.section-contents:not([data-collapsed])>.section-contents-inner{overflow:visible;transition:overflow 0s var(--dur-base);transition-behavior:allow-discrete}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
+  .task-card .task{padding:12px}
+  .task-card .task.sub{padding-inline-start:calc(12px + var(--task-depth,1) * var(--task-indent-step,30px))}
+  .task-card .task>.sub-toggle{margin:-12px -10px -12px 0}
+  .task-card .add-task{padding:0 12px}
+}
+.phone .task-card .task{padding:12px}

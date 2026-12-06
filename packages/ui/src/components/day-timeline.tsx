@@ -275,9 +275,8 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
       )}
       <div ref={untimedZone} className={`tl-untimed${overUntimed ? " drag-over" : ""}`} onPointerDown={onPointerDown}>
         <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible
-          empty={<p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} />
+          empty={<p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} footer={addTask} />
       </div>
-      {addTask}
     </>
   );
 
@@ -298,8 +297,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
           ))}
           {isToday && nowIndex < 0 && sorted.length > 0 && nowLine}
         </section>
-        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible />
-        {addTask}
+        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible footer={addTask} />
       </div>
     );
   }

@@ -982,20 +982,22 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
           const content = (
             <>
               {section?.description && <p className="section-description">{section.description}</p>}
-              {!sectionCollapsed && dropGap(group.sectionId, null)}
-              {active.flatMap(block)}
-              {!archived && (
-                <AddTaskSlot slot={`add:${project.id}:${group.sectionId ?? "none"}`} defaults={{ projectId: project.id, sectionId: group.sectionId }}>
-                  {(start) => (
-                    <button type="button" className="add-task" data-flip={`add:${group.sectionId ?? "none"}`} onClick={start}>
-                      <span className="plus"><IconPlus /></span>{t("Adicionar tarefa")}</button>
-                  )}
-                </AddTaskSlot>
-              )}
+              <div className="task-card">
+                {!sectionCollapsed && dropGap(group.sectionId, null)}
+                {active.flatMap(block)}
+                {!archived && (
+                  <AddTaskSlot slot={`add:${project.id}:${group.sectionId ?? "none"}`} defaults={{ projectId: project.id, sectionId: group.sectionId }}>
+                    {(start) => (
+                      <button type="button" className="add-task" data-flip={`add:${group.sectionId ?? "none"}`} onClick={start}>
+                        <span className="plus"><IconPlus /></span>{t("Adicionar tarefa")}</button>
+                    )}
+                  </AddTaskSlot>
+                )}
+              </div>
               {done.length > 0 && (
                 <>
                   <div className="sec-h" data-flip={`done:${group.sectionId ?? "none"}`} style={{ color: "var(--text-2)", fontSize: 13, paddingTop: 12 }}>{t("Concluídas")}<span className="count">{done.length}</span></div>
-                  {done.flatMap(block)}
+                  <div className="task-card">{done.flatMap(block)}</div>
                 </>
               )}
               {!project.isInbox && !archived && (
@@ -1017,7 +1019,7 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
                 <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu}
                   collapsed={sectionCollapsed} onToggle={onToggleSection && (() => onToggleSection(group.sectionId))} />
-              ) : <div style={{ height: 10, borderBottom: "1px solid var(--line)" }} />}
+              ) : <div style={{ height: 10 }} />}
               {sectionCollapsed && dropGap(group.sectionId, null)}
               {hasHeader ? <SectionContents collapsed={sectionCollapsed}>{content}</SectionContents> : content}
             </GroupDrop>

@@ -86,13 +86,15 @@ export default function TodayPage() {
                 <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
                   empty={filter.active ? !total && !data.completedToday?.length && filter.empty : !data.overdue.length ? (
                     <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
-                  ) : undefined} />
-                <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
-                  {(start) => (
-                    <button type="button" className="add-task" data-flip="add:today" onClick={start}>
-                      <span className="plus"><IconPlus /></span>{t("Adicionar tarefa para hoje")}</button>
-                  )}
-                </AddTaskSlot>
+                  ) : undefined}
+                  footer={(
+                    <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
+                      {(start) => (
+                        <button type="button" className="add-task" data-flip="add:today" onClick={start}>
+                          <span className="plus"><IconPlus /></span>{t("Adicionar tarefa para hoje")}</button>
+                      )}
+                    </AddTaskSlot>
+                  )} />
                 {showDone && (query.data ? (
                   <FlatGroup title={t("Concluídas hoje")} count={data.completedToday?.length ?? 0} tasks={data.completedToday ?? []}
                     actions={actions} muted empty={!filter.active && <p className="hint" style={{ padding: "10px 4px" }}>{t("Nenhuma tarefa concluída hoje.")}</p>} />

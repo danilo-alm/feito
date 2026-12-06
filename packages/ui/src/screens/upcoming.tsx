@@ -129,8 +129,8 @@ export default function UpcomingPage() {
                         <IconPlus className="sm" />
                       </button>
                     </>}
-                    empty={<div className="sub" style={{ padding: "12px 4px", borderBottom: "1px solid var(--line)" }}>{t("Nada planejado.")}</div>} />
-                  <CreateSlot slot={`add:day:${day.date}`} defaults={{ dueDate: day.date }} />
+                    empty={<div className="sub" style={{ padding: "12px 4px" }}>{t("Nada planejado.")}</div>}
+                    footer={<CreateSlot slot={`add:day:${day.date}`} defaults={{ dueDate: day.date }} />} />
                 </div>
               );
             })}
