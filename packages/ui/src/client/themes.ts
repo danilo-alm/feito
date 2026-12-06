@@ -8,6 +8,7 @@ export type Appearance = Pick<Preferences, "theme" | "lightTheme" | "darkTheme" 
 const NAMES: Record<ThemeName, string> = {
   "feito-light": "Feito Claro",
   "feito-dark": "Feito Escuro",
+  "feito-darker": "Feito Darker",
   "feito-black": "Feito Preto",
   "catppuccin-latte": "Catppuccin Latte",
   "catppuccin-mocha": "Catppuccin Mocha",

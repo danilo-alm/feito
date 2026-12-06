@@ -53,6 +53,10 @@ Na interface, o destaque verde se adapta ao fundo para manter contraste AA:
 | --- | --- | --- | --- | --- |
 | Feito Claro | `#1E6B4E`, com texto branco | `#1E6449` | `#F6F4EF` | `#2A2926` |
 | Feito Escuro | `#6CCB98`, com texto `#10241A` | `#8CD1AB` | `#1B1A18` | `#EDE9E2` |
+| Feito Darker | `#3DD68C`, com texto `#05281A` | `#5EE3A1` | `#141518` | `#ECEDEF` |
+| Feito Preto | `#46F29C`, com texto `#00210F` | `#46F29C` | `#000000` | `#FFFFFF` |
+
+Feito Darker recupera a paleta fria usada pelo Feito Escuro antes dos neutros da marca.
 
 Os temas de terceiros (Catppuccin, Nord e outros) mantêm as próprias paletas.
 

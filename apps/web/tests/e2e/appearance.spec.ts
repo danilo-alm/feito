@@ -36,6 +36,34 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
+test("usa a paleta original no Feito Darker e lembra a escolha", async ({ page, isMobile }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/sign-in");
+  await openPortugueseLocalWorkspace(page);
+  await page.goto("/settings#aparencia");
+
+  const root = page.locator("html");
+  const darker = page.getByRole("radio", { name: "Feito Darker", exact: true });
+  if (isMobile) await darker.tap();
+  else await darker.press("Enter");
+  await expect(darker).toBeChecked();
+  await expect(root).toHaveAttribute("data-theme", "feito-light");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(root).toHaveAttribute("data-theme", "feito-darker");
+  await expect(root).toHaveCSS("--bg", "rgb(20, 21, 24)");
+  await expect(root).toHaveCSS("--accent", "rgb(61, 214, 140)");
+
+  await page.getByRole("button", { name: /^Cor de destaque/ }).click();
+  await page.getByRole("button", { name: "Violeta", exact: true }).click();
+  await expect(root).toHaveCSS("--accent", "rgb(157, 140, 255)");
+
+  await page.reload();
+  await expect(darker).toBeChecked();
+  await expect(root).toHaveAttribute("data-theme", "feito-darker");
+  await expect(root).toHaveCSS("--accent", "rgb(157, 140, 255)");
+});
+
 test("mostra as barras de rolagem ao ativar a opção e lembra a escolha", async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: isMobile ? "dark" : "light" });
   await page.goto("/sign-in");

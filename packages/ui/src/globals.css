@@ -20,6 +20,16 @@ html.dark,[data-theme="feito-dark"]{
   --proj-cereja:#F0779E;--proj-vermelho:#FF7B6E;--proj-coral:#FF9580;--proj-salmao:#F2A69E;--proj-laranja:#F59A4E;--proj-terracota:#EE9A70;--proj-ambar:#F2AA3E;--proj-amarelo:#E8C547;--proj-oliva:#B5C76A;--proj-limao:#A3D86A;--proj-verde:#8CD1AB;--proj-floresta:#7FB58C;--proj-menta:#7FDCC3;--proj-turquesa:#6CC9CF;--proj-petroleo:#6BB4D6;--proj-ceu:#7CC4F2;--proj-azul:#74AAFF;--proj-marinho:#8EA6E6;--proj-indigo:#9A9DFF;--proj-uva:#A88BE8;--proj-violeta:#B39BFF;--proj-lavanda:#C9B6F2;--proj-magenta:#E58AD9;--proj-rosa:#F08DB6;--proj-marrom:#C9A07E;--proj-taupe:#BBA893;--proj-grafite:#CFC9BE;--proj-cinza:#A09A90;
   color-scheme:dark;
 }
+html[data-theme="feito-darker"],[data-theme="feito-darker"]{
+  --bg:#141518;--sidebar:#191A1E;--surface:#1D1F23;--surface-raised:#202227;--surface-sunken:#17181C;
+  --overlay:#25272C;--overlay-line:#3A3D44;--hover:#26282D;--line:#2A2C32;--line-strong:#3D4047;
+  --text:#ECEDEF;--text-2:#A6A9B0;--text-3:#8A8D95;
+  --accent:#3DD68C;--accent-hover:#5EE3A1;--accent-text:#5EE3A1;--on-accent:#05281A;--focus:#5EE3A1;
+  --late:#FF6B63;--warn:#FFAA3B;--ok:#3DD68C;--p1:#FF6B63;--p2:#FFAA3B;--p3:#70A9FF;--p4:#8F939B;
+  --shadow:none;--lift:0 8px 20px rgba(0,0,0,.45),0 24px 56px rgba(0,0,0,.55);--pop-shadow:0 4px 12px rgba(0,0,0,.4),0 20px 44px rgba(0,0,0,.5);--scrim:rgba(0,0,0,.58);--toast:#ECEDEF;--on-toast:#141518;--tint:16%;
+  --proj-cereja:#F0779E;--proj-vermelho:#FF7B6E;--proj-coral:#FF9580;--proj-salmao:#F2A69E;--proj-laranja:#F59A4E;--proj-terracota:#EE9A70;--proj-ambar:#F2AA3E;--proj-amarelo:#E8C547;--proj-oliva:#B5C76A;--proj-limao:#A3D86A;--proj-verde:#8CD1AB;--proj-floresta:#7FB58C;--proj-menta:#7FDCC3;--proj-turquesa:#6CC9CF;--proj-petroleo:#6BB4D6;--proj-ceu:#7CC4F2;--proj-azul:#74AAFF;--proj-marinho:#8EA6E6;--proj-indigo:#9A9DFF;--proj-uva:#A88BE8;--proj-violeta:#B39BFF;--proj-lavanda:#C9B6F2;--proj-magenta:#E58AD9;--proj-rosa:#F08DB6;--proj-marrom:#C9A07E;--proj-taupe:#BBA893;--proj-grafite:#CFC9BE;--proj-cinza:#A09A90;
+  color-scheme:dark;
+}
 html[data-theme="feito-black"],[data-theme="feito-black"]{
   --bg:#000000;--sidebar:#000000;--surface:#0B0C0E;--surface-raised:#0E0F11;--surface-sunken:#050506;
   --overlay:#141518;--overlay-line:#5A5F68;--hover:#17181B;--line:#2C2F34;--line-strong:#4A4E55;
@@ -332,44 +342,44 @@ html[data-theme="nightfox"],[data-theme="nightfox"]{
 }
 /* As mesmas cores pintam o tema ativo e as amostras do seletor. */
 [data-accent="violet"][data-theme="feito-light"]{--accent:#6246EA;--accent-hover:#4E35D1;--accent-text:#5236D8;--on-accent:#FFFFFF;--focus:#5236D8}
-[data-accent="violet"][data-theme="feito-dark"]{--accent:#9D8CFF;--accent-hover:#B1A3FF;--accent-text:#B1A3FF;--on-accent:#17102E;--focus:#B1A3FF}
+[data-accent="violet"]:is([data-theme="feito-dark"],[data-theme="feito-darker"]){--accent:#9D8CFF;--accent-hover:#B1A3FF;--accent-text:#B1A3FF;--on-accent:#17102E;--focus:#B1A3FF}
 [data-accent="violet"][data-theme="feito-black"]{--accent:#B4A6FF;--accent-hover:#C9BFFF;--accent-text:#BEB2FF;--on-accent:#120B2A;--focus:#BEB2FF}
 [data-accent="teal"][data-theme="feito-light"]{--accent:#0F766E;--accent-hover:#115E59;--accent-text:#115E59;--on-accent:#FFFFFF;--focus:#115E59}
-[data-accent="teal"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#2DD4BF;--accent-hover:#5EEAD4;--accent-text:#5EEAD4;--on-accent:#042F2E;--focus:#5EEAD4}
+[data-accent="teal"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#2DD4BF;--accent-hover:#5EEAD4;--accent-text:#5EEAD4;--on-accent:#042F2E;--focus:#5EEAD4}
 [data-accent="cyan"][data-theme="feito-light"]{--accent:#0E7490;--accent-hover:#155E75;--accent-text:#155E75;--on-accent:#FFFFFF;--focus:#155E75}
-[data-accent="cyan"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#22D3EE;--accent-hover:#67E8F9;--accent-text:#67E8F9;--on-accent:#083344;--focus:#67E8F9}
+[data-accent="cyan"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#22D3EE;--accent-hover:#67E8F9;--accent-text:#67E8F9;--on-accent:#083344;--focus:#67E8F9}
 [data-accent="blue"][data-theme="feito-light"]{--accent:#2563EB;--accent-hover:#1D4ED8;--accent-text:#1D4ED8;--on-accent:#FFFFFF;--focus:#1D4ED8}
-[data-accent="blue"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#60A5FA;--accent-hover:#93C5FD;--accent-text:#93C5FD;--on-accent:#172554;--focus:#93C5FD}
+[data-accent="blue"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#60A5FA;--accent-hover:#93C5FD;--accent-text:#93C5FD;--on-accent:#172554;--focus:#93C5FD}
 [data-accent="indigo"][data-theme="feito-light"]{--accent:#4F46E5;--accent-hover:#4338CA;--accent-text:#4F46E5;--on-accent:#FFFFFF;--focus:#4F46E5}
-[data-accent="indigo"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#818CF8;--accent-hover:#A5B4FC;--accent-text:#A5B4FC;--on-accent:#1E1B4B;--focus:#A5B4FC}
+[data-accent="indigo"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#818CF8;--accent-hover:#A5B4FC;--accent-text:#A5B4FC;--on-accent:#1E1B4B;--focus:#A5B4FC}
 [data-accent="purple"][data-theme="feito-light"]{--accent:#9333EA;--accent-hover:#7E22CE;--accent-text:#7E22CE;--on-accent:#FFFFFF;--focus:#7E22CE}
-[data-accent="purple"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#C084FC;--accent-hover:#D8B4FE;--accent-text:#D8B4FE;--on-accent:#3B0764;--focus:#D8B4FE}
+[data-accent="purple"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#C084FC;--accent-hover:#D8B4FE;--accent-text:#D8B4FE;--on-accent:#3B0764;--focus:#D8B4FE}
 [data-accent="magenta"][data-theme="feito-light"]{--accent:#C026D3;--accent-hover:#A21CAF;--accent-text:#A21CAF;--on-accent:#FFFFFF;--focus:#A21CAF}
-[data-accent="magenta"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#E879F9;--accent-hover:#F0ABFC;--accent-text:#F0ABFC;--on-accent:#4A044E;--focus:#F0ABFC}
+[data-accent="magenta"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#E879F9;--accent-hover:#F0ABFC;--accent-text:#F0ABFC;--on-accent:#4A044E;--focus:#F0ABFC}
 [data-accent="pink"][data-theme="feito-light"]{--accent:#DB2777;--accent-hover:#BE185D;--accent-text:#BE185D;--on-accent:#FFFFFF;--focus:#BE185D}
-[data-accent="pink"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#F472B6;--accent-hover:#F9A8D4;--accent-text:#F9A8D4;--on-accent:#500724;--focus:#F9A8D4}
+[data-accent="pink"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#F472B6;--accent-hover:#F9A8D4;--accent-text:#F9A8D4;--on-accent:#500724;--focus:#F9A8D4}
 [data-accent="red"][data-theme="feito-light"]{--accent:#E11D48;--accent-hover:#BE123C;--accent-text:#BE123C;--on-accent:#FFFFFF;--focus:#BE123C}
-[data-accent="red"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#FB7185;--accent-hover:#FDA4AF;--accent-text:#FDA4AF;--on-accent:#4C0519;--focus:#FDA4AF}
+[data-accent="red"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#FB7185;--accent-hover:#FDA4AF;--accent-text:#FDA4AF;--on-accent:#4C0519;--focus:#FDA4AF}
 [data-accent="orange"][data-theme="feito-light"]{--accent:#C2410C;--accent-hover:#9A3412;--accent-text:#9A3412;--on-accent:#FFFFFF;--focus:#9A3412}
-[data-accent="orange"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#FB923C;--accent-hover:#FDBA74;--accent-text:#FDBA74;--on-accent:#431407;--focus:#FDBA74}
+[data-accent="orange"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#FB923C;--accent-hover:#FDBA74;--accent-text:#FDBA74;--on-accent:#431407;--focus:#FDBA74}
 [data-accent="amber"][data-theme="feito-light"]{--accent:#B45309;--accent-hover:#92400E;--accent-text:#92400E;--on-accent:#FFFFFF;--focus:#92400E}
-[data-accent="amber"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#FBBF24;--accent-hover:#FCD34D;--accent-text:#FCD34D;--on-accent:#451A03;--focus:#FCD34D}
+[data-accent="amber"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#FBBF24;--accent-hover:#FCD34D;--accent-text:#FCD34D;--on-accent:#451A03;--focus:#FCD34D}
 [data-accent="mint"][data-theme="feito-light"]{--accent:#047857;--accent-hover:#036247;--accent-text:#036247;--on-accent:#FFFFFF;--focus:#036247}
-[data-accent="mint"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#74E7C4;--accent-hover:#93ECD1;--accent-text:#93ECD1;--on-accent:#141518;--focus:#93ECD1}
+[data-accent="mint"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#74E7C4;--accent-hover:#93ECD1;--accent-text:#93ECD1;--on-accent:#141518;--focus:#93ECD1}
 [data-accent="lime"][data-theme="feito-light"]{--accent:#4D7C0F;--accent-hover:#3F660C;--accent-text:#3F660C;--on-accent:#FFFFFF;--focus:#3F660C}
-[data-accent="lime"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#A3E635;--accent-hover:#B7EC61;--accent-text:#B7EC61;--on-accent:#141518;--focus:#B7EC61}
+[data-accent="lime"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#A3E635;--accent-hover:#B7EC61;--accent-text:#B7EC61;--on-accent:#141518;--focus:#B7EC61}
 [data-accent="sky"][data-theme="feito-light"]{--accent:#0369A1;--accent-hover:#025684;--accent-text:#025684;--on-accent:#FFFFFF;--focus:#025684}
-[data-accent="sky"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#38BDF8;--accent-hover:#64CCFA;--accent-text:#64CCFA;--on-accent:#141518;--focus:#64CCFA}
+[data-accent="sky"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#38BDF8;--accent-hover:#64CCFA;--accent-text:#64CCFA;--on-accent:#141518;--focus:#64CCFA}
 [data-accent="lavender"][data-theme="feito-light"]{--accent:#7653AC;--accent-hover:#61448D;--accent-text:#61448D;--on-accent:#FFFFFF;--focus:#61448D}
-[data-accent="lavender"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#CEC0F4;--accent-hover:#D9CEF6;--accent-text:#D9CEF6;--on-accent:#141518;--focus:#D9CEF6}
+[data-accent="lavender"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#CEC0F4;--accent-hover:#D9CEF6;--accent-text:#D9CEF6;--on-accent:#141518;--focus:#D9CEF6}
 [data-accent="coral"][data-theme="feito-light"]{--accent:#B43C34;--accent-hover:#94312B;--accent-text:#94312B;--on-accent:#FFFFFF;--focus:#94312B}
-[data-accent="coral"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#FF9380;--accent-hover:#FFAB9C;--accent-text:#FFAB9C;--on-accent:#141518;--focus:#FFAB9C}
+[data-accent="coral"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#FF9380;--accent-hover:#FFAB9C;--accent-text:#FFAB9C;--on-accent:#141518;--focus:#FFAB9C}
 [data-accent="terracotta"][data-theme="feito-light"]{--accent:#9F4829;--accent-hover:#823B22;--accent-text:#823B22;--on-accent:#FFFFFF;--focus:#823B22}
-[data-accent="terracotta"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#E9A07F;--accent-hover:#EEB59B;--accent-text:#EEB59B;--on-accent:#141518;--focus:#EEB59B}
+[data-accent="terracotta"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#E9A07F;--accent-hover:#EEB59B;--accent-text:#EEB59B;--on-accent:#141518;--focus:#EEB59B}
 [data-accent="yellow"][data-theme="feito-light"]{--accent:#806000;--accent-hover:#694F00;--accent-text:#694F00;--on-accent:#FFFFFF;--focus:#694F00}
-[data-accent="yellow"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#FACC15;--accent-hover:#FBD748;--accent-text:#FBD748;--on-accent:#141518;--focus:#FBD748}
+[data-accent="yellow"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#FACC15;--accent-hover:#FBD748;--accent-text:#FBD748;--on-accent:#141518;--focus:#FBD748}
 [data-accent="graphite"][data-theme="feito-light"]{--accent:#596275;--accent-hover:#495060;--accent-text:#495060;--on-accent:#FFFFFF;--focus:#495060}
-[data-accent="graphite"]:is([data-theme="feito-dark"],[data-theme="feito-black"]){--accent:#AAB6CB;--accent-hover:#BDC6D6;--accent-text:#BDC6D6;--on-accent:#141518;--focus:#BDC6D6}
+[data-accent="graphite"]:is([data-theme="feito-dark"],[data-theme="feito-darker"],[data-theme="feito-black"]){--accent:#AAB6CB;--accent-hover:#BDC6D6;--accent-text:#BDC6D6;--on-accent:#141518;--focus:#BDC6D6}
 html[data-accent="custom"]{--accent:var(--custom-accent);--accent-hover:var(--custom-accent-hover);--accent-text:var(--custom-accent);--on-accent:var(--custom-on-accent);--focus:var(--custom-accent)}
 :root{
   /* Derivados: tintas por alfa a partir da cor de cada tema. */

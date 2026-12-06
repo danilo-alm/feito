@@ -67,7 +67,7 @@ export function customAccentTokens(color: HexAccent, dark: boolean) {
   const readable = (candidate: HexAccent) => {
     const level = luminance(candidate) + 0.05;
     const onButton = luminance(foreground) + 0.05;
-    // The accent doubles as text on tinted surfaces in all three Feito themes.
+    // The accent doubles as text on tinted surfaces in Feito themes.
     return dark
       ? level >= 4.5 * Math.max(onButton, luminance(tint(candidate, "#242320", 0.16)) + 0.05,
         luminance(tint(candidate, "#0b0c0e", 0.2)) + 0.05)
