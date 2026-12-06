@@ -36,7 +36,7 @@ mod supported {
     #[derive(Deserialize)]
     #[serde(tag = "mode", rename_all = "camelCase")]
     enum Clock {
-        Idle,
+        Idle { millis: u64 },
         Running { millis: u64 },
         Paused { millis: u64 },
         Waiting { millis: u64 },
@@ -45,8 +45,7 @@ mod supported {
     impl Clock {
         fn display(&self, now: u64) -> (String, bool) {
             let (millis, waiting) = match *self {
-                Self::Idle => return ("--:--".into(), false),
-                Self::Paused { millis } => (millis, false),
+                Self::Idle { millis } | Self::Paused { millis } => (millis, false),
                 Self::Running { millis } if now < millis => (millis - now, false),
                 Self::Running { millis } | Self::Waiting { millis } => {
                     (now.saturating_sub(millis), true)
@@ -200,16 +199,23 @@ mod supported {
         }
 
         #[test]
-        fn pause_and_idle_do_not_depend_on_current_time() {
+        fn paused_clock_shows_remaining_time_and_waiting_clock_shows_overtime() {
             assert_eq!(
                 Clock::Paused { millis: 6000 }.display(99_000),
                 ("00:06".into(), false)
             );
-            assert_eq!(Clock::Idle.display(99_000), ("--:--".into(), false));
             assert_eq!(
                 Clock::Waiting { millis: 95_000 }.display(99_000),
                 ("+00:04".into(), true)
             );
+        }
+
+        #[test]
+        fn idle_clock_shows_the_next_focus_duration_without_ticking() {
+            let clock = Clock::Idle { millis: 1_800_000 };
+            assert_eq!(clock.display(0), ("30:00".into(), false));
+            assert_eq!(clock.display(99_000), ("30:00".into(), false));
+            assert!(!clock.ticks());
         }
     }
 }
@@ -223,7 +229,7 @@ mod macos {
     };
 
     // Matches the glyph strip drawn by the WebView with the system font at 2×.
-    const GLYPHS: &[u8] = b"0123456789:+-";
+    const GLYPHS: &[u8] = b"0123456789:+";
     const CELL_WIDTH: usize = 18;
     const HEIGHT: usize = 44;
     pub const GLYPH_BYTES: usize = GLYPHS.len() * CELL_WIDTH * HEIGHT;

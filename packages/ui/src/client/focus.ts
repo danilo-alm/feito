@@ -1,10 +1,44 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { applyFocusCommand, type FocusCommand } from "@feito/core/domain/focus";
 import type { FocusSession, FocusSessionView } from "@feito/core/types";
-import type { EditFocusInput, StartFocusInput } from "@feito/core/validation/focus";
+import { defaultFocusSettings, focusSettings, type EditFocusInput, type FocusSettings, type StartFocusInput } from "@feito/core/validation/focus";
 import { api, ApiFailure } from "./api";
 import { beginProjection, invalidate, setQueryData } from "./store";
+
+const SETTINGS_KEY = "feito.focus-settings";
+const settingsListeners = new Set<() => void>();
+
+/** Lengths last used on this device. Settings that no longer pass the contract fall back to the defaults. */
+export function getSavedFocusSettings(): FocusSettings {
+  try {
+    const parsed = focusSettings.safeParse(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null"));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // Without storage, each dialog starts from the defaults.
+  }
+  return defaultFocusSettings;
+}
+
+export function saveFocusSettings(settings: FocusSettings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // The session starts all the same; only the memory of the lengths is lost.
+    return;
+  }
+  settingsListeners.forEach((listener) => listener());
+}
+
+function subscribeToFocusSettings(listener: () => void) {
+  settingsListeners.add(listener);
+  return () => { settingsListeners.delete(listener); };
+}
+
+export function useSavedFocusMinutes() {
+  return useSyncExternalStore(subscribeToFocusSettings, () => getSavedFocusSettings().focusMinutes,
+    () => defaultFocusSettings.focusMinutes);
+}
 
 /** Key of the running session. Every focus read starts with `focus:`. */
 export const currentFocusKey = "focus:current";

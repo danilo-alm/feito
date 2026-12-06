@@ -6,11 +6,12 @@ import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type K
 import { focusState, type FocusState } from "@feito/core/domain/focus";
 import type { FocusCompletion, FocusSession, FocusSessionView, ProjectSummary, SearchResult, TaskItem, TodayView } from "@feito/core/types";
 import {
-  defaultFocusSettings, focusSettings, maxFocusNoteLength, maxFocusPlanTasks, type FocusPhase, type FocusSettings,
+  defaultFocusSettings, maxFocusNoteLength, maxFocusPlanTasks, type FocusPhase, type FocusSettings,
 } from "@feito/core/validation/focus";
 import { api } from "../client/api";
 import {
-  commandFocus, currentFocusKey, editFocus, notifyFocus, playFocusChime, removeFocus, startFocus, stepMinutes, useNow,
+  commandFocus, currentFocusKey, editFocus, getSavedFocusSettings, notifyFocus, playFocusChime, removeFocus,
+  saveFocusSettings, startFocus, stepMinutes, useNow,
 } from "../client/focus";
 import { formatInstantTime } from "../client/dates";
 import { useQuery } from "../client/store";
@@ -218,28 +219,8 @@ const DURATIONS: readonly { key: DurationKey; label: string; max: number }[] = [
   { key: "breakMinutes", label: "Pausa", max: 60 },
   { key: "longBreakMinutes", label: "Pausa longa", max: 90 },
 ];
-const SETTINGS_KEY = "feito.focus-settings";
 const SCOPES: readonly Scope[] = ["free", "project", "tasks"];
 const SCOPE_LABELS: Record<Scope, string> = { tasks: "Tarefas", project: "Projeto", free: "Livre" };
-
-/** Lengths last used on this device. Settings that no longer pass the contract fall back to the defaults. */
-function savedSettings(): FocusSettings {
-  try {
-    const parsed = focusSettings.safeParse(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null"));
-    if (parsed.success) return parsed.data;
-  } catch {
-    // Without storage, each dialog starts from the defaults.
-  }
-  return defaultFocusSettings;
-}
-
-function saveSettings(settings: FocusSettings) {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    // The session starts all the same; only the memory of the lengths is lost.
-  }
-}
 
 /** One digit of the minutes, rolled in from below when the value grows and from above when it shrinks. */
 function Reel({ digit, direction }: { digit: string; direction: 1 | -1 }) {
@@ -358,7 +339,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
     setPicked((defaults.tasks ?? []).map((task) => ({ projectId: "", ...task })));
     setProjectId(defaults.projectId ?? "");
     setScope(defaults.tasks?.length ? "tasks" : defaults.projectId ? "project" : "free");
-    setSettings(savedSettings());
+    setSettings(getSavedFocusSettings());
     setText("");
   }, [defaults]);
 
@@ -397,7 +378,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
   const submit = async () => {
     if (!ready || busy) return;
     setBusy(true);
-    saveSettings(settings);
+    saveFocusSettings(settings);
     const started = await app.run(() => startFocus({
       settings,
       scope: scope === "tasks" ? { kind: "tasks", taskIds: picked.map(({ id }) => id) }

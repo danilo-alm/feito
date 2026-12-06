@@ -13,12 +13,24 @@ test("a barra acompanha a sessão de foco e a preferência do dispositivo", asyn
     window.dispatchEvent(new CustomEvent("test:focus-tray-action", { detail: value }));
   }, detail);
 
-  await page.goto("/#/focus");
+  await page.goto("/#/settings");
+  if (testInfo.project.name === "macos") {
+    await expect(page.getByRole("tab").last()).toHaveText("Misc");
+  }
+  await openSettingsSection(page, "Misc");
+  const always = page.getByRole("switch", { name: "Sempre mostrar o Pomodoro na barra do sistema" });
+  await expect(always).toHaveAttribute("aria-checked", "false");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(tray).toHaveAttribute("data-test-focus-tray", "null");
+  await always.click();
+  await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle","millis":1500000/);
+
+  await page.goto("/#/focus");
   await page.getByRole("button", { name: "Começar foco", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Começar foco" });
   await dialog.getByRole("tab", { name: "Livre", exact: true }).click();
-  await dialog.getByRole("button", { name: /^Começar \d+ min$/ }).click();
+  await dialog.getByRole("button", { name: "Aumentar Foco", exact: true }).click();
+  await dialog.getByRole("button", { name: "Começar 30 min", exact: true }).click();
   await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"running"/);
 
   if (testInfo.project.name === "macos") {
@@ -39,21 +51,13 @@ test("a barra acompanha a sessão de foco e a preferência do dispositivo", asyn
   }
 
   await page.getByRole("button", { name: "Encerrar sessão", exact: true }).click();
-  await expect(tray).toHaveAttribute("data-test-focus-tray", "null");
+  await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle","millis":1800000/);
 
   await page.goto("/#/settings");
-  if (testInfo.project.name === "macos") {
-    await expect(page.getByRole("tab").last()).toHaveText("Misc");
-  }
   await openSettingsSection(page, "Misc");
-  const always = page.getByRole("switch", { name: "Sempre mostrar o Pomodoro na barra do sistema" });
-  await expect(always).toHaveAttribute("aria-checked", "false");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await always.click();
-  await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle"/);
   await page.reload();
   await expect(always).toHaveAttribute("aria-checked", "true");
-  await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle"/);
+  await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle","millis":1800000/);
   await always.click();
   await expect(tray).toHaveAttribute("data-test-focus-tray", "null");
 });

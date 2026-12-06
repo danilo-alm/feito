@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { focusState } from "@feito/core/domain/focus";
 import { errorMessage } from "@feito/ui/client/api";
 import { useFocusTrayAlwaysVisible } from "@feito/ui/client/device-preferences";
-import { commandFocus } from "@feito/ui/client/focus";
+import { commandFocus, useSavedFocusMinutes } from "@feito/ui/client/focus";
 import { cacheScope } from "@feito/ui/client/store";
 import { PHASE_NAMES, useCurrentFocus } from "@feito/ui/components/focus";
 import { useT } from "@feito/ui/components/language";
@@ -16,7 +16,7 @@ const titlebar = detectTitlebar();
 export const focusTrayPlatform = isTauri() && (titlebar === "macos" || titlebar === "linux") ? titlebar : null;
 
 type TrayAction = "toggle" | "next";
-type TrayClock = { mode: "idle" } | { mode: "running" | "paused" | "waiting"; millis: number };
+type TrayClock = { mode: "idle" | "running" | "paused" | "waiting"; millis: number };
 type Presentation = { clock: TrayClock; tooltip: string; overtime_tooltip?: string; glyphs?: number[] };
 
 let cachedGlyphs: number[] | undefined;
@@ -24,7 +24,7 @@ let cachedGlyphs: number[] | undefined;
 /** Draw the menu-bar glyphs once. The native timer composes them at 2× as the time changes. */
 function timerGlyphs() {
   if (cachedGlyphs) return cachedGlyphs;
-  const characters = "0123456789:+-";
+  const characters = "0123456789:+";
   const width = 18;
   const height = 44;
   const canvas = document.createElement("canvas");
@@ -56,6 +56,7 @@ export function FocusTray({ platform, workspaceReady }: { platform: Platform; wo
   const { data } = useCurrentFocus(workspaceReady);
   const session = workspaceReady ? data?.session : undefined;
   const alwaysVisible = useFocusTrayAlwaysVisible();
+  const savedFocusMinutes = useSavedFocusMinutes();
   const sending = useRef(false);
   const scope = cacheScope();
   const handleAction = useEffectEvent(async (action: TrayAction) => {
@@ -85,7 +86,10 @@ export function FocusTray({ platform, workspaceReady }: { platform: Platform; wo
   useEffect(() => {
     const now = Date.now();
     const state = session ? focusState(session, now) : undefined;
-    let presentation: Presentation | null = alwaysVisible ? { clock: { mode: "idle" }, tooltip: t("Sem sessão de foco ativa") } : null;
+    let presentation: Presentation | null = alwaysVisible ? {
+      clock: { mode: "idle", millis: savedFocusMinutes * 60_000 },
+      tooltip: t("Sem sessão de foco ativa"),
+    } : null;
     if (state && state.status !== "ended") {
       const phase = t(PHASE_NAMES[state.phase]);
       const overtime = state.phase === "focus" ? t("Foco concluído") : t("Pausa concluída");
@@ -102,7 +106,7 @@ export function FocusTray({ platform, workspaceReady }: { platform: Platform; wo
     }
     if (presentation && platform === "macos") presentation.glyphs = timerGlyphs();
     void invoke("update_focus_tray", { presentation }).catch(console.error);
-  }, [alwaysVisible, platform, session, t]);
+  }, [alwaysVisible, platform, savedFocusMinutes, session, t]);
 
   return null;
 }
