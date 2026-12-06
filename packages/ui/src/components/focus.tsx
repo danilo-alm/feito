@@ -217,7 +217,7 @@ const DURATIONS: readonly { key: DurationKey; label: string; max: number }[] = [
   { key: "longBreakMinutes", label: "Pausa longa", max: 90 },
 ];
 const SETTINGS_KEY = "feito.focus-settings";
-const SCOPES: readonly Scope[] = ["tasks", "project", "free"];
+const SCOPES: readonly Scope[] = ["free", "project", "tasks"];
 const SCOPE_LABELS: Record<Scope, string> = { tasks: "Tarefas", project: "Projeto", free: "Livre" };
 
 /** Lengths last used on this device. Settings that no longer pass the contract fall back to the defaults. */
