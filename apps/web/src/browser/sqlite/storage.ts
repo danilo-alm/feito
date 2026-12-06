@@ -32,7 +32,6 @@ export const queryFiles = {
   advanceGeneration: "advance-generation.sql",
   pendingOperation: "pending-operation.sql",
   queue: "queue.sql",
-  importProfile: "import-profile.sql",
   loadScope: "load-scope.sql",
   applyChanges: "apply-changes.sql",
   commentContext: "comment-context.sql",
@@ -221,10 +220,83 @@ export function createSqliteStorage(db: Database, sql: Queries) {
     });
   }
 
+  function writeSnapshotLayer(spaceId: string, layer: "working" | "confirmed", workspace: Workspace) {
+    const p = workspace.preferences;
+    db.exec({
+      sql: `INSERT INTO preferences (space_id, layer, timezone, theme, locale, today_layout, upcoming_layout, light_theme, dark_theme, accent, today_timeline)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+            ON CONFLICT (space_id, layer) DO UPDATE SET
+              timezone = excluded.timezone, theme = excluded.theme, locale = excluded.locale,
+              today_layout = excluded.today_layout, upcoming_layout = excluded.upcoming_layout,
+              light_theme = excluded.light_theme, dark_theme = excluded.dark_theme,
+              accent = excluded.accent, today_timeline = excluded.today_timeline`,
+      bind: [
+        spaceId, layer, p.timezone, p.theme, p.locale ?? null, p.todayLayout ?? null,
+        p.upcomingLayout ?? null, p.lightTheme ?? null, p.darkTheme ?? null, p.accent ?? null,
+        p.todayTimeline === undefined ? null : p.todayTimeline ? 1 : 0,
+      ],
+    });
+    const payload = JSON.stringify(snapshotPayloadForWorkspace(workspace));
+    for (const statement of applySnapshotStatements) {
+      db.exec({ sql: statement, bind: [spaceId, layer, payload] });
+    }
+  }
+
   const storage = {
     importProfile(profile: SQLiteProfile) {
       db.transaction("IMMEDIATE", () => {
-        db.exec({ sql: sql.importProfile, bind: [JSON.stringify(profile)] });
+        if (db.selectValue("SELECT 1 FROM selection") !== undefined) {
+          throw new Error("SQLite workspace already contains a profile");
+        }
+        const { selection, local, accountWithoutReplica, remotes } = profile;
+        if (local) {
+          db.exec({ sql: "INSERT INTO spaces (id, kind) VALUES (?1, 'local')", bind: [local.id] });
+          writeSnapshotLayer(local.id, "working", local.workspace);
+          for (const [id, receipt] of Object.entries(local.imports ?? {})) {
+            db.exec({
+              sql: "INSERT INTO import_receipts (space_id, id, binding, result) VALUES (?1, ?2, ?3, ?4)",
+              bind: [local.id, id, receipt.binding, JSON.stringify(receipt.result)],
+            });
+          }
+        }
+        if (accountWithoutReplica) {
+          db.exec({
+            sql: "INSERT INTO spaces (id, kind, origin, account_id, account_email) VALUES (?1, 'remote', ?2, ?3, ?4)",
+            bind: [accountWithoutReplica.id, accountWithoutReplica.origin, accountWithoutReplica.user.id, accountWithoutReplica.user.email],
+          });
+        }
+        for (const remote of remotes) {
+          db.exec({
+            sql: "INSERT INTO spaces (id, kind, origin, account_id, account_email, server_order) VALUES (?1, 'remote', ?2, ?3, ?4, ?5)",
+            bind: [remote.id, remote.origin, remote.user.id, remote.user.email, remote.order ?? null],
+          });
+          db.exec({
+            sql: "INSERT INTO replica_state (space_id, cursor, notice, next_sequence, sync_paused) VALUES (?1, ?2, ?3, ?4, ?5)",
+            bind: [remote.id, remote.cursor, remote.notice ?? null, remote.pending.length + 1, remote.syncPaused ? 1 : 0],
+          });
+          writeSnapshotLayer(remote.id, "confirmed", remote.confirmed);
+          writeSnapshotLayer(remote.id, "working", remote.working);
+          remote.pending.forEach((op, index) => {
+            db.exec({
+              sql: `INSERT INTO pending_operations (space_id, sequence, id, method, path, authored_at, body, generated_ids, sent)
+                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+              bind: [
+                remote.id, index + 1, op.id, op.method, op.path, op.authoredAt,
+                op.body === undefined ? null : JSON.stringify(op.body),
+                op.generatedIds === undefined ? null : JSON.stringify(op.generatedIds),
+                op.sent ? 1 : 0,
+              ],
+            });
+          });
+        }
+        db.exec({
+          sql: `INSERT INTO selection (id, generation, epoch, space_id, current_server_id, discover_session, revoke_session)
+                VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)`,
+          bind: [
+            selection.generation, selection.epoch, selection.spaceId ?? null,
+            selection.currentServerId ?? null, selection.discoverSession ? 1 : 0, selection.revokeSession ?? null,
+          ],
+        });
       });
     },
     readTask: (selection: SQLiteSelection, id: string) => scoped(selection, sql.task, id)?.[0],

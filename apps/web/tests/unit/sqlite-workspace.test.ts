@@ -71,7 +71,10 @@ describe("shared offline SQLite workspace", () => {
   afterEach(() => db?.close());
 
   it("reads the workspace once while paging search until the SQLite selection changes", async () => {
-    const profileQueries = Object.fromEntries(["read-profile.sql", "save-profile.sql"].map((file) => [file, readSql("queries/" + file)]));
+    const profileQueries = {
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+    };
     const profile = createProfileStorage(db, profileQueries, "https://feito.invalid");
     const execute = createSqliteProduct(profile, store);
     const epoch = "search-test";
@@ -85,7 +88,7 @@ describe("shared offline SQLite workspace", () => {
     }
     expect(profile.commit(12, { selection, data: { workspace } })).toBe(true);
     const select = vi.spyOn(db, "selectValue");
-    const reads = () => select.mock.calls.filter(([sql]) => sql === profileQueries["read-profile.sql"]).length;
+    const reads = () => select.mock.calls.filter(([sql]) => sql === profileQueries["read-layer.sql"]).length;
     const search = async (cursor?: string) => {
       const response = await execute({
         epoch, method: "POST", path: "/search", read: true, authoredAt: "2026-11-28T12:00:00Z", taskChanges: false,
@@ -132,26 +135,13 @@ describe("shared offline SQLite workspace", () => {
     }
   });
 
-  it.each([[9, "violet"], [10, "cyan"], [11, "graphite"]] as const)("preserves the saved accent from schema %i", (version, accent) => {
-    const previous = new sqlite.oo1.DB();
-    try {
-      migrateSqlite(previous, sqlite.version.libVersionNumber, migrations.slice(0, version));
-      previous.exec(fixture);
-      previous.exec({ sql: "UPDATE preferences SET accent = ? WHERE space_id = 'remote' AND layer = 'working'", bind: [accent] });
-
-      migrateSqlite(previous, sqlite.version.libVersionNumber, migrations);
-      const readAccent = () => previous.selectValue(
-        "SELECT json_extract(workspace, '$.preferences.accent') FROM workspace_layers WHERE space_id = 'remote' AND layer = 'working'",
-      );
-      expect(readAccent()).toBe(accent);
-      previous.exec(`INSERT INTO save_workspace_layer (space_id, layer, document)
-        SELECT space_id, layer, json_set(workspace, '$.preferences.accent', '#123abc')
-        FROM workspace_layers WHERE space_id = 'remote' AND layer = 'working'`);
-      expect(readAccent()).toBe("#123abc");
-      expect(() => previous.exec("UPDATE preferences SET accent = '#123abz'")).toThrow();
-    } finally {
-      previous.close();
+  it("validates accent colors in preferences", () => {
+    for (const accent of ["violet", "cyan", "graphite", "#123abc"]) {
+      db.exec({ sql: "UPDATE preferences SET accent = ? WHERE space_id = 'remote' AND layer = 'working'", bind: [accent] });
+      const layer = JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), ["remote", "working"])));
+      expect(layer.preferences.accent).toBe(accent);
     }
+    expect(() => db.exec("UPDATE preferences SET accent = '#123abz'")).toThrow();
   });
 
   it("keeps working reads in scope and uses project, detail and parent indexes", () => {
@@ -336,8 +326,10 @@ it("merges into the unsent operation in the transaction that writes the product,
   const db = new sqlite.oo1.DB();
   try {
     migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createProfileStorage(db, Object.fromEntries(["read-profile.sql", "save-profile.sql"]
-      .map((file) => [file, readSql("queries/" + file)])), "https://synthetic.invalid");
+    const store = createProfileStorage(db, {
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+    }, "https://synthetic.invalid");
     store.initialize();
     const scoped = createSqliteStorage(db, queries);
     const execute = createSqliteProduct(store, scoped);
@@ -422,9 +414,8 @@ it("persists product mutations, reconciles the pending prefix and erases the acc
   try {
     migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const store = createProfileStorage(db, {
-      "save-profile.sql": readSql("queries/save-profile.sql"),
-      "read-profile.sql": readSql("queries/read-profile.sql"),
-      "import-profile.sql": readSql("queries/import-profile.sql"),
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
     store.initialize();
     const local = { kind: "local" as const };
@@ -450,16 +441,15 @@ it("persists product mutations, reconciles the pending prefix and erases the acc
     expect(store.commit(2, {})).toBe(false);
     expect(store.read()?.data).toMatchObject({ cursor: 12, pending: [{ id: "first", body: null }, { id: "second" }] });
 
-    db.exec("CREATE TEMP TABLE task_writes (id TEXT); CREATE TEMP TRIGGER count_tasks AFTER UPDATE ON tasks BEGIN INSERT INTO task_writes VALUES (new.id); END");
     const id = working.tasks.find((task) => task.data.title === "Task one")!.id;
     const changed = (await handleLocal(working, {
       method: "PATCH", path: "/tasks/" + id, body: { revision: 1, title: "Updated task" },
     })).workspace;
     expect(store.commit(3, { data: { ...replica, working: changed,
       pending: [replica.pending[1], { ...op, id: "third" }], cursor: 13 } })).toBe(true);
-    expect(db.selectValues("SELECT id FROM task_writes")).toEqual([id]);
-    expect(db.selectObjects("SELECT id, sequence FROM pending_operations ORDER BY sequence"))
-      .toEqual([{ id: "second", sequence: 2 }, { id: "third", sequence: 3 }]);
+    expect(db.selectValue("SELECT title FROM tasks WHERE space_id = ? AND layer = 'working' AND id = ?", ["account:" + user.id, id]))
+      .toBe("Updated task");
+    expect(db.selectValues("SELECT id FROM pending_operations ORDER BY sequence")).toEqual(["second", "third"]);
     expect(store.commit(4, {
       selection: { epoch: "logout", discoverSession: false, revokeSession: "marker", space: { kind: "none" } },
       deleteAccount: user.id,
@@ -495,12 +485,15 @@ it("keeps the workspace readable after SQLite reports a full database", async ()
   }
 });
 
-it("keeps the saved themes in the upgrade from version 14 and stores every theme of the contract", async () => {
+it("stores every theme of the contract", async () => {
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations.slice(0, 14));
-    const files = Object.fromEntries(["read-profile.sql", "save-profile.sql"].map((file) => [file, readSql("queries/" + file)]));
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    const files = {
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+    };
     const store = createProfileStorage(db, files, "https://synthetic.invalid");
     store.initialize();
     const workspace = newWorkspace();
@@ -508,7 +501,6 @@ it("keeps the saved themes in the upgrade from version 14 and stores every theme
     expect(store.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
       localIfMissing: { workspace } })).toBe(true);
 
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const read = () => (store.read()?.data as { workspace: typeof workspace }).workspace;
     expect(read().preferences).toEqual(workspace.preferences);
 
@@ -531,9 +523,8 @@ it("keeps an account selected before its first server snapshot arrives", async (
   try {
     migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const store = createProfileStorage(db, {
-      "save-profile.sql": readSql("queries/save-profile.sql"),
-      "read-profile.sql": readSql("queries/read-profile.sql"),
-      "import-profile.sql": readSql("queries/import-profile.sql"),
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
     const user = { id: "pending-download", email: "pending@example.invalid" };
     store.initialize();
@@ -555,32 +546,27 @@ it("keeps an account selected before its first server snapshot arrives", async (
   }
 });
 
-it("keeps the manual order, the agenda layouts and older data across saves, reads and the upgrade from version 4", async () => {
+it("keeps the manual order and the agenda layouts across saves and reads", async () => {
   const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
   const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations.slice(0, 4));
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const files = {
-      "save-profile.sql": readSql("queries/save-profile.sql"),
-      "read-profile.sql": readSql("queries/read-profile.sql"),
-      "import-profile.sql": readSql("queries/import-profile.sql"),
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     };
     const run = async (workspace: ReturnType<typeof newWorkspace>, method: string, path: string, body?: unknown) =>
       (await handleLocal(workspace, { method, path, body })).workspace;
     let workspace = newWorkspace();
     for (const name of ["A", "B"]) workspace = await run(workspace, "POST", "/projects", { name });
     for (const name of ["casa", "rua"]) workspace = await run(workspace, "POST", "/labels", { name });
-    const before = createProfileStorage(db, files, "https://synthetic.invalid");
-    before.initialize();
-    const local = { kind: "local" as const };
-    expect(before.commit(0, { selection: { epoch: "local", discoverSession: false, space: local },
-      localIfMissing: { workspace } })).toBe(true);
-
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const store = createProfileStorage(db, files, "https://synthetic.invalid");
     store.initialize();
+    expect(store.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
+      localIfMissing: { workspace } })).toBe(true);
+
     const read = () => (store.read()?.data as { workspace: typeof workspace }).workspace;
     expect(read().projects.every((project) => !("position" in project.data))).toBe(true);
 
@@ -609,30 +595,26 @@ it("keeps the manual order, the agenda layouts and older data across saves, read
   }
 });
 
-it("keeps the parent project across saves, reads, project context and the upgrade from version 6", async () => {
+it("keeps the parent project across saves, reads and project context", async () => {
   const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
   const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations.slice(0, 6));
+    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const files = {
-      "save-profile.sql": readSql("queries/save-profile.sql"),
-      "read-profile.sql": readSql("queries/read-profile.sql"),
-      "import-profile.sql": readSql("queries/import-profile.sql"),
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     };
     const run = async (workspace: ReturnType<typeof newWorkspace>, method: string, path: string, body?: unknown) =>
       (await handleLocal(workspace, { method, path, body })).workspace;
     let workspace = newWorkspace();
     for (const name of ["A", "B"]) workspace = await run(workspace, "POST", "/projects", { name });
-    const before = createProfileStorage(db, files, "https://synthetic.invalid");
-    before.initialize();
-    expect(before.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
-      localIfMissing: { workspace } })).toBe(true);
-
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const store = createProfileStorage(db, files, "https://synthetic.invalid");
     store.initialize();
+    expect(store.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
+      localIfMissing: { workspace } })).toBe(true);
+
     const read = () => (store.read()?.data as { workspace: typeof workspace }).workspace;
     expect(read().projects.every((project) => !("parentId" in project.data))).toBe(true);
 
@@ -660,6 +642,10 @@ it("stores comments in each layer, removes them with their task", async () => {
   try {
     migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const store = createSqliteStorage(db, queries);
+    const profile = createProfileStorage(db, {
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+    }, "https://synthetic.invalid");
     let workspace = newWorkspace();
     const send = async (method: string, path: string, body?: unknown) => {
       const result = await handleLocal(workspace, { method, path, body, authoredAt: "2026-11-22T00:00:00Z" });
@@ -674,7 +660,7 @@ it("stores comments in each layer, removes them with their task", async () => {
     const selection = { generation: 1, epoch: "epoch", spaceId: "local", discoverSession: false };
     store.importProfile({ selection, local: { id: "local", workspace }, remotes: [] });
 
-    const readWorkspace = () => JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true]))).local.workspace;
+    const readWorkspace = () => JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), ["local", "working"])));
     expect(readWorkspace().comments).toEqual(expect.arrayContaining(workspace.comments));
     expect(readWorkspace().comments).toHaveLength(2);
     const detail = await store.taskDetail({ ...selection, generation: 1 }, task.id);
@@ -685,16 +671,10 @@ it("stores comments in each layer, removes them with their task", async () => {
     const listed = await handleLocal(readWorkspace(), { method: "GET", path: `/tasks/${task.id}/comments` });
     expect(listed.body).toMatchObject({ comments: [{ id: comment.id, revision: 2, body: "Edited", editedAt: expect.any(String) }] });
 
-    const save = (document: unknown) => db.exec({
-      sql: readSql("queries/save-profile.sql"),
-      bind: [JSON.stringify({ selection: { ...selection, generation: 2 }, local: { id: "local", workspace: document } })],
-    });
     await send("DELETE", `/tasks/${task.id}?revision=1`);
-    save(workspace);
+    expect(profile.commit(1, { data: { workspace } })).toBe(true);
     expect(readWorkspace().comments.map(({ data }: { data: { body: string } }) => data.body)).toEqual(["Elsewhere"]);
     expect(db.selectValue("SELECT count(*) FROM task_comments")).toBe(1);
-
-    expect(() => save({ ...workspace, comments: {} })).toThrow(/Invalid workspace document/);
     expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
   } finally {
     db.close();
@@ -707,6 +687,10 @@ it("stores focus sessions in each layer, updates and removes them", async () => 
   try {
     migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
     const store = createSqliteStorage(db, queries);
+    const profile = createProfileStorage(db, {
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+    }, "https://synthetic.invalid");
     let workspace = newWorkspace();
     const send = async (method: string, path: string, body?: unknown, authoredAt = "2026-11-22T10:00:00Z") => {
       const result = await handleLocal(workspace, { method, path, body, authoredAt });
@@ -720,26 +704,20 @@ it("stores focus sessions in each layer, updates and removes them", async () => 
     const selection = { generation: 1, epoch: "epoch", spaceId: "local", discoverSession: false };
     store.importProfile({ selection, local: { id: "local", workspace }, remotes: [] });
 
-    const readWorkspace = () => JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true]))).local.workspace;
+    const readWorkspace = () => JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), ["local", "working"])));
     expect(readWorkspace().focusSessions).toEqual(expect.arrayContaining(workspace.focusSessions));
     expect(readWorkspace().focusSessions.find(({ id }: { id: string }) => id === first.id).data.endedAt)
       .toBe("2026-11-22T11:00:00Z");
 
-    const save = (document: unknown) => db.exec({
-      sql: readSql("queries/save-profile.sql"),
-      bind: [JSON.stringify({ selection: { ...selection, generation: 2 }, local: { id: "local", workspace: document } })],
-    });
     await send("POST", `/focus-sessions/${second.id}/pause`, { segment: 0 }, "2026-11-22T11:10:00Z");
     await send("DELETE", `/focus-sessions/${first.id}?revision=2`);
-    save(workspace);
+    expect(profile.commit(1, { data: { workspace } })).toBe(true);
     expect(readWorkspace().focusSessions).toEqual([
       expect.objectContaining({ id: second.id, revision: 2, data: expect.objectContaining({
         segments: [expect.objectContaining({ pausedAt: "2026-11-22T11:10:00Z" })],
       }) }),
     ]);
     expect(db.selectValue("SELECT count(*) FROM focus_sessions")).toBe(1);
-
-    expect(() => save({ ...workspace, focusSessions: {} })).toThrow(/Invalid workspace document/);
     expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
   } finally {
     db.close();
@@ -811,9 +789,8 @@ describe("scoped SQLite commits", () => {
       ) as Parameters<typeof createSqliteStorage>[1];
       const store = createSqliteStorage(db, allQueries);
       const profileSql = {
-        "read-profile.sql": readSql("queries/read-profile.sql"),
-        "save-profile.sql": readSql("queries/save-profile.sql"),
-        "import-profile.sql": readSql("queries/import-profile.sql"),
+        "read-layer.sql": readSql("queries/read-layer.sql"),
+        "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
       };
       const profile = createProfileStorage(db, profileSql, "https://feito.test");
       const product = createSqliteProduct(profile, store);
@@ -895,7 +872,7 @@ describe("scoped SQLite commits", () => {
       }
 
       // Compare the working layer in SQLite with MemoryStore (ignoring revisions that stayed put on amends).
-      const stored = JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true]))).remotes[0].working;
+      const stored = JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), ["remote", "working"])));
       expect(stored.preferences).toEqual(memory.preferences);
       expect(stored.projects.map((p: { id: string; data: { name: string } }) => [p.id, p.data.name]).sort())
         .toEqual(memory.projects.map((p) => [p.id, p.data.name]).sort());

@@ -15,14 +15,14 @@ export function prepareProductBenchmark(db: Database, queries: Record<string, st
     get(target, key) {
       if (key === "selectValue") return (sql: string, bind?: BindingSpec) => {
         const value = target.selectValue(sql, bind);
-        if (measuring && sql === queries["read-profile.sql"] && typeof value === "string") {
+        if (measuring && sql === queries["read-layer.sql"] && typeof value === "string") {
           sqliteJson.push(value);
         }
         return value;
       };
       if (key === "exec") return (statement: string | { sql: string; bind: string[] }) => {
-        if (measuring && typeof statement === "object" && statement.sql === queries["save-profile.sql"]) {
-          sqliteJson.push(statement.bind[0]);
+        if (measuring && typeof statement === "object" && statement.bind?.length >= 3 && typeof statement.bind[2] === "string") {
+          sqliteJson.push(statement.bind[2]);
         }
         return Reflect.apply(target.exec, target, [statement]);
       };

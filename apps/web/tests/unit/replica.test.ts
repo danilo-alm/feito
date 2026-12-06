@@ -470,12 +470,14 @@ describe("reconciliação em SQL contra o oráculo em memória", () => {
       });
 
       const assertParity = (step: string) => {
-        const profile = JSON.parse(String(db.selectValue(readSql("queries/read-profile.sql"), [true])));
-        const sqlReplica = profile.remotes[0] as Replica;
-        expect(sqlReplica.cursor, `${step}: cursor`).toBe(oracle.cursor);
-        expect(normalizeWorkspace(sqlReplica.confirmed), `${step}: confirmed`).toEqual(normalizeWorkspace(oracle.confirmed));
-        expect(normalizeWorkspace(sqlReplica.working), `${step}: working`).toEqual(normalizeWorkspace(oracle.working));
-        expect(sqlReplica.pending.map(({ id, method, path, body }) => ({ id, method, path, body })), `${step}: pending`)
+        const meta = JSON.parse(String(db.selectValue(readSql("queries/read-meta.sql"))));
+        const remote = meta.remotes[0] as { id: string; cursor: number; pending: Operation[] };
+        const confirmed = JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), [remote.id, "confirmed"]))) as Workspace;
+        const working = JSON.parse(String(db.selectValue(readSql("queries/read-layer.sql"), [remote.id, "working"]))) as Workspace;
+        expect(remote.cursor, `${step}: cursor`).toBe(oracle.cursor);
+        expect(normalizeWorkspace(confirmed), `${step}: confirmed`).toEqual(normalizeWorkspace(oracle.confirmed));
+        expect(normalizeWorkspace(working), `${step}: working`).toEqual(normalizeWorkspace(oracle.working));
+        expect(remote.pending.map(({ id, method, path, body }) => ({ id, method, path, body })), `${step}: pending`)
           .toEqual(oracle.pending.map(({ id, method, path, body }) => ({ id, method, path, body })));
         expect(db.selectObjects("PRAGMA foreign_key_check")).toEqual([]);
       };
