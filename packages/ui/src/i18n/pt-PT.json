@@ -1439,5 +1439,6 @@
   "{0} abertas": "{0} abertas",
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Inclui as tarefas abertas dos subprojetos, pela ordem do projeto.",
   "Tempo": "Tempo",
-  "A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados.": "A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados."
+  "Como funciona o Pomodoro": "Como funciona o Pomodoro",
+  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Concentra-se durante o tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. No fim de cada fase, um som e uma notificação avisam-no, e começa a seguinte quando quiser."
 }

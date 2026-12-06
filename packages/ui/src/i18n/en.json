@@ -1439,5 +1439,6 @@
   "{0} abertas": "{0} open",
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Includes the open tasks of subprojects, in project order.",
   "Tempo": "Time",
-  "A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados.": "The long break comes every {0} focus periods. Feito remembers the last times you used."
+  "Como funciona o Pomodoro": "How the Pomodoro works",
+  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "You focus for the time you chose, then take a short break. Every {0} focus periods, the break is long. At the end of each phase, a sound and a notification let you know, and you start the next one when you want."
 }

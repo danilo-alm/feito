@@ -1439,5 +1439,6 @@
   "{0} abertas": "{0} offen",
   "Inclui as tarefas abertas dos subprojetos, na ordem do projeto.": "Enthält die offenen Aufgaben der Unterprojekte in Projektreihenfolge.",
   "Tempo": "Zeit",
-  "A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados.": "Die lange Pause kommt nach je {0} Fokusphasen. Feito merkt sich die zuletzt verwendeten Zeiten."
+  "Como funciona o Pomodoro": "So funktioniert die Pomodoro-Technik",
+  "Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.": "Du konzentrierst dich für die gewählte Zeit und machst dann eine kurze Pause. Nach je {0} Fokusphasen ist die Pause lang. Am Ende jeder Phase melden sich ein Ton und eine Benachrichtigung, und du startest die nächste, wann du willst."
 }

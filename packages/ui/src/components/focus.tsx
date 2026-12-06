@@ -15,7 +15,7 @@ import { useQuery } from "../client/store";
 import { Link, usePathname } from "../navigation";
 import { useApp } from "./app";
 import {
-  IconCheck, IconCheckCircle, IconChevronRight, IconFocus, IconInbox, IconMinus, IconPause, IconPlay, IconPlus, IconSearch, IconX,
+  IconCheck, IconCheckCircle, IconChevronRight, IconFocus, IconInbox, IconHelp, IconMinus, IconPause, IconPlay, IconPlus, IconSearch, IconX,
 } from "./icons";
 import { useContentResize } from "./motion";
 import { useT } from "./language";
@@ -290,7 +290,7 @@ function DurationField({ id, label, value, max, onChange }: {
         disabled={value <= 1} onClick={() => step(-1)}><IconMinus /></button>
       <span className="focus-minutes">
         <span className="focus-dial" data-typing={typing || undefined}>
-          <input id={id} type="text" inputMode="numeric" autoComplete="off" value={text} aria-describedby="focus-time-hint"
+          <input id={id} type="text" inputMode="numeric" autoComplete="off" value={text}
             onChange={(event) => {
               setTyping(true);
               setText(event.target.value.replace(/\D/g, "").slice(0, 3));
@@ -484,16 +484,19 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
         </div>}
 
         <fieldset className="focus-time">
-          <legend className="focus-list-h">{t("Tempo")}</legend>
+          <legend className="focus-list-h focus-time-h">
+            {t("Tempo")}
+            <button type="button" className="focus-help" aria-label={t("Como funciona o Pomodoro")}
+              data-tooltip={t("Você foca pelo tempo escolhido e depois faz uma pausa curta. A cada {0} focos, a pausa é longa. Ao fim de cada fase, um som e uma notificação avisam, e você começa a próxima quando quiser.", [settings.longBreakEvery])}>
+              <IconHelp />
+            </button>
+          </legend>
           <div className="focus-durations">
             {DURATIONS.map(({ key, label, max }) => (
               <DurationField key={key} id={`focus-${key}`} label={label} value={settings[key]} max={max}
                 onChange={(value) => setSettings((current) => ({ ...current, [key]: value }))} />
             ))}
           </div>
-          <p className="hint" id="focus-time-hint">
-            {t("A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados.", [settings.longBreakEvery])}
-          </p>
         </fieldset>
         {current.data?.session && <p className="hint">{t("A sessão em andamento será encerrada.")}</p>}
       </div>
