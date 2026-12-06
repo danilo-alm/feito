@@ -155,11 +155,33 @@ pub enum CommitOutcome {
     Duplicate(&'static str),
 }
 
+/// Splits a query file at a `;` that ends a line, with LF or CRLF line endings.
 fn split_statements(script: &str) -> impl Iterator<Item = &str> {
-    script
-        .split(";\n")
-        .map(str::trim)
-        .filter(|statement| !statement.is_empty())
+    let mut rest = script;
+    std::iter::from_fn(move || {
+        while !rest.is_empty() {
+            let end = rest.match_indices(';').find_map(|(index, _)| {
+                let after = &rest[index + 1..];
+                if after.starts_with('\n') {
+                    Some((index, index + 2))
+                } else if after.starts_with("\r\n") {
+                    Some((index, index + 3))
+                } else {
+                    None
+                }
+            });
+            let (statement, next) = match end {
+                Some((end, next)) => (&rest[..end], &rest[next..]),
+                None => (rest, ""),
+            };
+            rest = next;
+            let statement = statement.trim();
+            if !statement.is_empty() {
+                return Some(statement);
+            }
+        }
+        None
+    })
 }
 
 pub fn generation(db: &Connection, selection: &Selection) -> rusqlite::Result<Option<i64>> {
@@ -1064,6 +1086,23 @@ mod tests {
     use super::*;
     use crate::workspace::WorkspaceStore;
     use std::fs;
+
+    #[test]
+    fn splits_query_files_with_lf_or_crlf_line_endings() {
+        for script in [
+            APPLY_SNAPSHOT.to_string(),
+            APPLY_SNAPSHOT.replace('\n', "\r\n"),
+        ] {
+            let statements: Vec<_> = split_statements(&script).collect();
+            assert_eq!(statements.len(), split_statements(APPLY_SNAPSHOT).count());
+            assert!(statements.len() > 1);
+            assert!(statements.iter().all(|statement| !statement.ends_with(';')));
+        }
+        assert_eq!(
+            split_statements("SELECT 1;\r\nSELECT ';';\nSELECT 2").collect::<Vec<_>>(),
+            ["SELECT 1", "SELECT ';'", "SELECT 2"]
+        );
+    }
 
     fn seed_local(store: &WorkspaceStore) -> i64 {
         let workspace = json!({
