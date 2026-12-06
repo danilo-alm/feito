@@ -15,6 +15,7 @@ playwright-report/
 /apps/web/dist-tools/
 *.crt
 .claude/
+.DS_Store
 
 # Tauri e Vite
 dist/
