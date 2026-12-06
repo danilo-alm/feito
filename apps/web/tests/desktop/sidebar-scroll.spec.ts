@@ -67,7 +67,7 @@ test.describe("busca por toque", () => {
 
     await field.tap();
     await field.fill("sem correspondência");
-    await expect(dialog.getByRole("status")).toHaveText("Nenhum resultado encontrado.");
+    await expect(dialog.getByRole("status")).toHaveText("Nenhum resultado encontrado.Tente outro termo ou use a busca avançada.");
     await dialog.getByRole("button", { name: "Busca avançada" }).tap();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/#\/search$/);

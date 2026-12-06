@@ -173,10 +173,11 @@ export async function mockDesktop(
     const scopePayload = (ws: Workspace, scope: MutationScope) => {
       const commentCounts = new Map<string, number>();
       for (const c of ws.comments) commentCounts.set(c.taskId, (commentCounts.get(c.taskId) ?? 0) + 1);
-      const activeByProject = new Map<string, number>();
-      const totalByProject = new Map<string, number>();
-      const bySection = new Map<string, number>();
-      const activeByLabel = new Map<string, number>();
+      // Like load-scope.sql, every requested project, section and label has a count, zero included.
+      const activeByProject = new Map(ws.projects.map((p) => [p.id, 0]));
+      const totalByProject = new Map(ws.projects.map((p) => [p.id, 0]));
+      const bySection = new Map(ws.sections.map((s) => [s.id, 0]));
+      const activeByLabel = new Map(ws.labels.map((l) => [l.id, 0]));
       const labelMap = new Map(ws.taskLabels);
       for (const t of ws.tasks) {
         totalByProject.set(t.projectId, (totalByProject.get(t.projectId) ?? 0) + 1);
@@ -251,7 +252,7 @@ export async function mockDesktop(
               locked = false;
               return;
             case "write_space": {
-              const expected = args?.expected ?? null;
+              const expected = args?.generation ?? null;
               const update = args?.update;
               if (!update || (meta?.generation ?? null) !== expected) throw new Error("Geração inválida");
               const nextGen = (expected ?? 0) + 1;
@@ -394,6 +395,8 @@ export async function mockDesktop(
                   const wanted = new Set(spec.ids);
                   const done = new Set(spec.doneIds);
                   candidates = visible.filter((t) => t.parentId === null && wanted.has(t.projectId) && (t.data.completedAt === null || done.has(t.id)));
+                } else if (spec.mode === "postponed") {
+                  candidates = visible.filter((t) => t.data.completedAt === null && t.data.postponements !== undefined);
                 }
                 const candidateIds = candidates.map((t) => t.id);
                 const candidateSet = new Set(candidateIds);

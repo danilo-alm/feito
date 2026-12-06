@@ -19,7 +19,7 @@ test("aguarda o idioma do espaço antes de exibir as tarefas", async ({ page }) 
     await page.goto("/#/today");
     await requested.promise;
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByRole("status", { name: "Loading", exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading", exact: true }).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: /^(Today|Heute)$/ })).toHaveCount(0);
   } finally {
     release.resolve();

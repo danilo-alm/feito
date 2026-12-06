@@ -20,7 +20,7 @@ test("mantém o diálogo e o rascunho enquanto outra tela carrega", async ({ pag
     // O histórico pode mudar com um diálogo aberto, sem remontar o AppShell.
     await page.evaluate(() => { location.hash = "#/settings"; });
     await requested.promise;
-    await expect(page.locator("main .loading")).toBeVisible();
+    await expect(page.locator("main .skeleton").first()).toBeVisible();
     await expect(title).toHaveValue("Rascunho durante o carregamento");
     await expect(title).toBeFocused();
   } finally {
@@ -47,7 +47,7 @@ test("permite sair de uma tela enquanto seu código ainda carrega", async ({ pag
   try {
     await page.getByRole("link", { name: "Ajustes", exact: true }).click();
     await requested.promise;
-    await expect(page.getByRole("status", { name: "Carregando", exact: true })).toBeVisible();
+    await expect(page.locator("main").getByRole("status", { name: "Carregando", exact: true }).first()).toBeVisible();
     await page.getByRole("link", { name: "Hoje", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   } finally {

@@ -261,6 +261,8 @@ export function memoryDesktopBridge(
           const wanted = new Set(spec.ids);
           const done = new Set(spec.doneIds);
           candidates = visible.filter((t) => t.parentId === null && wanted.has(t.projectId) && (t.data.completedAt === null || done.has(t.id)));
+        } else if (spec.mode === "postponed") {
+          candidates = visible.filter((t) => t.data.completedAt === null && t.data.postponements !== undefined);
         }
         const candidateIds = candidates.map((t) => t.id);
         const candidateSet = new Set(candidateIds);

@@ -75,7 +75,7 @@ for (const narrow of [false, true]) {
       const description = editor.getByRole("textbox", { name: "Descrição", exact: true });
       await description.click();
       await expect(description).toBeFocused();
-      await expect(description).toHaveCSS("font-size", narrow ? "16px" : "13.5px");
+      await expect(description).toHaveCSS("font-size", narrow ? "16px" : "13px");
     }
     await editor.getByRole("button", { name: "Cancelar (Esc)" }).click();
     await page.keyboard.press("q");
