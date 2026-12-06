@@ -271,8 +271,8 @@ export function createSqliteStorage(db: Database, sql: Queries) {
             bind: [remote.id, remote.origin, remote.user.id, remote.user.email, remote.order ?? null],
           });
           db.exec({
-            sql: "INSERT INTO replica_state (space_id, cursor, notice, next_sequence, sync_paused) VALUES (?1, ?2, ?3, ?4, ?5)",
-            bind: [remote.id, remote.cursor, remote.notice ?? null, remote.pending.length + 1, remote.syncPaused ? 1 : 0],
+            sql: "INSERT INTO replica_state (space_id, cursor, notice, next_sequence, sync_paused) VALUES (?1, ?2, ?3, ?4, 0)",
+            bind: [remote.id, remote.cursor, remote.notice ?? null, remote.pending.length + 1],
           });
           writeSnapshotLayer(remote.id, "confirmed", remote.confirmed);
           writeSnapshotLayer(remote.id, "working", remote.working);

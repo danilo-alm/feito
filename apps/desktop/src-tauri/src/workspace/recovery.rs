@@ -177,7 +177,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const DATABASE: &str = "feito-relational.sqlite3";
+    const DATABASE: &str = "feito-workspace.sqlite3";
 
     fn document() -> Value {
         json!({ "version": 1, "active": "local", "local": {

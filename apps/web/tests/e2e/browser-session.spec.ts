@@ -17,7 +17,7 @@ async function diskKeys(page: Page) {
     const url = URL.createObjectURL(new Blob([`
       import init from ${JSON.stringify(new URL(path, location.origin).href)};
       const sqlite = await init();
-      const db = new sqlite.oo1.OpfsDb("/feito-workspace.sqlite3", "r");
+      const db = new sqlite.oo1.OpfsDb("/feito.sqlite3", "r");
       try {
         postMessage(db.selectValues("SELECT id FROM spaces UNION ALL SELECT 'meta' FROM selection ORDER BY 1"));
       } finally {

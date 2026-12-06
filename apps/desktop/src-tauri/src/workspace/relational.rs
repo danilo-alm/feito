@@ -8,26 +8,11 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const MIGRATIONS: &[&str] = &[
-    include_str!("../../../../../packages/core/sqlite/migrations/001-initial.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/002-import-layer.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/003-save-profile.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/004-read-profile.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/005-manual-order.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/006-agenda-layouts.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/007-parent-projects.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/008-task-comments.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/009-appearance.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/010-accent-colors.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/011-more-accent-colors.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/012-custom-accent.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/013-sync-pause.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/014-sent-operations.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/015-theme-names.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/016-focus-sessions.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/017-touched.sql"),
-];
-const DATABASE: &str = "feito-relational.sqlite3";
+const MIGRATIONS: &[&str] = &[include_str!(
+    "../../../../../packages/core/sqlite/migrations/001-schema.sql"
+)];
+const DATABASE: &str = "feito-workspace.sqlite3";
+const LEGACY_DATABASE: &str = "feito-relational.sqlite3";
 const RECOVERY_DIRECTORY: &str = "recovery";
 fn connect(path: &Path, root: &StoreKey) -> StoreResult<Connection> {
     let mut key = Zeroizing::new([0; 32]);
@@ -73,7 +58,7 @@ impl WorkspaceStore {
             .write(true)
             .create(true)
             .truncate(false)
-            .open(self.directory.join("feito-relational.lock"))
+            .open(self.directory.join("feito-workspace.lock"))
             .map_err(|_| STORE_ERROR)?;
         initialization.lock().map_err(|_| STORE_ERROR)?;
         Ok(initialization)
@@ -151,10 +136,56 @@ impl WorkspaceStore {
         Ok(())
     }
 
+    fn archive_legacy_database(&self) -> StoreResult<()> {
+        let names =
+            ["-journal", "-wal", "-shm", ""].map(|suffix| format!("{LEGACY_DATABASE}{suffix}"));
+        let mut present = Vec::new();
+        for name in names {
+            if self
+                .directory
+                .join(&name)
+                .try_exists()
+                .map_err(|_| STORE_ERROR)?
+            {
+                present.push(name);
+            }
+        }
+        if present.is_empty() {
+            return Ok(());
+        }
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| STORE_ERROR)?
+            .as_millis();
+        let recovery = self.directory.join(RECOVERY_DIRECTORY);
+        private_directory()
+            .recursive(true)
+            .create(&recovery)
+            .map_err(|_| STORE_ERROR)?;
+        let archive = recovery.join(stamp.to_string());
+        private_directory()
+            .create(&archive)
+            .map_err(|_| STORE_ERROR)?;
+        let mut moved = Vec::new();
+        for name in present {
+            let source = self.directory.join(&name);
+            if fs::rename(&source, archive.join(&name)).is_err() {
+                for prev in moved.iter().rev() {
+                    let _ = fs::rename(archive.join(prev), self.directory.join(prev));
+                }
+                return Err(STORE_ERROR);
+            }
+            moved.push(name);
+        }
+        let _ = fs::remove_file(self.directory.join("feito-relational.lock"));
+        Ok(())
+    }
+
     pub(super) fn open_locked(
         &self,
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<Connection> {
+        self.archive_legacy_database()?;
         let path = self.directory.join(DATABASE);
         let key = load_key(!path.try_exists().map_err(|_| STORE_ERROR)?)?;
         let mut db = connect(&path, &key)?;
@@ -347,7 +378,7 @@ mod tests {
         let path = directory.path();
         let store = store_at(path);
         init_local(&store);
-        fs::write(path.join("feito-relational.sqlite3-journal"), b"journal").unwrap();
+        fs::write(path.join(format!("{DATABASE}-journal")), b"journal").unwrap();
         let relational = fs::read(path.join(DATABASE)).unwrap();
         assert_eq!(
             store.read_meta_relational(missing_key).err(),
@@ -358,9 +389,9 @@ mod tests {
 
         let archive = archived(path);
         assert_eq!(fs::read(archive.join(DATABASE)).unwrap(), relational);
-        assert!(archive.join("feito-relational.sqlite3-journal").exists());
+        assert!(archive.join(format!("{DATABASE}-journal")).exists());
         assert!(!path.join(DATABASE).exists());
-        assert!(!path.join("feito-relational.sqlite3-journal").exists());
+        assert!(!path.join(format!("{DATABASE}-journal")).exists());
         let fresh = store
             .read_meta_relational(|can_create| {
                 assert!(can_create);
@@ -784,6 +815,45 @@ mod tests {
                 .read_meta_relational(|_| Ok(Zeroizing::new([9; 32])))
                 .err(),
             Some(DECRYPTION_ERROR)
+        );
+    }
+
+    #[test]
+    fn archives_legacy_database_into_recovery_and_opens_new_schema() {
+        let directory = tempfile::tempdir().unwrap();
+        let legacy = directory.path().join(LEGACY_DATABASE);
+        let legacy_wal = directory.path().join(format!("{LEGACY_DATABASE}-wal"));
+        fs::write(&legacy, b"legacy-db-bytes").unwrap();
+        fs::write(&legacy_wal, b"legacy-wal-bytes").unwrap();
+
+        let store = WorkspaceStore::new(directory.path().to_path_buf(), "feito-test".into());
+        let load_key = |_: bool| Ok(Zeroizing::new([7; 32]));
+        let db = store.open_relational(load_key).unwrap();
+        let views_and_triggers: i64 = db
+            .query_row(
+                "SELECT count(*) FROM sqlite_schema WHERE type IN ('view', 'trigger')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(views_and_triggers, 0);
+        assert!(!legacy.exists());
+        assert!(!legacy_wal.exists());
+        assert!(directory.path().join(DATABASE).exists());
+
+        let recovery_dir = directory.path().join(RECOVERY_DIRECTORY);
+        let entries: Vec<_> = fs::read_dir(&recovery_dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            fs::read(entries[0].join(LEGACY_DATABASE)).unwrap(),
+            b"legacy-db-bytes"
+        );
+        assert_eq!(
+            fs::read(entries[0].join(format!("{LEGACY_DATABASE}-wal"))).unwrap(),
+            b"legacy-wal-bytes"
         );
     }
 }

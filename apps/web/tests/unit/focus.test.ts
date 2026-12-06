@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { applyFocusCommand, endFocusSession, focusState } from "@feito/core/domain/focus";
 import { handleLocal, newWorkspace, type LocalRequest, type Workspace } from "@feito/core/product/local-executor";
 import { canSync } from "@feito/core/product/replica";
+import { stepMinutes } from "@feito/ui/client/focus";
 import type { FocusSessionPayload } from "@feito/core/validation/focus";
 import type { FocusHistory, FocusSession, FocusSessionView } from "@feito/core/types";
 
@@ -166,5 +167,18 @@ describe("executor local: sessões de foco", () => {
       ["GET", "/focus-sessions/current"], ["POST", "/focus-sessions/a"], ["POST", "/focus-sessions/a/skip"],
       ["PUT", "/focus-sessions/a"],
     ]) expect(canSync(method, path), `${method} ${path}`).toBe(false);
+  });
+});
+
+describe("tempos escolhidos na janela de foco", () => {
+  it("anda de 5 em 5 a partir de 5 minutos, de 1 em 1 abaixo disso, e respeita os limites", () => {
+    expect(stepMinutes(25, 1, 180)).toBe(30);
+    expect(stepMinutes(23, 1, 180)).toBe(25);
+    expect(stepMinutes(23, -1, 180)).toBe(20);
+    expect(stepMinutes(25, -1, 180)).toBe(20);
+    expect(stepMinutes(5, -1, 180)).toBe(4);
+    expect(stepMinutes(3, 1, 180)).toBe(4);
+    expect(stepMinutes(1, -1, 180)).toBe(1);
+    expect(stepMinutes(58, 1, 60)).toBe(60);
   });
 });

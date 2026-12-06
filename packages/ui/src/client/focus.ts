@@ -65,6 +65,14 @@ export function playFocusChime() {
   }
 }
 
+/** Steps of 5 minutes from 5 up, of 1 below it, landing on multiples of 5. */
+export function stepMinutes(value: number, direction: 1 | -1, max: number) {
+  const next = direction > 0
+    ? value >= 5 ? value + 5 - (value % 5) : value + 1
+    : value > 5 ? value - (value % 5 || 5) : value - 1;
+  return Math.min(max, Math.max(1, next));
+}
+
 /** Current time, updated every `interval` milliseconds while mounted. */
 export function useNow(interval = 1000, enabled = true) {
   const [now, setNow] = useState(() => Date.now());

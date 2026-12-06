@@ -22,10 +22,23 @@ async function retryBusy<T>(perform: () => T | Promise<T>): Promise<T> {
   }
 }
 
+async function removeLegacyOpfsDatabase() {
+  try {
+    const root = await navigator.storage?.getDirectory?.();
+    if (!root) return;
+    for (const suffix of ["", "-journal", "-wal", "-shm"]) {
+      await root.removeEntry(`feito-workspace.sqlite3${suffix}`).catch(() => {});
+    }
+  } catch {
+    // Best-effort cleanup of the pre-scoped-writes OPFS database file.
+  }
+}
+
 async function open() {
   const sqlite = await sqlite3InitModule();
   if (!globalThis.crossOriginIsolated || !sqlite.oo1.OpfsDb) throw new Error("SQLite OPFS is unavailable");
-  const db = new sqlite.oo1.OpfsDb("/feito-workspace.sqlite3");
+  const db = new sqlite.oo1.OpfsDb("/feito.sqlite3");
+  void removeLegacyOpfsDatabase();
   try {
     db.exec("PRAGMA busy_timeout = 150; PRAGMA synchronous = FULL;");
     await retryBusy(() => migrateSqlite(db, sqlite.version.libVersionNumber, sqliteMigrations));

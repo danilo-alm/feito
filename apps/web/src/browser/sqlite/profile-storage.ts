@@ -207,11 +207,11 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
             const rep = update.data as Replica;
             db.exec({
               sql: `INSERT INTO replica_state (space_id, cursor, notice, next_sequence, sync_paused)
-                    VALUES (?1, ?2, ?3, ?4, ?5)
+                    VALUES (?1, ?2, ?3, ?4, 0)
                     ON CONFLICT (space_id) DO UPDATE SET
                       cursor = excluded.cursor, notice = excluded.notice,
-                      next_sequence = excluded.next_sequence, sync_paused = excluded.sync_paused`,
-              bind: [spaceId, rep.cursor, rep.notice ?? null, rep.pending.length + 1, rep.syncPaused ? 1 : 0],
+                      next_sequence = excluded.next_sequence`,
+              bind: [spaceId, rep.cursor, rep.notice ?? null, rep.pending.length + 1],
             });
             writeLayer(spaceId, "confirmed", rep.confirmed);
             writeLayer(spaceId, "working", rep.working);

@@ -12,23 +12,7 @@ import { DARK_THEMES, LIGHT_THEMES, type SearchResult } from "@feito/core/types"
 const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const readSql = (file: string) => readFileSync(new URL(file, common), "utf8");
 const migrations = [
-  readSql("migrations/001-initial.sql"),
-  readSql("migrations/002-import-layer.sql"),
-  readSql("migrations/003-save-profile.sql"),
-  readSql("migrations/004-read-profile.sql"),
-  readSql("migrations/005-manual-order.sql"),
-  readSql("migrations/006-agenda-layouts.sql"),
-  readSql("migrations/007-parent-projects.sql"),
-  readSql("migrations/008-task-comments.sql"),
-  readSql("migrations/009-appearance.sql"),
-  readSql("migrations/010-accent-colors.sql"),
-  readSql("migrations/011-more-accent-colors.sql"),
-  readSql("migrations/012-custom-accent.sql"),
-  readSql("migrations/013-sync-pause.sql"),
-  readSql("migrations/014-sent-operations.sql"),
-  readSql("migrations/015-theme-names.sql"),
-  readSql("migrations/016-focus-sessions.sql"),
-  readSql("migrations/017-touched.sql"),
+  readSql("migrations/001-schema.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -118,6 +102,7 @@ describe("shared offline SQLite workspace", () => {
 
   it("applies the version transactionally and rejects unknown storage without overwriting it", () => {
     expect(db.selectValue("PRAGMA user_version")).toBe(migrations.length);
+    expect(db.selectValue("SELECT count(*) FROM sqlite_schema WHERE type IN ('view', 'trigger')")).toBe(0);
     expect(db.selectValue("PRAGMA foreign_keys")).toBe(1);
     expect(db.selectValue("PRAGMA secure_delete")).toBe(1);
     expect(() => migrateSqlite(db, 3_037_000, migrations)).toThrow(/3.38/);
@@ -386,21 +371,6 @@ it("merges into the unsent operation in the transaction that writes the product,
       { id: queued, sent: true, body: { title: "Second", priority: 1 } }, { body: { title: "After", description: "More" } },
     ]);
     expect(saved().pending).toHaveLength(2);
-  } finally {
-    db.close();
-  }
-});
-
-it("counts operations queued before the sent mark as sent", async () => {
-  const sqlite = await sqlite3InitModule();
-  const db = new sqlite.oo1.DB();
-  try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations.slice(0, 13));
-    db.exec(fixture);
-    db.exec(`INSERT INTO pending_operations (space_id, sequence, id, method, path, authored_at)
-      VALUES ('remote', 1, 'old', 'PATCH', '/tasks/task', '2026-11-22T00:00:00Z')`);
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    expect(db.selectObjects("SELECT id, sent FROM pending_operations")).toEqual([{ id: "old", sent: 1 }]);
   } finally {
     db.close();
   }

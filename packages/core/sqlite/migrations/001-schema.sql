@@ -1,3 +1,6 @@
+-- Single relational schema for Feito's offline SQLite workspaces (browser OPFS and desktop SQLCipher).
+-- No workspace views or INSTEAD OF triggers: reads and writes operate directly on tables.
+
 CREATE TABLE spaces (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('local', 'remote')),
@@ -26,7 +29,8 @@ CREATE TABLE replica_state (
     space_id TEXT PRIMARY KEY REFERENCES spaces (id) ON DELETE CASCADE,
     cursor INTEGER NOT NULL CHECK (cursor BETWEEN 0 AND 9007199254740991),
     notice TEXT,
-    next_sequence INTEGER NOT NULL DEFAULT 1 CHECK (next_sequence BETWEEN 1 AND 9007199254740991)
+    next_sequence INTEGER NOT NULL DEFAULT 1 CHECK (next_sequence BETWEEN 1 AND 9007199254740991),
+    sync_paused INTEGER NOT NULL DEFAULT 0 CHECK (sync_paused IN (0, 1))
 ) STRICT;
 
 CREATE TABLE preferences (
@@ -35,6 +39,16 @@ CREATE TABLE preferences (
     timezone TEXT NOT NULL,
     theme TEXT NOT NULL CHECK (theme IN ('system', 'light', 'dark')),
     locale TEXT,
+    today_layout TEXT CHECK (today_layout IS NULL OR today_layout IN ('list', 'board', 'calendar', 'table')),
+    upcoming_layout TEXT CHECK (upcoming_layout IS NULL OR upcoming_layout IN ('list', 'board', 'calendar', 'table')),
+    today_timeline INTEGER CHECK (today_timeline IS NULL OR today_timeline IN (0, 1)),
+    accent TEXT CHECK (accent IS NULL OR accent IN (
+        'green', 'teal', 'mint', 'lime', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'lavender',
+        'purple', 'magenta', 'pink', 'red', 'coral', 'orange', 'terracotta', 'amber', 'yellow', 'graphite'
+    ) OR (length(accent) = 7 AND substr(accent, 1, 1) = '#'
+        AND substr(accent, 2) NOT GLOB '*[^0-9A-Fa-f]*')),
+    light_theme TEXT,
+    dark_theme TEXT,
     PRIMARY KEY (space_id, layer)
 ) STRICT, WITHOUT ROWID;
 
@@ -52,6 +66,8 @@ CREATE TABLE projects (
     archived INTEGER NOT NULL CHECK (archived IN (0, 1)),
     view TEXT NOT NULL CHECK (json_valid(view)),
     created_at TEXT NOT NULL,
+    position INTEGER CHECK (position IS NULL OR position >= 0),
+    parent_id TEXT CHECK (parent_id IS NULL OR parent_id <> id),
     PRIMARY KEY (space_id, layer, id),
     FOREIGN KEY (space_id, layer) REFERENCES preferences (space_id, layer) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
@@ -114,6 +130,7 @@ CREATE TABLE labels (
     id TEXT NOT NULL,
     revision INTEGER NOT NULL CHECK (revision > 0),
     name TEXT NOT NULL,
+    position INTEGER CHECK (position IS NULL OR position >= 0),
     PRIMARY KEY (space_id, layer, id),
     FOREIGN KEY (space_id, layer) REFERENCES preferences (space_id, layer) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
@@ -158,6 +175,8 @@ CREATE TABLE pending_operations (
     authored_at TEXT NOT NULL,
     body TEXT CHECK (body IS NULL OR json_valid(body)),
     generated_ids TEXT CHECK (generated_ids IS NULL OR json_valid(generated_ids)),
+    sent INTEGER NOT NULL DEFAULT 0 CHECK (sent IN (0, 1)),
+    touched TEXT CHECK (touched IS NULL OR json_valid(touched)),
     PRIMARY KEY (space_id, sequence),
     UNIQUE (space_id, id)
 ) STRICT, WITHOUT ROWID;
@@ -168,4 +187,31 @@ CREATE TABLE import_receipts (
     binding TEXT NOT NULL,
     result TEXT NOT NULL CHECK (json_valid(result)),
     PRIMARY KEY (space_id, id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE task_comments (
+    space_id TEXT NOT NULL,
+    layer TEXT NOT NULL,
+    id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    edited_at TEXT,
+    PRIMARY KEY (space_id, layer, id),
+    FOREIGN KEY (space_id, layer, task_id) REFERENCES tasks (space_id, layer, id)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX task_comments_by_task ON task_comments (space_id, layer, task_id, created_at, id);
+
+CREATE TABLE focus_sessions (
+    space_id TEXT NOT NULL,
+    layer TEXT NOT NULL,
+    id TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    data TEXT NOT NULL CHECK (json_valid(data)),
+    PRIMARY KEY (space_id, layer, id),
+    FOREIGN KEY (space_id, layer) REFERENCES preferences (space_id, layer)
+        ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;

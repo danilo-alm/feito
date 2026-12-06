@@ -101,25 +101,9 @@ pub fn commit_changes(db: &mut Connection, edit: ChangesEdit) -> rusqlite::Resul
     })
 }
 
-const MIGRATIONS: &[&str] = &[
-    include_str!("../../../../../packages/core/sqlite/migrations/001-initial.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/002-import-layer.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/003-save-profile.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/004-read-profile.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/005-manual-order.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/006-agenda-layouts.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/007-parent-projects.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/008-task-comments.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/009-appearance.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/010-accent-colors.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/011-more-accent-colors.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/012-custom-accent.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/013-sync-pause.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/014-sent-operations.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/015-theme-names.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/016-focus-sessions.sql"),
-    include_str!("../../../../../packages/core/sqlite/migrations/017-touched.sql"),
-];
+const MIGRATIONS: &[&str] = &[include_str!(
+    "../../../../../packages/core/sqlite/migrations/001-schema.sql"
+)];
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Task {

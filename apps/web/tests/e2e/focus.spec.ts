@@ -17,8 +17,20 @@ test("foca numa tarefa, espera o clique para a pausa e guarda o resumo com nota"
   await page.getByRole("menuitem", { name: "Focar nesta tarefa" }).click();
   const dialog = page.getByRole("dialog", { name: "Começar foco" });
   await expect(dialog.getByRole("checkbox", { name: title })).toBeChecked();
-  await dialog.getByRole("radio", { name: "15 min + 3" }).click();
-  await dialog.getByRole("button", { name: "Começar foco" }).click();
+  // O projeto é escolhido numa lista própria, não num select nativo, e a troca de aba mantém a escolha de tarefas.
+  await dialog.getByRole("tab", { name: "Projeto" }).click();
+  await expect(dialog.getByRole("radiogroup", { name: "Projeto" }).getByRole("radio", { name: /Entrada/ })).toBeVisible();
+  await expect(dialog.locator("select")).toHaveCount(0);
+  await dialog.getByRole("tab", { name: "Tarefas" }).click();
+  await expect(dialog.getByRole("checkbox", { name: title })).toBeChecked();
+  // Os três tempos são escolhidos pela pessoa: digitando ou pelos botões.
+  await dialog.getByRole("textbox", { name: "Foco" }).fill("15");
+  await dialog.getByRole("textbox", { name: "Pausa", exact: true }).fill("5");
+  await dialog.getByRole("button", { name: /Diminuir pausa$/i }).click();
+  await dialog.getByRole("button", { name: /Diminuir pausa$/i }).click();
+  await expect(dialog.getByRole("textbox", { name: "Pausa", exact: true })).toHaveValue("3");
+  await expect(dialog.getByRole("textbox", { name: "Pausa longa" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Começar 15 min" }).click();
   await expect(dialog).toBeHidden();
 
   const nav = page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: /^Foco/ });

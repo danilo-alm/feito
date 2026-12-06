@@ -24,6 +24,7 @@ function make(paths: React.ReactNode, fill = false) {
 export const IconCheck = make(<path d="M6 12.5l4 4 8-9" pathLength="1" />);
 export const IconCheckCircle = make(<><circle cx="12" cy="12" r="9" /><path d="M7.5 12.3l3 3 6-6.5" /></>);
 export const IconPlus = make(<path d="M12 5v14M5 12h14" />);
+export const IconMinus = make(<path d="M5 12h14" />);
 export const IconInbox = make(<><path d="M3 13l3-8h12l3 8v6H3z" /><path d="M3 13h5l1 3h6l1-3h5" /></>);
 export const IconToday = make(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /><path d="M10 15h4" /></>);
 export const IconUpcoming = make(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2" /></>);

@@ -1,33 +1,33 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { focusState, type FocusState } from "@feito/core/domain/focus";
-import type { FocusCompletion, FocusSession, FocusSessionView, ProjectSummary, TaskItem, TodayView } from "@feito/core/types";
-import { defaultFocusSettings, maxFocusNoteLength, maxFocusPlanTasks, type FocusPhase, type FocusSettings } from "@feito/core/validation/focus";
+import type { FocusCompletion, FocusSession, FocusSessionView, ProjectSummary, SearchResult, TaskItem, TodayView } from "@feito/core/types";
+import {
+  defaultFocusSettings, focusSettings, maxFocusNoteLength, maxFocusPlanTasks, type FocusPhase, type FocusSettings,
+} from "@feito/core/validation/focus";
 import { api } from "../client/api";
 import {
-  commandFocus, currentFocusKey, editFocus, notifyFocus, playFocusChime, removeFocus, startFocus, useNow,
+  commandFocus, currentFocusKey, editFocus, notifyFocus, playFocusChime, removeFocus, startFocus, stepMinutes, useNow,
 } from "../client/focus";
 import { intlLocale } from "../client/locale";
 import { useQuery } from "../client/store";
 import { Link, usePathname } from "../navigation";
 import { useApp } from "./app";
-import { IconCheck, IconCheckCircle, IconChevronRight, IconFocus, IconInbox, IconPause, IconPlay, IconX } from "./icons";
+import {
+  IconCheck, IconCheckCircle, IconChevronRight, IconFocus, IconInbox, IconMinus, IconPause, IconPlay, IconPlus, IconSearch, IconX,
+} from "./icons";
+import { useContentResize } from "./motion";
 import { useT } from "./language";
 import { ProjectGlyph } from "./project-style";
 import { SidebarName } from "./sidebar-resize";
-import { Dialog, ReadFallback, useToast } from "./ui";
+import { Dialog, ReadFallback, useIsMobile, useToast } from "./ui";
 
 /** What the start dialog comes filled with: a task from its menu, or the project on screen. */
 export type FocusDefaults = { tasks?: { id: string; title: string }[]; projectId?: string };
 
 export const PHASE_NAMES: Record<FocusPhase, string> = { focus: "Foco", break: "Pausa", longBreak: "Pausa longa" };
 const START_LABELS: Record<FocusPhase, string> = { focus: "Começar foco", break: "Começar pausa", longBreak: "Começar pausa longa" };
-const CYCLES: readonly FocusSettings[] = [
-  { ...defaultFocusSettings, focusMinutes: 15, breakMinutes: 3 },
-  defaultFocusSettings,
-  { ...defaultFocusSettings, focusMinutes: 50, breakMinutes: 10, longBreakMinutes: 20 },
-];
 
 /** `12:05`, or `1:02:05` past an hour. */
 export function clock(ms: number) {
@@ -207,41 +207,154 @@ export function FocusAlerts() {
 }
 
 type Scope = "tasks" | "project" | "free";
+type PlanTask = { id: string; title: string; projectId: string };
+type DurationKey = "focusMinutes" | "breakMinutes" | "longBreakMinutes";
 
-/** “Começar foco”: what to work on and the length of the cycle. */
+/** Limits of each length, the same the session contract accepts. */
+const DURATIONS: readonly { key: DurationKey; label: string; max: number }[] = [
+  { key: "focusMinutes", label: "Foco", max: 180 },
+  { key: "breakMinutes", label: "Pausa", max: 60 },
+  { key: "longBreakMinutes", label: "Pausa longa", max: 90 },
+];
+const SETTINGS_KEY = "feito.focus-settings";
+const SCOPES: readonly Scope[] = ["tasks", "project", "free"];
+const SCOPE_LABELS: Record<Scope, string> = { tasks: "Tarefas", project: "Projeto", free: "Livre" };
+
+/** Lengths last used on this device. Settings that no longer pass the contract fall back to the defaults. */
+function savedSettings(): FocusSettings {
+  try {
+    const parsed = focusSettings.safeParse(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null"));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // Without storage, each dialog starts from the defaults.
+  }
+  return defaultFocusSettings;
+}
+
+function saveSettings(settings: FocusSettings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // The session starts all the same; only the memory of the lengths is lost.
+  }
+}
+
+function DurationField({ id, label, value, max, onChange }: {
+  id: string; label: string; value: number; max: number; onChange: (value: number) => void;
+}) {
+  const t = useT();
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const parsed = Number.parseInt(text, 10);
+    const next = Number.isFinite(parsed) ? Math.min(max, Math.max(1, parsed)) : value;
+    setText(String(next));
+    if (next !== value) onChange(next);
+  };
+  const step = (direction: 1 | -1) => onChange(stepMinutes(value, direction, max));
+  return (
+    <div className="focus-duration">
+      <label htmlFor={id}>{t(label)}</label>
+      <button type="button" className="focus-step" aria-label={t("Diminuir {0}", [t(label)])}
+        disabled={value <= 1} onClick={() => step(-1)}><IconMinus /></button>
+      <span className="focus-minutes">
+        <input id={id} type="text" inputMode="numeric" autoComplete="off" value={text} aria-describedby="focus-time-hint"
+          onChange={(event) => setText(event.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commit();
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              step(event.key === "ArrowUp" ? 1 : -1);
+            }
+          }} />
+        <span aria-hidden="true">min</span>
+      </span>
+      <button type="button" className="focus-step" aria-label={t("Aumentar {0}", [t(label)])}
+        disabled={value >= max} onClick={() => step(1)}><IconPlus /></button>
+    </div>
+  );
+}
+
+/** Projects in sidebar order, each with its depth under the parent. */
+function projectTree(projects: readonly ProjectSummary[]) {
+  const children = new Map<string | null, ProjectSummary[]>();
+  const ids = new Set(projects.map(({ id }) => id));
+  for (const project of projects) {
+    const parent = project.parentId && ids.has(project.parentId) ? project.parentId : null;
+    children.set(parent, [...children.get(parent) ?? [], project]);
+  }
+  const rows: { project: ProjectSummary; depth: number }[] = [];
+  const visit = (parent: string | null, depth: number) => {
+    for (const project of children.get(parent) ?? []) {
+      rows.push({ project, depth });
+      visit(project.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  return rows;
+}
+
+/** “Começar foco”: what to work on and the lengths of focus and breaks. */
 export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefaults | null; onClose: () => void }) {
   const t = useT();
   const app = useApp();
+  const mobile = useIsMobile();
   const open = defaults !== null;
+  const panel = useRef<HTMLDivElement>(null);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [scope, setScope] = useState<Scope>("tasks");
-  const [picked, setPicked] = useState<{ id: string; title: string }[]>([]);
+  const [picked, setPicked] = useState<PlanTask[]>([]);
   const [projectId, setProjectId] = useState("");
-  const [cycle, setCycle] = useState(1);
+  const [settings, setSettings] = useState<FocusSettings>(defaultFocusSettings);
+  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const query = text.trim();
   const today = useQuery<TodayView>(open && scope === "tasks" ? "focus:today" : null, () => api.views.today());
+  const search = useQuery<SearchResult>(open && scope === "tasks" && query ? `focus:search:${query}` : null,
+    () => api.search({ text: query, limit: 20 }));
   const current = useCurrentFocus(open);
+  useContentResize(panel, open, scope);
 
   useEffect(() => {
     if (!defaults) return;
-    setPicked(defaults.tasks ?? []);
+    setPicked((defaults.tasks ?? []).map((task) => ({ projectId: "", ...task })));
     setProjectId(defaults.projectId ?? "");
     setScope(defaults.tasks?.length ? "tasks" : defaults.projectId ? "project" : "tasks");
+    setSettings(savedSettings());
+    setText("");
   }, [defaults]);
 
-  const projects: Pick<ProjectSummary, "id" | "name">[] = app.nav
-    ? [{ id: app.nav.inbox.projectId, name: t("Entrada") }, ...app.nav.projects] : [];
-  const candidates = [...picked, ...(today.data ? [...today.data.overdue, ...today.data.today] : [])
-    .filter((task) => task.status === "active" && !picked.some(({ id }) => id === task.id))
-    .map(({ id, title }) => ({ id, title }))];
-  const toggle = (task: { id: string; title: string }) => setPicked((items) => items.some(({ id }) => id === task.id)
+  const nav = app.nav;
+  const projectName = (id: string) => id === nav?.inbox.projectId ? t("Entrada") : nav?.projects.find((project) => project.id === id)?.name;
+  const source = query ? search.data?.results : today.data && [...today.data.overdue, ...today.data.today];
+  const listed = (source ?? []).filter((task) => task.status === "active").map(({ id, title, projectId }) => ({ id, title, projectId }));
+  const candidates = query ? listed : [...picked, ...listed.filter((task) => !picked.some(({ id }) => id === task.id))];
+  const loading = query ? search : today;
+  const toggle = (task: PlanTask) => setPicked((items) => items.some(({ id }) => id === task.id)
     ? items.filter(({ id }) => id !== task.id) : items.length >= maxFocusPlanTasks ? items : [...items, task]);
   const ready = scope === "free" || (scope === "tasks" ? picked.length > 0 : !!projectId);
+  const projects = nav ? [
+    { id: nav.inbox.projectId, name: t("Entrada"), count: nav.inbox.activeCount, depth: 0, inbox: true },
+    ...projectTree(nav.projects).map(({ project, depth }) => ({ id: project.id, name: project.name, count: project.activeCount, depth, inbox: false })),
+  ] : [];
 
+  const choose = (next: Scope, focusTab = false) => {
+    setScope(next);
+    if (focusTab) tabs.current[SCOPES.indexOf(next)]?.focus();
+  };
+  const onTabKey = (event: KeyboardEvent) => {
+    const index = SCOPES.indexOf(scope);
+    const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: SCOPES.length - 1 };
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    choose(SCOPES[(moves[event.key] + SCOPES.length) % SCOPES.length], true);
+  };
   const submit = async () => {
     if (!ready || busy) return;
     setBusy(true);
+    saveSettings(settings);
     const started = await app.run(() => startFocus({
-      settings: CYCLES[cycle],
+      settings,
       scope: scope === "tasks" ? { kind: "tasks", taskIds: picked.map(({ id }) => id) }
         : scope === "project" ? { kind: "project", projectId } : { kind: "free" },
     }));
@@ -249,63 +362,99 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
     if (started) onClose();
   };
 
-  const scopes: [Scope, string][] = [["tasks", t("Tarefas")], ["project", t("Projeto")], ["free", t("Livre")]];
+  const count = picked.length === 1 ? t("1 escolhida") : t("{0} escolhidas", [picked.length]);
   return (
-    <Dialog open={open} onClose={onClose} title={t("Começar foco")} footer={(
+    <Dialog open={open} onClose={onClose} title={t("Começar foco")} panelRef={panel} className="focus-start-dialog" footer={(
       <>
+        {!mobile && <span className="focus-key hint"><kbd className="kbd">F</kbd>{t("abre esta janela")}</span>}
         <button type="button" className="btn ghost" onClick={onClose}>{t("Cancelar")}</button>
         <button type="button" className="btn primary" disabled={!ready || busy} onClick={() => void submit()}>
-          <IconPlay />{t("Começar foco")}
+          <IconPlay />{t("Começar {0} min", [settings.focusMinutes])}
         </button>
       </>
     )}>
       <div className="dialog-b focus-start">
-        <fieldset>
-          <legend className="lbl">{t("No que você vai trabalhar?")}</legend>
-          <div className="seg compact" role="radiogroup" aria-label={t("No que você vai trabalhar?")}>
-            {scopes.map(([value, label]) => (
-              <button key={value} type="button" role="radio" aria-checked={scope === value}
-                className={`seg-o${scope === value ? " on" : ""}`} onClick={() => setScope(value)}>{label}</button>
+        <p className="sub">{t("Escolha no que vai trabalhar e por quanto tempo.")}</p>
+        <div className="focus-tabs" role="tablist" aria-label={t("No que você vai trabalhar?")}
+          style={{ "--tab-i": SCOPES.indexOf(scope) } as CSSProperties} onKeyDown={onTabKey}>
+          <span className="focus-tab-ind" aria-hidden="true" />
+          {SCOPES.map((value, index) => (
+            <button key={value} ref={(node) => { tabs.current[index] = node; }} type="button" role="tab" id={`focus-tab-${value}`}
+              aria-selected={scope === value} aria-controls="focus-scope" tabIndex={scope === value ? 0 : -1}
+              data-autofocus={scope === value || undefined}
+              className="focus-tab" onClick={() => choose(value)}>{t(SCOPE_LABELS[value])}</button>
+          ))}
+        </div>
+
+        <div key={scope} id="focus-scope" role="tabpanel" aria-labelledby={`focus-tab-${scope}`} className="focus-scope">
+          {scope === "tasks" && <>
+            <label className="focus-search">
+              <IconSearch />
+              <input type="search" value={text} placeholder={t("Buscar tarefas em qualquer lista")} aria-label={t("Buscar tarefas")}
+                onChange={(event) => setText(event.target.value)} />
+            </label>
+            <div className="focus-list-h">
+              <span>{query ? t("Resultados") : t("De Hoje")}</span>
+              <span>{count}</span>
+            </div>
+            {candidates.length ? (
+              <div className="focus-list" role="group" aria-label={t("Tarefas do plano")}>
+                {candidates.map((task) => {
+                  const checked = picked.some(({ id }) => id === task.id);
+                  const name = task.projectId ? projectName(task.projectId) : undefined;
+                  return (
+                    <label key={task.id} className="focus-opt" data-on={checked || undefined}>
+                      <input type="checkbox" checked={checked} onChange={() => toggle(task)} />
+                      <span className="focus-opt-name">{task.title}</span>
+                      {name && <span className="focus-opt-meta">
+                        {task.projectId === nav?.inbox.projectId ? <IconInbox /> : <ProjectGlyph id={task.projectId} />}<span>{name}</span>
+                      </span>}
+                    </label>
+                  );
+                })}
+              </div>
+            ) : loading.data
+              ? <p className="focus-free">{query ? t("Nenhuma tarefa aberta encontrada.")
+                : t("Nada para hoje. Busque uma tarefa ou escolha um projeto.")}</p>
+              : <ReadFallback error={loading.error} loading={loading.loading} onRetry={loading.reload} />}
+          </>}
+
+          {scope === "project" && <>
+            <div className="focus-list-h" id="focus-project-h"><span>{t("Projeto")}</span></div>
+            <div className="focus-list" role="radiogroup" aria-labelledby="focus-project-h">
+              {projects.map((project) => {
+                const checked = projectId === project.id;
+                return (
+                  <button key={project.id} type="button" role="radio" aria-checked={checked} className="focus-opt"
+                    data-on={checked || undefined} style={{ "--depth": project.depth } as CSSProperties}
+                    onClick={() => setProjectId(project.id)}>
+                    {project.inbox ? <IconInbox /> : <ProjectGlyph id={project.id} />}
+                    <span className="focus-opt-name">{project.name}</span>
+                    <span className="focus-opt-meta">{project.count === 1 ? t("1 aberta") : t("{0} abertas", [project.count])}</span>
+                    <IconCheck className="focus-opt-check" />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="hint">{t("Inclui as tarefas abertas dos subprojetos, na ordem do projeto.")}</p>
+          </>}
+
+          {scope === "free" && <p className="focus-free">
+            {t("Sem plano. O resumo mostra tudo o que você concluir durante a sessão, em qualquer lista.")}
+          </p>}
+        </div>
+
+        <fieldset className="focus-time">
+          <legend className="focus-list-h">{t("Tempo")}</legend>
+          <div className="focus-durations">
+            {DURATIONS.map(({ key, label, max }) => (
+              <DurationField key={key} id={`focus-${key}`} label={label} value={settings[key]} max={max}
+                onChange={(value) => setSettings((current) => ({ ...current, [key]: value }))} />
             ))}
           </div>
-        </fieldset>
-        {scope === "tasks" && (
-          <div className="focus-pick" role="group" aria-label={t("Tarefas do plano")}>
-            {candidates.map((task) => {
-              const checked = picked.some(({ id }) => id === task.id);
-              return (
-                <label key={task.id} className="focus-pick-row">
-                  <input type="checkbox" checked={checked} onChange={() => toggle(task)} />
-                  <span>{task.title}</span>
-                </label>
-              );
-            })}
-            {!candidates.length && (today.data
-              ? <p className="hint">{t("Nada para hoje. Use “Focar nesta tarefa” no menu de uma tarefa, ou escolha um projeto.")}</p>
-              : <ReadFallback error={today.error} loading={today.loading} onRetry={today.reload} />)}
-          </div>
-        )}
-        {scope === "project" && (
-          <div className="field">
-            <label htmlFor="focus-project">{t("Projeto")}</label>
-            <select id="focus-project" className="input" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-              <option value="" disabled>{t("Escolha um projeto")}</option>
-              {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-            </select>
-            <p className="hint">{t("As tarefas dos subprojetos também contam.")}</p>
-          </div>
-        )}
-        {scope === "free" && <p className="hint">{t("Sem plano: tudo o que você concluir durante a sessão aparece no resumo.")}</p>}
-        <fieldset>
-          <legend className="lbl">{t("Ciclo")}</legend>
-          <div className="seg compact" role="radiogroup" aria-label={t("Ciclo")}>
-            {CYCLES.map((settings, index) => (
-              <button key={settings.focusMinutes} type="button" role="radio" aria-checked={cycle === index}
-                className={`seg-o${cycle === index ? " on" : ""}`} onClick={() => setCycle(index)}>
-                {t("{0} min + {1}", [settings.focusMinutes, settings.breakMinutes])}
-              </button>
-            ))}
-          </div>
+          <p className="hint" id="focus-time-hint">
+            {t("A pausa longa vem a cada {0} focos. O Feito lembra os últimos tempos usados.", [settings.longBreakEvery])}
+          </p>
         </fieldset>
         {current.data?.session && <p className="hint">{t("A sessão em andamento será encerrada.")}</p>}
       </div>
