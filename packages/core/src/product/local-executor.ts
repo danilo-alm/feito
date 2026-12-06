@@ -23,7 +23,8 @@ import { createFocusService } from "./focus";
 import { createHistoryService } from "./history";
 import { createLabelsService } from "./labels";
 import type {
-  CommentContext, CommentPort, CommentTarget, FocusContext, FocusPort, MutationHistory, MutationScope, ProductPort, TaskAccess,
+  CommentContext, CommentPort, CommentTarget, FocusContext, FocusPort, MutationHistory, MutationScope,
+  ProductCalendar, ProductPort, ProductSummary, TaskAccess,
 } from "./port";
 import { createProjectsService } from "./projects";
 import { createTasksService } from "./tasks";
@@ -48,6 +49,7 @@ export type LocalStore = {
   loadCommentContext(target: CommentTarget, now: string): Promise<CommentContext | undefined>;
   readFocusSessions(): Promise<FocusSession[]>;
   loadFocusContext(sessionId: string | null, now: string): Promise<FocusContext | undefined>;
+  readSummary?(now: Temporal.Instant): Promise<{ summary: ProductSummary; calendar: ProductCalendar }>;
   workspace(): Promise<Workspace>;
 };
 
@@ -469,7 +471,14 @@ const scopedProduct: ProductPort<ScopedAccess> = {
     access.changes.product = productChangeset(original, draft, history, options);
     return value;
   },
-  readProductSummary: async (access, projection, select) => readProductSummary(await workspaceAccess(access), projection, select),
+  readProductSummary: async (access, projection, select) => {
+    if (access.store.readSummary) {
+      const now = access.authoredAt ? Temporal.Instant.from(access.authoredAt) : Temporal.Now.instant();
+      const { summary, calendar } = await access.store.readSummary(now);
+      return select(summary, projection === "navigation" ? calendar : undefined);
+    }
+    return readProductSummary(await workspaceAccess(access), projection, select);
+  },
   readProjectView: async (access, id) => readProjectView(await workspaceAccess(access), id),
   readTaskDetail: async (access, id) => readTaskDetail(await workspaceAccess(access), id),
   readTaskView: async (access, scope, run) => readTaskView(await workspaceAccess(access), scope, run),

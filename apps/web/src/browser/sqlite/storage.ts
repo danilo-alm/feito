@@ -8,7 +8,9 @@ import { notFound } from "@feito/core/product/errors";
 import {
   handleLocal, handleScopedLocal, type LocalRequest, type LocalStore, type RevisionCollection, type Workspace,
 } from "@feito/core/product/local-executor";
-import { buildScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
+import {
+  buildScopedProduct, buildSqliteSummary, summaryDateWindow, type SqliteScopePayload, type SqliteSummaryPayload,
+} from "@feito/core/product/local-workspace";
 import {
   amendedRecord, planQueueUpdate, ReplicaSyncError, type Operation, type ReplicaUpdate,
 } from "@feito/core/product/replica";
@@ -33,6 +35,7 @@ export const queryFiles = {
   pendingOperation: "pending-operation.sql",
   queue: "queue.sql",
   loadScope: "load-scope.sql",
+  readSummary: "read-summary.sql",
   applyChanges: "apply-changes.sql",
   commentContext: "comment-context.sql",
   taskComments: "task-comments.sql",
@@ -126,6 +129,15 @@ export function createSqliteStorage(db: Database, sql: Queries) {
           const json = db.selectValue(sql.loadScope, [selection.spaceId, layer, JSON.stringify(scope)]);
           if (typeof json !== "string") throw new StaleSelectionError();
           return buildScopedProduct(JSON.parse(json) as SqliteScopePayload, scope, now);
+        });
+      },
+      async readSummary(now) {
+        return runRead(() => {
+          assertCurrent();
+          const dates = summaryDateWindow(now);
+          const json = db.selectValue(sql.readSummary, [selection.spaceId, layer, dates[0], dates[1], dates[2]]);
+          if (typeof json !== "string") throw new StaleSelectionError();
+          return buildSqliteSummary(JSON.parse(json) as SqliteSummaryPayload, dates, now);
         });
       },
       async revisionOf(collection, id) {
@@ -403,6 +415,20 @@ export function createSqliteStorage(db: Database, sql: Queries) {
         if (typeof nextGeneration !== "number") throw new Error("Invalid workspace generation");
         return { generation: nextGeneration };
       });
+    },
+
+    async executeRead(
+      selection: SQLiteSelection,
+      request: LocalRequest,
+    ): Promise<{ status: number; body: unknown } | "conflict"> {
+      const store = createScopedStore(selection);
+      try {
+        const result = await handleScopedLocal(store, { ...request, revision: selection.generation });
+        return { status: result.status, body: result.body };
+      } catch (error) {
+        if (error instanceof StaleSelectionError) return "conflict";
+        throw error;
+      }
     },
 
     async executeMutation(

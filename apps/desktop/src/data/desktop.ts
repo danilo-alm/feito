@@ -3,7 +3,9 @@ import {
   snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type LocalChanges, type TouchedRecords,
 } from "@feito/core/product/changeset";
 import { handleScopedLocal, type LocalStore, type RevisionCollection } from "@feito/core/product/local-executor";
-import { buildScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
+import {
+  buildScopedProduct, buildSqliteSummary, summaryDateWindow, type SqliteScopePayload, type SqliteSummaryPayload,
+} from "@feito/core/product/local-workspace";
 import { handleLocal, type Workspace } from "./local";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
 import { defaultLocale } from "@feito/core/domain/preferences";
@@ -127,6 +129,7 @@ export type DesktopScopeRequest = {
   layer?: "working" | "confirmed";
   query:
     | { kind: "scope"; scope: unknown }
+    | { kind: "summary"; dates: [string, string, string] }
     | { kind: "revision"; collection: RevisionCollection; id: string }
     | { kind: "me" }
     | { kind: "preferences" }
@@ -335,6 +338,11 @@ export function createDesktop(
       async loadScope(scope, now) {
         const payload = await read({ kind: "scope", scope }) as SqliteScopePayload;
         return buildScopedProduct(payload, scope, now);
+      },
+      async readSummary(now) {
+        const dates = summaryDateWindow(now);
+        const payload = await read({ kind: "summary", dates }) as SqliteSummaryPayload;
+        return buildSqliteSummary(payload, dates, now);
       },
       async revisionOf(collection, id) {
         const rev = await read({ kind: "revision", collection, id }) as number | null;
@@ -1262,6 +1270,18 @@ export function createDesktop(
             if (server && authentication !== "required") void sync();
           }
           return response(scopedResult);
+        }
+
+        const pathname = path.split("?")[0];
+        if (method === "GET" && (
+          pathname === "/me" || pathname === "/auth/session" || pathname === "/navigation"
+          || pathname === "/projects" || pathname === "/labels" || /^\/tasks\/[^/]+\/comments$/.test(pathname)
+        )) {
+          const result = await handleScopedLocal(createScopedStore(selection), {
+            method, path, revision: meta.generation,
+            session: server ? { user: server.user, mustChangePassword: false } : undefined,
+          });
+          return response(result);
         }
 
         // Scoped reads for task detail and project page.

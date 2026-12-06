@@ -492,6 +492,40 @@ function increment(counts: Map<string, number>, id: string) {
   counts.set(id, (counts.get(id) ?? 0) + 1);
 }
 
+export type SqliteSummaryPayload = {
+  timezone: string;
+  projects: Project[];
+  labels: Label[];
+  projectCounts: [string, number][];
+  labelCounts: [string, number][];
+  todayBuckets: [number, number, number];
+};
+
+export function summaryDateWindow(now = Temporal.Now.instant()): [string, string, string] {
+  const utc = now.toZonedDateTimeISO("UTC").toPlainDate();
+  return [utc.subtract({ days: 1 }).toString(), utc.toString(), utc.add({ days: 1 }).toString()];
+}
+
+export function buildSqliteSummary(
+  payload: SqliteSummaryPayload,
+  dates: [string, string, string],
+  now = Temporal.Now.instant(),
+): { summary: ProductSummary; calendar: ProductCalendar } {
+  const ref = referenceDate(payload.timezone, now);
+  const [base, today, tomorrow] = payload.todayBuckets;
+  const todayCount = ref <= dates[0] ? base : ref === dates[1] ? base + today : base + today + tomorrow;
+  return {
+    summary: {
+      projects: new Map(payload.projects.map((p) => [p.id, p])),
+      labels: new Map(payload.labels.map((l) => [l.id, l])),
+      projectCounts: new Map(payload.projectCounts),
+      labelCounts: new Map(payload.labelCounts),
+      todayCount,
+    },
+    calendar: { referenceDate: ref, timezone: payload.timezone },
+  };
+}
+
 export async function readProductSummary<T>(
   access: ProductAccess, projection: ProductProjection, select: (summary: ProductSummary, calendar: ProductCalendar | undefined) => T,
 ) {

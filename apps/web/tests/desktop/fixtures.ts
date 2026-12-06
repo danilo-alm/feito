@@ -348,6 +348,27 @@ export async function mockDesktop(
               if (!ws || !req) return null;
               const q = req.query;
               if (q.kind === "scope") return structuredClone(scopePayload(ws, q.scope as MutationScope));
+              if (q.kind === "summary") {
+                const projects = new Map(ws.projects.map((p) => [p.id, p]));
+                const labelMap = new Map(ws.taskLabels);
+                const projectCounts = new Map<string, number>();
+                const labelCounts = new Map<string, number>();
+                let base = 0; let today = 0; let tomorrow = 0;
+                for (const t of ws.tasks) {
+                  if (t.data.completedAt !== null || projects.get(t.projectId)?.data.archived !== false) continue;
+                  projectCounts.set(t.projectId, (projectCounts.get(t.projectId) ?? 0) + 1);
+                  for (const lid of labelMap.get(t.id) ?? []) labelCounts.set(lid, (labelCounts.get(lid) ?? 0) + 1);
+                  if (t.data.dueDate) {
+                    if (t.data.dueDate <= q.dates[0]) base++;
+                    else if (t.data.dueDate === q.dates[1]) today++;
+                    else if (t.data.dueDate === q.dates[2]) tomorrow++;
+                  }
+                }
+                return structuredClone({
+                  timezone: ws.preferences.timezone, projects: ws.projects, labels: ws.labels,
+                  projectCounts: [...projectCounts], labelCounts: [...labelCounts], todayBuckets: [base, today, tomorrow],
+                });
+              }
               if (q.kind === "revision") {
                 const map = {
                   tasks: ws.tasks, projects: ws.projects, sections: ws.sections, labels: ws.labels,

@@ -50,11 +50,20 @@ export function createSqliteProduct(
         if (result === "conflict") continue;
         return result ? { ...result, summary } : fail(404, "NOT_FOUND", "Recurso não encontrado.");
       }
+      const space = summary.selection.space;
+      const session = space.kind === "account" ? { user: space.user, mustChangePassword: false } : undefined;
+      const pathname = path.split("?")[0];
+      if (method === "GET" && (
+        pathname === "/me" || pathname === "/auth/session" || pathname === "/navigation"
+        || pathname === "/projects" || pathname === "/labels" || /^\/tasks\/[^/]+\/comments$/.test(pathname)
+      )) {
+        const result = await scoped.executeRead(selected, { method, path, session });
+        if (result === "conflict") continue;
+        return { ...result, summary };
+      }
       if (!read) {
-        const space = summary.selection.space;
         const result = await scoped.executeMutation(selected, {
-          id: request.id, method, path, body, authoredAt, taskChanges,
-          session: space.kind === "account" ? { user: space.user, mustChangePassword: false } : undefined,
+          id: request.id, method, path, body, authoredAt, taskChanges, session,
         });
         if (result === "conflict") continue;
         if (result === "duplicate") {
