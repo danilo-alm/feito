@@ -239,34 +239,71 @@ function saveSettings(settings: FocusSettings) {
   }
 }
 
+/** One digit of the minutes, rolled in from below when the value grows and from above when it shrinks. */
+function Reel({ digit, direction }: { digit: string; direction: 1 | -1 }) {
+  const [state, setState] = useState({ digit, previous: null as string | null, direction, turn: 0 });
+  if (state.digit !== digit) setState({ digit, previous: state.digit, direction, turn: state.turn + 1 });
+  const style = { "--dir": state.direction } as CSSProperties;
+  return (
+    <span className="focus-reel" style={style}>
+      {state.previous !== null && <span key={`out-${state.turn}`} className="focus-reel-out">{state.previous}</span>}
+      <span key={`in-${state.turn}`} className={state.turn ? "focus-reel-in" : undefined}>{state.digit}</span>
+    </span>
+  );
+}
+
+/** The minutes as rolling digits, keyed from the right so the units keep their reel when a digit is added. */
+function MinutesRoll({ value }: { value: number }) {
+  const [last, setLast] = useState({ value, direction: 1 as 1 | -1 });
+  if (last.value !== value) setLast({ value, direction: value > last.value ? 1 : -1 });
+  const digits = [...String(value)];
+  return (
+    <span className="focus-roll" aria-hidden="true">
+      {digits.map((digit, index) => <Reel key={digits.length - index} digit={digit} direction={last.direction} />)}
+    </span>
+  );
+}
+
 function DurationField({ id, label, value, max, onChange }: {
   id: string; label: string; value: number; max: number; onChange: (value: number) => void;
 }) {
   const t = useT();
   const [text, setText] = useState(String(value));
+  // While the person types, the field shows the text itself; otherwise the digits roll.
+  const [typing, setTyping] = useState(false);
   useEffect(() => setText(String(value)), [value]);
   const commit = () => {
     const parsed = Number.parseInt(text, 10);
     const next = Number.isFinite(parsed) ? Math.min(max, Math.max(1, parsed)) : value;
     setText(String(next));
+    setTyping(false);
     if (next !== value) onChange(next);
   };
-  const step = (direction: 1 | -1) => onChange(stepMinutes(value, direction, max));
+  const step = (direction: 1 | -1) => {
+    setTyping(false);
+    onChange(stepMinutes(value, direction, max));
+  };
   return (
     <div className="focus-duration">
       <label htmlFor={id}>{t(label)}</label>
       <button type="button" className="focus-step" aria-label={t("Diminuir {0}", [t(label)])}
         disabled={value <= 1} onClick={() => step(-1)}><IconMinus /></button>
       <span className="focus-minutes">
-        <input id={id} type="text" inputMode="numeric" autoComplete="off" value={text} aria-describedby="focus-time-hint"
-          onChange={(event) => setText(event.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") commit();
-            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-              event.preventDefault();
-              step(event.key === "ArrowUp" ? 1 : -1);
-            }
-          }} />
+        <span className="focus-dial" data-typing={typing || undefined}>
+          <input id={id} type="text" inputMode="numeric" autoComplete="off" value={text} aria-describedby="focus-time-hint"
+            onChange={(event) => {
+              setTyping(true);
+              setText(event.target.value.replace(/\D/g, "").slice(0, 3));
+            }} onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") commit();
+              if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                step(event.key === "ArrowUp" ? 1 : -1);
+              }
+            }} />
+          {!typing && <MinutesRoll value={value} />}
+        </span>
         <span aria-hidden="true">min</span>
       </span>
       <button type="button" className="focus-step" aria-label={t("Aumentar {0}", [t(label)])}
@@ -313,7 +350,6 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
   const search = useQuery<SearchResult>(open && scope === "tasks" && query ? `focus:search:${query}` : null,
     () => api.search({ text: query, limit: 20 }));
   const current = useCurrentFocus(open);
-  useContentResize(panel, open, scope);
 
   useEffect(() => {
     if (!defaults) return;
@@ -326,10 +362,17 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
 
   const nav = app.nav;
   const projectName = (id: string) => id === nav?.inbox.projectId ? t("Entrada") : nav?.projects.find((project) => project.id === id)?.name;
-  const source = query ? search.data?.results : today.data && [...today.data.overdue, ...today.data.today];
+  const loading = query ? search : today;
+  const fresh = query ? search.data?.results : today.data && [...today.data.overdue, ...today.data.today];
+  // While a search loads, the last list stays on screen so the dialog does not jump to the loading state and back.
+  const shown = useRef(fresh);
+  if (fresh) shown.current = fresh;
+  const source = fresh ?? (loading.error ? undefined : shown.current);
   const listed = (source ?? []).filter((task) => task.status === "active").map(({ id, title, projectId }) => ({ id, title, projectId }));
   const candidates = query ? listed : [...picked, ...listed.filter((task) => !picked.some(({ id }) => id === task.id))];
-  const loading = query ? search : today;
+  // Each new list, empty state or loading state of the search also resizes the dialog with animation.
+  const tasksContent = candidates.length ? candidates.map(({ id }) => id).join(",") : source ? "empty" : loading.error ? "error" : "loading";
+  useContentResize(panel, open, scope === "tasks" ? `tasks:${tasksContent}` : scope);
   const toggle = (task: PlanTask) => setPicked((items) => items.some(({ id }) => id === task.id)
     ? items.filter(({ id }) => id !== task.id) : items.length >= maxFocusPlanTasks ? items : [...items, task]);
   const ready = scope === "free" || (scope === "tasks" ? picked.length > 0 : !!projectId);
@@ -413,7 +456,7 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
                   );
                 })}
               </div>
-            ) : loading.data
+            ) : source
               ? <p className="focus-free">{query ? t("Nenhuma tarefa aberta encontrada.")
                 : t("Nada para hoje. Busque uma tarefa ou escolha um projeto.")}</p>
               : <ReadFallback error={loading.error} loading={loading.loading} onRetry={loading.reload} />}

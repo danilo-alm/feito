@@ -2566,7 +2566,16 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .focus-step:disabled{opacity:.4;cursor:default}
 .focus-step svg{width:16px;height:16px}
 .focus-minutes{display:flex;justify-content:center;align-items:baseline;gap:3px;font-size:12px;color:var(--text-2)}
-.focus-minutes input{width:3ch;padding:0;border:0;outline:0;background:none;color:var(--text);font:600 17px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;text-align:end}
+.focus-minutes input{width:3ch;padding:0;border:0;outline:0;background:none;color:var(--text);font-family:inherit;font-size:22px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;text-align:end}
+.focus-dial{position:relative;display:inline-grid}
+.focus-dial:not([data-typing]) input{color:transparent;caret-color:var(--text)}
+.focus-roll{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;pointer-events:none;color:var(--text);font-size:22px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.focus-reel{position:relative;display:inline-block;height:1.2em;overflow:hidden;perspective:80px}
+.focus-reel>span{display:block}
+.focus-reel>.focus-reel-out{position:absolute;inset:0;animation:focus-reel-out var(--dur-slow) var(--ease-out) both}
+.focus-reel-in{animation:focus-reel-in var(--dur-slow) var(--ease-out) both}
+@keyframes focus-reel-in{from{transform:translateY(calc(var(--dir) * 100%)) rotateX(calc(var(--dir) * -60deg));opacity:0}}
+@keyframes focus-reel-out{to{transform:translateY(calc(var(--dir) * -100%)) rotateX(calc(var(--dir) * 60deg));opacity:0}}
 .focus-key{display:inline-flex;align-items:center;gap:6px;margin-inline-end:auto}
 @media (max-width:599px){
   .focus-durations{grid-template-columns:minmax(0,1fr)}
