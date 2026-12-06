@@ -145,15 +145,18 @@ for (const { width, reducedMotion } of [
 }
 
 test("o mascote do primeiro acesso reage ao clique", async ({ page }) => {
+  await page.clock.install();
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");
   const mascot = page.locator(".onb-pet .mascot");
   await expect(mascot).toHaveClass(/mc-idle/);
 
-  // Uma das reações que o mascote já tem, menos ficar tonto, e depois volta ao normal.
+  // A reação precisa continuar visível mesmo se o processo de teste atrasar a leitura.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.locator(".onb-pet button").click();
   await expect(mascot).toHaveClass(/mc-(poke|party|shake)/);
-  await expect(mascot).toHaveClass(/mc-idle/, { timeout: 4_000 });
+  await page.clock.runFor(2_000);
+  await expect(mascot).toHaveClass(/mc-idle/);
 });
 
 for (const width of [1180, 390]) {
