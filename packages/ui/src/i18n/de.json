@@ -1197,6 +1197,8 @@
   "A chave do cofre não abre seus dados": "Der gespeicherte Schlüssel öffnet deine Daten nicht",
   "A chave dos seus dados fica no cofre de senhas do sistema, que está bloqueado ou recusou o acesso. Seus dados estão guardados.": "Der Schlüssel zu deinen Daten liegt im Passwortspeicher des Systems, der gesperrt ist oder den Zugriff verweigert hat. Deine Daten sind weiterhin gespeichert.",
   "A chave que está no cofre do sistema não abre seus dados. Eles continuam neste computador e abrem com o código que você guardou.": "Der Schlüssel im Passwortspeicher öffnet deine Daten nicht. Sie sind noch auf diesem Computer und lassen sich mit dem Code öffnen, den du aufbewahrt hast.",
+  "Apoiar o Feito": "Feito unterstützen",
+  "Não foi possível abrir a página de apoio no navegador.": "Die Unterstützungsseite konnte nicht im Browser geöffnet werden.",
   "A chave voltou para o cofre. Da próxima vez, o Feito abre direto.": "Der Schlüssel ist wieder im Passwortspeicher. Beim nächsten Mal öffnet sich Feito direkt.",
   "Abre seus dados se o cofre do sistema perder a chave.": "Öffnet deine Daten, falls der Passwortspeicher den Schlüssel verliert.",
   "Abrindo…": "Wird geöffnet…",

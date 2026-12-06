@@ -5,7 +5,7 @@ import { IconMonitor } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { SettingsScreen } from "@feito/ui/components/settings";
 import { version } from "../src-tauri/tauri.conf.json";
-import { desktop } from "./data/native";
+import { desktop, openSupportPage } from "./data/native";
 import { McpSettings } from "./mcp/settings";
 import { useRoute } from "./platform/navigation";
 import { serverName } from "./space-storage";
@@ -26,6 +26,7 @@ export function DesktopSettings() {
 
   return (
     <SettingsScreen route={route} crumb={t("Espaços e preferências")} hint={t("Espaços, preferências e seus dados.")} version={version}
+      openSupportPage={openSupportPage}
       data={<DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} />} mcp={<McpSettings />}
       account={{
         id: "espacos", label: t("Espaços de trabalho"), icon: <IconMonitor />,

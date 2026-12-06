@@ -39,7 +39,7 @@ export function LicensesButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="licenses-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t("Licenças")}</button>
+      <button type="button" className="set-foot-action" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t("Licenças")}</button>
       <Dialog open={open} onClose={() => setOpen(false)} title={t("Licenças de terceiros")} width={720}>
         <div className="dialog-b"><LicensesText /></div>
       </Dialog>

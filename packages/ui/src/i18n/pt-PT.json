@@ -1197,6 +1197,8 @@
   "A chave do cofre não abre seus dados": "A chave do cofre não abre os seus dados",
   "A chave dos seus dados fica no cofre de senhas do sistema, que está bloqueado ou recusou o acesso. Seus dados estão guardados.": "A chave dos seus dados fica no cofre de palavras-passe do sistema, que está bloqueado ou recusou o acesso. Os seus dados estão guardados.",
   "A chave que está no cofre do sistema não abre seus dados. Eles continuam neste computador e abrem com o código que você guardou.": "A chave que está no cofre do sistema não abre os seus dados. Eles continuam neste computador e abrem com o código que guardou.",
+  "Apoiar o Feito": "Apoiar o Feito",
+  "Não foi possível abrir a página de apoio no navegador.": "Não foi possível abrir a página de apoio no navegador.",
   "A chave voltou para o cofre. Da próxima vez, o Feito abre direto.": "A chave voltou para o cofre. Da próxima vez, o Feito abre diretamente.",
   "Abre seus dados se o cofre do sistema perder a chave.": "Abre os seus dados se o cofre do sistema perder a chave.",
   "Abrindo…": "A abrir…",

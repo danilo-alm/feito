@@ -1197,6 +1197,8 @@
   "A chave do cofre não abre seus dados": "La clé du trousseau n’ouvre pas vos données",
   "A chave dos seus dados fica no cofre de senhas do sistema, que está bloqueado ou recusou o acesso. Seus dados estão guardados.": "La clé de vos données se trouve dans le trousseau du système, qui est verrouillé ou a refusé l’accès. Vos données sont conservées.",
   "A chave que está no cofre do sistema não abre seus dados. Eles continuam neste computador e abrem com o código que você guardou.": "La clé du trousseau du système n’ouvre pas vos données. Elles sont toujours sur cet ordinateur et s’ouvrent avec le code que vous avez conservé.",
+  "Apoiar o Feito": "Soutenir Feito",
+  "Não foi possível abrir a página de apoio no navegador.": "Impossible d’ouvrir la page de soutien dans le navigateur.",
   "A chave voltou para o cofre. Da próxima vez, o Feito abre direto.": "La clé est de retour dans le trousseau. La prochaine fois, Feito s’ouvrira directement.",
   "Abre seus dados se o cofre do sistema perder a chave.": "Ouvre vos données si le trousseau du système perd la clé.",
   "Abrindo…": "Ouverture…",

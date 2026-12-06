@@ -25,7 +25,7 @@ import {
 import { LicensesButton } from "./licenses";
 import { PickerGrid } from "./project-style";
 import { TimezonePicker, zoneCity } from "./timezone-picker";
-import { Dialog, Popover, ReadFallback, useIsMobile } from "./ui";
+import { Dialog, Popover, ReadFallback, useIsMobile, useToast } from "./ui";
 
 // Ajustes em grupos de linhas: ícone, nome e explicação à esquerda, controle à direita.
 // O web e o desktop montam a página com os mesmos grupos; o desktop acrescenta os espaços de trabalho.
@@ -37,11 +37,12 @@ const TAB_KEY = "feito:settings-tab";
  * Ajustes do web e do desktop. Em telas largas, as seções são abas e a última aberta volta na próxima visita.
  * No celular, a página é uma lista de seções e cada uma abre em tela própria, pela âncora da rota.
  */
-export function SettingsScreen({ route, crumb, hint, version, account, data, mcp }: {
+export function SettingsScreen({ route, crumb, hint, version, account, data, mcp, openSupportPage }: {
   route: URL; crumb: string; hint: string; version: string;
   /** Conta no web, espaços de trabalho no desktop: última aba e primeira linha da lista. */
   account: SettingsSection;
   data: ReactNode; mcp: ReactNode;
+  openSupportPage?: () => Promise<void>;
 }) {
   const t = useT();
   const mobile = useIsMobile();
@@ -109,7 +110,7 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
                 {group(t("Conexões"), connections)}
               </>
             ) : <SettingsTabs tabs={sections} linked={linked} base={base} />}
-          {!opened && <SettingsVersion version={version} />}
+          {!opened && <SettingsVersion version={version} openSupportPage={openSupportPage} />}
         </div>
       </div>
     </>
@@ -161,9 +162,24 @@ function SettingsTabs({ tabs, linked, base }: { tabs: SettingsSection[]; linked?
   );
 }
 
-function SettingsVersion({ version }: { version: string }) {
+function SettingsVersion({ version, openSupportPage }: { version: string; openSupportPage?: () => Promise<void> }) {
   const t = useT();
-  return <p className="set-foot">Feito · {t("Versão")} {version} · <LicensesButton /></p>;
+  const toast = useToast();
+  const supportLabel = <>{t("Apoiar o Feito")} <span aria-hidden="true">↗</span></>;
+  return (
+    <p className="set-foot">
+      Feito · {t("Versão")} {version} · <LicensesButton /> ·{" "}
+      {openSupportPage ? (
+        <button type="button" className="set-foot-action" onClick={() => {
+          void openSupportPage().catch(() => toast(t("Não foi possível abrir a página de apoio no navegador."), { bad: true }));
+        }}>{supportLabel}</button>
+      ) : (
+        <a className="set-foot-action" href="https://buymeacoffee.com/daniloalm" target="_blank" rel="noopener noreferrer">
+          {supportLabel}
+        </a>
+      )}
+    </p>
+  );
 }
 
 export function SettingsGroup({ id, title, children, footer }: { id: string; title: string; children: ReactNode; footer?: ReactNode }) {

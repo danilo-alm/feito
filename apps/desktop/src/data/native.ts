@@ -98,6 +98,8 @@ export const saveOpenBackup = async () => desktop.getStatus().active === "local"
 export const openPublicProject = (origin: string, token: string) =>
   invoke<void>("open_public_project", { origin, token });
 
+export const openSupportPage = isTauri() ? () => invoke<void>("open_support_page") : undefined;
+
 let eventCommands = Promise.resolve();
 
 export function watchServer(origin: string) {

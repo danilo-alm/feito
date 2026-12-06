@@ -1197,6 +1197,8 @@
   "A chave do cofre não abre seus dados": "The key in the vault doesn’t open your data",
   "A chave dos seus dados fica no cofre de senhas do sistema, que está bloqueado ou recusou o acesso. Seus dados estão guardados.": "The key to your data is kept in the system password vault, which is locked or denied access. Your data is safe.",
   "A chave que está no cofre do sistema não abre seus dados. Eles continuam neste computador e abrem com o código que você guardou.": "The key in the system vault doesn’t open your data. It is still on this computer and opens with the code you saved.",
+  "Apoiar o Feito": "Support Feito",
+  "Não foi possível abrir a página de apoio no navegador.": "Could not open the support page in the browser.",
   "A chave voltou para o cofre. Da próxima vez, o Feito abre direto.": "The key is back in the vault. Next time, Feito will open right away.",
   "Abre seus dados se o cofre do sistema perder a chave.": "Opens your data if the system vault loses the key.",
   "Abrindo…": "Opening…",

@@ -622,6 +622,21 @@ fn public_project_url(origin: &str, token: &str) -> Result<Url, &'static str> {
 #[tauri::command]
 pub async fn open_public_project(origin: String, token: String) -> Result<(), String> {
     let url = public_project_url(&origin, &token)?;
+    open_in_browser(url.into())
+        .await
+        .then_some(())
+        .ok_or_else(|| "Não foi possível abrir a página pública no navegador.".into())
+}
+
+#[tauri::command]
+pub async fn open_support_page() -> Result<(), String> {
+    open_in_browser("https://buymeacoffee.com/daniloalm".into())
+        .await
+        .then_some(())
+        .ok_or_else(|| "Não foi possível abrir a página de apoio no navegador.".into())
+}
+
+async fn open_in_browser(url: String) -> bool {
     #[cfg(target_os = "macos")]
     let mut opener = std::process::Command::new("/usr/bin/open");
     #[cfg(target_os = "linux")]
@@ -638,14 +653,12 @@ pub async fn open_public_project(origin: String, token: String) -> Result<(), St
 
     tauri::async_runtime::spawn_blocking(move || {
         opener
-            .arg(url.as_str())
+            .arg(url)
             .status()
             .is_ok_and(|status| status.success())
     })
     .await
     .unwrap_or(false)
-    .then_some(())
-    .ok_or_else(|| "Não foi possível abrir a página pública no navegador.".into())
 }
 
 #[derive(Default)]

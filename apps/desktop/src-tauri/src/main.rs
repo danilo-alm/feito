@@ -95,6 +95,7 @@ fn main() {
             server::start_product_events,
             server::stop_product_events,
             server::open_public_project,
+            server::open_support_page,
             server::server_request,
             server::upload_attachment,
             server::read_attachment

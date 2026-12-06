@@ -28,6 +28,7 @@ fn main() {
             "start_product_events",
             "stop_product_events",
             "open_public_project",
+            "open_support_page",
             "save_download",
             "save_local_backup",
             "start_mcp",
