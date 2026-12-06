@@ -95,3 +95,22 @@ test("o mascote do primeiro acesso reage ao clique", async ({ page }) => {
   await expect(mascot).toHaveClass(/mc-(poke|party|shake)/);
   await expect(mascot).toHaveClass(/mc-idle/, { timeout: 4_000 });
 });
+
+for (const width of [1180, 390]) {
+  test(`o brilho do Broto gira em torno do próprio centro em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+    await page.goto("/#/today");
+
+    const glint = page.locator(".onb-pet .mc-broto .mc-only-broto ellipse[transform]");
+    await expect(glint).toBeVisible();
+    const { dx, dy } = await glint.evaluate((node: SVGEllipseElement) => {
+      const center = new DOMPoint(node.cx.baseVal.value, node.cy.baseVal.value);
+      const rotated = center.matrixTransform(node.getScreenCTM()!);
+      const original = center.matrixTransform(node.ownerSVGElement!.getScreenCTM()!);
+      return { dx: rotated.x - original.x, dy: rotated.y - original.y };
+    });
+    expect(dx).toBeCloseTo(0);
+    expect(dy).toBeCloseTo(0);
+  });
+}

@@ -2945,6 +2945,8 @@ svg.wallpaper-svg{display:block;width:100%;height:100%;fill:none;stroke:none}
 .mascot{display:inline-block;flex:none;line-height:0}
 svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
 .mascot svg *{transform-box:fill-box}.mascot svg{overflow:visible;transition:transform .25s ease-out}.mascot.mc-left svg{transform:scaleX(-1)}
+/* Os centros de rotação dos brilhos no SVG usam as coordenadas do viewBox. */
+.mascot svg ellipse[transform]{transform-box:view-box}
 .mc-only-broto,.mc-only-novelo,.mc-only-castanha,.mc-only-pipoca{display:none}.mascot.mc-broto .mc-only-broto,.mascot.mc-novelo .mc-only-novelo,.mascot.mc-castanha .mc-only-castanha,.mascot.mc-pipoca .mc-only-pipoca{display:inline}
 .mascot .mc-body{transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}.mascot .mc-face{transition:transform .3s ease-out}.mascot .mc-eyes{transform-origin:center;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .mascot .mc-sprout,.mascot .mc-ears{transform-origin:50% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}.mascot .mc-tail{transform-origin:0% 85%;transition:transform .35s ease-out}.mascot .mc-armL{transform-origin:100% 20%;transition:transform .3s ease-out}.mascot .mc-armR{transform-origin:0% 20%;transition:transform .3s ease-out}
