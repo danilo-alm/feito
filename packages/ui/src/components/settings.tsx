@@ -466,8 +466,8 @@ export function AppearanceSettings() {
       <div className="set-card">
         {language}
         <ThemeSettings />
-        {device}
         <ContentWidthSetting />
+        {device}
       </div>
     </SettingsGroup>
   );
