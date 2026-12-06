@@ -51,7 +51,8 @@ import * as postponed from "@/app/api/v1/views/postponed/route";
 import * as taskHistory from "@/app/api/v1/tasks/[id]/history/route";
 import * as search from "@/app/api/v1/search/route";
 import * as preferences from "@/app/api/v1/preferences/route";
-import type { InitialPreferences } from "@feito/core/domain/preferences";
+import { starterIdCount, type StarterChoice } from "@feito/core/product/starter";
+import type { DesktopWriteResult } from "@/server/db/desktop-sync";
 import * as me from "@/app/api/v1/me/route";
 import * as download from "@/app/api/v1/export/route";
 import * as preview from "@/app/api/v1/import/preview/route";
@@ -195,12 +196,12 @@ export async function failure(response: Response, status: number, code: string) 
   return body.error;
 }
 
-/** Accounts start with only the Inbox. `"none"` keeps the first access of a new account, which creates the initial content. */
-export async function accountFixture(provisional = false, workspace: "empty" | "none" = "empty", initial?: InitialPreferences) {
+/** Accounts start with only the Inbox. `"none"` keeps the first access of a new account, which creates the workspace. */
+export async function accountFixture(provisional = false, workspace: "empty" | "none" = "empty") {
   const email = `${randomUUID()}@example.test`;
   const password = randomBytes(24).toString("base64url");
   const store = { db: admin.db, config: runtime.identity.config };
-  const id = await createAccount(store, email, password, initial);
+  const id = await createAccount(store, email, password);
   const [identity] = await admin.db.select({ tenantId: user.tenantId }).from(user).where(eq(user.id, id));
   if (workspace === "empty") await bootstrapWorkspace(runtime.db, runtime.keys, identity.tenantId, 0, async () => undefined);
   const response = await send("POST", "/auth/login", undefined, { email, password });
@@ -243,6 +244,14 @@ export const position = (projectId: string, sectionId: string | null = null, par
 export const moveRequest = (call: Client, task: Resource, target: unknown) =>
   call("POST", `/tasks/${task.id}/move`, { revision: task.revision, target });
 export const moveResult = (response: Response) => payload<Awaited<ReturnType<typeof moveTask>>>(response);
+
+/** Adds the initial content as the end of the first access does: an operation of the device queue. */
+export async function addStarter(client: Client, choice: StarterChoice) {
+  const ids = Array.from({ length: starterIdCount }, () => randomUUID());
+  return payload<DesktopWriteResult>(await client("POST", "/desktop-sync", {
+    id: randomUUID(), authoredAt: new Date().toISOString(), method: "POST", path: "/starter", body: { ...choice, ids },
+  }));
+}
 
 export function productAccess(client: Client) {
   return { db: runtime.db, keys: runtime.keys, tenantId: client.tenantId };

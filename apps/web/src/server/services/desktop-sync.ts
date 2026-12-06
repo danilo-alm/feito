@@ -6,6 +6,7 @@ import type { ProductAccess } from "@/server/db/product";
 import { ensureWorkspace, persistPreferences } from "@/server/db/workspace";
 import { ApiError } from "@/server/errors";
 import { preferencesPatch } from "@feito/core/validation/preferences";
+import { starterInput } from "@feito/core/product/starter";
 import {
   completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, instant, nameInput, orderMoveInput, projectMoveInput, projectViewPatch,
@@ -15,6 +16,7 @@ import { editFocusInput, focusCommandInput, nextFocusInput, startFocusInput } fr
 import { createComment, deleteComment, editComment } from "./comments";
 import { commandFocus, deleteFocus, editFocus, startFocus } from "./focus";
 import { createLabel, deleteLabel, moveLabel, renameLabel } from "./labels";
+import { addStarter } from "./starter";
 import {
   createProject, createSection, deleteProject, deleteSection, editProject, editSection,
   moveProject, moveSection, setProjectArchived, updateProjectView,
@@ -75,9 +77,11 @@ function dispatch(access: ProductAccess, operation: DesktopOperation, input: Inp
 
   if (path === "/preferences" && input.method === "PATCH") {
     const patch = validate(input.body, preferencesPatch);
-    const { db, keys, tenantId, initial } = access;
-    return ensureWorkspace({ db, keys, tenantId, initial }).then(() => persistPreferences(db, keys, tenantId, patch, operation));
+    const { db, keys, tenantId } = access;
+    return ensureWorkspace({ db, keys, tenantId }).then(() => persistPreferences(db, keys, tenantId, patch, operation));
   }
+
+  if (path === "/starter" && input.method === "POST") return addStarter(bind(), validate(input.body, starterInput));
 
   if (rawId === undefined && input.method === "POST") {
     const { explicitId, details } = splitCreateInput(input.body);

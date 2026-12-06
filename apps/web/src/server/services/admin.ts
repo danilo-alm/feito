@@ -1,6 +1,5 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
-import { initialPreferences } from "@feito/core/domain/preferences";
 import { createAuth } from "@/server/auth/better-auth";
 import { hashPassword } from "@/server/auth/password";
 import { mcpKey, session, user } from "@/server/db/schema";
@@ -10,11 +9,11 @@ import { replacePassword, type IdentityStore } from "./identity";
 
 export type AccountAction = "account:reset-password" | "account:revoke-sessions" | "account:disable" | "account:enable";
 
-export async function createAccount({ db, config }: IdentityStore, email: string, password: string, initial = initialPreferences) {
+export async function createAccount({ db, config }: IdentityStore, email: string, password: string) {
   if (!validNewPassword.safeParse(password).success) throw weakPassword();
   return db.transaction(async (tx) => {
     const result = await createAuth(tx, config, { localAdmin: true }).api.signUpEmail({
-      body: { name: "Feito", email, password, initialLocale: initial.locale, initialTimezone: initial.timezone },
+      body: { name: "Feito", email, password },
     });
     return result.user.id;
   });

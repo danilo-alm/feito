@@ -95,7 +95,7 @@ O cadastro é fechado: cada conta é criada pela linha de comando. Use o mesmo a
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email voce@example.org
 ```
 
-O comando também pergunta o idioma e o fuso horário da conta. Digite para filtrar a lista, mova com as setas e confirme com Enter. Para pular as listas, informe os dois, como em `--language pt-BR --timezone America/Sao_Paulo`.
+O comando pede só a senha provisória. Idioma, fuso e nome são escolhidos no app, no primeiro acesso.
 
 No caminho B, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml` neste e nos próximos comandos. Depois, abra o endereço configurado no navegador.
 

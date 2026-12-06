@@ -142,7 +142,7 @@ for (const titlebar of [false, true]) {
     const labelBounds = (await label.boundingBox())!;
     const sideBounds = (await sidebar.boundingBox())!;
     expect(labelBounds.x + labelBounds.width).toBeLessThan(sideBounds.x + sideBounds.width - 12);
-    await sidebar.getByRole("link", { name: "Ajustes" }).scrollIntoViewIfNeeded();
+    await sidebar.getByRole("button", { name: /^Menu de/ }).scrollIntoViewIfNeeded();
     await expect(separator).toBeInViewport();
     await separator.press("End");
     await expect(sidebar).toHaveCSS("flex-basis", "440px");

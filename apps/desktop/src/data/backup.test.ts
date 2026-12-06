@@ -1,7 +1,7 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { crc32, readZip } from "@feito/core/portability/zip";
-import { starterCounts } from "@feito/core/product/starter";
+import { starterIdCount } from "@feito/core/product/starter";
 import type { ImportPreview, SearchResult, TaskAttachments } from "@feito/core/types";
 import { memoryFiles, type AttachmentFiles } from "./attachments";
 import { createDesktop, type Bridge, type LocalBackup } from "./desktop";
@@ -106,7 +106,7 @@ describe("backup com anexos", () => {
     const { client, send, tasks } = local();
     const id = crypto.randomUUID();
     const preview = await (await send("preview", file, id)).json() as ImportPreview;
-    expect(preview).toMatchObject({ errors: [], destinationEmpty: true, counts: { tasks: starterCounts.tasks + 1 }, attachments: { count: 1, size: 4 } });
+    expect(preview).toMatchObject({ errors: [], destinationEmpty: true, counts: { tasks: 1 }, attachments: { count: 1, size: 4 } });
     // Repetir a confirmação não duplica os anexos.
     for (let attempt = 0; attempt < 2; attempt++) expect((await send("confirm", file, id, preview.previewToken)).status).toBe(200);
 
@@ -120,6 +120,10 @@ describe("backup com anexos", () => {
   it("não restaura sobre uma tarefa inicial que recebeu um anexo", async () => {
     const file = zip(await exported());
     const { client, send } = local();
+    // O fim do primeiro acesso adiciona o conteúdo inicial.
+    await client.fetch("/api/v1/starter", { method: "POST", body: JSON.stringify({
+      locale: "en", timezone: "UTC", ids: Array.from({ length: starterIdCount }, () => crypto.randomUUID()),
+    }) });
     const { results: [task] } = await (await client.fetch("/api/v1/search", {
       method: "POST", body: JSON.stringify({ text: "Welcome" }),
     })).json() as SearchResult;

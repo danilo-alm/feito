@@ -1,6 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { ApiFailure } from "@feito/ui/client/api";
-import { knownLocale } from "@feito/ui/client/locale";
+import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { memoryFiles } from "./attachments";
 import { memoryCopies } from "./attachment-copies";
@@ -76,7 +76,7 @@ function previewBridge(): Bridge {
 
 const bridge = import.meta.env.DEV && !isTauri() ? previewBridge() : nativeBridge;
 
-export const desktop = createDesktop(bridge, () => { void invalidate(); }, clearCache, knownLocale);
+export const desktop = createDesktop(bridge, () => { void invalidate(); }, clearCache, () => knownLocale() ?? DEFAULT_LOCALE);
 
 /** Grava em Downloads. A WebView não baixa arquivos por link em todos os sistemas. */
 export const saveDownload = isTauri() ? async (name: string, file: Blob) =>

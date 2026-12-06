@@ -1,5 +1,6 @@
 import { openPortugueseLocalWorkspace, openSettingsSection } from "./fixtures";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 
 async function swipeUp(page: Page, x: number, y: number, distance = 160) {
   const cdp = await page.context().newCDPSession(page);
@@ -76,10 +77,10 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/settings");
-  await openSettingsSection(page, "Conta");
+  await page.goto("/account");
   await expect(page.getByRole("region", { name: "Acesso offline" }).getByRole("status"))
     .toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
+  await page.goto("/settings");
   await openSettingsSection(page, "Aparência");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   await page.getByRole("option", { name: "English", exact: true }).click();

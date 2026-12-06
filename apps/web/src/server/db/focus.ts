@@ -29,8 +29,8 @@ export async function readFocusRecords(tx: Transaction, reader: ProductReader, i
   return sessions;
 }
 
-export async function readFocusSessions({ db, keys, tenantId, initial }: ProductAccess) {
-  await ensureWorkspace({ db, keys, tenantId, initial });
+export async function readFocusSessions({ db, keys, tenantId }: ProductAccess) {
+  await ensureWorkspace({ db, keys, tenantId });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, (reader) => readFocusRecords(tx, reader)),
     readOnlySnapshot);
 }
@@ -68,8 +68,8 @@ type Outcome<T> = { value: T; write: Omit<FocusWrite<T>, "value"> } | { error: A
 export async function mutateFocus<T>(
   access: ProductAccess, sessionId: string | null, apply: (context: FocusContext) => FocusWrite<T>,
 ): Promise<T> {
-  const { db, keys, tenantId, initial, desktopOperation } = access;
-  await ensureWorkspace({ db, keys, tenantId, initial });
+  const { db, keys, tenantId, desktopOperation } = access;
+  await ensureWorkspace({ db, keys, tenantId });
   for (;;) {
     const snapshot = await readSnapshot(access, sessionId);
     let outcome: Outcome<T>;

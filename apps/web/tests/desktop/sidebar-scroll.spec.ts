@@ -75,7 +75,7 @@ test.describe("busca por toque", () => {
   });
 });
 
-test("com muitos projetos e etiquetas, só a lista rola e o topo e os Ajustes ficam à vista", async ({ page }) => {
+test("com muitos projetos e etiquetas, só a lista rola e o topo e o menu do nome ficam à vista", async ({ page }) => {
   let workspace = newPortugueseWorkspace();
   const create = async (path: string, name: string) => {
     const result = await handleLocal(workspace, { method: "POST", path, body: { name } });
@@ -89,7 +89,7 @@ test("com muitos projetos e etiquetas, só a lista rola e o topo e os Ajustes fi
 
   const sidebar = page.locator("nav.side");
   const list = sidebar.locator(".side-scroll");
-  const settings = sidebar.getByRole("link", { name: "Ajustes" });
+  const settings = sidebar.getByRole("button", { name: /^Menu de/ });
   const lastLabel = list.getByRole("link", { name: "rua" });
   await expect(list.getByRole("link", { name: "Projeto 14" })).toBeAttached();
   await expect(settings).toBeInViewport();

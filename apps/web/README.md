@@ -95,7 +95,7 @@ Registration is closed: each account is created from the command line. Use the s
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email you@example.org
 ```
 
-The command also asks for the language and time zone of the account. Type to filter the list, move with the arrow keys, and press Enter. To skip the lists, pass both, as in `--language en --timezone Europe/London`.
+The command asks only for a temporary password. Language, time zone and name are chosen in the app, on the first access.
 
 For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml` in this and the following commands. Then open the configured address in your browser.
 

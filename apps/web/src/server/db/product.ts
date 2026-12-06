@@ -178,8 +178,8 @@ async function readSnapshot({ db, keys, tenantId, desktopOperation }: ProductAcc
   }, readOnlySnapshot);
 }
 
-export async function readExportSnapshot({ db, keys, tenantId, initial }: ProductAccess) {
-  await ensureWorkspace({ db, keys, tenantId, initial });
+export async function readExportSnapshot({ db, keys, tenantId }: ProductAccess) {
+  await ensureWorkspace({ db, keys, tenantId });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
     const snapshot = await loadProduct(tx, reader);
     const occurrences: CompletedOccurrence[] = [];
@@ -254,9 +254,9 @@ async function readDesktopChanges(tx: Transaction, reader: ProductReader, refere
 }
 
 export async function readDesktopSnapshot(
-  { db, keys, tenantId, initial }: ProductAccess, cursor?: number, incremental = false,
+  { db, keys, tenantId }: ProductAccess, cursor?: number, incremental = false,
 ) {
-  await ensureWorkspace({ db, keys, tenantId, initial });
+  await ensureWorkspace({ db, keys, tenantId });
   return withTenant(db, tenantId, async (tx) => {
     const [tenant] = await tx.select({ revision: tenants.productRevision }).from(tenants).where(eq(tenants.id, tenantId));
     if (!tenant) throw new Error("Conta indisponível.");
@@ -407,8 +407,8 @@ export async function mutateProduct<T>(
     removeOccurrence?: OccurrenceReference;
   } = {},
 ): Promise<T> {
-  const { db, keys, tenantId, initial, desktopOperation } = access;
-  await ensureWorkspace({ db, keys, tenantId, initial });
+  const { db, keys, tenantId, desktopOperation } = access;
+  await ensureWorkspace({ db, keys, tenantId });
   for (;;) {
     const { product: original, revision, recorded, previousCompletion, clocks, reusedOccurrence } = await readSnapshot(access, scope);
     const draft = copyProduct(original);

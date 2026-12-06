@@ -64,7 +64,7 @@ test("mostra a recusa do servidor, tenta de novo e descarta com confirmação", 
 
   // Outra aba mostra a mesma contagem e o mesmo estado.
   const other = await context.newPage();
-  await other.goto("/settings#sync");
+  await other.goto("/account");
   const entry = other.getByRole("button", { name: /^Alterações pendentes/ });
   await expect(entry).toContainText("1 alteração pendente");
   await entry.click();

@@ -2,6 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useT } from "./language";
 import { useTitlebar } from "./titlebar";
+import { useOnboardingShowing } from "../client/onboarding";
 
 // Menu lateral recolhido no navegador. O app desktop guarda o seu na faixa da janela (por espaço);
 // aqui vale um por aparelho. Recolher esconde o menu inteiro e deixa só o botão de mostrá-lo.
@@ -43,12 +44,14 @@ const isEditable = (target: EventTarget | null) =>
 export function useWebSidebarRoot() {
   const titlebar = useTitlebar();
   const value = useWebSidebarCollapsed();
+  // No primeiro acesso não há menu lateral para recolher.
+  const onboarding = useOnboardingShowing();
   useEffect(() => {
     if (titlebar) return;
     document.documentElement.dataset.sidebar = value ? "collapsed" : "open";
   }, [titlebar, value]);
   useEffect(() => {
-    if (titlebar) return;
+    if (titlebar || onboarding) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.altKey || isEditable(event.target)) return;
       if ((event.metaKey || event.ctrlKey) && event.key === "\\" && matchMedia("(min-width: 600px)").matches) {
@@ -58,7 +61,7 @@ export function useWebSidebarRoot() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [titlebar]);
+  }, [titlebar, onboarding]);
 }
 
 function IconSidebar() {

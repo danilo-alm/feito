@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { newWorkspace } from "../../../desktop/src/data/local";
 import { mockDesktop, test } from "./fixtures";
 
-test.use({ locale: "en-US", storageState: { cookies: [], origins: [] } });
+test.use({ locale: "en-US", storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:onboarded", value: "1" }] }] } });
 
 test("aguarda o idioma do espaço antes de exibir as tarefas", async ({ page }) => {
   const workspace = newWorkspace();

@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
-import type { Preferences } from "../types";
+import type { Locale, Preferences } from "../types";
+import { deviceTimezone } from "../domain/timezones";
 import { defaultPreferences, referenceDate } from "../domain/preferences";
 import {
   childrenByParent, countComments, fullScope, groupKey, inboxName, isActive, sameGroup, type CompletedOccurrence,
@@ -27,8 +28,9 @@ export type Workspace = {
   focusSessions: FocusSession[];
 };
 
-export function newWorkspace(): Workspace {
-  const preferences = { ...defaultPreferences };
+/** Empty workspace: only the Inbox. Without `locale`, the default language and time zone. The starter comes with the first access. */
+export function newWorkspace(locale?: Locale): Workspace {
+  const preferences = locale ? { ...defaultPreferences, locale, timezone: deviceTimezone() ?? defaultPreferences.timezone } : { ...defaultPreferences };
   return {
     preferences,
     projects: [{

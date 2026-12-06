@@ -10,7 +10,7 @@ import { QuickAdd } from "@feito/ui/components/quick-add";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
-import { Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
@@ -18,10 +18,12 @@ import { LocalNotice } from "./local-notice";
 import { UpdateNotice } from "./offline-status";
 import { syncLabels } from "./sync-labels";
 import { AccountQueue } from "./account-queue";
+import { browserSignOut } from "./sign-out";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
 import { SyncStatus } from "@feito/ui/components/sync-status";
 
 const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }), () => <DeferredRouteSkeleton path="/settings" />);
+const BrowserAccount = lazyScreen(async () => ({ default: (await import("./settings")).BrowserAccount }), () => <DeferredRouteSkeleton path="/account" />);
 
 const routes: Record<string, ReactNode> = {
   "/today": <Today />,
@@ -32,10 +34,13 @@ const routes: Record<string, ReactNode> = {
   "/search": <Search />,
   "/browse": <Browse />,
   "/settings": <BrowserSettings />,
+  "/profile": <ProfilePage />,
+  "/archived": <ArchivedPage />,
+  "/account": <BrowserAccount />,
 };
 const titles: Partial<Record<string, string>> = {
   "/today": "Hoje", "/inbox": "Entrada", "/upcoming": "Em breve", "/completed": "Concluídas", "/focus": "Foco", "/search": "Busca",
-  "/browse": "Navegar", "/settings": "Ajustes", "/sign-in": "Entrar", "/change-password": "Senha",
+  "/browse": "Navegar", "/settings": "Ajustes", "/profile": "Perfil", "/archived": "Projetos arquivados", "/account": "Conta", "/sign-in": "Entrar", "/change-password": "Senha",
 };
 
 function LoadingWorkspace({ children, path }: { children?: ReactNode; path?: string }) {
@@ -85,7 +90,7 @@ function BrowserContent() {
     } else if (status.space.kind === "account" && login && !replayLogin && status.sync !== "login") {
       destination = safeNext(route);
     } else if (status.space.kind !== "none" && home) destination = "/today";
-    else if (status.space.kind === "local" && password) destination = "/settings";
+    else if (status.space.kind === "local" && password) destination = "/account";
   }
 
   useEffect(() => {
@@ -128,6 +133,11 @@ function BrowserContent() {
     if (id?.[1] === "projects") screen = <ProjectView key={id[2]} projectId={id[2]} sharing={sharing} />;
     if (id?.[1] === "labels") screen = <LabelPage key={id[2]} id={id[2]} />;
     page = <AppShell manageAuthentication={false}
+      account={{
+        href: "/account", label: t("Conta"), kind: "account",
+        hint: status.space.kind === "local" ? t("Espaço sem conta") : undefined,
+        signOut: status.space.kind === "account" ? browserSignOut(status.epoch) : undefined,
+      }}
       renderChrome={(nav) => <Sidebar nav={nav} />}
       renderOverlays={(state, close) => (
         <>

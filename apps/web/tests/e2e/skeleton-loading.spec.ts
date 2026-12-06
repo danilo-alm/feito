@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 import type { PublicProjectPage } from "@feito/core/types";
 import { signedOut } from "./local-notice";
 

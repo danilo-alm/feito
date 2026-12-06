@@ -20,11 +20,10 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconArchive, IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
-import { AmbienceSettings, ProfileSettings } from "./ambience-settings";
-import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
+import { AmbienceSettings } from "./ambience-settings";
 import { useAmbience } from "../client/ambience";
 import { PickerGrid } from "./project-style";
 import { TimezonePicker, zoneCity } from "./timezone-picker";
@@ -40,10 +39,8 @@ const TAB_KEY = "feito:settings-tab";
  * Ajustes do web e do desktop. Em telas largas, as seções são abas e a última aberta volta na próxima visita.
  * No celular, a página é uma lista de seções e cada uma abre em tela própria, pela âncora da rota.
  */
-export function SettingsScreen({ route, crumb, hint, version, account, data, mcp, misc, openSupportPage }: {
+export function SettingsScreen({ route, crumb, hint, version, data, mcp, misc, openSupportPage }: {
   route: URL; crumb: string; hint: string; version: string;
-  /** Conta no web, espaços de trabalho no desktop: primeira linha da lista em telas estreitas. */
-  account: SettingsSection;
   data: ReactNode; mcp: ReactNode;
   misc?: SettingsSection;
   openSupportPage?: () => Promise<void>;
@@ -56,17 +53,15 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
   const preferences: SettingsSection[] = [
     { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings /> },
     { id: "ambiente", label: t("Ambiente"), icon: <IconSofa />, value: <CurrentFaceName />, content: <AmbienceSettings />, anchors: ["papel-de-parede", "mascote", "sons"] },
-    { id: "perfil", label: t("Perfil"), icon: <CurrentAvatar />, value: <CurrentProfileName />, content: <ProfileSettings />, anchors: ["avatar"] },
     { id: "fuso", label: t("Data e hora"), icon: <IconClock />, value: <CurrentZone />, content: <DateTimeSettings /> },
   ];
   const tasks: SettingsSection[] = [
-    { id: "archived", label: t("Projetos arquivados"), icon: <IconArchive />, value: <ArchivedCount />, content: <ArchivedSettings /> },
     { id: "dados", label: t("Dados"), icon: <IconDownload />, hint: t("Importar, exportar e restaurar"), content: data },
   ];
   const connections: SettingsSection[] = [
     { id: "mcp", label: "MCP", icon: <IconLink />, hint: t("Assistentes como o Claude"), content: mcp },
   ];
-  const sections = [...preferences, ...tasks, ...connections, account, ...(misc ? [misc] : [])];
+  const sections = [...preferences, ...tasks, ...connections, ...(misc ? [misc] : [])];
   const anchor = route.hash.slice(1);
   const linked = sections.find((section) => section.id === anchor || section.anchors?.includes(anchor));
   const opened = mobile ? linked : undefined;
@@ -110,7 +105,6 @@ export function SettingsScreen({ route, crumb, hint, version, account, data, mcp
           {opened ? <div key={opened.id} className="set-panel">{opened.content}</div>
             : mobile ? (
               <>
-                <ul className="set-card set-list">{row(account)}</ul>
                 {group(t("Preferências"), preferences)}
                 {group(t("Suas tarefas"), tasks)}
                 {group(t("Conexões"), connections)}
@@ -272,6 +266,7 @@ export function useSavePreferences() {
     if (saved && scope === cacheScope()) {
       const changed = Object.fromEntries(Object.keys(patch).map((key) => [key, saved[key as keyof Preferences]]));
       setQueryData<Me>("me", (me) => me && { ...me, preferences: { ...me.preferences, ...changed } });
+      return saved;
     }
   };
 }
@@ -404,10 +399,6 @@ function CurrentZone() {
   return zoneCity(useApp().timezone);
 }
 
-function ArchivedCount() {
-  return useApp().nav?.archivedCount || null;
-}
-
 function subscribeSystemColorScheme(onChange: () => void) {
   const media = systemColorScheme();
   media.addEventListener("change", onChange);
@@ -425,14 +416,6 @@ function useCurrentTheme(): ThemeName {
 function CurrentFaceName() {
   const t = useT();
   return <>{useAmbience().face === "cozy" ? t("Aconchegante") : t("Clássica")}</>;
-}
-
-function CurrentAvatar() {
-  return <AvatarImage avatar={useApp().me.preferences.avatar ?? DEFAULT_AVATAR} size={22} />;
-}
-
-function CurrentProfileName() {
-  return <>{useApp().me.preferences.displayName}</>;
 }
 
 function CurrentThemeName() {
@@ -493,7 +476,7 @@ export function AppearanceSettings() {
   const language = (
     <SettingsRow icon={<IconMonitor />} label={t("Idioma")} labelFor="language" hint={t("Idioma da interface neste espaço.")}
       control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
-        onChange={(locale) => save({ locale })} />} />
+        onChange={async (locale) => { await save({ locale }); }} />} />
   );
   const device = (
     <>
@@ -561,23 +544,22 @@ function DateTimeSettings() {
   );
 }
 
-export function ArchivedSettings() {
+/** Lista da página Projetos arquivados, aberta pelo menu do nome. */
+export function ArchivedProjects() {
   const t = useT();
   const app = useApp();
   const archived = useQuery<{ projects: ProjectSummary[] }>("archived", () => api.projects.list("archived"));
   return (
-    <SettingsGroup id="archived" title={t("Projetos arquivados")}>
-      <div className="set-card">
-        {!archived.data && <div className="set-row"><ReadFallback error={archived.error} loading={archived.loading} onRetry={archived.reload} skeleton={<ListSkeleton kind="detail" rows={2} />} /></div>}
-        {archived.data?.projects.length === 0 && <div className="set-row"><span className="hint">{t("Nenhum projeto arquivado.")}</span></div>}
-        {archived.data?.projects.map((project) => (
-          <SettingsRow key={project.id} icon={<IconHash />} label={<Link href={`/projects/${project.id}`}>{project.name}</Link>} control={
-            <button type="button" className="btn" onClick={() => void app.run(() => api.projects.unarchive(project.id, project.revision), {
-              success: t("“{0}” reativado", [project.name]), revalidate: refreshProjects,
-            })}>{t("Reativar")}</button>
-          } />
-        ))}
-      </div>
-    </SettingsGroup>
+    <div className="set-card">
+      {!archived.data && <div className="set-row"><ReadFallback error={archived.error} loading={archived.loading} onRetry={archived.reload} skeleton={<ListSkeleton kind="detail" rows={2} />} /></div>}
+      {archived.data?.projects.length === 0 && <div className="set-row"><span className="hint">{t("Nenhum projeto arquivado. Quando você arquivar um, ele aparece aqui.")}</span></div>}
+      {archived.data?.projects.map((project) => (
+        <SettingsRow key={project.id} icon={<IconHash />} label={<Link href={`/projects/${project.id}`}>{project.name}</Link>} control={
+          <button type="button" className="btn" onClick={() => void app.run(() => api.projects.unarchive(project.id, project.revision), {
+            success: t("“{0}” reativado", [project.name]), revalidate: refreshProjects,
+          })}>{t("Reativar")}</button>
+        } />
+      ))}
+    </div>
   );
 }

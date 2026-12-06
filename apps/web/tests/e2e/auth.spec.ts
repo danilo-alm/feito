@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { login, usePortuguese } from "./fixtures";
+import { apiFor, finishOnboarding, login, openAccountMenu, usePortuguese } from "./fixtures";
 import { ACCOUNTS_FILE } from "./global-setup";
 
 test.describe("entrar", () => {
@@ -22,16 +22,21 @@ test.describe("entrar", () => {
     await page.getByLabel("Repita a nova senha").fill(next);
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
     await page.waitForURL("**/today");
+    await expect(page.locator(".onb-card")).toBeVisible();
+    const api = apiFor(page.request, new URL(page.url()).origin);
+    expect((await api<{ projects: unknown[] }>("GET", "/navigation")).projects).toEqual([]);
+    await finishOnboarding(page, { name: "Name", next: "Continue", classic: "Classic", finish: "Open Today" });
     await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
     await expect(page.getByText("Welcome to Feito! Click the circle to complete me")).toBeVisible();
     await expect(page.getByRole("link", { name: /Getting to know Feito/ }).first()).toBeVisible();
     await usePortuguese(page);
 
     // Sair encerra a sessão e protege as telas.
-    await page.goto("/settings#sync");
-    await expect(page.getByRole("tab", { name: "Conta", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { name: "Conta", level: 1, exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Sincronização", exact: true })).toContainText("Nenhuma alteração pendente.");
-    await page.getByRole("button", { name: "Sair" }).click();
+    await openAccountMenu(page);
+    await page.getByRole("menuitem", { name: "Sair", exact: true }).click();
     await page.waitForURL("**/sign-in");
     await page.goto("/inbox");
     await page.waitForURL(/\/sign-in\?next=%2Finbox/);

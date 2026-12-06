@@ -117,14 +117,13 @@ describe("idioma do primeiro espaço local", () => {
     expect(getLayer(getMeta()!.localId!)?.preferences.locale).toBe("de");
   });
 
-  it("abre sem espaço quando o idioma é desconhecido e cria no escolhido", async () => {
+  it("nasce só com a Entrada: o conteúdo inicial vem no fim do primeiro acesso", async () => {
     const { bridge, getMeta, getLayer } = testBridge();
-    const client = createDesktop(bridge, vi.fn(), vi.fn(), () => undefined);
+    const client = createDesktop(bridge, vi.fn(), vi.fn(), () => "fr");
     await client.initialize();
-    expect(client.getStatus()).toMatchObject({ ready: true, active: "none", hasLocal: false });
-    await client.createLocal("fr");
-    expect(client.getStatus()).toMatchObject({ active: "local", hasLocal: true });
-    expect(getLayer(getMeta()!.localId!)?.preferences.locale).toBe("fr");
+    const layer = getLayer(getMeta()!.localId!)!;
+    expect(layer.projects.map(({ isInbox }) => isInbox)).toEqual([true]);
+    expect(layer.tasks).toEqual([]);
   });
 });
 
@@ -1018,7 +1017,7 @@ describe("sincronização do desktop", () => {
     await reopened.connect(origin, owner.email, "senha de teste");
     await reopened.sync();
     expect(reopened.getStatus()).toMatchObject({ active: "server", hasLocal: false });
-    await reopened.createLocal();
+    await reopened.createLocal("pt-BR");
     expect(reopened.getStatus()).toMatchObject({ active: "local", hasLocal: true });
     expect((await readTask(reopened, deleted.id)).status).toBe(404);
 

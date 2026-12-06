@@ -12,7 +12,7 @@ import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
-import { Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
@@ -23,6 +23,7 @@ import { SyncStatus } from "@feito/ui/components/sync-status";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
 import { openSpaceLabel, openSpaceState, SpaceQueue } from "./space-queue";
 import { SpaceManager } from "./spaces";
+import { serverName } from "./space-storage";
 import { StorageError, type StorageFailure } from "./storage-error";
 import { detectTitlebar, Titlebar } from "./titlebar";
 import { FocusTray, focusTrayPlatform } from "./focus-tray";
@@ -33,6 +34,7 @@ import "@fontsource-variable/fraunces/opsz.css";
 import "./desktop.css";
 
 const DesktopSettings = lazyScreen(async () => ({ default: (await import("./settings")).DesktopSettings }), () => <DeferredRouteSkeleton path="/settings" />);
+const DesktopSpaces = lazyScreen(async () => ({ default: (await import("./settings")).DesktopSpaces }), () => <DeferredRouteSkeleton path="/spaces" />);
 
 const labels = new Map<string, Promise<{ id: string }>>();
 const routes: Record<string, ReactNode> = {
@@ -44,6 +46,9 @@ const routes: Record<string, ReactNode> = {
   "/search": <Search />,
   "/browse": <Browse />,
   "/settings": <DesktopSettings />,
+  "/profile": <ProfilePage />,
+  "/archived": <ArchivedPage />,
+  "/spaces": <DesktopSpaces />,
 };
 
 function OpenSpaceQueue({ status }: { status: DesktopStatus }) {
@@ -132,6 +137,10 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
 
   return (
     <AppShell key={status.active === "server" ? status.server?.origin : "local"} browserTools={false}
+      account={{
+        href: "/spaces", label: t("Espaços de trabalho"), kind: "spaces",
+        hint: status.active === "server" && status.server ? serverName(status.server.origin) : t("Espaço local"),
+      }}
       renderChrome={(nav) => <Sidebar nav={nav} />}
       renderOverlays={(state, close) => (
         <>

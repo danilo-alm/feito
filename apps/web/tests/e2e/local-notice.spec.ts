@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -11,7 +11,7 @@ test("o espaço sem conta avisa dos limites uma única vez", async ({ page, isMo
 
   await expect(notice).toBeVisible();
   await expect(notice.getByRole("listitem")).toHaveCount(3);
-  await expect(notice).toContainText("entre em uma conta em Ajustes → Conta. A conta abre");
+  await expect(notice).toContainText("entre em uma conta em Menu da conta → Conta. A conta abre");
   const confirm = notice.getByRole("button", { name: "Entendi" });
   await expect(confirm).toBeFocused();
   await expect(confirm).toBeInViewport({ ratio: 1 });
@@ -30,6 +30,5 @@ test("o espaço sem conta avisa dos limites uma única vez", async ({ page, isMo
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
-  await expect(page.getByText("Boas-vindas ao Feito!")).toBeVisible();
   await expect(notice).toBeHidden();
 });

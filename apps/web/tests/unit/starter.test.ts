@@ -4,7 +4,8 @@ import { defaultPreferences } from "@feito/core/domain/preferences";
 import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
 import { parseDocument } from "@feito/core/portability/validate";
 import { handleLocal, newWorkspace, type Workspace } from "@feito/core/product/local-executor";
-import { starterContent, starterCounts, starterWorkspace } from "@feito/core/product/starter";
+import { starterContent, starterCounts, starterIdCount } from "@feito/core/product/starter";
+import type { Locale } from "@feito/core/types";
 import type { TodayView } from "@feito/core/types";
 import { locales } from "@feito/core/validation/preferences";
 
@@ -14,9 +15,44 @@ async function run(workspace: Workspace, method: string, path: string, body?: un
   return result;
 }
 
+const ids = () => Array.from({ length: starterIdCount }, () => crypto.randomUUID());
+
+/** Espaço novo depois do fim do primeiro acesso, que adiciona o conteúdo no idioma escolhido. */
+async function starterWorkspace(locale: Locale = "en", timezone = "America/Maceio") {
+  return (await run(newWorkspace(locale), "POST", "/starter", { locale, timezone, ids: ids() })).workspace;
+}
+
 describe("conteúdo inicial", () => {
+  it("vem só no fim do primeiro acesso, uma vez, e não entra num espaço que já tem algo", async () => {
+    const empty = newWorkspace("fr");
+    expect(empty.projects.map(({ isInbox }) => isInbox)).toEqual([true]);
+    expect(empty.tasks).toEqual([]);
+
+    const added = await run(empty, "POST", "/starter", { locale: "fr", timezone: "Europe/Paris", ids: ids() });
+    expect(added.body).toEqual({ added: true });
+    expect(added.workspace.tasks).toHaveLength(starterCounts.tasks);
+    const again = await run(added.workspace, "POST", "/starter", { locale: "en", timezone: "UTC", ids: ids() });
+    expect(again.body).toEqual({ added: false });
+    expect(again.workspace.tasks).toEqual(added.workspace.tasks);
+
+    const written = await run(newWorkspace("fr"), "POST", "/tasks", { title: "Minha tarefa" });
+    const kept = await run(written.workspace, "POST", "/starter", { locale: "fr", timezone: "Europe/Paris", ids: ids() });
+    expect(kept.body).toEqual({ added: false });
+    expect(kept.workspace.tasks.map(({ data }) => data.title)).toEqual(["Minha tarefa"]);
+
+    // Os IDs vêm do aparelho: a fila repete a mesma operação no servidor com os mesmos registros.
+    const supplied = ids();
+    const replayed = await run(newWorkspace("fr"), "POST", "/starter", { locale: "fr", timezone: "UTC", ids: supplied });
+    const { projects, sections, tasks } = replayed.workspace;
+    const used = [...projects.filter(({ isInbox }) => !isInbox), ...sections, ...tasks].map(({ id }) => id)
+      .concat(tasks.flatMap(({ occurrenceId }) => occurrenceId ? [occurrenceId] : []));
+    expect(new Set(used)).toEqual(new Set(supplied));
+    const invalid = await handleLocal(newWorkspace("fr"), { method: "POST", path: "/starter", body: { locale: "fr", timezone: "UTC", ids: ids().slice(1) } });
+    expect(invalid.status).toBe(422);
+  });
+
   it("é válido, tem algo para hoje e sai inteiro num backup", async () => {
-    const workspace = starterWorkspace();
+    const workspace = await starterWorkspace();
     const { document } = exportLocalWorkspace(workspace);
     const parsed = parseDocument(new TextEncoder().encode(JSON.stringify(document)));
     expect(parsed.errors).toEqual([]);
@@ -32,7 +68,7 @@ describe("conteúdo inicial", () => {
   });
 
   it.each(locales)("nasce em %s e dá lugar a um backup", async (locale) => {
-    const workspace = starterWorkspace(locale);
+    const workspace = await starterWorkspace(locale);
     expect(workspace.preferences.locale).toBe(locale);
     const { document } = exportLocalWorkspace(workspace);
     expect(parseDocument(new TextEncoder().encode(JSON.stringify(document))).errors).toEqual([]);
@@ -40,21 +76,21 @@ describe("conteúdo inicial", () => {
     expect(workspace.sections).toHaveLength(starterCounts.sections);
     expect(localDestinationIsEmpty(workspace)).toBe(true);
     if (locale !== "en") {
-      const english = new Set(starterWorkspace("en").tasks.map(({ data }) => data.title));
+      const english = new Set((await starterWorkspace("en")).tasks.map(({ data }) => data.title));
       expect(workspace.tasks.filter(({ data }) => english.has(data.title))).toEqual([]);
     }
   });
 
-  it("usa o fuso do aparelho e o padrão quando ele é desconhecido", () => {
+  it("o espaço novo usa o fuso do aparelho e o padrão quando ele é desconhecido", () => {
     const zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions");
     try {
       const options = new Intl.DateTimeFormat("en").resolvedOptions();
       zone.mockReturnValue({ ...options, timeZone: "Asia/Tokyo" });
-      const workspace = starterWorkspace("en");
+      const workspace = newWorkspace("en");
       expect(workspace.preferences.timezone).toBe("Asia/Tokyo");
       expect(localDestinationIsEmpty(workspace)).toBe(true);
       zone.mockReturnValue({ ...options, timeZone: "Etc/Unknown" });
-      expect(starterWorkspace("en").preferences.timezone).toBe(defaultPreferences.timezone);
+      expect(newWorkspace("en").preferences.timezone).toBe(defaultPreferences.timezone);
     } finally {
       zone.mockRestore();
     }
@@ -70,7 +106,7 @@ describe("conteúdo inicial", () => {
   it("dá lugar a um backup só enquanto ninguém mexeu nele", async () => {
     const source = await run(newWorkspace(), "POST", "/tasks", { title: "Do backup" });
     const { document } = exportLocalWorkspace(source.workspace);
-    const workspace = starterWorkspace();
+    const workspace = await starterWorkspace();
     expect(restoreLocalWorkspace(workspace, document).tasks.map(({ data }) => data.title)).toEqual(["Do backup"]);
 
     const task = workspace.tasks[0];

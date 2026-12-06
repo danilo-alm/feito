@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { openPortugueseLocalWorkspace, login, row, openSettingsSection } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
+import { openPortugueseLocalWorkspace, login, row, openAccountMenu } from "./fixtures";
 import { ACCOUNTS_FILE } from "./global-setup";
 
 async function add(page: Page, isMobile: boolean, title: string) {
@@ -47,8 +48,7 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   await expect(row(page, "Só neste navegador")).toHaveCount(0);
   const settings = await context.newPage();
-  await settings.goto("/settings");
-  await openSettingsSection(settings, "Conta");
+  await settings.goto("/account");
   await expect(settings.getByRole("region", { name: "Acesso offline" }))
     .toContainText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
   await context.setOffline(true);
@@ -61,7 +61,8 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await expect(row(reopened, "Só na fila da conta")).toBeVisible();
   await expect(row(reopened, "Só neste navegador")).toHaveCount(0);
 
-  await settings.getByRole("button", { name: "Sair", exact: true }).click();
+  await openAccountMenu(settings);
+  await settings.getByRole("menuitem", { name: "Sair", exact: true }).click();
   const confirmation = settings.getByRole("dialog", { name: "Sair e descartar alterações?" });
   await expect(confirmation).toBeVisible();
   await expect(confirmation.getByRole("button", { name: "Cancelar" })).toBeFocused();
@@ -69,7 +70,8 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await expect(row(page, "Só na fila da conta")).toBeVisible();
   await expect.poll(() => diskKeys(settings)).toEqual([expect.stringMatching(/^account:/), "local", "meta"]);
 
-  await settings.getByRole("button", { name: "Sair", exact: true }).click();
+  await openAccountMenu(settings);
+  await settings.getByRole("menuitem", { name: "Sair", exact: true }).click();
   await confirmation.getByRole("button", { name: "Sair e descartar", exact: true }).click();
   await expect(settings.getByRole("heading", { name: "Entrar no Feito" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Entrar no Feito" })).toBeVisible();

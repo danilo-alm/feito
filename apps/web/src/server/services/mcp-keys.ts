@@ -1,12 +1,11 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, count, desc, eq, sql } from "drizzle-orm";
-import type { InitialPreferences } from "@feito/core/domain/preferences";
 import type { CreatedMcpKey, McpKey } from "@feito/core/types";
 import type { Transaction } from "@/server/db/client";
 import { mcpKey } from "@/server/db/schema";
 import { ApiError, notFound } from "@/server/errors";
-import { initialOf, lockedIdentity, type IdentityStore } from "./identity";
+import { lockedIdentity, type IdentityStore } from "./identity";
 
 const PREFIX = "feito_mcp_";
 const MAX_KEYS = 20;
@@ -54,7 +53,7 @@ function presentedHash(headers: Headers) {
 
 /** Runs while holding the same account lock as a session, so a revocation waits for the call and blocks the next one. */
 export async function withMcpKey<T>(
-  { db }: IdentityStore, headers: Headers, run: (identity: { tenantId: string; initial: InitialPreferences; keyId: string }) => Promise<T>,
+  { db }: IdentityStore, headers: Headers, run: (identity: { tenantId: string; keyId: string }) => Promise<T>,
 ) {
   const secretHash = presentedHash(headers);
   return db.transaction(async (tx) => {
@@ -64,7 +63,7 @@ export async function withMcpKey<T>(
     // A revocation may have finished while this call waited for the account.
     const [key] = current ? await find() : [];
     if (!current || !key || current.mustChangePassword) throw invalidKey();
-    return run({ tenantId: current.tenantId, initial: initialOf(current), keyId: key.id });
+    return run({ tenantId: current.tenantId, keyId: key.id });
   });
 }
 

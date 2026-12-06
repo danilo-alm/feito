@@ -115,6 +115,8 @@ export const IconTaskList = make(<><rect x="3" y="4" width="5" height="5" rx="1"
 export const IconQuote = make(<><path d="M4 6h6v7H4zM14 6h6v7h-6zM10 13c0 4-2 5-4 5M20 13c0 4-2 5-4 5" /></>);
 export const IconCode = make(<path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16" />);
 export const IconLogout = make(<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />);
+export const IconUser = make(<><circle cx="12" cy="8" r="4" /><path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" /></>);
+export const IconChevronsUpDown = make(<path d="M8 9l4-4 4 4M8 15l4 4 4-4" />);
 export const IconMail = make(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>);
 
 // Símbolo Visto-F. Abaixo de 24 px usa o desenho próprio para tamanhos pequenos.

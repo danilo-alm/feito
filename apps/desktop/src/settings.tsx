@@ -1,7 +1,8 @@
 import { useT } from "@feito/ui/components/language";
 import { useSyncExternalStore } from "react";
 import { useApp } from "@feito/ui/components/app";
-import { IconClock, IconMonitor, IconSliders } from "@feito/ui/components/icons";
+import { IconClock, IconSliders } from "@feito/ui/components/icons";
+import { AccountPage } from "@feito/ui/components/account-pages";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { SettingsGroup, SettingsRow, SettingsScreen } from "@feito/ui/components/settings";
 import { setFocusTrayAlwaysVisible, useFocusTrayAlwaysVisible } from "@feito/ui/client/device-preferences";
@@ -9,7 +10,6 @@ import { version } from "../src-tauri/tauri.conf.json";
 import { desktop, openSupportPage } from "./data/native";
 import { McpSettings } from "./mcp/settings";
 import { useRoute } from "./platform/navigation";
-import { serverName } from "./space-storage";
 import { SpaceManager } from "./spaces";
 import { focusTrayPlatform } from "./focus-tray";
 
@@ -38,7 +38,6 @@ function FocusTraySettings() {
 export function DesktopSettings() {
   const t = useT();
   const route = useRoute();
-  const app = useApp();
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
 
   const paused = status.active === "server" && status.server?.syncPaused === true;
@@ -46,14 +45,21 @@ export function DesktopSettings() {
     || (!paused && status.sync !== "offline" && status.sync !== "login");
 
   return (
-    <SettingsScreen route={route} crumb={t("Espaços e preferências")} hint={t("Espaços, preferências e seus dados.")} version={version}
+    <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências e seus dados.")} version={version}
       openSupportPage={openSupportPage}
       data={<DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} />} mcp={<McpSettings />}
-      misc={focusTrayPlatform ? { id: "misc", label: "Misc", icon: <IconSliders />, content: <FocusTraySettings /> } : undefined}
-      account={{
-        id: "espacos", label: t("Espaços de trabalho"), icon: <IconMonitor />,
-        hint: status.active === "server" && status.server ? serverName(status.server.origin) : t("Espaço local"),
-        content: <SpaceManager status={status} confirm={app.confirm} />,
-      }} />
+      misc={focusTrayPlatform ? { id: "misc", label: "Misc", icon: <IconSliders />, content: <FocusTraySettings /> } : undefined} />
+  );
+}
+
+/** Página Espaços de trabalho, aberta pelo menu do nome. */
+export function DesktopSpaces() {
+  const t = useT();
+  const app = useApp();
+  const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
+  return (
+    <AccountPage title={t("Espaços de trabalho")} hint={t("Cada espaço tem as suas tarefas. Troque quando quiser.")}>
+      <SpaceManager status={status} confirm={app.confirm} />
+    </AccountPage>
   );
 }

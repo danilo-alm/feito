@@ -1,5 +1,6 @@
 import { openSettingsSection } from "./fixtures";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 import { signedOut } from "./local-notice";
 
 test.use({ locale: "en-US", storageState: signedOut() });
@@ -71,8 +72,9 @@ test.describe("catálogos sob demanda", () => {
 
 test("abre pela primeira vez todos os catálogos sem rede e restaura o idioma após recarregar", async ({ page, context }) => {
   await openSettings(page);
-  await openSettingsSection(page, "Account");
+  await page.goto("/account");
   await expect(page.getByRole("status").filter({ hasText: "Ready for offline use in this browser." })).toBeVisible({ timeout: 25_000 });
+  await page.goto("/settings");
   await openSettingsSection(page, "Appearance");
   const offlineScripts = new Set<string>();
   page.on("response", (response) => {

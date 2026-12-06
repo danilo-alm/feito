@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { newWorkspace } from "../../../desktop/src/data/local";
 import { mockDesktop, test } from "./fixtures";
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:onboarded", value: "1" }] }] } });
 
 for (const narrow of [false, true]) {
   test(`idioma compartilhado em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {

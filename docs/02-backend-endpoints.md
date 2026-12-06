@@ -559,7 +559,7 @@ type ImportPreview = {
 };
 ```
 
-- O primeiro acesso de uma conta cria, no idioma e no fuso definidos em `account:create`, a Caixa de entrada e o conteúdo inicial: algumas tarefas e um projeto que mostram como usar o app, em [`starter.ts`](../packages/core/src/product/starter.ts). Uma restauração em conta que nunca foi aberta não cria esse conteúdo.
+- O primeiro acesso de uma conta provisiona só a Caixa de entrada. Ao concluir a configuração inicial, o app pode adicionar tarefas de exemplo e um projeto no idioma e no fuso escolhidos, conforme o [contrato de sincronização](#312-sincronização-desktop-e-navegador). A restauração também pode provisionar a Caixa de entrada em uma conta ainda sem espaço.
 - Conta vazia: tema inicial, qualquer idioma e fuso, e só a Caixa de entrada, ou também o conteúdo inicial sem nenhuma alteração, comentário, anexo ou link de compartilhamento. A restauração substitui o conteúdo inicial. Com dados, a prévia responde `destinationEmpty: false` sem token, e a confirmação devolve `409 DESTINATION_NOT_EMPTY`.
 - O token é assinado, dura 15 minutos e é vinculado à sessão, ao tenant, à operação e ao hash dos bytes. Se a interface omitir o ID na prévia, o servidor gera um. Na confirmação, use o ID devolvido e reenvie os bytes originais. Arquivo ou vínculo diferente devolve `422 IMPORT_INVALID`. Após `410 PREVIEW_EXPIRED`, consulte o recibo com a rota de operações.
 - Importar em uma transação: remapear IDs, reutilizar a Caixa de entrada provisionada, cifrar com a DEK do destino e gravar o recibo da operação. Qualquer falha mantém a conta como estava.
@@ -624,6 +624,8 @@ As duas operações em `/api/v1/desktop-sync` exigem a sessão da conta. O envio
 
 - **GET** devolve `{ cursor, user, workspace }`. A primeira leitura devolve a base da conta com projetos, seções, tarefas, etiquetas, vínculos, ocorrências concluídas, comentários, sessões de foco e preferências. Quando `cursor` corresponde à revisão atual, `workspace` é nulo. Com `incremental=1` e um cursor anterior ainda coberto pelo diário, a resposta traz `changes` e `workspace: null`. Projetos, seções, tarefas, etiquetas, comentários e sessões de foco (`focusSessions`) usam `{ upsert, remove }`. Excluir uma tarefa remove os comentários dela sem listá-los em `comments.remove`. Cada par em `taskLabels` ou `occurrences` substitui os vínculos ou o histórico da tarefa correspondente, incluindo listas vazias. Uma lacuna, excesso de alterações ou cursor antigo aciona uma nova base completa.
 - **POST** recebe `{ id, userId?, authoredAt, method, path, body?, generatedIds? }`. `id` é o UUID persistido junto à operação local. O desktop e o navegador enviam o `userId` esperado para prevenir gravação em outra conta após nova autenticação. `path` é relativo a `/api/v1`. `generatedIds` preserva os IDs criados offline. O servidor aceita as mutações de tarefas, comentários, sessões de foco, projetos, seções, etiquetas e preferências previstas no serviço e responde `{ outcome: "applied" }` ou `{ outcome: "ignored", message }`. Repetir a mesma operação retorna o recibo original. Reusar o ID com outro conteúdo retorna conflito.
+
+Ao concluir a configuração inicial, os apps executam a operação local `POST /starter` com `{ locale, timezone, ids }`. `ids` contém os UUIDs distintos das entidades e ocorrências de exemplo, em quantidade definida por `starterIdCount` em [`starter.ts`](../packages/core/src/product/starter.ts). A operação retorna localmente `{ added }` e, quando há conta vinculada, segue pela fila de `POST /api/v1/desktop-sync`. O servidor executa a operação somente se o espaço tiver apenas a Caixa de entrada vazia, sem seções nem etiquetas. As datas usam o fuso escolhido e o instante em que a operação foi criada.
 
 O diário guarda referências às entidades afetadas nas últimas 512 revisões. O limite por leitura incremental é de 1.000 referências. O servidor monta os dados canônicos e as exclusões usando o mesmo snapshot que fornece o cursor.
 
@@ -697,7 +699,7 @@ A administração de contas não tem rota HTTP no MVP. Implementar como comandos
 
 | Comando | Efeito |
 | --- | --- |
-| `account:create --email [--language] [--timezone]` | Pede a senha provisória por prompt protegido, cria a conta com `mustChangePassword` e não inicia sessão. `--language` (`pt-BR`, `pt-PT`, `en`, `es`, `fr`, `it` ou `de`) e `--timezone` (fuso IANA) definem as preferências do espaço criado no primeiro acesso. Sem eles, o comando mostra as opções e não assume nenhuma. |
+| `account:create --email` | Pede a senha provisória por prompt protegido, cria a conta com `mustChangePassword` e não inicia sessão. Idioma, fuso e nome ficam para o primeiro acesso, no app. |
 | `account:list` | Lista e-mail, estado e criação, sem conteúdo de produto. |
 | `account:reset-password --email` | Define senha provisória por prompt, marca `mustChangePassword` e revoga todas as sessões e chaves de acesso na mesma transação. |
 | `account:revoke-sessions --email` | Revoga todas as sessões e chaves de acesso. |

@@ -807,7 +807,8 @@ button.t-origin:hover{background:var(--hover)}
 .pop.dialog{background:var(--surface-raised);border-radius:16px;box-shadow:var(--lift)}
 .menu{padding:6px;min-width:240px}
 .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;background:none;border-radius:8px;font-size:14px;text-align:left;color:var(--text)}
-.mi:hover,.mi.hl{background:var(--hover)}
+/* Destaque calculado sobre o fundo do menu: em vários temas escuros, --hover tem a mesma cor de --overlay; no escuro, mais forte. */
+.mi:hover,.mi.hl{background:light-dark(color-mix(in srgb,var(--text) 8%,var(--overlay)),color-mix(in srgb,var(--text) 15%,var(--overlay)))}
 .mi svg{color:var(--text-2);width:16px;height:16px}
 .mi .kbd{margin-left:auto}
 .mi.danger,.mi.danger svg{color:var(--late)}
@@ -3046,3 +3047,104 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .profile-input{width:260px;max-width:100%;height:38px;font-size:14px}
 .set-icon>.avatar{width:22px!important;height:22px!important}
 .nav>.avatar{margin:-2px 0}
+
+/* Menu do nome, no rodapé da barra lateral e no topo da aba Navegar. */
+.account-btn,.account-card{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.account-btn{min-height:50px}
+.account-btn:hover,.account-btn.open{background:var(--hover)}
+.account-btn.on{background:var(--accent-soft)}
+.account-av{display:grid;flex:none;line-height:0}
+.account-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.account-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-sub i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.account-chev{flex:none;width:16px;height:16px;color:var(--text-2)}
+.account-card{min-height:64px;margin-bottom:16px;padding:10px 14px;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow)}
+.account-card .account-name{font-size:16px}
+.account-menu{min-width:0}
+.account-menu .mi-label{flex:none;white-space:nowrap}
+.account-menu .mi-x{min-width:0;margin-left:auto;padding-left:8px;font-size:12px;font-weight:500;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-menu .mi.cur{color:var(--accent-text);font-weight:600}
+.account-menu .mi.cur svg{color:var(--accent-text)}
+.account-menu.large .mi{min-height:48px;font-size:15px}
+.account-menu.large .mi svg{width:18px;height:18px}
+
+/* Primeiro acesso: um cartão no meio da tela; na aconchegante, com o mascote em cima e o papel de parede atrás. */
+.onb-screen{position:fixed;inset:0;isolation:isolate;overflow:auto;display:grid;place-items:center;padding:104px 24px 40px;background:var(--bg);color:var(--text)}
+.onb-brand{position:absolute;top:22px;left:28px;display:flex;align-items:center;gap:8px;font-family:var(--font-brand),var(--font-inter),Inter,sans-serif;font-weight:600;font-size:15px}
+.onb-brand .logo{color:var(--accent-text)}
+.onb-card{position:relative;width:540px;max-width:100%;display:flex;flex-direction:column;gap:16px;padding:30px 32px 22px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--pop-shadow)}
+.onb-screen.sober .onb-card{border-radius:14px;box-shadow:var(--card-shadow),0 18px 40px rgba(20,20,15,.08);padding-top:26px}
+.onb-step,.onb-body{display:flex;flex-direction:column;gap:16px}
+/* Só corta embaixo, enquanto a altura anima: o mascote e os anéis de foco ficam inteiros. */
+.onb-body{overflow-x:visible;overflow-y:clip;overflow-clip-margin:8px}
+.onb-pet{position:absolute;top:-64px;left:50%;transform:translateX(-50%);line-height:0;pointer-events:none}
+.onb-pet-btn{display:block;padding:0;margin:0;border:0;background:none;line-height:0;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.onb-h{display:flex;flex-direction:column;gap:6px;padding-top:26px;text-align:center}
+.onb-h h1{margin:0;font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600;font-size:28px;line-height:1.2;letter-spacing:-.01em;outline:none}
+.onb-h p{margin:0;font-size:15px;color:var(--text-2)}
+.sober .onb-h{padding-top:0;text-align:left}
+.sober .onb-h h1{font-family:var(--font-brand),var(--font-inter),Inter,sans-serif;font-size:24px;letter-spacing:-.015em}
+.onb-stepno{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2)}
+.onb-field{display:flex;flex-direction:column;gap:6px}
+.onb-field>label,.onb-label{font-size:13px;font-weight:600}
+.onb-field>.hint{font-size:12px}
+.onb-opt{font-weight:500;color:var(--text-2)}
+.onb-field .select{width:100%;height:44px;font-size:15px}
+.onb-field .input.err{border-color:var(--late);box-shadow:0 0 0 1px var(--late)}
+.onb-field .field-error{font-size:12px}
+.onb-avatars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;justify-items:center}
+.onb-avatars .avatar-opt{width:56px;height:56px}
+.onb-seg{display:grid;width:100%}
+.onb-seg .seg-o{min-height:40px;justify-content:center}
+.onb-pets{grid-template-columns:repeat(5,minmax(0,1fr))}
+.onb-walls{grid-template-columns:repeat(6,minmax(0,1fr))}
+.onb-walls .opt{padding:5px}
+.onb-walls .opt-thumb{height:46px}
+.onb-switch{display:flex;align-items:center;gap:12px}
+.onb-sum{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.onb-sum-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
+.onb-sum-row:first-child{border-top:0}
+.onb-sum-k{flex:none;width:110px;font-size:13px;color:var(--text-2)}
+.onb-sum-v{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.onb-link{padding:4px 2px;border:0;background:none;color:var(--accent-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.onb-link:hover{text-decoration:underline}
+.onb-preview{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px dashed var(--line-strong);border-radius:12px;background:var(--surface-sunken)}
+.onb-preview small{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-3)}
+.onb-preview .greet{margin:0;font-size:17px}
+.onb-screen.sober .onb-preview .greet{font-family:var(--font-brand),var(--font-inter),Inter,sans-serif}
+.onb-screen:not(.sober) .onb-preview .greet{font-family:var(--font-display),Fraunces,Georgia,serif}
+.onb-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding-top:4px}
+.onb-back{grid-column:1;justify-self:start}
+.onb-dots{grid-column:2}
+.onb-next{grid-column:3;justify-self:end}
+/* O rodapé entra pela altura: o espaço entre ele e os botões faz parte da animação. */
+.onb-card>.onb-foot-wrap{margin-top:-16px}
+.onb-foot-wrap .onb-foot{padding-top:16px}
+.btn.onb-big{height:44px;justify-content:center;padding:0 22px;font-size:15px;border-radius:999px}
+.sober .btn.onb-big{border-radius:10px}
+.btn.primary.is-off{opacity:.55}
+.onb-dots{display:flex;gap:6px;justify-content:center}
+.onb-dots i{width:6px;height:6px;border-radius:3px;background:var(--line-strong);transition:width var(--dur-slow) var(--ease-spring),background-color var(--dur-slow) var(--ease-out),opacity var(--dur-slow) var(--ease-out)}
+.onb-dots i.on{width:18px;background:var(--accent)}
+@starting-style{.onb-dots i{width:0;opacity:0}}
+.onb-foot{margin:0;text-align:center;font-size:12px;color:var(--text-2)}
+.onb-foot .onb-link{font-size:12px}
+@media (prefers-reduced-motion:no-preference){
+  .onb-step{animation:onb-in var(--dur-base) var(--ease-out)}
+  @keyframes onb-in{from{opacity:0;transform:translateY(4px)}}
+}
+@media (max-width:599px){
+  .onb-screen{padding:96px 12px 16px;align-items:end}
+  .onb-brand{top:16px;left:18px}
+  .onb-card{width:100%;padding:24px 18px 18px;border-radius:24px}
+  .onb-h h1{font-size:24px}
+  .onb-avatars{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .onb-walls{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .onb-sum-k{width:84px}
+  /* Sem largura para três colunas: os pontos sobem para uma linha própria, e os botões dividem a de baixo. */
+  .onb-nav{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:14px}
+  .onb-dots{grid-column:1/-1;grid-row:1}
+  .onb-back,.onb-next{grid-row:2}
+  .onb-next{grid-column:2}
+}

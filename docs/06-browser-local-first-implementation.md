@@ -88,7 +88,7 @@ Antes de cada envio, o aplicativo grava que a operação foi enviada (`sent`). U
 
 #### Tela da fila
 
-O indicador de sincronização abre **Alterações pendentes**, que também está em **Ajustes → Conta** no navegador e na página de cada servidor em **Ajustes → Espaços de trabalho** no desktop. A tela lista as operações daquele espaço na ordem de envio, com o tipo de mudança, o nome da tarefa, do projeto, da seção ou da etiqueta, a hora e o estado: pendente, enviando ou com erro. Descrições e textos de comentários não aparecem. A operação recusada mostra o motivo, a nova tentativa e o descarte com confirmação. No desktop, a fila de um espaço que não está aberto pode ser vista, mas só é enviada depois de abri-lo.
+O indicador de sincronização abre **Alterações pendentes**, que também está em **Menu da conta → Conta** no navegador e na página de cada servidor em **Menu da conta → Espaços de trabalho** no desktop. A tela lista as operações daquele espaço na ordem de envio, com o tipo de mudança, o nome da tarefa, do projeto, da seção ou da etiqueta, a hora e o estado: pendente, enviando ou com erro. Descrições e textos de comentários não aparecem. A operação recusada mostra o motivo, a nova tentativa e o descarte com confirmação. No desktop, a fila de um espaço que não está aberto pode ser vista, mas só é enviada depois de abri-lo.
 
 A contagem e a lista acompanham a mesma publicação de estado, a cada entrada, junção, confirmação, falha ou descarte. No navegador, as abas da conta também compartilham o estado do envio. As operações saem da fila quando o lote, de até 50, é confirmado.
 

@@ -14,7 +14,7 @@ import type { previewImport } from "@/server/services/portability";
 import type { getMe } from "@/server/services/workspace";
 import type { ImportCounts } from "@/validation/portability";
 import {
-  accountFixture, completeTaskById, failure, nav, newLabel, newProject, newSection, newTask,
+  accountFixture, addStarter, completeTaskById, failure, nav, newLabel, newProject, newSection, newTask,
   page, payload, productAccess, send, type Client, type Resource, type Task,
 } from "./product-client";
 
@@ -259,15 +259,19 @@ describe("portable export and restoration", () => {
     expect(receipt.summary.tasks).toBe(1);
   });
 
-  it("creates the initial content on first access and lets a backup replace it while unchanged", async () => {
+  it("starts with only the Inbox, adds the initial content once and lets a backup replace it while unchanged", async () => {
     const [source, target] = await Promise.all([accountFixture(), accountFixture(false, "none")]);
     const used = await accountFixture(false, "none");
     await newTask(source, "Do backup");
     const file = await download(source);
 
-    // Concurrent first accesses create it only once.
+    // Concurrent first accesses create the workspace only once, with only the Inbox.
     const [first] = await Promise.all([nav(target), nav(target), target("GET", "/me")]);
-    expect(first.projects.map(({ name }) => name)).toEqual(["Getting to know Feito"]);
+    expect(first.projects).toEqual([]);
+    // The end of the first access adds the initial content. A second device does not add it again.
+    await addStarter(target, { locale: "en", timezone: "UTC" });
+    await addStarter(target, { locale: "fr", timezone: "UTC" });
+    expect((await nav(target)).projects.map(({ name }) => name)).toEqual([starterTexts.en.project.name]);
     const started = JSON.parse(await download(target)) as PortableDocument;
     expect(started.tasks).toHaveLength(starterCounts.tasks);
     expect(started.sections).toHaveLength(starterCounts.sections);
@@ -276,7 +280,11 @@ describe("portable export and restoration", () => {
     expect(preview.destinationEmpty).toBe(true);
     await payload<Receipt>(await confirm(target, file, preview));
     expect(documentWithoutInstant(await download(target))).toEqual(documentWithoutInstant(file));
+    // After a restore, the workspace keeps what came in the backup.
+    await addStarter(target, { locale: "en", timezone: "UTC" });
+    expect(documentWithoutInstant(await download(target))).toEqual(documentWithoutInstant(file));
 
+    await addStarter(used, { locale: "en", timezone: "UTC" });
     const view = await payload<{ today: Task[] }>(await used("GET", "/views/today"));
     const before = await inspect(used, file, randomUUID());
     const comment = await used("POST", `/tasks/${view.today[0].id}/comments`, { body: "Minha anotação" });
@@ -285,20 +293,20 @@ describe("portable export and restoration", () => {
     expect((JSON.parse(await download(used)) as PortableDocument).tasks).toHaveLength(starterCounts.tasks);
   });
 
-  it("creates the workspace in the language and time zone chosen for the account", async () => {
-    const [french, portuguese] = await Promise.all([
-      accountFixture(false, "none", { locale: "fr", timezone: "Europe/Paris" }),
-      accountFixture(false, "none", { locale: "pt-BR", timezone: "America/Manaus" }),
-    ]);
-    // Any route can be the first access.
+  it("adds the initial content in the language and time zone chosen on the first access", async () => {
+    const [french, portuguese] = await Promise.all([accountFixture(false, "none"), accountFixture(false, "none")]);
+    // The onboarding saves the preferences and then adds the content, in the same language and time zone.
+    await payload(await french("PATCH", "/preferences", { locale: "fr", timezone: "Europe/Paris" }));
+    await addStarter(french, { locale: "fr", timezone: "Europe/Paris" });
     expect((await nav(french)).projects.map(({ name }) => name)).toEqual([starterTexts.fr.project.name]);
-    expect(await payload(await french("GET", "/me"))).toMatchObject({ preferences: { locale: "fr", timezone: "Europe/Paris" } });
     const paris = Temporal.Now.plainDateISO("Europe/Paris").toString();
     expect((await payload<{ today: Task[] }>(await french("GET", "/views/today"))).today.map(({ dueDate }) => dueDate)).toEqual([paris, paris]);
-    expect((await inspect(french, await download(portuguese), randomUUID())).destinationEmpty).toBe(true);
-    expect(await payload(await portuguese("PATCH", "/preferences", { theme: "dark" })))
-      .toMatchObject({ locale: "pt-BR", timezone: "America/Manaus", theme: "dark" });
-    expect((await nav(portuguese)).projects.map(({ name }) => name)).toEqual([starterTexts["pt-BR"].project.name]);
+
+    // Something written before the end of the first access keeps the workspace as it is.
+    await newTask(portuguese, "Minha tarefa");
+    await addStarter(portuguese, { locale: "pt-BR", timezone: "America/Manaus" });
+    expect((await nav(portuguese)).projects).toEqual([]);
+    expect((JSON.parse(await download(portuguese)) as PortableDocument).tasks).toHaveLength(1);
   });
 
   it("enforces auth, origin, content type, and the transport limit", async () => {

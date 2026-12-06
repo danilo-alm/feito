@@ -123,8 +123,11 @@ function BrowseSkeleton({ header }: { header?: ReactNode }) {
   return <ScreenSkeleton header={header}><ListSkeleton kind="menu" heading rows={7} /></ScreenSkeleton>;
 }
 
+/** Ajustes e as páginas do menu do nome: todas voltam para a aba Navegar e carregam com o mesmo esqueleto. */
+export const ACCOUNT_ROUTES = ["/settings", "/profile", "/archived", "/account", "/spaces"];
+
 export function RouteSkeleton({ path, layout, header }: { path: string; layout?: Layout | "timeline"; header?: ReactNode }) {
-  if (path === "/settings") return <SettingsSkeleton header={header} />;
+  if (ACCOUNT_ROUTES.includes(path)) return <SettingsSkeleton header={header} />;
   if (path === "/browse") return <BrowseSkeleton header={header} />;
   if (path === "/focus") return <ScreenSkeleton header={header}><FocusSkeleton /><HistorySkeleton /></ScreenSkeleton>;
   if (path === "/completed") return <ScreenSkeleton header={header}><HistorySkeleton /></ScreenSkeleton>;

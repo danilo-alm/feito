@@ -213,8 +213,8 @@ describe("Phase 1 HTTP contract", () => {
       inboxProjectId: expect.any(String),
     });
     const rows = await withTenant(runtime.db, identity.tenantId, (tx) => tx.select().from(projects));
-    // Concurrent first accesses create the Inbox and the starter project only once.
-    expect(rows.map(({ isInbox }) => isInbox).sort()).toEqual([false, true]);
+    // Concurrent first accesses provision only the Inbox. Examples are added when setup ends.
+    expect(rows.map(({ id, isInbox }) => ({ id, isInbox }))).toEqual([{ id: a.inboxProjectId, isInbox: true }]);
 
     await expectError(await patch(cookie, { theme: "dark" }), 403, "PASSWORD_CHANGE_REQUIRED");
     await expectError(await passwordChange(cookie, identity.password, "abcd"), 422, "WEAK_PASSWORD");

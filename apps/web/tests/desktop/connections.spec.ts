@@ -11,13 +11,14 @@ for (const narrow of [false, true]) {
       confirmed: workspace, working: workspace, pending: [], cursor: 0,
     } } }, true);
     await page.goto("/#/settings");
-    if (narrow) await openSettingsSection(page, "Espaços de trabalho");
-    else {
-      // Abas pelo teclado: End leva à última, Espaços de trabalho.
+    if (!narrow) {
+      // Abas pelo teclado: End leva à última.
       await page.getByRole("tab", { name: "Aparência" }).focus();
       await page.keyboard.press("End");
-      await expect(page.getByRole("tab", { name: "Espaços de trabalho" })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tab").last()).toHaveAttribute("aria-selected", "true");
     }
+    // Os espaços saíram dos Ajustes: abrem pelo menu do nome.
+    await openSettingsSection(page, "Espaços de trabalho");
     const row = page.getByRole("button", { name: /^feito\.example/ });
     const back = page.getByRole("button", { name: "Espaços de trabalho", exact: true });
     await row.focus();

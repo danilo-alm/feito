@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, freshTest as test, openAccountMenu } from "./fixtures";
 
 // Isola os pedidos feitos pela página da preparação completa do pacote offline.
 import { signedOut } from "./local-notice";
@@ -24,7 +24,8 @@ test("busca e ajustes carregam código somente ao abrir suas telas", async ({ pa
   const afterSearch = new Set(scripts);
 
   await search.getByRole("button", { name: "Close (Esc)" }).click();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   expect([...scripts].some((url) => !afterSearch.has(url))).toBe(true);
 });

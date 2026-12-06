@@ -1,11 +1,10 @@
 "use client";
 
 import { useT } from "@feito/ui/components/language";
-import { LanguageDialog } from "@feito/ui/components/language-picker";
 
 import { useRef, useState, type ReactNode } from "react";
 import { api, ApiFailure, errorMessage } from "@feito/ui/client/api";
-import { knownLocale } from "@feito/ui/client/locale";
+import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { Logo } from "@feito/ui/components/icons";
 import { Dialog } from "@feito/ui/components/ui";
 import { BrowserLink as Link, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
@@ -36,16 +35,14 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [choosingLanguage, setChoosingLanguage] = useState(false);
 
-  const openLocal = async (locale = knownLocale()) => {
-    setChoosingLanguage(!locale);
-    if (!locale) return;
+  // O idioma do navegador só abre o espaço: o primeiro acesso pergunta o idioma logo em seguida.
+  const openLocal = async () => {
     setBusy(true);
     setError(null);
     try {
       persistBrowserData();
-      await workspace.openLocal(locale);
+      await workspace.openLocal(knownLocale() ?? DEFAULT_LOCALE);
       browserRouter.replace(safeNext(route));
     } catch {
       setError(t("Não foi possível abrir o espaço neste navegador. Verifique o armazenamento e tente de novo."));
@@ -100,7 +97,6 @@ export function LoginForm() {
       </form>
       <button type="button" className="btn" disabled={busy} style={{ justifyContent: "center" }}
         onClick={() => void openLocal()}>{t("Usar neste navegador, sem conta")}</button>
-      <LanguageDialog open={choosingLanguage} onSelect={(locale) => void openLocal(locale)} />
       {status.loaded && <Link href={safeNext(route)} className="text-btn" style={{ alignSelf: "center" }}>
         {status.space.kind === "account" ? t("Voltar à cópia neste navegador") : t("Voltar ao espaço sem conta")}
       </Link>}
@@ -156,7 +152,7 @@ export function ChangePasswordForm() {
     <AuthFrame
       title={provisional ? t("Defina sua senha") : t("Trocar senha")}
       subtitle={provisional ? t("Você entrou com uma senha provisória. Escolha uma nova para continuar.") : t("As outras sessões abertas serão encerradas.")}
-      footer={provisional ? <button type="button" className="text-btn" onClick={() => void logout()}>{t("Sair")}</button> : <Link href="/settings" className="text-btn">{t("Voltar aos ajustes")}</Link>}
+      footer={provisional ? <button type="button" className="text-btn" onClick={() => void logout()}>{t("Sair")}</button> : <Link href="/account" className="text-btn">{t("Voltar à conta")}</Link>}
     >
       <form className="panel" style={{ display: "flex", flexDirection: "column", gap: 16, padding: 24 }} onSubmit={submit} noValidate>
         {error && <div className="banner error" role="alert">{error}</div>}

@@ -77,6 +77,7 @@ function errorMessage(reply: SyncReply, fallback: string) {
 export function canSync(method: string, path: string) {
   const pathname = path.split("?")[0];
   if (method === "PATCH" && pathname === "/preferences") return true;
+  if (method === "POST" && pathname === "/starter") return true;
   if (method === "POST" && /^\/(tasks|projects|labels)$/.test(pathname)) return true;
   if ((method === "PATCH" || method === "DELETE") && /^\/(tasks|projects|sections|labels)\/[^/]+$/.test(pathname)) return true;
   if (method === "POST" && /^\/tasks\/[^/]+\/(complete|reopen|undo-completion|move|duplicate|comments)$/.test(pathname)) return true;

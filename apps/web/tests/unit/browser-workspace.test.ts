@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
-import { starterCounts } from "@feito/core/product/starter";
 import type { Operation } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
 import { createBrowserWorkspace } from "../../src/browser/workspace";
@@ -121,7 +120,7 @@ describe("espaços no navegador", () => {
     const persisted = memoryStorage();
     const options = { storage: persisted.storage, network: vi.fn() };
     const first = createBrowserWorkspace(options);
-    await first.openLocal();
+    await first.openLocal("pt-BR");
     const second = createBrowserWorkspace(options);
     await second.refresh();
 
@@ -137,7 +136,7 @@ describe("espaços no navegador", () => {
     expect(await title(reopened, a.id)).toBe("Compras");
     expect(await title(reopened, b.id)).toBe("Cozinha");
     const local = persisted.records.get("local");
-    expect(local && "workspace" in local && local.workspace.tasks).toHaveLength(starterCounts.tasks + 2);
+    expect(local && "workspace" in local && local.workspace.tasks).toHaveLength(2);
     expect(options.network).not.toHaveBeenCalled();
   });
 
@@ -176,7 +175,7 @@ describe("espaços no navegador", () => {
   it("não envia anexos do espaço sem conta", async () => {
     const network = vi.fn(async () => new Response(null, { status: 401 }));
     const client = createBrowserWorkspace({ storage: memoryStorage().storage, network });
-    await client.openLocal();
+    await client.openLocal("pt-BR");
     const task = await (await add(client, "Local")).json() as { id: string };
     network.mockClear();
     const reply = await client.fetch(`/api/v1/tasks/${task.id}/attachments`, { method: "POST", body: new Blob(["bytes"]) });
@@ -317,7 +316,7 @@ describe("espaços no navegador", () => {
     const first = createBrowserWorkspace(options);
     const switched = vi.fn();
     const second = createBrowserWorkspace({ ...options, onSwitch: switched });
-    await first.openLocal();
+    await first.openLocal("pt-BR");
     const localTask = await (await add(first, "Guardada localmente")).json();
     await login(first);
     await first.sync();
@@ -344,7 +343,7 @@ describe("espaços no navegador", () => {
     const reopened = createBrowserWorkspace(options);
     await reopened.reconnect();
     expect(reopened.getStatus().space.kind).toBe("none");
-    await reopened.openLocal();
+    await reopened.openLocal("pt-BR");
     expect(await title(reopened, localTask.id)).toBe("Guardada localmente");
     remote.online();
     await reopened.reconnect();
@@ -355,7 +354,7 @@ describe("espaços no navegador", () => {
     const persisted = memoryStorage();
     const network = vi.fn();
     const client = createBrowserWorkspace({ storage: persisted.storage, network });
-    await client.openLocal();
+    await client.openLocal("pt-BR");
     const csv = readFileSync(new URL("../fixtures/todoist/casa-nova.csv", import.meta.url), "utf8");
     const body = new Blob([JSON.stringify({ files: [{ name: "casa-nova.csv", content: csv }] })], {
       type: "application/json",
@@ -380,11 +379,11 @@ describe("espaços no navegador", () => {
 
     const backup = await client.fetch("/api/v1/export", init("GET"));
     const restore = createBrowserWorkspace({ storage: memoryStorage().storage, network });
-    await restore.openLocal();
+    await restore.openLocal("pt-BR");
     request.headers["X-Operation-Id"] = crypto.randomUUID();
     request.body = await backup.blob();
     const restoring = await (await restore.fetch("/api/v1/import/preview", request)).json();
-    expect(restoring).toMatchObject({ destinationEmpty: true, counts: { projects: 2 + starterCounts.projects } });
+    expect(restoring).toMatchObject({ destinationEmpty: true, counts: { projects: 2 } });
     const restored = await restore.fetch("/api/v1/import/confirm", {
       ...request, headers: { ...request.headers, "X-Preview-Token": restoring.previewToken },
     });

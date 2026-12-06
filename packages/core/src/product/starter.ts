@@ -1,12 +1,15 @@
+import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
-import { defaultLocale, referenceDate, type InitialPreferences } from "../domain/preferences";
-import { deviceTimezone } from "../domain/timezones";
+import { defaultLocale, referenceDate } from "../domain/preferences";
 import type { Project, Section, Task } from "../domain/product";
 import type { Locale } from "../types";
-import { locales } from "../validation/preferences";
-import { defaultsForView, type TaskPayload } from "../validation/product";
-import { newWorkspace, type Workspace } from "./local-workspace";
+import { locales, preferences } from "../validation/preferences";
+import { defaultsForView, entityId, type TaskPayload } from "../validation/product";
+import type { ProductPort } from "./port";
 import { starterTexts } from "./starter-texts";
+
+/** Language and time zone of the initial content, chosen on the first access. */
+export type StarterChoice = { locale: Locale; timezone: string };
 
 export type StarterContent = { projects: Project[]; sections: Section[]; tasks: Task[] };
 
@@ -37,7 +40,7 @@ function outline(locale: Locale) {
 
 /** Tasks and one project that show a new person how to use the app. `allocateId` returns a new UUID on each call. */
 export function starterContent(
-  inboxId: string, { locale, timezone }: InitialPreferences, allocateId: () => string, now = Temporal.Now.instant(),
+  inboxId: string, { locale, timezone }: StarterChoice, allocateId: () => string, now = Temporal.Now.instant(),
 ): StarterContent {
   const { inbox, project, sections } = outline(locale);
   const createdAt = now.toString();
@@ -97,12 +100,36 @@ export function isUntouchedStarter(content: StarterContent) {
     && untouchedSignatures.has(signature(content));
 }
 
-/** New local workspace in the given language and the time zone of the device, already with the initial content. */
-export function starterWorkspace(locale: Locale = defaultLocale): Workspace {
-  const workspace = newWorkspace();
-  const preferences = { ...workspace.preferences, locale, timezone: deviceTimezone() ?? workspace.preferences.timezone };
-  const content = starterContent(workspace.projects[0].id, { locale, timezone: preferences.timezone }, () => globalThis.crypto.randomUUID());
-  return {
-    ...workspace, preferences, projects: [...workspace.projects, ...content.projects], sections: content.sections, tasks: content.tasks,
-  };
+/** IDs one starter takes: projects, sections, tasks and the occurrence of each daily task. The same in every language. */
+export const starterIdCount = (() => {
+  let count = 0;
+  starterContent("", { locale: defaultLocale, timezone: "UTC" }, () => String(count++));
+  return count;
+})();
+
+/** The device creates the IDs, so a queued operation replays with the same records on the server. */
+export const starterInput = z.strictObject({
+  locale: z.enum(locales),
+  timezone: preferences.shape.timezone,
+  ids: z.array(entityId).length(starterIdCount).refine((ids) => new Set(ids).size === ids.length),
+});
+
+/** The first access ends by adding the initial content in the chosen language and time zone. */
+export function createStarterService<Access>({ mutateProduct }: Pick<ProductPort<Access>, "mutateProduct">) {
+  /** Only while the workspace has nothing besides the empty Inbox: a later device or a restored backup keeps what it has. */
+  function addStarter(access: Access, { locale, timezone, ids }: z.infer<typeof starterInput>) {
+    return mutateProduct(access, { all: true }, (product) => {
+      const inbox = [...product.projects.values()].find((project) => project.isInbox);
+      if (!inbox || product.projects.size > 1 || product.sections.size || product.tasks.size || product.labels.size) {
+        return { added: false };
+      }
+      let next = 0;
+      const content = starterContent(inbox.id, { locale, timezone }, () => ids[next++], product.now);
+      for (const project of content.projects) product.projects.set(project.id, project);
+      for (const section of content.sections) product.sections.set(section.id, section);
+      for (const task of content.tasks) product.tasks.set(task.id, task);
+      return { added: true };
+    });
+  }
+  return { addStarter };
 }

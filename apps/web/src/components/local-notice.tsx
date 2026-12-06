@@ -32,7 +32,7 @@ export function LocalNotice() {
             </li>
           ))}
         </ul>
-        <p className="local-notice-account">{before}<strong>{t("Ajustes → Conta")}</strong>{after}</p>
+        <p className="local-notice-account">{before}<strong>{t("Menu da conta → Conta")}</strong>{after}</p>
       </div>
     </Dialog>
   );

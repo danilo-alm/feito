@@ -1,6 +1,6 @@
 "use client";
 
-import { RouteSkeleton } from "./skeletons";
+import { ACCOUNT_ROUTES, RouteSkeleton } from "./skeletons";
 import { useAgendaLayout, isWideAgenda } from "../components/agenda-preferences";
 import { PageHeader } from "../components/chrome";
 import { lazyScreen } from "../components/lazy-screen";
@@ -14,6 +14,8 @@ export const Focus = lazyScreen(() => import("./focus"), () => <DeferredRouteSke
 export const Search = lazyScreen(() => import("./search"), () => <DeferredRouteSkeleton path="/search" />);
 export const Browse = lazyScreen(() => import("./browse"), () => <DeferredRouteSkeleton path="/browse" />);
 export const Label = lazyScreen(() => import("./label"), () => <DeferredRouteSkeleton path="/labels" />);
+export const ProfilePage = lazyScreen(async () => ({ default: (await import("../components/account-pages")).ProfilePage }), () => <DeferredRouteSkeleton path="/profile" />);
+export const ArchivedPage = lazyScreen(async () => ({ default: (await import("../components/account-pages")).ArchivedPage }), () => <DeferredRouteSkeleton path="/archived" />);
 export const ProjectView = lazyScreen(async () => ({ default: (await import("../components/project-view")).ProjectView }), () => <DeferredRouteSkeleton path="/projects" />);
 
 function TodaySkeleton() {
@@ -28,6 +30,6 @@ function UpcomingSkeleton() {
 }
 
 export function DeferredRouteSkeleton(props: Parameters<typeof RouteSkeleton>[0]) {
-  const back = ["/labels", "/projects", "/focus", "/search", "/settings"].includes(props.path) ? "/browse" : undefined;
+  const back = ["/labels", "/projects", "/focus", "/search", ...ACCOUNT_ROUTES].includes(props.path) ? "/browse" : undefined;
   return <RouteSkeleton {...props} header={<PageHeader back={back} />} />;
 }

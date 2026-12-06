@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 import type { SQLiteChangesCommit } from "@feito/core/product/sqlite-batches";
 
 const mode = process.env.FEITO_SQLITE_PROOF;

@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { finishOnboarding } from "./fixtures";
 import { signedOut } from "./local-notice";
 
 test.use({ locale: "en-US", storageState: signedOut() });
 
-test("um espaço novo neste navegador abre com tarefas que ensinam a usar o app", async ({ page, isMobile }) => {
+test("o primeiro acesso cria as tarefas de exemplo no navegador", async ({ page, isMobile }) => {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Use in this browser without an account" }).click();
+  const card = page.locator(".onb-card");
+  await expect(card.getByRole("heading", { name: "Hello! Let's make Feito yours." })).toBeVisible();
+  await finishOnboarding(page, { name: "Name", next: "Continue", classic: "Classic", finish: "Open Today" });
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   const welcome = page.getByText("Welcome to Feito! Click the circle to complete me");
   await expect(welcome).toBeVisible();

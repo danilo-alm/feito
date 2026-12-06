@@ -7,7 +7,7 @@ import type { Preferences } from "@feito/core/validation/preferences";
 import { publicIdentity, type IdentitySession } from "./identity";
 
 export async function getMe(db: Database, keys: KeyConfig, identity: IdentitySession) {
-  await ensureWorkspace({ db, keys, tenantId: identity.tenantId, initial: identity.initial });
+  await ensureWorkspace({ db, keys, tenantId: identity.tenantId });
   const workspace = await readWorkspace(db, keys, identity.tenantId);
   return {
     ...publicIdentity(identity),

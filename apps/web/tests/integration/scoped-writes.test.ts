@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { initialPreferences } from "@feito/core/domain/preferences";
 import { mutateProduct } from "@/server/db/product";
 import { measureProductDecryptions } from "@/server/db/product-crypto";
 import { insertProduct, productEncoder } from "@/server/db/product-encoder";
@@ -22,7 +21,7 @@ describe("gravações por escopo no servidor", () => {
         ...data, projects: data.projects.slice(1), taskLabels: [],
       });
       return data;
-    }, { ...initialPreferences, timezone: "UTC" });
+    });
     if (!seeded) throw new Error("Não foi possível semear a conta de teste.");
 
     const data = seeded.value;

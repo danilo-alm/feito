@@ -23,7 +23,7 @@ The installers are not yet signed for distribution:
 
 ## Usage
 
-The interface opens in the language of your system when Feito supports it, or in English otherwise. A new local workspace uses that language too, and asks you to choose one if yours isn't available (closing the list picks English). Its time zone comes from your device. Change it in **Settings → Appearance → Language**. Previously selected languages are preserved. The labels below include the Brazilian Portuguese equivalents.
+The interface initially uses your system language when Feito supports it, or English otherwise. On first launch, choose the language, time zone, and time format. When you finish setup in an empty workspace, Feito adds sample tasks and a project in the language and time zone you chose. The labels below include the Brazilian Portuguese equivalents.
 
 Task descriptions support Markdown, including headings, lists, links, code, and tables. Click a formatted description to edit it. Formatting reappears when you leave the field. In the detail view, the field is saved when it loses focus; when creating a task or editing inline, submit the form. The same format works on the web and in local workspaces without a connection.
 

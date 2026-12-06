@@ -1,4 +1,3 @@
-import { starterWorkspace } from "@feito/core/product/starter";
 import {
   snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type LocalChanges, type TouchedRecords,
 } from "@feito/core/product/changeset";
@@ -8,7 +7,7 @@ import {
   type SqliteHistoryPayload, type SqliteScopePayload, type SqliteSearchPayload, type SqliteSearchSpec,
   type SqliteSummaryPayload, type SqliteTaskViewPayload, type SqliteTaskViewSpec,
 } from "@feito/core/product/local-workspace";
-import { handleLocal, type Workspace } from "./local";
+import { handleLocal, newWorkspace, type Workspace } from "./local";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
 import { defaultLocale } from "@feito/core/domain/preferences";
 import type { ImportPreview, Locale, Session, TaskAttachment, TaskAttachments, User } from "@feito/core/types";
@@ -260,8 +259,8 @@ function activeIdentity(meta: SpaceMeta | undefined) {
 
 export function createDesktop(
   bridge: Bridge, onRemoteChange: () => void, onWorkspaceSwitch = () => {},
-  /** Idioma do primeiro espaço local. Sem ele, o app abre sem espaço, e a criação pergunta o idioma. */
-  firstLocale: () => Locale | undefined = () => defaultLocale,
+  /** Idioma em que o primeiro espaço local nasce. O primeiro acesso pergunta o idioma logo em seguida. */
+  firstLocale: () => Locale = () => defaultLocale,
 ) {
   let saved: SpaceMeta | undefined;
   let serial: Promise<unknown> = Promise.resolve();
@@ -310,14 +309,9 @@ export function createDesktop(
     if (existing) {
       saved = existing;
     } else {
-      const locale = firstLocale();
-      if (locale) {
-        const ws = starterWorkspace(locale);
-        const localId = ws.projects.find((p) => p.isInbox)!.id;
-        saved = await bridge.writeSpace(null, { kind: "init", localId, snapshot: snapshotPayloadForWorkspace(ws) });
-      } else {
-        saved = await bridge.writeSpace(null, { kind: "init", localId: null, snapshot: null });
-      }
+      const ws = newWorkspace(firstLocale());
+      const localId = ws.projects.find((p) => p.isInbox)!.id;
+      saved = await bridge.writeSpace(null, { kind: "init", localId, snapshot: snapshotPayloadForWorkspace(ws) });
     }
     publish(activeKind(saved) === "server" ? "syncing" : "local");
     return saved;
@@ -746,11 +740,11 @@ export function createDesktop(
     });
   }
 
-  async function createLocal(locale?: Locale) {
+  async function createLocal(locale: Locale) {
     await locked(async () => {
       const meta = await init();
       if (meta.localId) return;
-      const ws = starterWorkspace(locale);
+      const ws = newWorkspace(locale);
       const localId = ws.projects.find((p) => p.isInbox)!.id;
       await writeSpace({ kind: "createLocal", localId, snapshot: snapshotPayloadForWorkspace(ws) });
       onWorkspaceSwitch();

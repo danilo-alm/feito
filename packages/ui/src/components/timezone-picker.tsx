@@ -11,6 +11,13 @@ const describe = (id: string) => describeZone(id, new Date(), getLocale(), (regi
 
 export const zoneCity = (id: string) => describe(id).city;
 
+/** Continente e cidade, como no identificador do fuso: "América / Maceió". */
+const zonePath = ({ region, city }: Zone) => [...(region ? region.split(" · ") : []), city].join(" / ");
+export const zoneLabel = (id: string) => {
+  const zone = describe(id);
+  return `${zonePath(zone)} · ${zone.offsetLabel}`;
+};
+
 let cache: Zone[] | null = null;
 let cacheLocale = getLocale();
 function allZones(extra: string) {
@@ -21,7 +28,8 @@ function allZones(extra: string) {
   return cache;
 }
 
-export function TimezonePicker({ id, value, onChange }: { id?: string; value: string; onChange: (zone: string) => void }) {
+/** Com `fill`, o campo ocupa a largura toda e a lista abre logo abaixo dele, com a mesma largura. */
+export function TimezonePicker({ id, value, onChange, fill = false }: { id?: string; value: string; onChange: (zone: string) => void; fill?: boolean }) {
   const t = useT();
   const mobile = useIsMobile();
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
@@ -42,7 +50,7 @@ export function TimezonePicker({ id, value, onChange }: { id?: string; value: st
       <button ref={setAnchor} id={id} type="button" className="select tz-trigger" aria-haspopup="dialog" aria-expanded={open}
         onClick={() => setOpen((state) => !state)} onPointerDown={(event) => event.stopPropagation()}>
         <span className="tz-trigger-text">
-          <span className="tz-city">{current.city}</span>
+          <span className="tz-city">{zonePath(current)}</span>
           <span className="tz-offset">{current.offsetLabel}</span>
         </span>
         <IconChevronDown />
@@ -50,7 +58,7 @@ export function TimezonePicker({ id, value, onChange }: { id?: string; value: st
       {mobile ? (
         <Dialog open={open} onClose={close} title={t("Fuso horário")}>{panel}</Dialog>
       ) : (
-        <Popover anchor={anchor} open={open} onClose={close} label={t("Escolher fuso horário")} align="end" width={380}>
+        <Popover anchor={anchor} open={open} onClose={close} label={t("Escolher fuso horário")} align={fill ? "start" : "end"} width={fill ? anchor?.offsetWidth : 380}>
           {panel}
         </Popover>
       )}

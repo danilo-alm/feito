@@ -1,0 +1,97 @@
+import { expect } from "@playwright/test";
+import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
+
+// Sem a marca do aparelho: o primeiro acesso aparece antes do app.
+test.use({ storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:locale", value: "pt-BR" }] }] } });
+
+test("no primeiro acesso, a faixa de título mostra só os botões da janela", async ({ page }, testInfo) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  const card = page.locator(".onb-card");
+  await expect(page.getByRole("heading", { name: "Olá! Vamos deixar o Feito com a sua cara.", level: 1 })).toBeVisible();
+
+  const bar = page.locator(".tb");
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Recolher menu lateral" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Voltar", exact: true })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Avançar", exact: true })).toHaveCount(0);
+  await expect(bar.locator(".tb-glass")).toHaveCount(0);
+  if (testInfo.project.name !== "macos") await expect(bar.getByRole("button", { name: "Fechar" })).toBeVisible();
+
+  // Os atalhos do app também ficam de fora.
+  await page.keyboard.press(testInfo.project.name === "macos" ? "Meta+\\" : "Control+\\");
+  await expect(page.locator("html")).toHaveAttribute("data-sidebar", "open");
+
+  // O formato de hora segue o idioma: 24 horas em português, 12 em inglês.
+  // O formato de hora fica em abas, como no resto do app.
+  const format = card.locator("[aria-labelledby=onb-time]").getByRole("button", { pressed: true });
+  await expect(format).toHaveText("24 horas");
+  // O fuso mostra continente, cidade e deslocamento, como no identificador.
+  await expect(card.locator("#onb-tz")).toHaveText(/^\p{L}[^/]* \/ .+UTC/u);
+  // Os campos ocupam a largura do cartão, e a lista abre com a largura do campo, não presa à direita.
+  for (const id of ["#onb-locale", "#onb-tz"]) {
+    await card.locator(id).click();
+    const list = page.locator(".popover").last();
+    await expect(list).toBeVisible();
+    await expect.poll(async () => {
+      const [field, box] = [(await card.locator(id).boundingBox())!, (await list.boundingBox())!];
+      return [Math.round(box.x - field.x), Math.round(box.width - field.width)];
+    }).toEqual([0, 0]);
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+  }
+  await card.locator("#onb-locale").click();
+  await page.getByRole("option", { name: "English", exact: true }).click();
+  await expect(format).toHaveText("12 hours");
+  await card.locator("#onb-locale").click();
+  await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
+  await expect(format).toHaveText("24 horas");
+  await expect(page.getByRole("heading", { name: "Olá! Vamos deixar o Feito com a sua cara.", level: 1 })).toBeVisible();
+
+  await card.getByRole("button", { name: "Continuar" }).click();
+  await card.getByLabel("Nome", { exact: true }).fill("Ana Souza");
+  await card.getByRole("button", { name: "Continuar" }).click();
+  await card.getByRole("button", { name: /^Clássica/ }).click();
+  await card.getByRole("button", { name: "Continuar" }).click();
+  await card.getByRole("button", { name: "Abrir o Hoje" }).click();
+
+  // Depois dele, a faixa volta inteira.
+  await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Recolher menu lateral" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Voltar", exact: true })).toBeVisible();
+  await expect(bar.locator(".tb-glass")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Menu de Ana" })).toBeVisible();
+});
+
+test("ao avançar, o cartão e os pontos dos passos mudam com animação", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  await expect(page.getByRole("heading", { name: "Olá! Vamos deixar o Feito com a sua cara.", level: 1 })).toBeVisible();
+
+  // A altura nova e a pílula do passo seguinte animam em vez de saltar.
+  const running = await page.evaluate(async () => {
+    const card = document.querySelector<HTMLElement>(".onb-card")!;
+    card.querySelector<HTMLButtonElement>("button[type=submit]")!.click();
+    await new Promise(requestAnimationFrame);
+    const keyframes = card.querySelector(".onb-body")!.getAnimations().map((animation) => (animation.effect as KeyframeEffect).getKeyframes());
+    return {
+      height: keyframes.some((frames) => frames.some((frame) => "height" in frame)),
+      dot: card.querySelector(".onb-dots i.on")!.getAnimations().some((animation) => (animation as CSSTransition).transitionProperty === "width"),
+    };
+  });
+  expect(running).toEqual({ height: true, dot: true });
+  await expect(page.getByRole("heading", { name: "Como podemos te chamar?", level: 1 })).toBeVisible();
+});
+
+test("o mascote do primeiro acesso reage ao clique", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  const mascot = page.locator(".onb-pet .mascot");
+  await expect(mascot).toHaveClass(/mc-idle/);
+
+  // Uma das reações que o mascote já tem, menos ficar tonto, e depois volta ao normal.
+  await page.locator(".onb-pet button").click();
+  await expect(mascot).toHaveClass(/mc-(poke|party|shake)/);
+  await expect(mascot).toHaveClass(/mc-idle/, { timeout: 4_000 });
+});

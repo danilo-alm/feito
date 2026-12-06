@@ -42,7 +42,7 @@ export function ConnectionSettings({ email }: { email: string }) {
       try { address = connectionOrigin(origin); }
       catch { throw new Error(t("Informe o endereço HTTPS da instalação, sem caminho nem parâmetros.")); }
       if (address !== window.location.origin) {
-        window.location.assign(new URL("/sign-in?next=%2Fsettings", address).href);
+        window.location.assign(new URL("/sign-in?next=%2Faccount", address).href);
         return;
       }
       const status = workspace.getStatus();

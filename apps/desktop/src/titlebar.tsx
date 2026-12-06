@@ -4,6 +4,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { IconChevronLeft, IconChevronRight } from "@feito/ui/components/icons";
 import { TitlebarContext } from "@feito/ui/components/titlebar";
+import { useOnboardingShowing } from "@feito/ui/client/onboarding";
 import { desktop } from "./data/native";
 import { useHistoryNavigation, usePathname } from "./platform/navigation";
 
@@ -124,7 +125,10 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const workspace = status.ready && status.active !== "none";
+  // Na apresentação do primeiro acesso, a faixa fica só com os botões da janela.
+  const onboarding = useOnboardingShowing();
+  const open = status.ready && status.active !== "none";
+  const workspace = open && !onboarding;
   const space = status.active === "server" ? `server:${status.server?.origin ?? ""}` : "local";
   const [collapsed, setCollapsed] = useState(() => readCollapsed(space));
   const mac = platform === "macos";
@@ -192,7 +196,7 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
       const back = mac ? event.metaKey && !event.altKey && event.key === "[" : event.altKey && !event.ctrlKey && !event.metaKey && event.key === "ArrowLeft";
       const forward = mac ? event.metaKey && !event.altKey && event.key === "]" : event.altKey && !event.ctrlKey && !event.metaKey && event.key === "ArrowRight";
       const sidebar = (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && event.key === "\\";
-      if (back || forward) {
+      if ((back || forward) && !onboarding) {
         event.preventDefault();
         if (back) history.back();
         else history.forward();
@@ -207,10 +211,12 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
 
   const sidebarLabel = collapsed ? t("Mostrar menu lateral") : t("Recolher menu lateral");
   return (
-    <TitlebarContext.Provider value={workspace ? { tools, title, scrolled } : null}>
+    <TitlebarContext.Provider value={open ? { tools, title, scrolled } : null}>
       <div className="tb" data-tauri-drag-region="deep">
-        <div className="tb-glass tb-glass-side" aria-hidden="true" />
-        <div className="tb-glass tb-glass-main" aria-hidden="true" />
+        {!onboarding && <>
+          <div className="tb-glass tb-glass-side" aria-hidden="true" />
+          <div className="tb-glass tb-glass-main" aria-hidden="true" />
+        </>}
         <div className="tb-row">
           <div className="tb-lead tb-app">
             {workspace && (
@@ -221,12 +227,12 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
             )}
           </div>
           <div className="tb-main">
-            <div className="tb-nav tb-app">
+            {!onboarding && <div className="tb-nav tb-app">
               <button type="button" className="tb-btn" aria-label={t("Voltar")} data-tooltip={t("Voltar ({0})", [backKey])} aria-disabled={!history.canGoBack}
                 aria-keyshortcuts={mac ? "Meta+[" : "Alt+ArrowLeft"} onClick={() => history.back()}><IconChevronLeft /></button>
               <button type="button" className="tb-btn" aria-label={t("Avançar")} data-tooltip={t("Avançar ({0})", [forwardKey])} aria-disabled={!history.canGoForward}
                 aria-keyshortcuts={mac ? "Meta+]" : "Alt+ArrowRight"} onClick={() => history.forward()}><IconChevronRight /></button>
-            </div>
+            </div>}
             <div className="tb-title" ref={setTitle} />
             <div className="tb-end">
               <div className="tb-tools tb-app" ref={setTools} />

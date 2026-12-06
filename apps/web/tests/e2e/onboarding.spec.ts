@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+import { openAccountMenu } from "./fixtures";
+
+// Sem a marca do aparelho: o primeiro acesso aparece antes do app.
+test("o primeiro acesso pede o nome, aplica a aparência e abre o Hoje com o menu do nome", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Usar neste navegador, sem conta" }).click();
+
+  const card = page.locator(".onb-card");
+  await expect(page.getByRole("heading", { name: "Olá! Vamos deixar o Feito com a sua cara.", level: 1 })).toBeVisible();
+  await expect(card.getByRole("group", { name: "Formato de hora" }).getByRole("button", { pressed: true })).toHaveText(/^(12|24) horas$/);
+  await card.getByRole("button", { name: "Continuar" }).click();
+
+  // Só o nome é obrigatório.
+  await expect(page.getByRole("heading", { name: "Como podemos te chamar?", level: 1 })).toBeFocused();
+  await card.getByRole("button", { name: "Continuar" }).click();
+  await expect(card.getByRole("alert")).toHaveText("Diga um nome para continuar.");
+  await expect(card.getByLabel("Nome", { exact: true })).toBeFocused();
+  await card.getByLabel("Nome", { exact: true }).fill("Ana Souza");
+  await card.getByRole("radio", { name: "Novelo" }).click();
+  await card.getByLabel("Nome", { exact: true }).press("Enter");
+
+  // A aparência vale na hora; a clássica tira o passo da companhia.
+  await expect(page.getByRole("heading", { name: "Que cara o Feito vai ter?", level: 1 })).toBeVisible();
+  await card.getByRole("button", { name: "Escuro" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", /dark/);
+  await card.getByRole("button", { name: /^Clássica/ }).click();
+  await expect(card.getByText("Passo 3 de 4")).toBeVisible();
+  await card.getByRole("button", { name: /^Aconchegante/ }).click();
+  await card.getByRole("button", { name: "Continuar" }).click();
+
+  // O mascote começa igual ao avatar.
+  await expect(page.getByRole("heading", { name: "Escolha a sua companhia", level: 1 })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Novelo" })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "Continuar" }).click();
+
+  await expect(page.getByRole("heading", { name: "Tudo pronto, Ana!", level: 1 })).toBeVisible();
+  await expect(card.locator(".onb-sum-row").filter({ hasText: "Nome" })).toContainText("Ana Souza");
+  await card.getByRole("button", { name: "Abrir o Hoje" }).click();
+
+  await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
+  await expect(page.getByText(/Ana\.$/).first()).toBeVisible();
+
+  // O menu do nome leva às páginas que saíram dos Ajustes.
+  await openAccountMenu(page);
+  await expect(page.getByRole("menuitem")).toHaveText([/Perfil/, /Projetos arquivados/, /Conta/, /Ajustes/]);
+  await page.getByRole("menuitem", { name: "Perfil" }).click();
+  await expect(page.getByRole("heading", { name: "Perfil", level: 1 })).toBeVisible();
+  await expect(page.getByLabel("Nome", { exact: true })).toHaveValue("Ana Souza");
+
+  // Depois de recarregar, o aparelho já passou pelo primeiro acesso.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Perfil", level: 1 })).toBeVisible();
+});

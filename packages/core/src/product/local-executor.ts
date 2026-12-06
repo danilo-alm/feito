@@ -22,6 +22,7 @@ import { createCommentsService } from "./comments";
 import { createFocusService } from "./focus";
 import { createHistoryService } from "./history";
 import { createLabelsService } from "./labels";
+import { createStarterService, starterInput } from "./starter";
 import type {
   CommentContext, CommentPort, CommentTarget, FocusContext, FocusPort, HistoryView, MutationHistory, MutationScope,
   ProductCalendar, ProductPort, ProductSummary, TaskAccess, TaskView, TaskViewScope,
@@ -132,6 +133,7 @@ function createLocalRouter<Access>(ports: LocalPorts<Access>) {
   const { getToday, getUpcoming } = createAgendaService(ports.product);
   const { getActivity, getCompleted, getPostponed, getTaskHistory } = createHistoryService(ports.product);
   const { createLabel, deleteLabel, listLabels, moveLabel, renameLabel } = createLabelsService(ports.product);
+  const { addStarter } = createStarterService(ports.product);
   const {
     createProject, createSection, deleteProject, deleteSection, editProject, editSection,
     getNavigation, getProject, listProjects, moveProject, moveSection, setProjectArchived, updateProjectView,
@@ -330,6 +332,8 @@ async function handleRoute(request: RouteRequest) {
       return json(session);
     case "GET /navigation":
       return json(await getNavigation(access));
+    case "POST /starter":
+      return json(await addStarter(access, parse(starterInput, body)));
     case "PATCH /preferences":
       return json(await ports.patchPreferences(access, parse(preferencesPatch, body)));
     case "GET /views/today": {

@@ -15,7 +15,7 @@ import { WallpaperPattern } from "./wallpaper";
 // Ajustes › Ambiente e Ajustes › Perfil, como no protótipo "Feito Cozy".
 // O ambiente fica só neste aparelho; o perfil (nome, apelido e avatar) vai com a conta.
 
-const WALLPAPER_NAMES: Record<Wallpaper, string> = {
+export const WALLPAPER_NAMES: Record<Wallpaper, string> = {
   folhas: "Folhas", estrelas: "Estrelas", xicaras: "Xícaras", nuvens: "Nuvens", patinhas: "Patinhas", livros: "Livros",
   codigo: "Código", terminal: "Terminal", pinguins: "Pinguins", tux: "Tux", linguagens: "Linguagens", plantas: "Plantas",
 };
@@ -24,7 +24,7 @@ function Tick() {
   return <span className="opt-tick" aria-hidden="true"><IconCheck /></span>;
 }
 
-function Option({ on, onPick, label, className, children }: { on: boolean; onPick: () => void; label: ReactNode; className?: string; children: ReactNode }) {
+export function Option({ on, onPick, label, className, children }: { on: boolean; onPick: () => void; label: ReactNode; className?: string; children: ReactNode }) {
   return (
     <button type="button" className={`opt${on ? " on" : ""}${className ? ` ${className}` : ""}`} aria-pressed={on} onClick={onPick}>
       <Tick />{children}{label}
@@ -32,12 +32,12 @@ function Option({ on, onPick, label, className, children }: { on: boolean; onPic
   );
 }
 
-function Switch({ id, on, label, disabled, onFlip }: { id: string; on: boolean; label: string; disabled?: boolean; onFlip: () => void }) {
+export function Switch({ id, on, label, disabled, onFlip }: { id: string; on: boolean; label: string; disabled?: boolean; onFlip: () => void }) {
   return <button id={id} type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}
     className={`switch${on ? " on" : ""}`} onClick={onFlip} />;
 }
 
-function FacePreview({ face }: { face: AmbienceFace }) {
+export function FacePreview({ face }: { face: AmbienceFace }) {
   const t = useT();
   return (
     <span className="opt-thumb face-thumb" aria-hidden="true">
@@ -183,7 +183,7 @@ export function ProfileSettings() {
   );
   return (
     <>
-      <SettingsGroup id="perfil" title={t("Perfil")}>
+      <SettingsGroup id="perfil" title={t("Você")}>
         <div className="set-card">
           <div className="set-row profile-preview">
             <AvatarImage avatar={current} size={84} mood="look" />

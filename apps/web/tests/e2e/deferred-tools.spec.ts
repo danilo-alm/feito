@@ -1,6 +1,7 @@
 import { openSettingsSection } from "./fixtures";
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 import { signedOut } from "./local-notice";
 
 test.use({ locale: "en-US", storageState: signedOut() });
@@ -125,8 +126,7 @@ test.describe("ferramentas sob demanda", () => {
 
 test("importa, exporta e formata descrições pela primeira vez sem rede", async ({ page, context, isMobile }) => {
   await openWorkspace(page);
-  await page.goto("/settings");
-  await openSettingsSection(page, "Account");
+  await page.goto("/account");
   await expect(page.getByRole("status").filter({ hasText: "Ready for offline use in this browser." })).toBeVisible({ timeout: 25_000 });
   await createProject(page, isMobile, "Offline tools");
   await context.setOffline(true);

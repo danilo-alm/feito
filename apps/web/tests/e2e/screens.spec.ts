@@ -402,6 +402,7 @@ test.describe("telas do dia a dia", () => {
     await selectFeitoDark(page);
 
     const other = await browser.newContext({ storageState: { cookies: await page.context().cookies(), origins: [] }, colorScheme: "light" });
+    await other.addInitScript(() => localStorage.setItem("feito:onboarded", "1"));
     try {
       const device = await other.newPage();
       await device.goto("/settings");

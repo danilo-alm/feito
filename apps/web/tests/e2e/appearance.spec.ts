@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 import { openPortugueseLocalWorkspace } from "./fixtures";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {

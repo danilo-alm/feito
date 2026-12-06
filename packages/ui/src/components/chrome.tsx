@@ -14,7 +14,7 @@ import type { Label, Navigation, OrderAnchor, ProjectMove, ProjectSummary } from
 import { moveInOrder, moveInTree, treeStep, type OrderKind } from "../client/manual-order";
 import { isDragging, PROJECT_SHORTCUT_KEYS, refreshProjects, useApp } from "./app";
 import {
-  IconArchive, IconArrowDown, IconArrowUp, IconBrowse, IconCheckCircle, IconChevronLeft, IconChevronRight, IconEdit, IconGear, IconInbox, IconMore, IconPlus,
+  IconArchive, IconArrowDown, IconArrowUp, IconBrowse, IconCheckCircle, IconChevronLeft, IconChevronRight, IconEdit, IconInbox, IconMore, IconPlus,
   IconPromote, IconSearch, IconSub, IconTag, IconToday, IconTrash, IconUpcoming, IconUpload, IconDownload,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
@@ -28,7 +28,7 @@ import { SidebarName, useSidebarResize } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
 import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
-import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
+import { AccountCard, AccountMenuButton } from "./account-menu";
 
 export function PageTaskCount({ count, more = false }: { count: number; more?: boolean }) {
   const t = useT();
@@ -156,11 +156,6 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         )}
         {!nav && <ReadFallback {...app.navRead} skeleton={<ListSkeleton kind="menu" rows={3} />} />}
         {nav && !nav.projects.length && <p className="hint" style={{ padding: "2px 10px 6px" }}>{t("Crie seu primeiro projeto com o +.")}</p>}
-        {!!nav?.archivedCount && (
-          <Link href="/settings#archived" className="nav" style={{ color: "var(--text-2)" }}>
-            <IconArchive /><SidebarName>{t("Arquivados")}</SidebarName><span className="count">{nav.archivedCount}</span>
-          </Link>
-        )}
         {!!nav?.labels.length && <div className="nav-label">{t("Etiquetas")}</div>}
         {nav && (
           <ReorderList items={nav.labels} onMove={moveLabel} instructions={instructions}
@@ -172,9 +167,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         )}
       </div>
       <div className="side-foot">
-        <NavLink href="/settings#perfil" icon={<AvatarImage avatar={app.me.preferences.avatar ?? DEFAULT_AVATAR} size={22} />}
-          label={app.me.preferences.displayName || t("Perfil")} active={false} />
-        <NavLink href="/settings" icon={<IconGear />} label={t("Ajustes")} active={is("/settings")} />
+        <AccountMenuButton />
       </div>
       {projectDetails.dialog}
     </nav>{handle}</>
@@ -292,7 +285,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
 }
 
 /** Rotas que pertencem à aba Navegar no celular. */
-const BROWSE_ROUTES = ["/browse", "/completed", "/focus", "/search", "/projects", "/labels", "/settings"];
+const BROWSE_ROUTES = ["/browse", "/completed", "/focus", "/search", "/projects", "/labels", "/settings", "/profile", "/archived", "/account", "/spaces"];
 
 export function MobileChrome() {
   const t = useT();
@@ -331,7 +324,7 @@ function BrowseRow({ href, icon, label, count, shortcut, reorder, tree = false }
   );
 }
 
-/** Aba Navegar do celular: busca, ajustes, projetos e etiquetas num só lugar. */
+/** Aba Navegar do celular: a conta, a busca, projetos e etiquetas num só lugar. */
 export function BrowsePanel() {
   const t = useT();
   const app = useApp();
@@ -341,13 +334,13 @@ export function BrowsePanel() {
   const instructions = t("Para reordenar sem arrastar, use Alt e as setas para cima e para baixo.");
   return (
     <div className="browse">
+      <AccountCard />
       <ul className="b-group" aria-label={t("Atalhos")}>
         <li><button type="button" className="b-row" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
           <span className="b-ico"><IconSearch /></span><span className="b-name">{t("Buscar")}</span>
         </button></li>
         <BrowseRow href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} />
         <FocusBrowseRow />
-        <BrowseRow href="/settings" icon={<IconGear />} label={t("Ajustes")} />
       </ul>
 
       <div className="b-head">
@@ -372,9 +365,6 @@ export function BrowsePanel() {
           <li><button type="button" className="b-row" onClick={projectDetails.create}>
             <span className="b-ico"><IconPlus /></span><span className="b-name" style={{ color: "var(--text-2)" }}>{t("Criar o primeiro projeto")}</span>
           </button></li>
-        )}
-        {!!nav?.archivedCount && (
-          <BrowseRow href="/settings#archived" icon={<IconArchive />} label={t("Projetos arquivados")} count={nav.archivedCount} />
         )}
       </ul>
       {projectDetails.dialog}

@@ -2,8 +2,7 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { inboxName } from "@feito/core/domain/product";
-import { defaultPreferences, initialPreferences, type InitialPreferences } from "@feito/core/domain/preferences";
-import { starterContent, starterCounts } from "@feito/core/product/starter";
+import { defaultPreferences } from "@feito/core/domain/preferences";
 import type { KeyConfig } from "@/server/crypto/config";
 import { PAYLOAD_VERSION, sealPayload, wrapDek } from "@/server/crypto/envelope";
 import type { PayloadContext } from "@/server/crypto/envelope";
@@ -12,7 +11,6 @@ import type { Database, Transaction } from "./client";
 import { writeDesktopRevision } from "./desktop-journal";
 import { desktopClock, DesktopWriteOutcome, readDesktopReceipt, writeDesktopReceipt, type DesktopOperation } from "./desktop-sync";
 import { decodeProduct, reserveKek, useDek, withDekWrite } from "./product-crypto";
-import { insertProduct, productEncoder } from "./product-encoder";
 import { dekUsage, desktopPreferenceClocks, preferences, projects, tenantKeys, tenants } from "./schema";
 import { advanceProductRevision, lockTenant, withTenant } from "./tenant";
 
@@ -20,8 +18,6 @@ export type WorkspaceAccess = {
   db: Database;
   keys: KeyConfig;
   tenantId: string;
-  /** Chosen for the account, used only when the first access creates the workspace. */
-  initial?: InitialPreferences;
 };
 
 export function preferenceContext(row: Pick<typeof preferences.$inferSelect,
@@ -32,7 +28,6 @@ export function preferenceContext(row: Pick<typeof preferences.$inferSelect,
 export async function bootstrapWorkspace<T>(
   db: Database, keys: KeyConfig, tenantId: string, additionalWrites: number,
   run: (tx: Transaction, tenant: typeof tenants.$inferSelect, key: Buffer, inboxId: string) => Promise<T>,
-  initial = initialPreferences,
 ) {
   const kekVersion = keys.activeVersion;
   await reserveKek(db, kekVersion);
@@ -54,7 +49,7 @@ export async function bootstrapWorkspace<T>(
       const metadata = { tenantId, dekVersion: version, payloadVersion: PAYLOAD_VERSION, revision: 1 };
       await tx.insert(preferences).values({
         ...metadata,
-        ...sealPayload(dek, preferenceContext(metadata), { ...defaultPreferences, ...initial }),
+        ...sealPayload(dek, preferenceContext(metadata), { ...defaultPreferences }),
       });
       const inbox = { ...metadata, id: randomUUID(), isInbox: true };
       await tx.insert(projects).values({
@@ -75,18 +70,13 @@ export async function bootstrapWorkspace<T>(
   });
 }
 
-/** The first access creates the workspace of the account, already with the initial content. */
-export async function ensureWorkspace({ db, keys, tenantId, initial = initialPreferences }: WorkspaceAccess) {
+/** The first access creates the workspace of the account with only the Inbox. The onboarding adds the initial content. */
+export async function ensureWorkspace({ db, keys, tenantId }: WorkspaceAccess) {
   const exists = await withTenant(db, tenantId, async (tx) => {
     const [tenant] = await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId));
     return !!tenant;
   });
-  if (exists) return;
-  const writes = starterCounts.projects + starterCounts.sections + starterCounts.tasks;
-  await bootstrapWorkspace(db, keys, tenantId, writes, (tx, tenant, key, inboxId) => insertProduct(
-    tx, tenantId, productEncoder(tenantId, tenant.activeDekVersion, key),
-    starterContent(inboxId, initial, randomUUID),
-  ), initial);
+  if (!exists) await bootstrapWorkspace(db, keys, tenantId, 0, async () => undefined);
 }
 
 async function preferenceRow(tx: Transaction, tenantId: string) {

@@ -11,10 +11,11 @@ for (const width of [320, 390]) {
     await expect(page.getByRole("tab")).toHaveCount(0);
     const rows = page.locator(".set-list a");
     const supportsFocusTray = testInfo.project.name !== "windows";
-    await expect(rows).toHaveCount(supportsFocusTray ? 7 : 6);
+    await expect(rows).toHaveCount(supportsFocusTray ? 6 : 5);
     await expect(page.getByRole("link", { name: "Misc", exact: true })).toHaveCount(supportsFocusTray ? 1 : 0);
     if (supportsFocusTray) await expect(rows.last()).toHaveText("Misc");
-    await expect(rows.first()).toContainText("Espaços de trabalho");
+    // Os espaços de trabalho, o perfil e os arquivados abrem pelo menu do nome, fora dos Ajustes.
+    await expect(rows.first()).toContainText("Aparência");
     for (const label of await rows.locator(".set-label").all()) {
       expect(await label.evaluate((node) => node.getClientRects()[0].height)).toBeLessThan(24);
     }

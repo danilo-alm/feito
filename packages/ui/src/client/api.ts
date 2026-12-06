@@ -2,7 +2,7 @@ import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
   Activity, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
-  McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
+  Locale, McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PostponedPage, PublicProjectPage, ReopenResponse,
   SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
   TaskComment, TaskComments,
@@ -153,6 +153,9 @@ export const api = {
     request<PublicProjectPage>("GET", `/public/projects/${enc(token)}${query({ includeCompleted })}`),
   navigation: () => request<Navigation>("GET", "/navigation"),
   preferences: (patch: Partial<Preferences>) => request<Preferences>("PATCH", "/preferences", patch),
+  /** Conteúdo inicial, no fim do primeiro acesso. Só entra num espaço que tem apenas a Entrada. */
+  starter: (input: { locale: Locale; timezone: string; ids: string[] }) =>
+    request<{ added: boolean }>("POST", "/starter", input),
 
   projects: {
     list: (status: "active" | "archived" = "active") =>

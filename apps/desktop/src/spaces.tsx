@@ -1,7 +1,6 @@
 import { ListSkeleton } from "@feito/ui/components/skeleton";
-import { knownLocale, translateMessage, translate as t } from "@feito/ui/client/locale";
+import { DEFAULT_LOCALE, knownLocale, translateMessage, translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
-import { LanguageDialog } from "@feito/ui/components/language-picker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { desktop } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
@@ -30,7 +29,6 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [editingOrigin, setEditingOrigin] = useState<string>();
   const [error, setError] = useState<string>();
   // `local` ou o endereço do servidor aberto em detalhes.
@@ -85,10 +83,8 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
     });
   };
 
-  const createLocal = (locale = knownLocale()) => {
-    setChoosingLanguage(!locale);
-    if (locale) void perform(() => desktop.createLocal(locale));
-  };
+  // O idioma do aparelho só abre o espaço: o primeiro acesso pergunta o idioma logo em seguida.
+  const createLocal = () => void perform(() => desktop.createLocal(knownLocale() ?? DEFAULT_LOCALE));
 
   const deleteLocal = () => void perform(async () => {
     if (await confirm?.({
@@ -249,7 +245,6 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
         </SettingsGroup>)}
       {confirm && desktop.recoveryKey && <RecoveryKeyRow recoveryKey={desktop.recoveryKey} busy={busy} perform={run} confirm={confirm} />}
       {form}
-      <LanguageDialog open={choosingLanguage} onSelect={createLocal} />
     </>
   );
 }

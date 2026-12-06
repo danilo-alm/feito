@@ -24,13 +24,32 @@ export function apiFor(request: APIRequestContext, origin: string): Api {
   };
 }
 
+/** Sem sessão, para fluxos de entrada. O primeiro acesso tem teste próprio; nos demais, o aparelho já passou por ele. */
+export const freshTest = base.extend({
+  context: async ({ context }, use) => {
+    await context.addInitScript(() => localStorage.setItem("feito:onboarded", "1"));
+    await use(context);
+  },
+});
+
 /** Os perfis desktop e celular usam sessões próprias, preparadas no setup global. */
-export const test = base.extend<{ api: Api }>({
+export const test = freshTest.extend<{ api: Api }>({
   storageState: async ({}, use, testInfo) => use(sessionFile(testInfo.project.name)),
   api: async ({ page, baseURL }, use) => use(apiFor(page.request, new URL(baseURL!).origin)),
 });
 
 export { expect };
+
+export async function finishOnboarding(page: Page, labels: { name: string; next: string; classic: string; finish: string }) {
+  const card = page.locator(".onb-card");
+  const next = card.getByRole("button", { name: labels.next, exact: true });
+  await next.click();
+  await card.getByLabel(labels.name, { exact: true }).fill("Ana");
+  await next.click();
+  await card.getByRole("button", { name: new RegExp(`^${labels.classic}`) }).click();
+  await next.click();
+  await card.getByRole("button", { name: labels.finish, exact: true }).click();
+}
 
 type ProjectSeed = { id: string; sections: Record<string, string>; tasks: Record<string, { id: string }> };
 
@@ -117,8 +136,27 @@ export async function selectFeitoDark(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "feito-dark");
 }
 
+/** Abre o menu do nome: na barra lateral ou, no celular, no topo da aba Navegar. */
+export async function openAccountMenu(page: Page) {
+  const button = page.locator(".account-btn");
+  if (await button.isVisible()) return button.click();
+  await page.locator('.tabbar a[href$="/browse"]').click();
+  await page.locator(".account-card").click();
+}
+
+/** Páginas que saíram dos Ajustes e abrem pelo menu do nome. */
+const ACCOUNT_PAGES = new Set(["Conta", "Perfil", "Projetos arquivados", "Espaços de trabalho"]);
+
+/** Abre Perfil, Projetos arquivados, Conta ou Espaços de trabalho pelo menu do nome: na barra lateral ou, no celular, na aba Navegar. */
+export async function openAccountPage(page: Page, name: string) {
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible();
+}
+
 /** Abre uma seção dos Ajustes: aba em telas largas, linha da lista no celular. */
 export async function openSettingsSection(page: Page, name: string) {
+  if (ACCOUNT_PAGES.has(name)) return openAccountPage(page, name);
   await expect(page.locator(".settings")).toBeVisible();
   if (page.viewportSize()!.width >= 600) {
     await page.getByRole("tab", { name, exact: true }).click();

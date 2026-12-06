@@ -1,11 +1,11 @@
 "use client";
 
-import { translateMessage } from "@feito/ui/client/locale";
+import { DEFAULT_LOCALE, translateMessage } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
 
 import { useState } from "react";
 import { useApp } from "@feito/ui/components/app";
-import { IconClock, IconLock, IconLogout, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
+import { IconClock, IconLock, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { McpKeys } from "@feito/ui/components/mcp-keys";
 import { SettingsGroup, SettingsLinkRow, SettingsRow, SettingsScreen } from "@feito/ui/components/settings";
@@ -18,22 +18,28 @@ import { OfflineStatus } from "./offline-status";
 import { ConnectionSettings } from "./connection-settings";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
 import { AccountQueue, useDiscardRejected } from "./account-queue";
-import { syncLabels, discardMessage } from "./sync-labels";
+import { syncLabels } from "./sync-labels";
+import { AccountPage } from "@feito/ui/components/account-pages";
 
 export function BrowserSettings() {
   const t = useT();
-  const app = useApp();
   const route = useBrowserRoute();
   const status = useBrowserStatus();
   const importsAvailable = status.space.kind === "local" || (status.sync !== "offline" && status.sync !== "login");
   return (
-    <SettingsScreen route={route} crumb={t("Conta e preferências")} hint={t("Conta, preferências e seus dados.")} version={version}
-      data={<DataSettings importsAvailable={importsAvailable} />} mcp={<McpSettings />}
-      account={{
-        id: "conta", label: t("Conta"), anchors: ["sync", "acesso-offline"], icon: <IconMail />,
-        hint: status.space.kind === "local" ? t("Espaço sem conta") : app.me.user.email,
-        content: <><AccountSettings /><OfflineStatus /></>,
-      }} />
+    <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências e seus dados.")} version={version}
+      data={<DataSettings importsAvailable={importsAvailable} />} mcp={<McpSettings />} />
+  );
+}
+
+/** Página Conta, aberta pelo menu do nome: acesso, sincronização e este navegador. Sair fica no próprio menu. */
+export function BrowserAccount() {
+  const t = useT();
+  return (
+    <AccountPage title={t("Conta")} hint={t("Acesso, sincronização e este navegador.")}>
+      <AccountSettings />
+      <OfflineStatus />
+    </AccountPage>
   );
 }
 
@@ -56,33 +62,13 @@ export function AccountSettings() {
   const app = useApp();
   const status = useBrowserStatus();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const local = status.space.kind === "local";
-  const logout = async () => {
-    setBusy(true);
-    try {
-      const { pending } = await workspace.logout(false, status.epoch);
-      if (pending) {
-        const confirmed = await app.confirm({
-          title: t("Sair e descartar alterações?"), body: discardMessage(pending),
-          confirmLabel: t("Sair e descartar"), danger: true,
-        });
-        if (!confirmed) return;
-        await workspace.logout(true, status.epoch);
-      }
-      browserRouter.replace("/sign-in");
-    } catch {
-      toast(t("Não foi possível apagar os dados da conta neste navegador. Tente de novo."), { bad: true });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const localSpace = async () => {
     try {
       persistBrowserData();
-      await workspace.openLocal(app.me.preferences.locale);
+      await workspace.openLocal(app.me.preferences.locale ?? DEFAULT_LOCALE);
       browserRouter.replace("/today");
     } catch {
       toast(t("Não foi possível abrir o espaço sem conta. Tente de novo."), { bad: true });
@@ -111,16 +97,13 @@ export function AccountSettings() {
               hint={t("Quem administra esta instalação pode ajudar a recuperar o acesso.")} />}
           <SettingsLinkRow onClick={() => void localSpace()} icon={<IconMonitor />} label={t("Abrir espaço sem conta")}
             hint={t("A cópia e a fila desta conta ficam guardadas neste navegador.")} />
-          <SettingsRow icon={<IconLogout />} label={t("Sessão")} hint={t("Apaga a cópia desta conta de todas as abas neste navegador.")}
-            control={<button type="button" className="icon-btn" aria-label={t("Sair")} data-tooltip={t("Encerrar sessão")}
-              disabled={busy} onClick={() => void logout()}><IconLogout /></button>} />
         </div>
       </SettingsGroup>
       <SettingsGroup id="sync" title={t("Sincronização")}>
         <div className="set-card">
           <SettingsRow icon={<IconClock />} label={<span role="status">{t(syncLabels[status.sync])}</span>}
             control={<><ConnectionSettings email={app.me.user.email} />{status.sync === "login"
-              ? <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Fsettings">{t("Entrar novamente")}</Link>
+              ? <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Faccount">{t("Entrar novamente")}</Link>
               : <button type="button" className="icon-btn" aria-label={t("Sincronizar agora")} data-tooltip={t("Sincronizar agora")} disabled={status.sync === "syncing"}
                 onClick={() => void workspace.sync({ force: true })}><IconRepeat /></button>}</>}
             extra={(status.error || status.notice || status.blocked) && <div className="set-status">

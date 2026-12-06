@@ -1,5 +1,4 @@
-import { openSettingsSection } from "./fixtures";
-import { expect, test } from "@playwright/test";
+import { expect, freshTest as test } from "./fixtures";
 import { newWorkspace } from "@feito/core/product/local-executor";
 
 test("edita o acesso num diálogo e abre outra instalação sem enviar credenciais", async ({ page, isMobile }) => {
@@ -15,8 +14,7 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
       ? { user, cursor: 0, workspace }
       : { user, mustChangePassword: false } });
   });
-  await page.goto("/settings");
-  await openSettingsSection(page, "Conta");
+  await page.goto("/account");
   const edit = page.getByRole("button", { name: "Editar conexão", exact: true });
   await expect(edit).toBeVisible();
   if (!isMobile) {
@@ -27,7 +25,6 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
     await expect(page.getByRole("tooltip")).toHaveText("Editar conexão");
   }
   await expect(page.getByRole("button", { name: "Sincronizar agora", exact: true })).toHaveText("");
-  await expect(page.getByRole("button", { name: "Sair", exact: true })).toHaveText("");
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Editar conexão" });
   await expect(dialog).toBeVisible();
@@ -51,6 +48,6 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
   await expect(dialog.getByLabel("Senha", { exact: true })).toHaveCount(0);
   await page.route("https://outro.example/**", (route) => route.fulfill({ contentType: "text/html", body: "Outro servidor" }));
   await dialog.getByRole("button", { name: "Abrir servidor" }).click();
-  await expect(page).toHaveURL("https://outro.example/sign-in?next=%2Fsettings");
+  await expect(page).toHaveURL("https://outro.example/sign-in?next=%2Faccount");
   expect(logins).toHaveLength(1);
 });

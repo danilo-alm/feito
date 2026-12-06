@@ -2,6 +2,9 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 test("mantém o diálogo e o rascunho enquanto outra tela carrega", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   const requested = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   await page.route(/\/(?:src\/settings\.tsx|assets\/settings-[^/]+\.js)(?:\?.*)?$/, async (route) => {
@@ -9,9 +12,6 @@ test("mantém o diálogo e o rascunho enquanto outra tela carrega", async ({ pag
     await release.promise;
     await route.continue();
   });
-  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-  await page.goto("/#/today");
-  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   await page.keyboard.press("q");
   const editor = page.getByRole("dialog", { name: "Adicionar tarefa", exact: true });
   const title = editor.getByLabel("Título da tarefa");
@@ -34,6 +34,9 @@ test("mantém o diálogo e o rascunho enquanto outra tela carrega", async ({ pag
 });
 
 test("permite sair de uma tela enquanto seu código ainda carrega", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   const requested = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   await page.route(/\/(?:src\/settings\.tsx|assets\/settings-[^/]+\.js)(?:\?.*)?$/, async (route) => {
@@ -41,11 +44,9 @@ test("permite sair de uma tela enquanto seu código ainda carrega", async ({ pag
     await release.promise;
     await route.continue();
   });
-  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
-  await page.goto("/#/today");
-  await expect(page.getByRole("heading", { name: "Hoje", exact: true })).toBeVisible();
   try {
-    await page.getByRole("link", { name: "Ajustes", exact: true }).click();
+    await page.getByRole("button", { name: /^Menu de/ }).click();
+    await page.getByRole("menuitem", { name: "Ajustes" }).click();
     await requested.promise;
     await expect(page.locator("main").getByRole("status", { name: "Carregando", exact: true }).first()).toBeVisible();
     await page.getByRole("link", { name: "Hoje", exact: true }).click();
@@ -53,6 +54,7 @@ test("permite sair de uma tela enquanto seu código ainda carrega", async ({ pag
   } finally {
     release.resolve();
   }
-  await page.getByRole("link", { name: "Ajustes", exact: true }).click();
+  await page.getByRole("button", { name: /^Menu de/ }).click();
+  await page.getByRole("menuitem", { name: "Ajustes" }).click();
   await expect(page.getByRole("heading", { name: "Ajustes", exact: true })).toBeVisible();
 });

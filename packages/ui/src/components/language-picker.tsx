@@ -26,16 +26,9 @@ function LanguageList({ value, onSelect }: { value?: Locale; onSelect: (locale: 
   </div>;
 }
 
-/** Pergunta o idioma de um espaço novo quando o do navegador ou do sistema não é suportado. Fechar sem escolher vale o padrão. */
-export function LanguageDialog({ open, onSelect }: { open: boolean; onSelect: (locale: Locale) => void }) {
-  const t = useT();
-  return <Dialog open={open} onClose={() => onSelect(DEFAULT_LOCALE)} title={t("Idioma")} width={360}>
-    <LanguageList onSelect={onSelect} />
-  </Dialog>;
-}
-
-export function LanguagePicker({ id, value, onChange }: {
-  id: string; value: Locale; onChange: (locale: Locale) => Promise<void>;
+/** Com `fill`, o campo ocupa a largura toda e a lista abre logo abaixo dele, com a mesma largura. */
+export function LanguagePicker({ id, value, onChange, fill = false }: {
+  id: string; value: Locale; onChange: (locale: Locale) => Promise<void>; fill?: boolean;
 }) {
   const t = useT();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -58,7 +51,7 @@ export function LanguagePicker({ id, value, onChange }: {
       {languages.find((language) => language.value === value)?.label}<IconChevronDown />
     </button>
     {mobile ? <Dialog open={open} onClose={close} title={t("Idioma")}>{choices}</Dialog>
-      : <Popover anchor={anchor.current} open={open} onClose={close} label={t("Idioma")} align="end" width={240}>
+      : <Popover anchor={anchor.current} open={open} onClose={close} label={t("Idioma")} align={fill ? "start" : "end"} width={fill ? anchor.current?.offsetWidth : 240}>
         {choices}
       </Popover>}
   </>;

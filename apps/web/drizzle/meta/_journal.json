@@ -22,6 +22,13 @@
       "when": 1796511762578,
       "tag": "0002_drop_legacy_aad",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796591465916,
+      "tag": "0003_drop_initial_preferences",
+      "breakpoints": true
     }
   ]
 }

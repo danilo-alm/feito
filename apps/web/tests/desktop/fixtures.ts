@@ -682,7 +682,23 @@ export function newPortugueseWorkspace() {
 }
 
 /** Abre uma seção dos Ajustes: aba em telas largas, linha da lista no celular. */
+/** Páginas que saíram dos Ajustes e abrem pelo menu do nome. */
+const ACCOUNT_PAGES = new Set(["Conta", "Perfil", "Projetos arquivados", "Espaços de trabalho"]);
+
+/** Abre Perfil, Projetos arquivados, Conta ou Espaços de trabalho pelo menu do nome: na barra lateral ou, no celular, na aba Navegar. */
+export async function openAccountPage(page: Page, name: string) {
+  const button = page.locator(".account-btn");
+  if (await button.isVisible()) await button.click();
+  else {
+    await page.locator('.tabbar a[href$="/browse"]').click();
+    await page.locator(".account-card").click();
+  }
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible();
+}
+
 export async function openSettingsSection(page: Page, name: string) {
+  if (ACCOUNT_PAGES.has(name)) return openAccountPage(page, name);
   await expect(page.locator(".settings")).toBeVisible();
   if (page.viewportSize()!.width >= 600) {
     await page.getByRole("tab", { name, exact: true }).click();

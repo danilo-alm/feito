@@ -1,6 +1,5 @@
 import { eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { initialPreferences } from "@feito/core/domain/preferences";
 import { measureProductDecryptions } from "@/server/db/product-crypto";
 import { insertProduct, productEncoder } from "@/server/db/product-encoder";
 import { tasks, tenants } from "@/server/db/schema";
@@ -38,7 +37,7 @@ for (const size of volumes) {
           ...data, projects: data.projects.slice(1), taskLabels: [],
         });
         return data;
-      }, { ...initialPreferences, timezone: "UTC" });
+      });
       if (!workspace) throw new Error("Could not seed the benchmark account");
 
       let productRevision = 0;

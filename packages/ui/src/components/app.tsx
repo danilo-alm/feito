@@ -13,6 +13,7 @@ import { closeEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
 import { UploadNotices } from "./attachments";
 import { watchAmbience } from "../client/ambience";
+import { deviceOnboarded, markDeviceOnboarded } from "../client/onboarding";
 import { AmbienceLayer } from "./ambience-layer";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
@@ -31,6 +32,20 @@ export type QuickAddDefaults = InsertDefaults;
 export const PROJECT_SHORTCUT_KEYS = "123456789";
 const PROJECT_SHORTCUT_DELAY_MS = 200;
 const SearchPanel = lazyScreen(() => import("./search-dialog"), SearchPanelSkeleton);
+const Onboarding = lazyScreen(() => import("./onboarding"), () => <div className="onb-screen" />);
+
+/**
+ * Menu do nome, no canto de baixo da barra lateral e no topo da aba Navegar. O último item muda com o app:
+ * a conta no web, os espaços de trabalho no desktop. Sair só existe quando há uma sessão para encerrar.
+ */
+export type AccountMenu = {
+  href: string;
+  label: string;
+  kind: "account" | "spaces";
+  /** Segunda linha do botão: o espaço em uso, no desktop. */
+  hint?: string;
+  signOut?: (tools: { confirm: AppContextValue["confirm"] }) => Promise<void>;
+};
 
 type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel: string; danger?: boolean };
 type PromptOptions = { title: string; label: string; initial?: string; confirmLabel: string };
@@ -44,6 +59,7 @@ export const refreshLabels: Revalidate = (key) => key === "nav" || key === "labe
 
 type AppContextValue = {
   me: Me;
+  account: AccountMenu;
   nav: Navigation | undefined;
   navRead: { error: unknown; loading: boolean; onRetry: () => void };
   showProjectShortcuts: boolean;
@@ -125,9 +141,10 @@ export function AppProviders({ children, contextMenus = false }: { children: Rea
 }
 
 export function AppShell({
-  children, renderOverlays, renderChrome, browserTools = true, manageAuthentication = true,
+  children, renderOverlays, renderChrome, account, browserTools = true, manageAuthentication = true,
 }: {
   children: ReactNode;
+  account: AccountMenu;
   browserTools?: boolean;
   manageAuthentication?: boolean;
   renderOverlays: (state: Overlay, close: (key: keyof Overlay) => void) => ReactNode;
@@ -304,6 +321,7 @@ export function AppShell({
 
   const value = useMemo<AppContextValue | null>(() => me.data ? {
     me: me.data,
+    account,
     nav: nav.data,
     navRead: { error: nav.error, loading: nav.loading, onRetry: nav.reload },
     showProjectShortcuts,
@@ -325,7 +343,13 @@ export function AppShell({
     confirm,
     prompt,
     run,
-  } : null, [me.data, nav.data, nav.error, nav.loading, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
+  } : null, [me.data, account, nav.data, nav.error, nav.loading, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
+  // Primeira vez neste aparelho: a apresentação vem antes do app. Sem nome na conta, ela pergunta também o que vai com a conta.
+  const [onboarding, setOnboarding] = useState(() => !deviceOnboarded());
+  const finishOnboarding = useCallback(() => {
+    markDeviceOnboarded();
+    setOnboarding(false);
+  }, []);
 
   const shellReady = !!value && (languageInitialized.current || locale === workspaceLocale);
   const revealShell = useReadReveal<HTMLDivElement>(shellReady ? true : me.error || languageError ? undefined : false, {
@@ -350,6 +374,13 @@ export function AppShell({
     if (locale !== workspaceLocale) return <WorkspaceSkeleton screen={<RouteSkeleton path={pathname} />} />;
     languageInitialized.current = true;
   }
+
+  if (onboarding) return (
+    <AppContext.Provider value={value}>
+      <Onboarding askName={!value.me.preferences.displayName?.trim()} onDone={finishOnboarding} />
+      <ConfirmDialog state={confirmState} onDone={(result) => { confirmState?.resolve(result); setConfirmState(null); }} />
+    </AppContext.Provider>
+  );
 
   return (
     <AppContext.Provider value={value}>

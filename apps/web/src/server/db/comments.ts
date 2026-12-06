@@ -21,8 +21,8 @@ async function readTask(tx: Transaction, reader: ProductReader, id: string) {
   return row ? readTaskRecord(reader, row) : undefined;
 }
 
-export async function readComments({ db, keys, tenantId, initial }: ProductAccess, taskId: string) {
-  await ensureWorkspace({ db, keys, tenantId, initial });
+export async function readComments({ db, keys, tenantId }: ProductAccess, taskId: string) {
+  await ensureWorkspace({ db, keys, tenantId });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
     const [task] = await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, taskId));
     if (!task) throw notFound();
@@ -73,8 +73,8 @@ type Outcome<T> = { value: T; write: Omit<CommentWrite<T>, "value"> } | { error:
 export async function mutateComments<T>(
   access: ProductAccess, target: CommentTarget, apply: (context: CommentContext) => CommentWrite<T>,
 ): Promise<T> {
-  const { db, keys, tenantId, initial, desktopOperation } = access;
-  await ensureWorkspace({ db, keys, tenantId, initial });
+  const { db, keys, tenantId, desktopOperation } = access;
+  await ensureWorkspace({ db, keys, tenantId });
   for (;;) {
     const snapshot = await readSnapshot(access, target);
     let outcome: Outcome<T>;
