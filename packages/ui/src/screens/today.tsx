@@ -21,6 +21,8 @@ import { AgendaLayout, AgendaViewMenu, type AgendaGroup } from "../components/ag
 import { DayTimeline } from "../components/day-timeline";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { EmptyState } from "../components/empty-state";
+import { TodayGreeting, TodayRemaining } from "../components/greeting";
+import { useAmbience } from "../client/ambience";
 
 export default function TodayPage() {
   const t = useT();
@@ -30,6 +32,7 @@ export default function TodayPage() {
   const activeQuery = useQuery<TodayView>(showDone && !query.data ? "today:false" : null, () => api.views.today(false));
   const source = query.data ?? activeQuery.data;
   const filter = usePageFilter();
+  const { greeting } = useAmbience();
   const data = source && {
     ...source, overdue: filter.filter(source.overdue), today: filter.filter(source.today),
     completedToday: source.completedToday && filter.filter(source.completedToday),
@@ -62,8 +65,9 @@ export default function TodayPage() {
       <div ref={reveal} className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : layout === "timeline" ? "col col-wide" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
           <div className="page-h">
+            {greeting && <TodayGreeting />}
             <h1 className="title nav-title"><IconToday />{t("Hoje")}</h1>
-            {data && <PageTaskCount count={total} />}
+            {data && (greeting && !filter.active ? <TodayRemaining count={total} /> : <PageTaskCount count={total} />)}
           </div>
           {!wide && <div className="agenda-read">
             {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout === "timeline" ? layout : "list"} />} />}

@@ -1,6 +1,7 @@
 :root {
   --font-inter: "Inter Variable";
   --font-brand: "Inter Tight";
+  --font-display: "Fraunces Variable";
 }
 
 /* Faixa de título desenhada pelo app (titlebar.tsx). Mesmo desenho no macOS, no Windows e no Linux;

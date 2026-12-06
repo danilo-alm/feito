@@ -12,6 +12,7 @@ import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../clien
 import { closeEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
 import { UploadNotices } from "./attachments";
+import { watchAmbience } from "../client/ambience";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
 import type { Me, Navigation, TimeFormat } from "@feito/core/types";
@@ -112,6 +113,7 @@ export function AppProviders({ children, contextMenus = false }: { children: Rea
     document.documentElement.toggleAttribute("data-show-scrollbars", showScrollbars);
   }, [showScrollbars]);
   useLayoutEffect(watchAppearance, []);
+  useLayoutEffect(watchAmbience, []);
 
   return (
     <LanguageProvider wait><ContextMenusProvider value={contextMenus}>
