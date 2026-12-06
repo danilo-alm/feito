@@ -1118,6 +1118,8 @@ dependencies = [
  "fs4",
  "hkdf",
  "keyring",
+ "objc2",
+ "objc2-app-kit",
  "percent-encoding",
  "reqwest 0.12.28",
  "rusqlite",

@@ -114,7 +114,18 @@ mod supported {
                 )
             };
             if frame != previous {
-                if let Err(error) = show_frame(&app, frame.as_ref(), previous.as_ref()) {
+                let result = match frame.as_ref() {
+                    Some(frame) => show_frame(&app, frame, previous.as_ref()),
+                    None => match hide_tray(&app, &mut updates).await {
+                        Ok(false) => continue,
+                        Ok(true) => {
+                            previous = None;
+                            continue;
+                        }
+                        Err(error) => Err(error),
+                    },
+                };
+                if let Err(error) = result {
                     eprintln!("Falha ao atualizar o Pomodoro na barra: {error}");
                 }
                 previous = frame;
@@ -140,20 +151,39 @@ mod supported {
         glyphs: Vec<u8>,
     }
 
-    fn show_frame(
+    async fn hide_tray(
         app: &AppHandle,
-        frame: Option<&Frame>,
-        previous: Option<&Frame>,
-    ) -> tauri::Result<()> {
-        let tray = app.tray_by_id(TRAY_ID);
-        let Some(frame) = frame else {
-            if let Some(tray) = tray {
-                tray.set_visible(false)?;
-            }
-            return Ok(());
+        updates: &mut watch::Receiver<Option<Presentation>>,
+    ) -> tauri::Result<bool> {
+        let Some(tray) = app.tray_by_id(TRAY_ID) else {
+            return Ok(true);
         };
+        #[cfg(target_os = "macos")]
+        if super::macos::fade_tray(&tray, 0.0)?
+            && wait_for_reappearance(updates, super::macos::FADE_DURATION).await
+        {
+            super::macos::fade_tray(&tray, 1.0)?;
+            return Ok(false);
+        }
+        #[cfg(target_os = "linux")]
+        let _ = updates;
+        tray.set_visible(false)?;
+        Ok(true)
+    }
 
-        if let Some(tray) = tray {
+    #[cfg(target_os = "macos")]
+    async fn wait_for_reappearance<T>(
+        updates: &mut watch::Receiver<Option<T>>,
+        duration: Duration,
+    ) -> bool {
+        matches!(
+            tokio::time::timeout(duration, updates.wait_for(Option::is_some)).await,
+            Ok(Ok(_))
+        )
+    }
+
+    fn show_frame(app: &AppHandle, frame: &Frame, previous: Option<&Frame>) -> tauri::Result<()> {
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
             #[cfg(target_os = "macos")]
             tray.set_icon_templated(Some(super::macos::timer_image(&frame.text, &frame.glyphs)))?;
             #[cfg(target_os = "linux")]
@@ -217,14 +247,34 @@ mod supported {
             assert_eq!(clock.display(99_000), ("30:00".into(), false));
             assert!(!clock.ticks());
         }
+
+        #[cfg(target_os = "macos")]
+        #[test]
+        fn reappearing_timer_cancels_the_hide() {
+            use super::wait_for_reappearance;
+            use std::time::Duration;
+            use tokio::sync::watch;
+
+            tauri::async_runtime::block_on(async {
+                let (sender, mut updates) = watch::channel(None);
+                sender.send(Some(())).unwrap();
+                assert!(wait_for_reappearance(&mut updates, Duration::ZERO).await);
+
+                sender.send(None).unwrap();
+                assert!(!wait_for_reappearance(&mut updates, Duration::ZERO).await);
+            });
+        }
     }
 }
 
 #[cfg(target_os = "macos")]
 mod macos {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSAnimatablePropertyContainer, NSAnimationContext, NSWorkspace};
+    use std::time::Duration;
     use tauri::{
         image::Image,
-        tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+        tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
         Emitter, Wry,
     };
 
@@ -233,6 +283,25 @@ mod macos {
     const CELL_WIDTH: usize = 18;
     const HEIGHT: usize = 44;
     pub const GLYPH_BYTES: usize = GLYPHS.len() * CELL_WIDTH * HEIGHT;
+    pub const FADE_DURATION: Duration = Duration::from_millis(120);
+
+    pub fn fade_tray(tray: &TrayIcon, alpha: f64) -> tauri::Result<bool> {
+        tray.with_inner_tray_icon(move |inner| {
+            let mtm = MainThreadMarker::new().expect("the tray callback runs on the main thread");
+            let Some(button) = inner.ns_status_item().and_then(|item| item.button(mtm)) else {
+                return false;
+            };
+            if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
+                button.setAlphaValue(alpha);
+                return false;
+            }
+            NSAnimationContext::beginGrouping();
+            NSAnimationContext::currentContext().setDuration(FADE_DURATION.as_secs_f64());
+            button.animator().setAlphaValue(alpha);
+            NSAnimationContext::endGrouping();
+            true
+        })
+    }
 
     pub fn configure(builder: TrayIconBuilder<Wry>) -> TrayIconBuilder<Wry> {
         builder
