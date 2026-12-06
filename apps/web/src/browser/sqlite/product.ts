@@ -57,8 +57,10 @@ export function createSqliteProduct(
         pathname === "/me" || pathname === "/auth/session" || pathname === "/navigation"
         || pathname === "/projects" || pathname === "/labels"
         || pathname === "/views/today" || pathname === "/views/upcoming" || pathname === "/views/postponed"
+        || pathname === "/views/activity" || pathname === "/views/completed"
+        || pathname === "/focus-sessions" || pathname.startsWith("/focus-sessions/")
         || /^\/labels\/[^/]+\/tasks$/.test(pathname)
-        || /^\/tasks\/[^/]+\/comments$/.test(pathname)
+        || /^\/tasks\/[^/]+\/(comments|history)$/.test(pathname)
       )) {
         const result = await scoped.executeRead(selected, { method, path, session });
         if (result === "conflict") continue;

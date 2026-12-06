@@ -18,6 +18,7 @@ const READ_META: &str = query!("read-meta");
 const READ_LAYER: &str = query!("read-layer");
 const READ_SUMMARY: &str = query!("read-summary");
 const READ_TASK_VIEW: &str = query!("read-task-view");
+const READ_HISTORY: &str = query!("read-history");
 const LOAD_SCOPE: &str = query!("load-scope");
 const APPLY_CHANGES: &str = query!("apply-changes");
 const APPLY_SNAPSHOT: &str = query!("apply-snapshot");
@@ -61,6 +62,10 @@ pub enum ScopeQuery {
     },
     TaskView {
         spec: Value,
+    },
+    History {
+        #[serde(rename = "taskId")]
+        task_id: Option<String>,
     },
     Revision {
         collection: String,
@@ -594,6 +599,19 @@ pub fn read_scope(db: &Connection, request: ScopeRequest) -> rusqlite::Result<Op
                     params![space, layer, spec.to_string()],
                     |row| row.get(0),
                 )
+                .optional()?;
+            match raw {
+                Some(text) => {
+                    serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery)?
+                }
+                None => return Ok(None),
+            }
+        }
+        ScopeQuery::History { task_id } => {
+            let raw: Option<String> = db
+                .query_row(READ_HISTORY, params![space, layer, task_id], |row| {
+                    row.get(0)
+                })
                 .optional()?;
             match raw {
                 Some(text) => {

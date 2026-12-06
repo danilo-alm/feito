@@ -9,8 +9,8 @@ import {
   handleLocal, handleScopedLocal, type LocalRequest, type LocalStore, type RevisionCollection, type Workspace,
 } from "@feito/core/product/local-executor";
 import {
-  buildScopedProduct, buildSqliteSummary, buildSqliteTaskView, summaryDateWindow, taskViewSpec,
-  type SqliteScopePayload, type SqliteSummaryPayload, type SqliteTaskViewPayload,
+  buildScopedProduct, buildSqliteHistory, buildSqliteSummary, buildSqliteTaskView, summaryDateWindow, taskViewSpec,
+  type SqliteHistoryPayload, type SqliteScopePayload, type SqliteSummaryPayload, type SqliteTaskViewPayload,
 } from "@feito/core/product/local-workspace";
 import {
   amendedRecord, planQueueUpdate, ReplicaSyncError, type Operation, type ReplicaUpdate,
@@ -38,6 +38,7 @@ export const queryFiles = {
   loadScope: "load-scope.sql",
   readSummary: "read-summary.sql",
   readTaskView: "read-task-view.sql",
+  readHistory: "read-history.sql",
   applyChanges: "apply-changes.sql",
   commentContext: "comment-context.sql",
   taskComments: "task-comments.sql",
@@ -149,6 +150,14 @@ export function createSqliteStorage(db: Database, sql: Queries) {
           const json = db.selectValue(sql.readTaskView, [selection.spaceId, layer, JSON.stringify(spec)]);
           if (typeof json !== "string") throw new StaleSelectionError();
           return buildSqliteTaskView(JSON.parse(json) as SqliteTaskViewPayload, scope, now);
+        });
+      },
+      async readHistory(taskId, now) {
+        return runRead(() => {
+          assertCurrent();
+          const json = db.selectValue(sql.readHistory, [selection.spaceId, layer, taskId ?? null]);
+          if (typeof json !== "string") throw new StaleSelectionError();
+          return buildSqliteHistory(JSON.parse(json) as SqliteHistoryPayload, now);
         });
       },
       async revisionOf(collection, id) {

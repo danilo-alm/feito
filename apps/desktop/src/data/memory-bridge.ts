@@ -282,6 +282,37 @@ export function memoryDesktopBridge(
           labels: ws.labels.filter((l) => usedLabels.has(l.id)),
         });
       }
+      if (query.kind === "history") {
+        if (query.taskId) {
+          const task = ws.tasks.find((t) => t.id === query.taskId);
+          return structuredClone({
+            timezone: ws.preferences.timezone,
+            taskExists: task ? 1 : 0,
+            projects: [],
+            tasks: task ? [task] : [],
+            occurrences: ws.occurrences.filter((o) => o.taskId === query.taskId),
+          });
+        }
+        const occTaskIds = new Set(ws.occurrences.map((o) => o.taskId));
+        const allTasks = new Map(ws.tasks.map((t) => [t.id, t]));
+        const included = new Set<string>();
+        for (const t of ws.tasks) {
+          if (t.data.completedAt !== null || occTaskIds.has(t.id)) {
+            let cur: Workspace["tasks"][number] | undefined = t;
+            while (cur && !included.has(cur.id)) {
+              included.add(cur.id);
+              cur = cur.parentId ? allTasks.get(cur.parentId) : undefined;
+            }
+          }
+        }
+        return structuredClone({
+          timezone: ws.preferences.timezone,
+          taskExists: 1,
+          projects: ws.projects,
+          tasks: ws.tasks.filter((t) => included.has(t.id)),
+          occurrences: ws.occurrences,
+        });
+      }
       if (query.kind === "revision") {
         const map = {
           tasks: ws.tasks, projects: ws.projects, sections: ws.sections, labels: ws.labels,

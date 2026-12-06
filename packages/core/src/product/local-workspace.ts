@@ -655,6 +655,28 @@ export async function readTaskView<T>(access: ProductAccess, scope: TaskViewScop
   });
 }
 
+export type SqliteHistoryPayload = {
+  timezone: string;
+  taskExists: number;
+  projects: Project[];
+  tasks: Task[];
+  occurrences: CompletedOccurrence[];
+};
+
+export function buildSqliteHistory(
+  payload: SqliteHistoryPayload,
+  now = Temporal.Now.instant(),
+): HistoryView {
+  if (!payload.taskExists) throw notFound();
+  return {
+    timezone: payload.timezone,
+    referenceDate: referenceDate(payload.timezone, now),
+    projects: records(payload.projects),
+    tasks: records(payload.tasks),
+    occurrences: payload.occurrences,
+  };
+}
+
 export async function readHistory({ workspace }: ProductAccess, taskId?: string): Promise<HistoryView> {
   const { projects, tasks, timezone, referenceDate } = asProduct(workspace);
   if (!taskId) return { projects, tasks, timezone, referenceDate, occurrences: workspace.occurrences };

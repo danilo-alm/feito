@@ -4,8 +4,9 @@ import {
 } from "@feito/core/product/changeset";
 import { handleScopedLocal, type LocalStore, type RevisionCollection } from "@feito/core/product/local-executor";
 import {
-  buildScopedProduct, buildSqliteSummary, buildSqliteTaskView, summaryDateWindow, taskViewSpec,
-  type SqliteScopePayload, type SqliteSummaryPayload, type SqliteTaskViewPayload, type SqliteTaskViewSpec,
+  buildScopedProduct, buildSqliteHistory, buildSqliteSummary, buildSqliteTaskView, summaryDateWindow, taskViewSpec,
+  type SqliteHistoryPayload, type SqliteScopePayload, type SqliteSummaryPayload, type SqliteTaskViewPayload,
+  type SqliteTaskViewSpec,
 } from "@feito/core/product/local-workspace";
 import { handleLocal, type Workspace } from "./local";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
@@ -132,6 +133,7 @@ export type DesktopScopeRequest = {
     | { kind: "scope"; scope: unknown }
     | { kind: "summary"; dates: [string, string, string] }
     | { kind: "taskView"; spec: SqliteTaskViewSpec }
+    | { kind: "history"; taskId: string | null }
     | { kind: "revision"; collection: RevisionCollection; id: string }
     | { kind: "me" }
     | { kind: "preferences" }
@@ -350,6 +352,10 @@ export function createDesktop(
         const spec = taskViewSpec(scope, now);
         const payload = await read({ kind: "taskView", spec }) as SqliteTaskViewPayload;
         return buildSqliteTaskView(payload, scope, now);
+      },
+      async readHistory(taskId, now) {
+        const payload = await read({ kind: "history", taskId: taskId ?? null }) as SqliteHistoryPayload;
+        return buildSqliteHistory(payload, now);
       },
       async revisionOf(collection, id) {
         const rev = await read({ kind: "revision", collection, id }) as number | null;
@@ -1284,8 +1290,10 @@ export function createDesktop(
           pathname === "/me" || pathname === "/auth/session" || pathname === "/navigation"
           || pathname === "/projects" || pathname === "/labels"
           || pathname === "/views/today" || pathname === "/views/upcoming" || pathname === "/views/postponed"
+          || pathname === "/views/activity" || pathname === "/views/completed"
+          || pathname === "/focus-sessions" || pathname.startsWith("/focus-sessions/")
           || /^\/labels\/[^/]+\/tasks$/.test(pathname)
-          || /^\/tasks\/[^/]+\/comments$/.test(pathname)
+          || /^\/tasks\/[^/]+\/(comments|history)$/.test(pathname)
         )) {
           const result = await handleScopedLocal(createScopedStore(selection), {
             method, path, revision: meta.generation,
