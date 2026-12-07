@@ -15,8 +15,6 @@ export const metadata: Metadata = {
   title: { default: "Feito", template: "%s · Feito" },
   description: "Your personal tasks, on this installation.",
   robots: { index: false, follow: false },
-  // PNG gerado por scripts/brand-icons.py. O iOS arredonda os cantos sozinho.
-  icons: { apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = {

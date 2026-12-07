@@ -25,10 +25,8 @@ O nome é escrito com maiúscula, porque o F do símbolo precisa ecoar no F de "
 | `feito-mark-currentcolor.svg` | Símbolo que herda a cor do texto. Use quando ele for embutido na interface. |
 | `feito-mark-16.svg` | Desenho próprio para 16 px, com traço mais grosso. Use abaixo de 24 px. |
 | `favicon.svg` | Favicon de 16 e 32 px: símbolo em papel sobre placa verde. |
-| `app-icon-512.svg`, `app-icon-512-maskable.svg` | Versão vetorial e plana do ícone do app. Serve de referência de geometria; os ícones publicados são os PNGs abaixo. |
-| `png/app-icon-1024.png` | Ícone do app com o traço desenhado, cantos de raio 22%. Fonte dos ícones do PWA e do desktop. |
-| `png/app-icon-1024-maskable.png` | Ícone `maskable`, sem cantos e com o traço menor, dentro do círculo seguro de 80%. |
-| `png/app-icon-mark.png` | Só o traço desenhado, em papel com transparência. Os PNGs acima são compostos a partir dele. |
+| `app-icon-512.svg` | Ícone do app e do PWA, com cantos de raio 112. |
+| `app-icon-512-maskable.svg` | Ícone `maskable` do PWA, sem cantos, porque o sistema recorta a forma. |
 
 Os SVGs horizontais escrevem o nome com `<text>` em Inter Tight. Eles aparecem certos no navegador quando a fonte está disponível. Para impressão, imagem ou qualquer uso fora do app, converta o texto em contornos antes.
 
@@ -117,23 +115,3 @@ Regras:
 - Um objeto do dia a dia por tela, sem pessoas, rostos ou texto. Vermelho, âmbar forte e azul ficam de fora, porque são cores de prioridade.
 - Não copie ilustrações de outros apps nem cite o estilo deles no prompt. Descreva o estilo com as palavras acima.
 - A imagem é decorativa (`alt=""`). O título e o texto do `EmptyState` carregam o sentido.
-
-## 7. Ícone do app
-
-O ícone usa o Visto-F desenhado em giz, na cor papel, sobre a placa verde `#1E5B45` com grão. O traço veio do Gemini; a placa e os formatos saem do script, para todos terem a mesma textura.
-
-Prompt usado, com o `feito-mark.svg` anexado como referência de forma:
-
-```text
-App icon, 1:1, rounded square plate in forest green #1E5B45 with subtle hand-painted grain and dry-brush texture. On it, the attached check-mark symbol (a check whose rising stroke becomes the slanted stem of an F) painted in cream #F6F4EF with soft gouache texture, rounded stroke ends, keep the exact shape and proportions of the reference. Centered, generous margin, flat lighting, very soft inner shadow. No text, no extra objects.
-```
-
-Para gerar os ícones:
-
-1. `uv run scripts/brand-icons.py --source <imagem>` extrai o traço claro para `docs/brand/png/app-icon-mark.png`. Sem `--source`, o script recompõe a partir do traço salvo. Ele gera:
-   - os PNGs de `docs/brand/png/`;
-   - `apps/web/public/pwa/icon-192.png`, `icon-512.png` e `maskable-512.png`;
-   - `apps/web/public/apple-icon.png`, sem cantos, porque o iOS arredonda sozinho.
-2. `pnpm --filter @feito/desktop tauri icon ../../docs/brand/png/app-icon-1024.png -o <pasta temporária>` gera os ícones do desktop. Copie para `apps/desktop/src-tauri/icons/` só os arquivos listados em `tauri.conf.json`: `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.ico` e `icon.png`.
-
-O favicon (`apps/web/src/app/icon.svg`) e o símbolo dentro da interface continuam planos e vetoriais. Abaixo de 32 px, a textura vira borrão.
