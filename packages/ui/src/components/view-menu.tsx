@@ -11,7 +11,6 @@ export const SORT_LABEL: Record<SortMode, string> = { manual: "Manual", date: "D
 export const LAYOUT_LABEL: Record<Layout, string> = { list: "Lista", board: "Painel", calendar: "Calendário", table: "Tabela" };
 const LAYOUT_HELP = "Lista, Painel e Tabela mostram as mesmas tarefas e seções. O Calendário distribui as tarefas pela data planejada.";
 const LAYOUT_ICON: Record<Layout, typeof IconList> = { list: IconList, board: IconBoard, calendar: IconCalendar, table: IconTable };
-const INBOX_LAYOUT_HELP = "A Entrada não tem seções para virar colunas.";
 
 /**
  * Onde o menu aparece: um projeto, a Entrada, uma agenda (Hoje e Em breve, agrupadas por dia e só com o layout)
@@ -23,20 +22,20 @@ export type ViewScope = "project" | "inbox" | "agenda" | "shared";
 export const visibleLayout = (layout: Layout, phone: boolean): Layout => phone && layout === "table" ? "list" : layout;
 
 /** Opções de layout lado a lado: no menu de visualização e na página pública do projeto. */
-export function LayoutPicker({ value, onPick, label, timeline, boardHelp, hideCalendar = false }: {
+export function LayoutPicker({ value, onPick, label, timeline, hideBoard = false, hideCalendar = false }: {
   /** Nulo quando a Agenda está ligada. */
   value: Layout | null;
   onPick: (layout: Layout) => void;
   label: string;
   timeline?: { on: boolean; onPick: () => void };
-  /** Desliga o Painel e explica o motivo. */
-  boardHelp?: string;
+  /** A Entrada não tem seções para virar colunas: o Painel nem aparece. */
+  hideBoard?: boolean;
   hideCalendar?: boolean;
 }) {
   const t = useT();
   const phone = useIsPhone();
   const layouts = (Object.keys(LAYOUT_LABEL) as Layout[])
-    .filter((layout) => !(layout === "calendar" && hideCalendar) && !(layout === "table" && phone));
+    .filter((layout) => !(layout === "board" && hideBoard) && !(layout === "calendar" && hideCalendar) && !(layout === "table" && phone));
   const layoutIndex = value === null ? -1 : layouts.indexOf(value);
   const timelineCount = timeline ? 1 : 0;
   const activeIndex = timeline?.on ? 0 : layoutIndex < 0 ? -1 : layoutIndex + timelineCount;
@@ -47,10 +46,8 @@ export function LayoutPicker({ value, onPick, label, timeline, boardHelp, hideCa
       {layouts.map((layout) => {
         const Icon = LAYOUT_ICON[layout];
         const on = value === layout;
-        const help = layout === "board" ? boardHelp : undefined;
         return (
           <button key={layout} type="button" className={`seg-o${on ? " on" : ""}`} role="radio" aria-checked={on}
-            disabled={!!help} data-tooltip={help} aria-description={help}
             onClick={() => !on && onPick(layout)}><Icon />{t(LAYOUT_LABEL[layout])}</button>
         );
       })}
@@ -96,8 +93,7 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
       )}
       <div className="lbl" style={{ color: "var(--text-2)", fontSize: 12 }}>Layout</div>
       <LayoutPicker value={timelineOn ? null : layout} onPick={(next) => onChange({ layout: next })}
-        label={agenda ? t("Layout") : t("Layout do projeto")} timeline={timeline} hideCalendar={hideCalendar}
-        boardHelp={isInbox ? t(INBOX_LAYOUT_HELP) : undefined} />
+        label={agenda ? t("Layout") : t("Layout do projeto")} timeline={timeline} hideBoard={isInbox} hideCalendar={hideCalendar} />
       {!agenda && <div className="row">
         <span id="show-completed-label">{t("Mostrar concluídas")}</span>
         <button type="button" className={`switch${view.showCompleted ? " on" : ""}`} role="switch" aria-checked={view.showCompleted}
