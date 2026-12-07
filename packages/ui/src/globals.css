@@ -2217,13 +2217,28 @@ svg.ic-today{color:var(--accent-text)}
 .nav.on svg{color:var(--accent-text)}
 svg.ic-repeat{color:var(--accent-text)}
 
-.sync-status {
+/* Cor da bolinha de sincronização: vermelha (offline, erro, login) até o estado dizer outra coisa. */
+:is(.sync-status, .sync-dot) {
   --sync-dot: var(--late);
-  position: fixed;
-  z-index: 3;
-  inset-inline-end: 8px;
-  inset-block-end: 8px;
+}
+
+:is(.sync-status, .sync-dot)[data-sync="current"] {
+  --sync-dot: var(--proj-verde);
+}
+
+:is(.sync-status, .sync-dot)[data-sync="syncing"] {
+  --sync-dot: var(--proj-amarelo);
+}
+
+:is(.sync-status, .sync-dot)[data-sync="paused"] {
+  --sync-dot: var(--text-2);
+}
+
+/* Botão da bolinha: no canto da barra do topo (celular) ou no canto da tela (barra lateral recolhida). */
+.sync-status {
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   width: 24px;
   height: 24px;
@@ -2233,37 +2248,27 @@ svg.ic-repeat{color:var(--accent-text)}
   background: none;
 }
 
-/* A bolinha é pequena. No toque, a área cresce até a barra de navegação. */
-@media (pointer: coarse) {
-  .sync-status::before {
-    content: "";
-    position: absolute;
-    inset: -8px -12px -8px -8px;
-  }
-}
-
-.sync-status[data-sync="current"] {
-  --sync-dot: var(--proj-verde);
-}
-
-.sync-status[data-sync="syncing"] {
-  --sync-dot: var(--proj-amarelo);
-}
-
-.sync-status[data-sync="paused"] {
-  --sync-dot: var(--text-2);
-}
-
 .sync-status::after {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--sync-dot);
+  transition: background-color var(--dur-slow) var(--ease-in-out);
+}
+
+/* A bolinha é pequena. No toque, a área cresce. */
+@media (pointer: coarse) {
+  .sync-status::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
 }
 
 .sync-status-label {
   position: absolute;
+  z-index: 1;
   inset-inline-end: calc(100% + 8px);
   padding: 4px 10px;
   border: 1px solid var(--line);
@@ -2271,6 +2276,7 @@ svg.ic-repeat{color:var(--accent-text)}
   background: var(--bg);
   color: var(--text-2);
   font-size: 12px;
+  font-weight: 400;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
@@ -2281,19 +2287,78 @@ svg.ic-repeat{color:var(--accent-text)}
   opacity: 1;
 }
 
-@media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
-  .sync-status {
-    --sync-inset: 8px;
-    inset-inline-start: var(--sync-inset);
-    inset-inline-end: auto;
-    inset-block-end: calc(var(--mobile-tabbar-height) + var(--sync-inset));
-    background: var(--bg);
-  }
+/* No canto da tela só com a barra lateral recolhida em telas largas: aberta, a bolinha fica no menu do nome. */
+.sync-corner {
+  display: none;
+}
 
-  .sync-status-label {
-    inset-inline-start: calc(100% + 8px);
-    inset-inline-end: auto;
+@media (min-width: 600px) and (min-height: 500px), (min-width: 600px) and (pointer: fine){
+  html[data-sidebar="collapsed"] .sync-corner {
+    position: fixed;
+    z-index: 3;
+    inset-inline-end: 8px;
+    inset-block-end: 8px;
+    display: grid;
   }
+}
+
+/* No celular, a bolinha fecha a barra do topo, no canto direito, com o tamanho dos outros botões. */
+.m-top .sync-top {
+  width: 44px;
+  height: 44px;
+  margin-inline-start: auto;
+}
+
+.m-top .sync-top::before {
+  content: none;
+}
+
+.m-top .tools + .sync-top,
+.m-top .m-top-title ~ .sync-top {
+  margin-inline-start: 0;
+}
+
+.sync-top .sync-status-label {
+  inset-inline-end: calc(100% + 4px);
+}
+
+/* Menu do nome em telas largas: a bolinha abaixo do nome é a da sincronização, e o estado aparece no hover. */
+.account-sub .sync-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sync-dot);
+  transition: background-color var(--dur-slow) var(--ease-in-out);
+}
+
+.account-btn {
+  position: relative;
+}
+
+.account-btn .sync-status-label {
+  inset-inline-end: auto;
+  inset-inline-start: 8px;
+  inset-block-end: calc(100% + 4px);
+}
+
+.account-btn:not(.open):is(:hover, :focus-visible) .sync-status-label {
+  opacity: 1;
+}
+
+.account-menu .mi .sync-dot {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.account-menu .mi .sync-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sync-dot);
 }
 
 /* Alterações pendentes de um espaço, na ordem de envio. */
@@ -2316,7 +2381,7 @@ svg.ic-repeat{color:var(--accent-text)}
 .queue-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
 .queue [aria-disabled=true]{opacity:.5;cursor:default}
 
-/* Versão nova no navegador: um botão no canto, ou logo acima do indicador de sincronização. */
+/* Versão nova no navegador: um botão no canto, ou logo acima da bolinha de sincronização quando ela está no canto. */
 .update-notice {
   --update-inset: 4px;
   --update-lift: 0px;
@@ -2344,8 +2409,10 @@ svg.ic-repeat{color:var(--accent-text)}
   height: 16px;
 }
 
-body:has(.sync-status) .update-notice {
-  --update-lift: 32px;
+@media (min-width: 600px) and (min-height: 500px), (min-width: 600px) and (pointer: fine){
+  html[data-sidebar="collapsed"] body:has(.sync-corner) .update-notice {
+    --update-lift: 32px;
+  }
 }
 
 .update-notice:is(:hover, :focus-visible) .sync-status-label {
@@ -2357,6 +2424,11 @@ body:has(.sync-status) .update-notice {
     inset-inline-start: var(--update-inset);
     inset-inline-end: auto;
     inset-block-end: calc(var(--mobile-tabbar-height) + var(--update-inset) + var(--update-lift));
+  }
+
+  .update-notice .sync-status-label {
+    inset-inline-start: calc(100% + 8px);
+    inset-inline-end: auto;
   }
 }
 
@@ -3070,7 +3142,6 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .account-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .account-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .account-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.account-sub i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .account-chev{flex:none;width:16px;height:16px;color:var(--text-2)}
 .account-card{min-height:64px;margin-bottom:16px;padding:10px 14px;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow)}
 .account-card .account-name{font-size:16px}

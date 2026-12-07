@@ -98,16 +98,25 @@ test("atualiza só quando a pessoa pede, com uma única aba, e preserva os dados
     await reopened.goto("/inbox");
     const notice = reopened.getByRole("button", { name: "Nova versão disponível", exact: true });
     await expect(notice).toBeVisible({ timeout: 25_000 });
-    // O espaço sem conta não tem indicador de sincronização: simula o de uma conta para conferir a posição.
+    // O espaço sem conta não tem bolinha de sincronização. Na de uma conta, ela só fica no canto, abaixo do aviso,
+    // com a barra lateral recolhida em telas largas; no celular, ela fica no topo e o aviso não sobe.
     const [button, indicator] = await notice.evaluate((element) => {
-      const dot = document.body.appendChild(Object.assign(document.createElement("a"), { className: "sync-status" }));
+      const sidebar = document.documentElement.dataset.sidebar;
+      document.documentElement.dataset.sidebar = "collapsed";
+      const dot = document.body.appendChild(Object.assign(document.createElement("button"), { className: "sync-status sync-corner" }));
       const boxes = [element, dot].map((node) => node.getBoundingClientRect().toJSON() as DOMRect);
       dot.remove();
+      document.documentElement.dataset.sidebar = sidebar;
       return boxes;
     });
     expect(button.width).toBe(32);
-    expect(button.bottom).toBeLessThanOrEqual(indicator.top);
-    expect(button.left + button.width / 2).toBe(indicator.left + indicator.width / 2);
+    if (isMobile) {
+      expect(indicator.width).toBe(0);
+      expect(button.left).toBe(4);
+    } else {
+      expect(button.bottom).toBeLessThanOrEqual(indicator.top);
+      expect(button.left + button.width / 2).toBe(indicator.left + indicator.width / 2);
+    }
     await expect.poll(() => cached(reopened)).toEqual([accepted, `${accepted}-e2e`]);
 
     const other = await context.newPage();

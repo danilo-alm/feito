@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
+import { syncIndicator } from "../e2e/sync-indicator";
 
 for (const narrow of [false, true]) {
   test(`pausa a sincronização e edita a conexão na página do servidor em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
@@ -40,12 +41,12 @@ for (const narrow of [false, true]) {
     await expect(syncing).not.toBeChecked();
     await expect(syncing).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sincronização pausada" })).toBeVisible();
-    await expect(page.locator(".sync-status")).toHaveAttribute("data-sync", "paused");
+    await expect(syncIndicator(page).dot).toHaveAttribute("data-sync", "paused");
     await expect(sync).toHaveCount(0);
     await page.screenshot({ path: `/tmp/feito-sync-paused-${narrow ? "narrow" : "wide"}.png`, fullPage: true });
     await syncing.click();
     await expect(syncing).toBeChecked();
-    await expect(page.locator(".sync-status")).toHaveAttribute("data-sync", "current");
+    await expect(syncIndicator(page).dot).toHaveAttribute("data-sync", "current");
     await expect(sync).toBeEnabled();
     await edit.click();
     const form = page.getByRole("form", { name: "Editar conexão" });

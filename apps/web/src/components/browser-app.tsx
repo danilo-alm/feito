@@ -20,7 +20,6 @@ import { syncLabels } from "./sync-labels";
 import { AccountQueue } from "./account-queue";
 import { browserSignOut } from "./sign-out";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
-import { SyncStatus } from "@feito/ui/components/sync-status";
 
 const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }), () => <DeferredRouteSkeleton path="/settings" />);
 const BrowserAccount = lazyScreen(async () => ({ default: (await import("./settings")).BrowserAccount }), () => <DeferredRouteSkeleton path="/account" />);
@@ -137,6 +136,10 @@ function BrowserContent() {
         href: "/account", label: t("Conta"), kind: "account",
         hint: status.space.kind === "local" ? t("Espaço sem conta") : undefined,
         signOut: status.space.kind === "account" ? browserSignOut(status.epoch) : undefined,
+        sync: status.space.kind === "account" ? {
+          state: status.sync, onOpen: () => setQueueOpen(true),
+          label: t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : ""),
+        } : undefined,
       }}
       renderChrome={(nav) => <Sidebar nav={nav} />}
       renderOverlays={(state, close) => (
@@ -153,11 +156,7 @@ function BrowserContent() {
               close("task");
             }} />
           {status.space.kind === "local" && <LocalNotice />}
-          {status.space.kind === "account" && <>
-            <SyncStatus state={status.sync} onOpen={() => setQueueOpen(true)}
-              label={t(syncLabels[status.sync]) + (status.pending ? ` · ${pendingLabel(status.pending)}` : "")} />
-            <AccountQueue open={queueOpen} onClose={() => setQueueOpen(false)} />
-          </>}
+          {status.space.kind === "account" && <AccountQueue open={queueOpen} onClose={() => setQueueOpen(false)} />}
         </>
       )}
     >{screen}</AppShell>;

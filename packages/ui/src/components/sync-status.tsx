@@ -1,16 +1,34 @@
 "use client";
 
+import { useSyncIndicator, type SyncIndicator } from "./app";
 import { useT } from "./language";
-import { useSyncIndicatorHidden } from "../client/device-preferences";
 
-export function SyncStatus({ state, label, onOpen }: { state: string; label: string; onOpen: () => void }) {
+// A bolinha da sincronização tem três lugares: o menu do nome (account-menu.tsx) em telas largas,
+// o canto direito da barra do topo no celular e, com a barra lateral recolhida, o canto de baixo da tela.
+
+function SyncButton({ sync, className }: { sync: SyncIndicator; className: string }) {
   const t = useT();
-  const hidden = useSyncIndicatorHidden();
-  if (hidden) return null;
   return (
-    <button type="button" className="sync-status" data-sync={state} aria-haspopup="dialog" onClick={onOpen}
-      aria-label={t("{0}. Ver alterações pendentes", [label])}>
-      <span className="sync-status-label" aria-hidden="true">{label}</span>
+    <button type="button" className={`sync-status ${className}`} data-sync={sync.state} aria-haspopup="dialog"
+      onClick={(event) => {
+        // Na faixa de título do desktop o clique não foca o botão; a fila precisa dele para devolver o foco.
+        event.currentTarget.focus();
+        sync.onOpen();
+      }}
+      aria-label={t("{0}. Ver alterações pendentes", [sync.label])}>
+      <span className="sync-status-label" aria-hidden="true">{sync.label}</span>
     </button>
   );
+}
+
+/** Canto de baixo da tela, só em telas largas com a barra lateral recolhida (o menu do nome fica escondido). */
+export function SyncStatus() {
+  const sync = useSyncIndicator();
+  return sync ? <SyncButton sync={sync} className="sync-corner" /> : null;
+}
+
+/** Canto direito da barra do topo no celular. */
+export function SyncStatusTop() {
+  const sync = useSyncIndicator();
+  return sync ? <SyncButton sync={sync} className="sync-top" /> : null;
 }

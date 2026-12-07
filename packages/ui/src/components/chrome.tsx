@@ -29,6 +29,7 @@ import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
 import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
 import { AccountCard, AccountMenuButton } from "./account-menu";
+import { SyncStatusTop } from "./sync-status";
 
 export function PageTaskCount({ count, more = false }: { count: number; more?: boolean }) {
   const t = useT();
@@ -460,7 +461,7 @@ export function PageHeader({
         ) : null), titlebar.title)}
         {titlebar.tools && createPortal(<>
           <div className="tools tb-tools-wide">{sidebar && <FocusButton />}{tools}</div>
-          <div className="tools tb-tools-compact">{mobileTools ?? tools}</div>
+          <div className="tools tb-tools-compact">{mobileTools ?? tools}<SyncStatusTop /></div>
         </>, titlebar.tools)}
       </>
     );
@@ -482,6 +483,7 @@ export function PageHeader({
           <span className="m-top-title" style={{ flex: 1, fontWeight: 700, fontSize: 17, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} aria-hidden={!scrolled}>{mobileTitle}</span>
           {mobileTools ?? tools}
         </>}
+        <SyncStatusTop />
       </div>
     </>
   );

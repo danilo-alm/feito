@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Operation } from "@feito/core/product/replica";
 import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
+import { syncIndicator } from "../e2e/sync-indicator";
 
 const projectId = "6f1a5f0e-8a53-4b0e-9d0b-1c6f7c0a0001";
 
@@ -20,16 +21,19 @@ for (const narrow of [false, true]) {
       previousServers: [space("https://outro.example", "ana@outro.test", "Viagem de férias")],
     } });
     await page.goto("/#/settings");
-    const indicator = page.locator(".sync-status");
-    await expect(indicator).toHaveAccessibleName("Desconectado · 1 alteração pendente. Ver alterações pendentes");
-    await indicator.click();
+    // No celular a bolinha fica no topo da tela: espera a tela de Ajustes trocar o esqueleto.
+    await expect(page.getByRole("heading", { name: "Ajustes", level: 1 })).toBeVisible();
+    const sync = syncIndicator(page);
+    await expect(sync.dot).toHaveAttribute("data-sync", "disconnected");
+    await sync.expectLabel("Desconectado · 1 alteração pendente");
+    await sync.open();
     const queue = page.getByRole("dialog", { name: "Alterações pendentes", exact: true });
     await expect(queue.getByRole("listitem")).toHaveCount(1);
     await expect(queue.getByRole("listitem")).toContainText("Reforma da sala");
     await expect(queue.getByRole("listitem")).toContainText("Projeto: criação");
     await page.screenshot({ path: test.info().outputPath("open-space.png") });
     await page.keyboard.press("Escape");
-    await expect(indicator).toBeFocused();
+    await expect(sync.button).toBeFocused();
 
     await openSettingsSection(page, "Espaços de trabalho");
     await page.getByRole("button", { name: /^outro\.example/ }).click();

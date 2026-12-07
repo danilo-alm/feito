@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import type { TaskDetail } from "@feito/core/types";
 import { expect, row, test, type Api } from "./fixtures";
+import { syncIndicator } from "./sync-indicator";
 
 const syncUrl = "**/api/v1/desktop-sync*";
-const indicator = (page: Page) => page.getByRole("button", { name: /Ver alterações pendentes$/ });
 const queueDialog = (page: Page) => page.getByRole("dialog", { name: "Alterações pendentes", exact: true });
 
 async function openTask(page: Page, api: Api, title: string) {
@@ -15,7 +15,7 @@ async function openTask(page: Page, api: Api, title: string) {
 
 test("junta as edições sem conexão em uma alteração e esvazia a fila ao reconectar", async ({ page, context, api }) => {
   const { task, field } = await openTask(page, api, "Revisar contrato");
-  await expect(indicator(page)).toHaveAccessibleName("Sincronizado. Ver alterações pendentes");
+  await syncIndicator(page).expectLabel("Sincronizado");
   await context.setOffline(true);
   for (const title of ["Revisar contrato da sala", "Revisar contrato da loja", "Revisar contrato do depósito"]) {
     await field.fill(title);
@@ -24,9 +24,9 @@ test("junta as edições sem conexão em uma alteração e esvazia a fila ao rec
   }
   await page.keyboard.press("Escape");
   await expect(row(page, "Revisar contrato do depósito")).toBeVisible();
-  await expect(indicator(page)).toHaveAccessibleName("Sem conexão · 1 alteração pendente. Ver alterações pendentes");
+  await syncIndicator(page).expectLabel("Sem conexão · 1 alteração pendente");
 
-  await indicator(page).click();
+  await syncIndicator(page).open();
   const queue = queueDialog(page);
   const items = queue.getByRole("listitem");
   await expect(items).toHaveCount(1);
@@ -44,8 +44,8 @@ test("junta as edições sem conexão em uma alteração e esvazia a fila ao rec
   await page.screenshot({ path: test.info().outputPath("empty.png") });
   await expect.poll(() => api<TaskDetail>("GET", `/tasks/${task.id}`)).toMatchObject({ title: "Revisar contrato do depósito" });
   await page.keyboard.press("Escape");
-  await expect(indicator(page)).toBeFocused();
-  await expect(indicator(page)).toHaveAccessibleName("Sincronizado. Ver alterações pendentes");
+  await expect(syncIndicator(page).button).toBeFocused();
+  await syncIndicator(page).expectLabel("Sincronizado");
 });
 
 test("mostra a recusa do servidor, tenta de novo e descarta com confirmação", async ({ page, context, api }) => {
@@ -60,7 +60,7 @@ test("mostra a recusa do servidor, tenta de novo e descarta com confirmação", 
   await field.fill("Pagar fornecedor hoje");
   await field.press("Enter");
   await page.keyboard.press("Escape");
-  await expect(indicator(page)).toHaveAccessibleName(/^Sincronização interrompida · 1 alteração pendente/);
+  await syncIndicator(page).expectLabel("Sincronização interrompida · 1 alteração pendente");
 
   // Outra aba mostra a mesma contagem e o mesmo estado.
   const other = await context.newPage();
@@ -70,7 +70,7 @@ test("mostra a recusa do servidor, tenta de novo e descarta com confirmação", 
   await entry.click();
   await expect(queueDialog(other).getByRole("listitem")).toHaveCount(1);
 
-  await indicator(page).click();
+  await syncIndicator(page).open();
   const queue = queueDialog(page);
   const item = queue.getByRole("listitem");
   await expect(item).toContainText("Com erro");

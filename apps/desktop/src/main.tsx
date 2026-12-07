@@ -7,7 +7,7 @@ import { configureFocusAlerts } from "@feito/ui/client/focus";
 import { cacheScope } from "@feito/ui/client/store";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { applyAppearance } from "@feito/ui/client/appearance";
-import { AppProviders, AppShell, useApp } from "@feito/ui/components/app";
+import { AppProviders, AppShell, useApp, type SyncIndicator } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
@@ -19,7 +19,6 @@ import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer }
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import Link from "./platform/link";
 import { restoreMcp } from "./mcp/native";
-import { SyncStatus } from "@feito/ui/components/sync-status";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
 import { openSpaceLabel, openSpaceState, SpaceQueue } from "./space-queue";
 import { SpaceManager } from "./spaces";
@@ -51,18 +50,18 @@ const routes: Record<string, ReactNode> = {
   "/spaces": <DesktopSpaces />,
 };
 
-function OpenSpaceQueue({ status }: { status: DesktopStatus }) {
+function OpenSpaceQueue({ status, open, onClose }: { status: DesktopStatus; open: boolean; onClose: () => void }) {
   const { confirm } = useApp();
-  const [open, setOpen] = useState(false);
   if (!status.server) return null;
-  const { origin, pending } = status.server;
+  return <SpaceQueue origin={status.server.origin} status={status} confirm={confirm} open={open} onClose={onClose} />;
+}
+
+/** Estado da bolinha de sincronização no menu do nome (e no topo, no celular). */
+function openSpaceSync(status: DesktopStatus, onOpen: () => void): SyncIndicator | undefined {
+  if (!status.server) return undefined;
   const label = openSpaceLabel(status);
-  return (
-    <>
-      <SyncStatus state={openSpaceState(status)} label={pending ? `${label} · ${pendingLabel(pending)}` : label} onOpen={() => setOpen(true)} />
-      <SpaceQueue origin={origin} status={status} confirm={confirm} open={open} onClose={() => setOpen(false)} />
-    </>
-  );
+  const { pending } = status.server;
+  return { state: openSpaceState(status), label: pending ? `${label} · ${pendingLabel(pending)}` : label, onOpen };
 }
 
 function WorkspaceScreen({ status }: { status: DesktopStatus }) {
@@ -71,6 +70,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
   const router = useRouter();
   const remoteOrigin = status.active === "server" && status.sync !== "login" ? status.server?.origin : undefined;
   const [storageError, setStorageError] = useState<StorageFailure>();
+  const [queueOpen, setQueueOpen] = useState(false);
   const openStorage = (open: () => Promise<void>) => {
     setStorageError(undefined);
     void open().then(() => desktop.sync(), async (error: unknown) => {
@@ -140,6 +140,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
       account={{
         href: "/spaces", label: t("Espaços de trabalho"), kind: "spaces",
         hint: status.active === "server" && status.server ? serverName(status.server.origin) : t("Espaço local"),
+        sync: status.active === "server" ? openSpaceSync(status, () => setQueueOpen(true)) : undefined,
       }}
       renderChrome={(nav) => <Sidebar nav={nav} />}
       renderOverlays={(state, close) => (
@@ -155,7 +156,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
             close("task");
           }} />
           {status.active === "server" && (
-            <OpenSpaceQueue status={status} />
+            <OpenSpaceQueue status={status} open={queueOpen} onClose={() => setQueueOpen(false)} />
           )}
         </>
       )}

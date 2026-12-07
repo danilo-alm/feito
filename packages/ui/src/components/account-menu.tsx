@@ -2,7 +2,7 @@
 import { useCallback, useState, type KeyboardEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "../navigation";
 import { greetingName } from "../client/greeting";
-import { useApp } from "./app";
+import { useApp, useSyncIndicator, type SyncIndicator } from "./app";
 import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
 import { IconArchive, IconChevronsUpDown, IconGear, IconLogout, IconMail, IconMonitor, IconUser } from "./icons";
 import { useT } from "./language";
@@ -19,7 +19,15 @@ function useEntries(close: () => void): Entry[] {
   const toast = useToast();
   const { account } = app;
   const signOut = account.signOut;
+  const sync = useSyncIndicator();
   const entries: Entry[] = [
+    ...sync ? [{
+      id: "sync", label: t("Alterações pendentes"), icon: <SyncDot sync={sync} />, hint: sync.label,
+      onSelect: () => {
+        close();
+        sync.onOpen();
+      },
+    }, "separator" as const] : [],
     { id: "profile", href: "/profile", label: t("Perfil"), icon: <IconUser /> },
     { id: "archived", href: "/archived", label: t("Projetos arquivados"), icon: <IconArchive />, count: app.nav?.archivedCount || undefined },
     { id: account.kind, href: account.href, label: account.label, icon: account.kind === "spaces" ? <IconMonitor /> : <IconMail />, hint: account.hint },
@@ -34,6 +42,11 @@ function useEntries(close: () => void): Entry[] {
     },
   });
   return entries;
+}
+
+/** A bolinha da sincronização, com a cor do estado (verde, amarelo, cinza ou vermelho). */
+function SyncDot({ sync }: { sync: SyncIndicator }) {
+  return <i className="sync-dot" data-sync={sync.state} aria-hidden="true" />;
 }
 
 /** Nome que aparece no botão: como a saudação chama a pessoa ou, sem nome, “Perfil”. */
@@ -95,17 +108,21 @@ export function AccountMenuButton() {
     anchor?.focus();
   }, [anchor]);
   const active = ACCOUNT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  // Em telas largas, a bolinha abaixo do nome é o indicador de sincronização; sem servidor, só o texto.
+  const sync = useSyncIndicator();
+  const sub = app.account.hint ?? sync?.label;
   return (
     <>
       <button ref={setAnchor} type="button" className={`account-btn${open ? " open" : active ? " on" : ""}`}
-        aria-haspopup="menu" aria-expanded={open} aria-label={t("Menu de {0}", [name])}
+        aria-haspopup="menu" aria-expanded={open} aria-label={sync ? `${t("Menu de {0}", [name])}. ${sync.label}` : t("Menu de {0}", [name])}
         onClick={() => setOpen((current) => !current)}>
         <span className="account-av"><AvatarImage avatar={app.me.preferences.avatar ?? DEFAULT_AVATAR} size={34} /></span>
         <span className="account-txt">
           <span className="account-name">{name}</span>
-          {app.account.hint && <span className="account-sub"><i aria-hidden="true" />{app.account.hint}</span>}
+          {sub && <span className="account-sub">{sync && <SyncDot sync={sync} />}{sub}</span>}
         </span>
         <IconChevronsUpDown className="account-chev" />
+        {sync && <span className="sync-status-label" aria-hidden="true">{sync.label}</span>}
       </button>
       <Popover anchor={anchor} open={open} onClose={close} label={name} role="menu" width={Math.max(anchor?.offsetWidth ?? 0, 280)}>
         <AccountEntries onClose={close} />
@@ -133,7 +150,7 @@ export function AccountCard() {
         <span className="account-av"><AvatarImage avatar={app.me.preferences.avatar ?? DEFAULT_AVATAR} size={44} /></span>
         <span className="account-txt">
           <span className="account-name">{name}</span>
-          {hint && <span className="account-sub"><i aria-hidden="true" />{hint}</span>}
+          {hint && <span className="account-sub">{hint}</span>}
         </span>
         <IconChevronsUpDown className="account-chev" />
       </button>

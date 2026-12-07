@@ -5,13 +5,14 @@ import { LanguageLoadError, LanguageProvider, useLocale, useT } from "./language
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "../navigation";
 import { setLocale } from "../client/locale";
-import { useShowScrollbars } from "../client/device-preferences";
+import { useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
 import { api, ApiFailure, configureApi, errorMessage } from "../client/api";
 import { registerTagOrder } from "../client/colors";
 import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../client/composer";
 import { closeEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
 import { UploadNotices } from "./attachments";
+import { SyncStatus } from "./sync-status";
 import { watchAmbience } from "../client/ambience";
 import { deviceOnboarded, markDeviceOnboarded } from "../client/onboarding";
 import { AmbienceLayer } from "./ambience-layer";
@@ -44,8 +45,16 @@ export type AccountMenu = {
   kind: "account" | "spaces";
   /** Segunda linha do botão: o espaço em uso, no desktop. */
   hint?: string;
+  /** Estado da sincronização, quando o espaço sincroniza com um servidor. */
+  sync?: SyncIndicator;
   signOut?: (tools: { confirm: AppContextValue["confirm"] }) => Promise<void>;
 };
+
+/**
+ * Bolinha de sincronização: no menu do nome em telas largas, no canto da barra do topo no celular
+ * e, com a barra lateral recolhida, no canto de baixo da tela. Abrir mostra as alterações pendentes.
+ */
+export type SyncIndicator = { state: string; label: string; onOpen: () => void };
 
 type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel: string; danger?: boolean };
 type PromptOptions = { title: string; label: string; initial?: string; confirmLabel: string };
@@ -87,6 +96,13 @@ export function useApp() {
   const value = useContext(AppContext);
   if (!value) throw new Error("useApp fora do AppShell");
   return value;
+}
+
+/** Sincronização do espaço aberto; nada fora do app, sem sincronização ou com o indicador escondido nos Ajustes. */
+export function useSyncIndicator() {
+  const sync = useContext(AppContext)?.account.sync;
+  const hidden = useSyncIndicatorHidden();
+  return hidden ? undefined : sync;
 }
 
 /** O que Calendário e Tabela leem do app. A página pública fornece o seu, sem sessão nem edição. */
@@ -390,6 +406,7 @@ export function AppShell({
         <Main>{children}</Main>
       </div>
       {renderOverlays(overlay, close)}
+      <SyncStatus />
       <Dialog open={searchOpen} onClose={closeSearch} title={t("Buscar")} className="search-dialog" hideHeader width={740} panelRef={searchPanel} initialFocus={searchPanel}>
         {searchOpen && <SearchPanel panel={searchPanel} onClose={closeSearch} />}
       </Dialog>
