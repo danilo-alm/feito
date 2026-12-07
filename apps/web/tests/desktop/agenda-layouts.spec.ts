@@ -62,10 +62,16 @@ test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", 
 
   await pickLayout(page, "Agenda", "Painel");
   const columns = page.locator(".agenda-board .column");
-  await expect(columns).toHaveCount(2);
-  await expect(columns.nth(0).locator(".col-h")).toContainText("Atrasadas");
-  await expect(columns.nth(0)).toContainText("Pagar a conta de luz");
+  // No Painel de Hoje cada projeto vira uma coluna, com a Entrada primeiro e as atrasadas no próprio projeto.
+  await expect(columns.locator(".col-h")).toHaveText(["Entrada1", "Casa2"]);
+  await expect(columns.nth(0)).toContainText("Regar as plantas");
+  await expect(columns.nth(1)).toContainText("Pagar a conta de luz");
   await expect(columns.nth(1)).toContainText("Reunião de obra");
+  await columns.nth(1).getByRole("button", { name: "Adicionar tarefa" }).click();
+  await page.keyboard.type("Comprar cimento");
+  await page.keyboard.press("Enter");
+  await expect(columns.nth(1)).toContainText("Comprar cimento");
+  await page.keyboard.press("Escape");
   await expect.poll(() => savedPreferences(page)).toMatchObject({ todayLayout: "board", todayTimeline: false });
   await page.screenshot({ path: test.info().outputPath("hoje-painel.png") });
 
@@ -86,6 +92,13 @@ test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", 
   await pickLayout(page, "Lista", "Agenda");
   await expect(page.getByRole("region", { name: "Com horário" })).toContainText("Reunião de obra");
   await expect.poll(() => savedPreferences(page)).toMatchObject({ todayLayout: "list", todayTimeline: true });
+});
+
+test("a Entrada não oferece o Painel", async ({ page }) => {
+  await openAgenda(page, "/#/inbox");
+  await page.getByRole("button", { name: "Mostrar: Lista" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Layout do projeto" }).getByRole("radio")).toHaveText(["Lista", "Calendário", "Tabela"]);
+  await page.keyboard.press("Escape");
 });
 
 test("Agenda permite mover uma tarefa com horário em passos de 15 minutos", async ({ page }) => {

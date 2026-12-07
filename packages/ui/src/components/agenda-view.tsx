@@ -1,10 +1,11 @@
 "use client";
-import type { Layout, ProjectView, TaskItem } from "@feito/core/types";
+import type { Layout, Navigation, ProjectView, TaskItem } from "@feito/core/types";
 import type { AgendaView } from "./agenda-preferences";
 import { useApp } from "./app";
 import { AgendaCalendar } from "./project-calendar";
 import { TaskTable } from "./project-table";
-import { IconPlus } from "./icons";
+import { IconInbox, IconPlus } from "./icons";
+import { ProjectGlyph } from "./project-style";
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
@@ -14,8 +15,33 @@ import { ViewMenu } from "./view-menu";
 
 type Actions = ReturnType<typeof useTaskActions>;
 
-/** Grupo fixo de uma agenda: “Atrasadas” ou um dia. O usuário não edita os grupos, só vê as tarefas neles. */
-export type AgendaGroup = { key: string; title: string; tasks: TaskItem[]; date?: string; late?: boolean };
+/**
+ * Grupo fixo de uma agenda: “Atrasadas”, um dia ou, no Painel de Hoje, um projeto.
+ * O usuário não edita os grupos, só vê as tarefas neles.
+ */
+export type AgendaGroup = {
+  key: string; title: string; tasks: TaskItem[]; date?: string; late?: boolean;
+  project?: { id: string; inbox: boolean };
+};
+
+/**
+ * Painel de Hoje: uma coluna por projeto com tarefa no dia, na ordem da barra lateral e com a Entrada primeiro.
+ * As atrasadas ficam no próprio projeto, com a data em destaque. Num dia vazio, só a Entrada aparece.
+ */
+export function groupByProject(tasks: TaskItem[], nav: Navigation | undefined, date: string, inboxTitle: string): AgendaGroup[] {
+  const order = nav ? [nav.inbox.projectId, ...nav.projects.map((project) => project.id)] : [];
+  const byProject = new Map<string, TaskItem[]>();
+  // Dia vazio: a coluna da Entrada fica para mostrar “Nada planejado.” e o botão de adicionar.
+  if (!tasks.length && nav) byProject.set(nav.inbox.projectId, []);
+  for (const task of tasks) byProject.set(task.projectId, [...byProject.get(task.projectId) ?? [], task]);
+  const rank = (id: string) => { const index = order.indexOf(id); return index < 0 ? order.length : index; };
+  return [...byProject].sort(([a], [b]) => rank(a) - rank(b)).map(([id, list]) => {
+    const origin = list[0]?.origin;
+    const inbox = nav ? id === nav.inbox.projectId : !!origin?.isInbox;
+    const name = inbox ? inboxTitle : nav?.projects.find((project) => project.id === id)?.name ?? origin?.projectName ?? "";
+    return { key: `project:${id}`, title: name, tasks: list, date, project: { id, inbox } };
+  });
+}
 
 /** Botão Mostrar das agendas: só o layout, com os dias como grupos. */
 export function AgendaViewMenu({ layout, onChange, withTimeline = false }: {
@@ -27,7 +53,7 @@ export function AgendaViewMenu({ layout, onChange, withTimeline = false }: {
     hideCalendar={withTimeline} />;
 }
 
-/** Quadro somente leitura: uma coluna por grupo da agenda. */
+/** Quadro somente leitura: uma coluna por grupo da agenda. Para mudar de projeto, use “Mover para…” no cartão. */
 function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Actions }) {
   const t = useT();
   return (
@@ -36,13 +62,16 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
         const active = group.tasks.filter((task) => task.status === "active");
         return (
           <section key={group.key} className="column" aria-label={t("Coluna {0}", [group.title])} data-flip={`agenda-col:${group.key}`}>
-            <div className={`col-h${group.late ? " late" : ""}`}>{group.title}<span className="count">{active.length}</span>
+            <div className={`col-h${group.late ? " late" : ""}`}>
+              {group.project && (group.project.inbox ? <IconInbox className="ic-inbox" /> : <ProjectGlyph id={group.project.id} />)}
+              {group.title}<span className="count">{active.length}</span>
               {group.late && <RescheduleGroupAction tasks={group.tasks} actions={actions} />}</div>
             <div className="col-body">
-              {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin timeOnly={!!group.date} />)}
+              {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin={!group.project}
+                timeOnly={!!group.date && task.dueDate === group.date} />)}
               {!group.tasks.length && <p className="hint agenda-empty">{t("Nada planejado.")}</p>}
               {group.date && (
-                <AddTaskSlot slot={`add:agenda:${group.date}`} defaults={{ dueDate: group.date }}>
+                <AddTaskSlot slot={`add:agenda:${group.key}`} defaults={{ dueDate: group.date, projectId: group.project?.id }}>
                   {(start) => (
                     <button type="button" className="col-add" data-flip={`col-add:agenda:${group.key}`} onClick={start}>
                       <IconPlus className="plus" />{t("Adicionar tarefa")}</button>

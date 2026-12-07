@@ -222,7 +222,9 @@ test("arrastar até a borda rola a coluna sob o ponteiro e solta onde ele está"
 test("as agendas em Painel rolam por coluna e o título da tela continua parado", async ({ page }) => {
   await openApp(page, async (write) => {
     for (const title of many("Atrasada", 25)) await write("/tasks", { title, dueDate: civil(-1) });
-    for (const title of many("Hoje", 25)) await write("/tasks", { title, dueDate: civil(0) });
+    // No Painel de Hoje as colunas são os projetos: as atrasadas ficam na Entrada e as de hoje em Obra.
+    const project = await write("/projects", { name: "Obra" });
+    for (const title of many("Hoje", 25)) await write("/tasks", { title, projectId: project.id, dueDate: civil(0) });
     for (const title of many("Amanhã", 25)) await write("/tasks", { title, dueDate: civil(1) });
     return "/#/today";
   });

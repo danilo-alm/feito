@@ -17,7 +17,8 @@ import { useTaskActions } from "../components/task-actions";
 import { AddTaskSlot } from "../components/task-editor";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences";
-import { AgendaLayout, AgendaViewMenu, type AgendaGroup } from "../components/agenda-view";
+import { AgendaLayout, AgendaViewMenu, groupByProject, type AgendaGroup } from "../components/agenda-view";
+import { useApp } from "../components/app";
 import { DayTimeline } from "../components/day-timeline";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { EmptyState } from "../components/empty-state";
@@ -27,6 +28,7 @@ import { useAmbience } from "../client/ambience";
 export default function TodayPage() {
   const t = useT();
   const actions = useTaskActions();
+  const app = useApp();
   const [showDone, setShowDone] = useState(false);
   const query = useQuery<TodayView>(`today:${showDone}`, () => api.views.today(showDone));
   const activeQuery = useQuery<TodayView>(showDone && !query.data ? "today:false" : null, () => api.views.today(false));
@@ -110,11 +112,13 @@ export default function TodayPage() {
         {!data && wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout} />} />}
         {data && wide && showDone && !query.data && <ReadFallback {...query} onRetry={query.reload} skeleton={<ListSkeleton rows={2} heading />} />}
         {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={[data.referenceDate]}
-          groups={[
-            ...data.overdue.length ? [{ key: "overdue", title: t("Atrasadas"), tasks: data.overdue, late: true }] : [],
-            { key: data.referenceDate, title: t("Hoje · {0}", [shortDate(data.referenceDate)]), date: data.referenceDate,
-              tasks: [...data.today, ...showDone ? data.completedToday ?? [] : []] },
-          ] satisfies AgendaGroup[]} />}
+          groups={layout === "board"
+            ? groupByProject([...data.overdue, ...data.today, ...showDone ? data.completedToday ?? [] : []], app.nav, data.referenceDate, t("Entrada"))
+            : [
+              ...data.overdue.length ? [{ key: "overdue", title: t("Atrasadas"), tasks: data.overdue, late: true }] : [],
+              { key: data.referenceDate, title: t("Hoje · {0}", [shortDate(data.referenceDate)]), date: data.referenceDate,
+                tasks: [...data.today, ...showDone ? data.completedToday ?? [] : []] },
+            ] satisfies AgendaGroup[]} />}
       </div>
       </ViewToolsProvider>
       {actions.moveDialog}
