@@ -284,7 +284,8 @@ describe("portable export and restoration", () => {
     await addStarter(target, { locale: "en", timezone: "UTC" });
     expect(documentWithoutInstant(await download(target))).toEqual(documentWithoutInstant(file));
 
-    await addStarter(used, { locale: "en", timezone: "UTC" });
+    // Same zone as the account, so Today has the starter tasks even right after midnight UTC.
+    await addStarter(used, { locale: "en", timezone: defaultPreferences.timezone });
     const view = await payload<{ today: Task[] }>(await used("GET", "/views/today"));
     const before = await inspect(used, file, randomUUID());
     const comment = await used("POST", `/tasks/${view.today[0].id}/comments`, { body: "Minha anotação" });

@@ -18,8 +18,10 @@ async function run(workspace: Workspace, method: string, path: string, body?: un
 const ids = () => Array.from({ length: starterIdCount }, () => crypto.randomUUID());
 
 /** Espaço novo depois do fim do primeiro acesso, que adiciona o conteúdo no idioma escolhido. */
-async function starterWorkspace(locale: Locale = "en", timezone = "America/Maceio") {
-  return (await run(newWorkspace(locale), "POST", "/starter", { locale, timezone, ids: ids() })).workspace;
+async function starterWorkspace(locale: Locale = "en") {
+  // O primeiro acesso usa o fuso do espaço, que também define o Hoje.
+  const workspace = newWorkspace(locale);
+  return (await run(workspace, "POST", "/starter", { locale, timezone: workspace.preferences.timezone, ids: ids() })).workspace;
 }
 
 describe("conteúdo inicial", () => {
