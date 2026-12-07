@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, openSettingsSection, test } from "./fixtures";
 
-test("a barra acompanha a sessão de foco e a preferência do dispositivo", async ({ page }, testInfo) => {
+test("a barra acompanha a sessão de foco e a preferência do dispositivo", { tag: "@platform" }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "windows", "O contador está disponível no macOS e no GNOME.");
   if (testInfo.project.name === "linux") {
     await page.setViewportSize({ width: 390, height: 844 });

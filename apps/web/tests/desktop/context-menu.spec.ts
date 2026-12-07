@@ -28,7 +28,7 @@ async function openProject(page: Page, layout: "list" | "board" | "table" = "lis
   await page.goto(`/#/projects/${project.id}`);
 }
 
-test("bloqueia o menu nativo antes de abrir um espaço", async ({ page }, testInfo) => {
+test("bloqueia o menu nativo antes de abrir um espaço", { tag: "@platform" }, async ({ page }, testInfo) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "none" } });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-titlebar", testInfo.project.name);

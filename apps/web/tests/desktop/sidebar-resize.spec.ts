@@ -122,7 +122,7 @@ test("menu redimensiona, preserva a largura e mantém ações e nomes longos ace
 });
 
 for (const titlebar of [false, true]) {
-  test(`menu com muitos projetos ${titlebar ? "com" : "sem"} faixa de título`, async ({ page }) => {
+  test(`menu com muitos projetos ${titlebar ? "com" : "sem"} faixa de título`, { tag: "@platform" }, async ({ page }) => {
     const workspace = newPortugueseWorkspace();
     for (let index = 0; index < 35; index++) {
       workspace.projects.push({ ...workspace.projects[0], id: crypto.randomUUID(), isInbox: false,

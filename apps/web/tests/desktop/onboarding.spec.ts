@@ -7,7 +7,7 @@ test.use({
   storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:locale", value: "pt-BR" }] }] },
 });
 
-test("no primeiro acesso, a faixa de título mostra só os botões da janela", async ({ page }, testInfo) => {
+test("no primeiro acesso, a faixa de título mostra só os botões da janela", { tag: "@platform" }, async ({ page }, testInfo) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");
   const card = page.locator(".onb-card");

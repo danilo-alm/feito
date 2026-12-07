@@ -10,10 +10,12 @@ export default defineConfig({
     trace: "retain-on-failure",
     storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: "feito:locale", value: "pt-BR" }, { name: "feito:onboarded", value: "1" }] }] },
   },
+  // A interface compartilhada não muda por sistema: só a faixa de título, os atalhos dela e a bandeja de foco.
+  // Linux roda a suíte inteira; Windows e macOS, só os testes marcados com @platform.
   projects: [
     { name: "linux", use: { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" } },
-    { name: "windows", use: { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" } },
-    { name: "macos", use: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" } },
+    { name: "windows", grep: /@platform/, use: { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" } },
+    { name: "macos", grep: /@platform/, use: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" } },
   ],
   webServer: {
     command: process.env.FEITO_DESKTOP_PREVIEW === "1"

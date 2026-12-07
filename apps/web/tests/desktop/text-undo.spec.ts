@@ -3,7 +3,7 @@ import { handleLocal } from "../../../desktop/src/data/local";
 import type { TaskDetail } from "@feito/core/types";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
-test("Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y desfazem e refazem o texto fora do macOS", async ({ page }, info) => {
+test("Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y desfazem e refazem o texto fora do macOS", { tag: "@platform" }, async ({ page }, info) => {
   const created = await handleLocal(newPortugueseWorkspace(), { method: "POST", path: "/tasks", body: { title: "Comprar tinta" } });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
   // As WebViews do Windows e do Linux não desfazem sozinhas: o que conta é o comando pedido pelo app.

@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 for (const width of [320, 390]) {
-  test(`no celular, os Ajustes listam as seções e cada uma abre em tela própria (${width} px)`, async ({ page }, testInfo) => {
+  test(`no celular, os Ajustes listam as seções e cada uma abre em tela própria (${width} px)`, { tag: "@platform" }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 700 });
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
     await page.goto("/#/settings");
