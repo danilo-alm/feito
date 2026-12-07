@@ -219,6 +219,9 @@ test("busca local mantém o campo enquanto respostas chegam fora de ordem e apó
 
   const input = page.getByRole("searchbox", { name: "Buscar tarefas por título ou descrição" });
   const loading = page.locator(".content .skeleton .sk-shapes").last();
+  // O skeleton da abertura da página pode passar do atraso; só a leitura da busca entra na conta.
+  await expect(input).toBeVisible();
+  await expect(page.locator(".content .skeleton")).toHaveCount(0);
   await page.evaluate(() => {
     const state = window as Window & { revealedSearch?: boolean };
     state.revealedSearch = false;
