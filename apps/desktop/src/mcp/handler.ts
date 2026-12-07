@@ -44,6 +44,8 @@ export function createToolHandler(desktop: Desktop, onChange: () => void) {
       createTask: (input) => api("POST", "/tasks", input),
       editTask: (id, input) => api("PATCH", `/tasks/${id}`, input),
       completeTask: (id, input) => api("POST", `/tasks/${id}/complete`, input),
+      moveTask: (id, input) => api("POST", `/tasks/${id}/move`, input),
+      createSection: (projectId, details, anchor) => api("POST", `/projects/${projectId}/sections`, { ...details, ...anchor }),
     };
     try {
       const { result, wrote } = await callTool(port, workspace, call);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CompleteResponse, Navigation, TaskDetail, TodayView } from "@feito/core/types";
+import type { CompleteResponse, MoveResponse, Navigation, ProjectPage, Section, TaskDetail, TodayView } from "@feito/core/types";
 import { toolList } from "@feito/core/mcp/tools";
 import { snapshotPayloadForWorkspace } from "@feito/core/product/changeset";
 import { createDesktop, type Bridge } from "../data/desktop";
@@ -57,6 +57,33 @@ describe("ferramentas MCP", () => {
 
     expect((await call<CompleteResponse>("complete_task", { taskId: created.id })).body.task.status).toBe("completed");
     expect(onChange).toHaveBeenCalledTimes(4);
+  });
+
+  it("cria seções e move tarefas entre elas e sob outra tarefa", async () => {
+    const { desktop, call, onChange } = await setup();
+    const response = await desktop.fetch("/api/v1/projects", { method: "POST", body: JSON.stringify({ name: "Casa" }) });
+    const { id: projectId } = await response.json() as { id: string };
+    const { body: later } = await call<Section>("create_section", { projectId, name: "Depois" });
+    const { body: first } = await call<Section>("create_section", { projectId, name: "Agora", beforeSectionId: later.id });
+    expect(first).toMatchObject({ workspace: "local", name: "Agora", description: "" });
+    expect((await call<ProjectPage>("get_project", { projectId })).body.sections.map(({ name }) => name)).toEqual(["Agora", "Depois"]);
+    const { body: inbox } = await call<Navigation>("list_projects");
+    expect((await call("create_section", { projectId: inbox.inbox.projectId, name: "Nada" })).isError).toBe(true);
+
+    const { body: parent } = await call<TaskDetail>("create_task", { title: "Pintar", projectId, sectionId: first.id });
+    const { body: task } = await call<TaskDetail>("create_task", { title: "Comprar tinta", projectId, sectionId: later.id });
+    const { body: nested } = await call<MoveResponse>("move_task", {
+      taskId: task.id, target: { type: "position", projectId, sectionId: first.id, parentId: parent.id },
+    });
+    expect(nested.task).toMatchObject({ sectionId: first.id, parentId: parent.id });
+    const { body: promoted } = await call<MoveResponse>("move_task", { taskId: task.id, target: { type: "promote" } });
+    expect(promoted.task).toMatchObject({ parentId: null });
+    const { body: placed } = await call<MoveResponse>("move_task", {
+      taskId: task.id, target: { type: "position", projectId, sectionId: first.id, parentId: null, beforeId: parent.id },
+    });
+    expect(placed.groups.find((group) => group.sectionId === first.id && group.parentId === null)?.orderedIds)
+      .toEqual([task.id, parent.id]);
+    expect(onChange).toHaveBeenCalledTimes(7);
   });
 
   it("não conclui a ocorrência seguinte quando a chamada se repete", async () => {

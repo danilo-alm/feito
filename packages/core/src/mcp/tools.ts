@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { ApiError } from "../product/errors";
 import type {
-  CompleteResponse, Navigation, ProjectPage, SearchResult, TaskDetail, TodayView, UpcomingView,
+  CompleteResponse, MoveResponse, Navigation, NamedDetails, ProjectPage, SearchResult, Section, TaskDetail, TodayView,
+  UpcomingView,
 } from "../types";
 import {
-  civilDate, completeTaskInput, createTaskInput, editTaskInput, entityId, searchInput,
-  type CompleteTaskInput, type CreateTaskInput, type EditTaskInput, type SearchInput,
+  civilDate, completeTaskInput, createSectionInput, createTaskInput, editTaskInput, entityId, searchInput, taskMoveInput,
+  type CompleteTaskInput, type CreateTaskInput, type EditTaskInput, type SearchInput, type TaskMoveInput,
 } from "../validation/product";
+
+export type SectionAnchor = { afterSectionId?: string; beforeSectionId?: string };
 
 /** Ações das ferramentas. O desktop usa as rotas da interface, e o servidor usa os serviços. */
 export type ToolPort = {
@@ -19,6 +22,8 @@ export type ToolPort = {
   createTask(input: CreateTaskInput): Promise<TaskDetail>;
   editTask(id: string, input: EditTaskInput): Promise<TaskDetail>;
   completeTask(id: string, input: CompleteTaskInput): Promise<CompleteResponse>;
+  moveTask(id: string, input: TaskMoveInput): Promise<MoveResponse>;
+  createSection(projectId: string, details: NamedDetails, anchor: SectionAnchor): Promise<Section>;
 };
 
 export type ToolCall = { name: string; arguments?: unknown };
@@ -123,6 +128,23 @@ export const tools: Record<string, Tool> = {
       return port.editTask(id, { revision, ...changes });
     },
   }),
+  move_task: tool({
+    title: "Move a task",
+    description: "Places a task at a position: in a project, in one of its sections or none, under a parent task or at the top level, "
+      + "before or after a sibling. Without beforeId or afterId it goes to the end. Use promote to turn a subtask into a task "
+      + "right after its parent. Subtasks move with the task.",
+    input: z.strictObject({
+      taskId,
+      target: taskMoveInput.shape.target.describe(
+        "position: projectId and sectionId from get_project (sectionId null for no section), parentId to nest under a task "
+        + "or null, and beforeId or afterId to place it next to a task in the same group. promote: no other fields."),
+    }),
+    readOnly: false,
+    run: async (port, { taskId: id, target }) => {
+      const { revision } = await port.getTask(id);
+      return port.moveTask(id, { revision, target });
+    },
+  }),
   complete_task: tool({
     title: "Complete a task",
     description: "Completes a task. A recurring task moves to its next date.",
@@ -138,6 +160,22 @@ export const tools: Record<string, Tool> = {
       const { revision } = await port.getTask(id);
       return port.completeTask(id, { revision, ...options });
     },
+  }),
+  create_section: tool({
+    title: "Create a section",
+    description: "Creates a section in a project, to group its tasks. The Inbox has no sections. "
+      + "Without afterSectionId or beforeSectionId it goes to the end.",
+    input: z.strictObject({
+      projectId: entityId.describe("Project id from list_projects."),
+      name: createSectionInput.shape.name,
+      description: createSectionInput.shape.description.describe("Markdown text."),
+      afterSectionId: entityId.optional().describe("Section id from get_project to place the new section after."),
+      beforeSectionId: entityId.optional().describe("Section id from get_project to place the new section before."),
+    }).refine((input) => !(input.afterSectionId && input.beforeSectionId), {
+      path: ["beforeSectionId"], message: "Give afterSectionId or beforeSectionId, not both.",
+    }),
+    readOnly: false,
+    run: (port, { projectId: id, name, description, ...anchor }) => port.createSection(id, { name, description }, anchor),
   }),
 };
 

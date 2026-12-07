@@ -523,6 +523,100 @@
     }
   },
   {
+    "name": "move_task",
+    "title": "Move a task",
+    "description": "Places a task at a position: in a project, in one of its sections or none, under a parent task or at the top level, before or after a sibling. Without beforeId or afterId it goes to the end. Use promote to turn a subtask into a task right after its parent. Subtasks move with the task.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "description": "Task id returned by another tool.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "target": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "position"
+                },
+                "projectId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sectionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "beforeId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "afterId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "type",
+                "projectId",
+                "sectionId",
+                "parentId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "promote"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "position: projectId and sectionId from get_project (sectionId null for no section), parentId to nest under a task or null, and beforeId or afterId to place it next to a task in the same group. promote: no other fields."
+        }
+      },
+      "required": [
+        "taskId",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "complete_task",
     "title": "Complete a task",
     "description": "Completes a task. A recurring task moves to its next date.",
@@ -547,6 +641,51 @@
       },
       "required": [
         "taskId"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "create_section",
+    "title": "Create a section",
+    "description": "Creates a section in a project, to group its tasks. The Inbox has no sections. Without afterSectionId or beforeSectionId it goes to the end.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "Project id from list_projects.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "default": "",
+          "description": "Markdown text.",
+          "type": "string"
+        },
+        "afterSectionId": {
+          "description": "Section id from get_project to place the new section after.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "beforeSectionId": {
+          "description": "Section id from get_project to place the new section before.",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "projectId",
+        "name"
       ],
       "additionalProperties": false
     },

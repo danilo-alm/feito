@@ -649,7 +649,7 @@ Um assistente usa a conta com uma chave de acesso, enviada em `Authorization: Be
 | `DELETE /api/v1/mcp-keys/current` | A própria chave em `Authorization`. | `204`. O desktop usa essa rota ao desconectar um assistente. |
 | `POST /api/mcp` | A chave em `Authorization` e uma mensagem JSON-RPC 2.0 do MCP, de até 256 KB. | `200` com a resposta em JSON, ou `202` sem corpo para notificações. |
 
-`/api/mcp` segue o transporte Streamable HTTP sem sessão nem fluxo de eventos. Atende `initialize`, `ping`, `tools/list` e `tools/call`. As ferramentas ficam em `packages/core/src/mcp/tools.ts`, são as mesmas do desktop e usam os serviços das rotas de produto. Não há ferramenta para excluir tarefas. Erros de uma ferramenta voltam em `result` com `isError: true`. Chave ausente, inválida ou revogada devolve `401 INVALID_MCP_KEY` com `WWW-Authenticate: Bearer`. A chave não vale nas rotas de `/api/v1`, exceto para revogar a si mesma, e a sessão do navegador não vale em `/api/mcp`. Um `Origin` diferente do da instalação é recusado.
+`/api/mcp` segue o transporte Streamable HTTP sem sessão nem fluxo de eventos. Atende `initialize`, `ping`, `tools/list` e `tools/call`. As ferramentas ficam em `packages/core/src/mcp/tools.ts`, são as mesmas do desktop e usam os serviços das rotas de produto. Não há ferramenta para excluir tarefas ou seções. Erros de uma ferramenta voltam em `result` com `isError: true`. Chave ausente, inválida ou revogada devolve `401 INVALID_MCP_KEY` com `WWW-Authenticate: Bearer`. A chave não vale nas rotas de `/api/v1`, exceto para revogar a si mesma, e a sessão do navegador não vale em `/api/mcp`. Um `Origin` diferente do da instalação é recusado.
 
 ### 3.15 Sessões de foco
 

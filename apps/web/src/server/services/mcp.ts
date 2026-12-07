@@ -4,9 +4,9 @@ import { z } from "zod";
 import type { ProductAccess } from "@/server/db/product";
 import { version } from "../../../package.json";
 import { getToday, getUpcoming } from "./agenda";
-import { getNavigation, getProject } from "./projects";
+import { createSection, getNavigation, getProject } from "./projects";
 import { searchTasks } from "./search";
-import { completeTask, createTask, editTask, getTask } from "./tasks";
+import { completeTask, createTask, editTask, getTask, moveTask } from "./tasks";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Feito is the user's personal task app. Tools act on the user's account on this Feito server, "
@@ -34,6 +34,8 @@ function toolPort({ access, secret }: Server): ToolPort {
     createTask: (input) => createTask(access, input),
     editTask: (id, input) => editTask(access, id, input),
     completeTask: (id, input) => completeTask(access, id, input),
+    moveTask: (id, input) => moveTask(access, id, input),
+    createSection: (projectId, details, anchor) => createSection(access, projectId, details, anchor),
   };
 }
 

@@ -60,6 +60,16 @@ describe("MCP no servidor", () => {
       expect(await tool(secret, name, args)).toMatchObject({ failed: false });
     }
 
+    const section = await tool(secret, "create_section", { projectId: project.id, name: "Jardim" });
+    expect(section).toMatchObject({ failed: false, value: { workspace: origin(), name: "Jardim" } });
+    const sectionId = section.value.id as string;
+    expect(await tool(secret, "move_task", {
+      taskId, target: { type: "position", projectId: project.id, sectionId, parentId: null },
+    })).toMatchObject({ failed: false, value: { task: { id: taskId, sectionId } } });
+    expect(await getTaskById(owner, taskId)).toMatchObject({ sectionId });
+    expect(await tool(foreign.secret, "create_section", { projectId: project.id, name: "Intrusa" }))
+      .toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
+
     expect(await tool(foreign.secret, "get_task", { taskId })).toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
     await tool(secret, "complete_task", { taskId });
     expect((await getTaskById(owner, taskId)).completedAt).not.toBeNull();
