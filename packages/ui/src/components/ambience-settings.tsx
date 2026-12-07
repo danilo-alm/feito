@@ -92,7 +92,7 @@ export function AmbienceSettings() {
                 </Option>
               </div>
             )} />
-          <SettingsRow icon={<IconList />} label={t("Fonte dos títulos")} labelFor="amb-title-font" hint={t("Vale para os títulos das telas e para a saudação.")}
+          <SettingsRow icon={<IconList />} label={t("Fonte")} labelFor="amb-title-font" hint={t("Aconchegante e Clássica mudam só os títulos. A OpenDyslexic vale para todo o texto.")}
             control={(
               <select id="amb-title-font" className="select" value={ambience.titleFont}
                 onChange={(event) => set({ titleFont: event.currentTarget.value as TitleFont })}>

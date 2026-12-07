@@ -8,7 +8,7 @@ import "@feito/ui/globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 // Fonte do nome "Feito" (docs/05-brand.md). Só o peso 600 é carregado.
 const interTight = Inter_Tight({ subsets: ["latin"], weight: "600", variable: "--font-brand", display: "swap" });
-// Fonte dos títulos na cara aconchegante (Ajustes › Ambiente).
+// Fonte dos títulos na cara aconchegante (Ajustes › Ambiente › Fonte).
 const fraunces = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {

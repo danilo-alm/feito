@@ -1,7 +1,9 @@
 /* Feito — tokens e componentes compartilhados (derivados do design do MVP) */
-/* OpenDyslexic (SIL OFL 1.1), empacotada com o app para a fonte dos títulos (Ajustes › Ambiente). Só baixa quando escolhida. */
+/* OpenDyslexic (SIL OFL 1.1), empacotada com o app para quem a escolhe em Ajustes › Ambiente. Só baixa quando escolhida. */
 @import "@fontsource/opendyslexic/400.css";
 @import "@fontsource/opendyslexic/700.css";
+@import "@fontsource/opendyslexic/400-italic.css";
+@import "@fontsource/opendyslexic/700-italic.css";
 /* Temas: gerados a partir de uma tabela única. Um tema novo é só mais um bloco com as mesmas variáveis. */
 :root,[data-theme="feito-light"]{
   --bg:#F6F4EF;--sidebar:#EEEBE4;--surface:#FFFEFB;--surface-raised:#FFFEFB;--surface-sunken:#F1EEE8;
@@ -2929,7 +2931,13 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .greet{margin:0 0 -6px;font-size:15px;line-height:20px;color:var(--text-2)}
 :root[data-title-font=cozy] :is(.title,.greet){font-family:var(--font-display),Fraunces,Georgia,serif}
 :root[data-title-font=cozy] .title{font-weight:600;letter-spacing:-.01em}
-:root[data-title-font=dyslexic] :is(.title,.greet){font-family:OpenDyslexic,var(--font-inter),sans-serif;letter-spacing:0}
+/* OpenDyslexic vale para todo o texto, não só os títulos: troca a fonte de base. Código segue monoespaçado e a marca segue na Inter Tight. */
+:root[data-title-font=dyslexic]{--font-inter:OpenDyslexic}
+:root[data-title-font=dyslexic] :is(.title,.greet){letter-spacing:0}
+/* A OpenDyslexic é bem mais larga que a Inter: o título da tarefa fica com pelo menos metade da linha ao lado da origem,
+   e os nomes das abas do celular cabem numa linha. */
+:root[data-title-font=dyslexic] .t-line>:is(.t-click,.t-title){min-width:50%}
+:root[data-title-font=dyslexic] .tab{font-size:10px;white-space:nowrap}
 
 /* Papel de parede: atrás da área principal, na cor de destaque. 40 de intensidade dá 10% no claro e 8% no escuro.
    A barra lateral é opaca e o cobre; a área principal fica transparente para ele aparecer. */
