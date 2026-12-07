@@ -520,7 +520,13 @@ h1,h2,h3,p{margin:0}
 .side .proj-row.on svg{color:var(--proj,var(--accent-text))}
 .nav .count{margin-left:auto;min-width:var(--nav-end-size);text-align:center;font-size:12px;color:var(--text-2);font-weight:500}
 .nav .nav-shortcut{margin-inline-start:auto;width:var(--nav-end-size)}
-.side-divider{flex:none;margin-top:8px;border-top:1px solid var(--line)}
+/* Divisória entre as páginas fixas e os projetos: a linha fica no meio de uma faixa que dá para arrastar. */
+.side-split{position:relative;z-index:1;flex:none;height:17px;margin-bottom:-8px;border-radius:6px;cursor:row-resize;touch-action:none}
+.side-split::before{content:"";position:absolute;inset:8px 0 auto;border-top:1px solid var(--line);transition:border-color var(--dur-fast) var(--ease-out)}
+.side-split:hover::before,.sidebar-splitting .side-split::before{border-top-color:var(--line-strong)}
+.side-split:focus-visible{outline:none}
+.side-split:focus-visible::before{top:7px;border-top:3px solid var(--focus);border-radius:2px}
+.sidebar-splitting,.sidebar-splitting *{cursor:row-resize!important;user-select:none!important}
 .nav-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--text-2);padding:18px 10px 6px}
 .proj-row{position:relative}
 /* Subprojetos: cada nível recua a linha; na linha em arraste, o recuo mostra o nível em que o projeto vai cair. */
@@ -1327,7 +1333,9 @@ input,textarea,select{font:inherit;color:inherit}
 .topbar .sidebar-toggle-page{margin-left:-8px}
 .topbar .sidebar-toggle-page+.crumb{flex:1}
 .side{position:sticky;top:0;height:100dvh;overflow:hidden}
-.side>.side-scroll{display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-inline:-12px;padding:0 12px 8px}
+.side>.side-pages{flex:0 1 auto;min-height:76px;overflow-y:auto;overscroll-behavior:contain;margin:-2px -12px;padding:2px 12px}
+.side-pages-list{display:flex;flex-direction:column;gap:2px}
+.side>.side-scroll{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-height:120px;overflow-y:auto;overscroll-behavior:contain;margin-inline:-12px;padding:0 12px 8px}
 .main{height:100dvh;flex:1 1 0}
 .content{overflow-y:auto;overflow-x:hidden}
 .board{overflow-x:auto;overflow-y:hidden}

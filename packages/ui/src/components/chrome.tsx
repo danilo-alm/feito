@@ -24,7 +24,7 @@ import { useLabelMenu } from "./label-actions";
 import { useFlip } from "./motion";
 import { ReorderList, type ReorderHandle } from "./reorder";
 import { ReadFallback, MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
-import { SidebarName, useSidebarResize } from "./sidebar-resize";
+import { SidebarName, useSidebarResize, useSidebarSplit } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
 import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
@@ -114,6 +114,7 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
   const is = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const projectDetails = useProjectDetailsDialog();
   const { sidebar, handle } = useSidebarResize();
+  const split = useSidebarSplit();
   const manualOrder = useManualOrder();
   const moveProject = manualOrder("projects");
   const moveLabel = manualOrder("labels");
@@ -129,17 +130,22 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
         </button>
         <SidebarToggle place="sidebar" />
       </div>
-      <button type="button" className="nav nav-button" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
-        <IconSearch /><SidebarName>{t("Buscar")}</SidebarName><span className="kbd nav-shortcut" aria-hidden="true">/</span>
-      </button>
-      <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")} />
-      <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
-      <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
-      <NavLink href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} active={is("/completed")} />
-      <FocusNavItem active={is("/focus")} />
-      <div className="side-divider" aria-hidden="true" />
-      {/* Só projetos e etiquetas rolam: o topo e os Ajustes ficam sempre à vista. */}
-      <div className="side-scroll">
+      {/* As páginas fixas e os projetos dividem a altura pela divisória; cada parte rola quando falta espaço.
+          O botão de adicionar e os Ajustes ficam sempre à vista. */}
+      <div ref={split.pages} className="side-pages" style={split.pagesStyle}>
+        <div className="side-pages-list">
+          <button type="button" className="nav nav-button" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
+            <IconSearch /><SidebarName>{t("Buscar")}</SidebarName><span className="kbd nav-shortcut" aria-hidden="true">/</span>
+          </button>
+          <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")} />
+          <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
+          <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
+          <NavLink href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} active={is("/completed")} />
+          <FocusNavItem active={is("/focus")} />
+        </div>
+      </div>
+      {split.handle}
+      <div ref={split.projects} className="side-scroll">
         <div className="nav-label">
           {t("Meus projetos")}<button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={projectDetails.create} aria-label={t("Novo projeto")}>
             <IconPlus className="sm" />

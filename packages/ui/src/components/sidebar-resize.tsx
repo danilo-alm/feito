@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { setSidebarPagesHeight, useSidebarPagesHeight } from "../client/device-preferences";
 import { useT } from "./language";
 
 const STORAGE_KEY = "feito:sidebar-width";
@@ -111,6 +112,101 @@ export function useSidebarResize() {
     }}
   />;
   return { sidebar, handle };
+}
+
+/** Menor altura das páginas fixas (duas linhas) e da lista de projetos quando o menu aperta. */
+const PAGES_MIN = 76;
+const PROJECTS_MIN = 120;
+
+/**
+ * Divisória entre as páginas fixas e "Meus projetos". Sem escolha salva, as páginas ocupam a altura natural;
+ * a escolha fica nas preferências do dispositivo e, quando falta espaço, as duas áreas rolam.
+ */
+export function useSidebarSplit() {
+  const t = useT();
+  const pages = useRef<HTMLDivElement>(null);
+  const projects = useRef<HTMLDivElement>(null);
+  const separator = useRef<HTMLDivElement>(null);
+  const saved = useSidebarPagesHeight();
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const [size, setSize] = useState({ height: 0, natural: 0, shared: 0 });
+  const drag = useRef<{ y: number; height: number; current: number } | null>(null);
+
+  useEffect(() => {
+    const area = pages.current!;
+    const content = area.firstElementChild as HTMLElement;
+    const list = projects.current!;
+    const measure = () => {
+      const style = getComputedStyle(area);
+      const next = {
+        height: Math.round(area.getBoundingClientRect().height),
+        natural: Math.ceil(content.getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)),
+        shared: Math.round(area.getBoundingClientRect().height + list.getBoundingClientRect().height),
+      };
+      setSize((previous) => previous.height === next.height && previous.natural === next.natural && previous.shared === next.shared ? previous : next);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    observer.observe(content);
+    observer.observe(list);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => () => document.documentElement.classList.remove("sidebar-splitting"), []);
+
+  const min = Math.min(PAGES_MIN, size.natural);
+  const max = Math.max(min, Math.min(size.natural, size.shared - PROJECTS_MIN));
+  const clamp = (value: number) => Math.round(Math.max(min, Math.min(max, value)));
+  const chosen = dragHeight ?? saved;
+  // Na altura natural, nenhuma escolha é guardada: páginas que surgirem depois continuam visíveis.
+  const store = (value: number | null) => setSidebarPagesHeight(value === null || value >= size.natural ? null : value);
+  const finishDrag = () => {
+    if (drag.current) {
+      store(drag.current.current);
+      separator.current?.blur();
+    }
+    drag.current = null;
+    setDragHeight(null);
+    document.documentElement.classList.remove("sidebar-splitting");
+  };
+
+  const pagesStyle = chosen === null ? undefined : { flexBasis: Math.min(chosen, size.natural || chosen) };
+  const handle = <div
+    ref={separator}
+    className="side-split" role="separator" tabIndex={0} aria-orientation="horizontal"
+    aria-label={t("Redimensionar páginas e projetos")} title={t("Arraste ou use as setas para redimensionar")}
+    aria-valuemin={min} aria-valuemax={max} aria-valuenow={Math.max(min, Math.min(max, size.height))}
+    onPointerDown={(event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.current = { y: event.clientY, height: size.height, current: size.height };
+      document.documentElement.classList.add("sidebar-splitting");
+    }}
+    onPointerMove={(event) => {
+      if (!drag.current) return;
+      drag.current.current = clamp(drag.current.height + event.clientY - drag.current.y);
+      setDragHeight(drag.current.current);
+    }}
+    onPointerUp={(event) => {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+      finishDrag();
+    }}
+    onLostPointerCapture={finishDrag}
+    onPointerCancel={finishDrag}
+    onDoubleClick={() => store(null)}
+    onKeyDown={(event) => {
+      const step = event.shiftKey ? 36 : 12;
+      const current = Math.max(min, Math.min(max, size.height));
+      const next = event.key === "ArrowUp" ? clamp(current - step) : event.key === "ArrowDown" ? clamp(current + step)
+        : event.key === "End" ? min : event.key === "Home" ? null : undefined;
+      if (next === undefined) return;
+      event.preventDefault();
+      store(next);
+    }}
+  />;
+  return { pages, projects, pagesStyle, handle };
 }
 
 export function SidebarName({ children }: { children: string }) {
