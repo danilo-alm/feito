@@ -1,4 +1,7 @@
 /* Feito — tokens e componentes compartilhados (derivados do design do MVP) */
+/* OpenDyslexic (SIL OFL 1.1), empacotada com o app para a fonte dos títulos (Ajustes › Ambiente). Só baixa quando escolhida. */
+@import "@fontsource/opendyslexic/400.css";
+@import "@fontsource/opendyslexic/700.css";
 /* Temas: gerados a partir de uma tabela única. Um tema novo é só mais um bloco com as mesmas variáveis. */
 :root,[data-theme="feito-light"]{
   --bg:#F6F4EF;--sidebar:#EEEBE4;--surface:#FFFEFB;--surface-raised:#FFFEFB;--surface-sunken:#F1EEE8;
@@ -2926,6 +2929,7 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .greet{margin:0 0 -6px;font-size:15px;line-height:20px;color:var(--text-2)}
 :root[data-title-font=cozy] :is(.title,.greet){font-family:var(--font-display),Fraunces,Georgia,serif}
 :root[data-title-font=cozy] .title{font-weight:600;letter-spacing:-.01em}
+:root[data-title-font=dyslexic] :is(.title,.greet){font-family:OpenDyslexic,var(--font-inter),sans-serif;letter-spacing:0}
 
 /* Papel de parede: atrás da área principal, na cor de destaque. 40 de intensidade dá 10% no claro e 8% no escuro.
    A barra lateral é opaca e o cobre; a área principal fica transparente para ele aparecer. */
@@ -3020,10 +3024,6 @@ html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-
 .opt-pet{height:60px;display:flex;align-items:flex-end;justify-content:center}
 .opt-empty{width:44px;height:44px;margin-bottom:6px;border-radius:50%;border:1.5px dashed var(--line-strong)}
 .opt-credit{margin-top:10px;font-size:12px}
-.font-seg .seg-o{gap:8px}
-.font-seg button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.font-aa{font-size:16px;line-height:1;font-weight:700}
-.font-aa.cozy{font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600}
 .amb-range{width:180px;accent-color:var(--accent)}
 
 /* Avatar da conta: mascote saindo da borda de baixo ou ícone de duas cores. */

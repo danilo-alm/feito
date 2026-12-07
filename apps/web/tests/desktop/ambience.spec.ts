@@ -15,14 +15,17 @@ for (const width of [1180, 390]) {
     const greeting = page.getByRole("switch", { name: "Saudação no Hoje" });
     const sounds = page.getByRole("switch", { name: "Sons suaves" });
     const intensity = page.getByRole("slider", { name: "Intensidade" });
-    const font = page.getByRole("group", { name: "Fonte dos títulos" });
+    const font = page.getByRole("combobox", { name: "Fonte dos títulos" });
 
     await wallpapers.getByRole("button", { name: "Tux" }).click();
     await pets.getByRole("button", { name: "Pipoca" }).click();
     await intensity.press("End");
     await greeting.click();
     await sounds.click();
-    await font.getByRole("button", { name: "Clássica" }).click();
+    await font.selectOption({ label: "OpenDyslexic" });
+    await expect(page.locator("html")).toHaveAttribute("data-title-font", "dyslexic");
+    await expect(page.locator("h1.title").first()).toHaveCSS("font-family", /^OpenDyslexic/);
+    await font.selectOption({ label: "Clássica" });
     await cozy.click();
     await expect(greeting).not.toBeChecked();
     await expect(page.locator("html")).not.toHaveAttribute("data-title-font");
@@ -41,7 +44,7 @@ for (const width of [1180, 390]) {
     await expect(intensity).toHaveValue("100");
     await expect(greeting).not.toBeChecked();
     await expect(sounds).not.toBeChecked();
-    await expect(font.getByRole("button", { name: "Clássica" })).toHaveAttribute("aria-pressed", "true");
+    await expect(font).toHaveValue("classic");
 
     await classic.click();
     await expect(pets.getByRole("button", { name: "Novelo" })).toHaveAttribute("aria-pressed", "true");

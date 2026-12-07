@@ -34,7 +34,7 @@ const r=document.documentElement,d=a?.theme==="dark"||a?.theme!=="light"&&matchM
 r.classList.toggle("dark",d);r.dataset.theme=(d?a?.darkTheme:a?.lightTheme)??(d?"feito-dark":"feito-light");
 if(a?.accent&&a.accent!=="green"&&a.accent[0]!=="#")r.dataset.accent=a.accent;
 const w=a?.contentWidth;if(w>=560&&w<=1600)r.style.setProperty("--content-width",Math.round(w)+"px");
-let b;try{b=JSON.parse(localStorage.getItem("feito:ambience"))}catch{}if(b?.titleFont!=="classic")r.dataset.titleFont="cozy"}`;
+let b;try{b=JSON.parse(localStorage.getItem("feito:ambience"))}catch{}const f=b?.titleFont;if(f!=="classic")r.dataset.titleFont=f==="dyslexic"?f:"cozy"}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

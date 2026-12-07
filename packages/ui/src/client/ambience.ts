@@ -16,7 +16,8 @@ export const MASCOTS = ["broto", "novelo", "castanha", "pipoca"] as const;
 export type Mascot = (typeof MASCOTS)[number];
 
 export type AmbienceFace = "cozy" | "classic";
-export type TitleFont = "cozy" | "classic";
+export const TITLE_FONTS = ["cozy", "classic", "dyslexic"] as const;
+export type TitleFont = (typeof TITLE_FONTS)[number];
 
 export type Ambience = {
   face: AmbienceFace;
@@ -69,7 +70,7 @@ function parseOptions(value: unknown, d: Ambience): Ambience {
   const intensity = Number(saved.wallpaperIntensity);
   return {
     face: d.face,
-    titleFont: saved.titleFont === "classic" || saved.titleFont === "cozy" ? saved.titleFont : d.titleFont,
+    titleFont: TITLE_FONTS.includes(saved.titleFont as TitleFont) ? saved.titleFont as TitleFont : d.titleFont,
     greeting: bool(saved.greeting, d.greeting),
     wallpaper: saved.wallpaper === "none" || WALLPAPERS.includes(saved.wallpaper as Wallpaper) ? saved.wallpaper as Ambience["wallpaper"] : d.wallpaper,
     wallpaperIntensity: Number.isFinite(intensity) ? Math.round(Math.min(100, Math.max(0, intensity))) : d.wallpaperIntensity,
@@ -153,8 +154,9 @@ export const useAmbience = () => useSyncExternalStore(subscribe, getAmbience, ()
 /** Aplica no elemento raiz o que o CSS precisa saber antes do React: a fonte dos títulos. */
 export function applyAmbience() {
   const root = document.documentElement;
-  if (getAmbience().titleFont === "cozy") root.dataset.titleFont = "cozy";
-  else delete root.dataset.titleFont;
+  const { titleFont } = getAmbience();
+  if (titleFont === "classic") delete root.dataset.titleFont;
+  else root.dataset.titleFont = titleFont;
 }
 
 export function watchAmbience() {

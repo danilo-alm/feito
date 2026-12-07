@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { AVATARS, type Avatar } from "@feito/core/types";
-import { MASCOTS, setAmbience, setAmbienceFace, useAmbience, WALLPAPERS, type Ambience, type AmbienceFace, type TitleFont, type Wallpaper } from "../client/ambience";
+import { MASCOTS, setAmbience, setAmbienceFace, TITLE_FONTS, useAmbience, WALLPAPERS, type Ambience, type AmbienceFace, type TitleFont, type Wallpaper } from "../client/ambience";
 import { playTaskSound, type AmbienceReaction } from "../client/ambience-events";
 import { greetingName } from "../client/greeting";
 import { useApp } from "./app";
@@ -11,7 +11,6 @@ import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, I
 import { useT } from "./language";
 import { MascotFigure } from "./mascot";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
-import { SegmentedControl } from "./ui";
 import { WallpaperPattern } from "./wallpaper";
 
 // Ajustes › Ambiente e Ajustes › Perfil, como no protótipo "Feito Cozy".
@@ -74,7 +73,7 @@ export function AmbienceSettings() {
   const ambience = useAmbience();
   const set = (patch: Partial<Ambience>) => setAmbience(patch);
   const noMascot = ambience.mascot === "none";
-  const fonts: { id: TitleFont; label: string }[] = [{ id: "cozy", label: t("Aconchegante") }, { id: "classic", label: t("Clássica") }];
+  const fonts: Record<TitleFont, string> = { cozy: t("Aconchegante"), classic: t("Clássica"), dyslexic: "OpenDyslexic" };
   return (
     <>
       <SettingsGroup id="ambiente" title={t("Estilo")}>
@@ -93,17 +92,12 @@ export function AmbienceSettings() {
                 </Option>
               </div>
             )} />
-          <SettingsRow icon={<IconList />} label={t("Fonte dos títulos")} hint={t("Vale para os títulos das telas e para a saudação.")}
+          <SettingsRow icon={<IconList />} label={t("Fonte dos títulos")} labelFor="amb-title-font" hint={t("Vale para os títulos das telas e para a saudação.")}
             control={(
-              <SegmentedControl count={fonts.length} activeIndex={fonts.findIndex(({ id }) => id === ambience.titleFont)}
-                className="compact font-seg" role="group" aria-label={t("Fonte dos títulos")}>
-                {fonts.map((font) => (
-                  <button key={font.id} type="button" className={`seg-o${ambience.titleFont === font.id ? " on" : ""}`}
-                    aria-pressed={ambience.titleFont === font.id} onClick={() => set({ titleFont: font.id })}>
-                    <span className={`font-aa${font.id === "cozy" ? " cozy" : ""}`} aria-hidden="true">Aa</span>{font.label}
-                  </button>
-                ))}
-              </SegmentedControl>
+              <select id="amb-title-font" className="select" value={ambience.titleFont}
+                onChange={(event) => set({ titleFont: event.currentTarget.value as TitleFont })}>
+                {TITLE_FONTS.map((font) => <option key={font} value={font}>{fonts[font]}</option>)}
+              </select>
             )} />
           <SettingsRow icon={<IconMoon />} label={t("Saudação no Hoje")} labelFor="amb-greeting"
             hint={t("Cumprimenta pelo nome e diz quantas tarefas faltam.")}
