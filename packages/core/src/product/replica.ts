@@ -33,6 +33,8 @@ export type SnapshotChanges = {
   occurrences?: [string, Workspace["occurrences"]][];
   comments?: TableChanges<Workspace["comments"][number]>;
   focusSessions?: TableChanges<Workspace["focusSessions"][number]>;
+  /** Current count of each listed task; zero means the task has no attachments. */
+  attachmentCounts?: Workspace["attachmentCounts"];
 };
 type Snapshot = { cursor: number; workspace: Workspace | null; user: User; changes?: SnapshotChanges };
 
@@ -170,7 +172,7 @@ export function claimOperation<T extends Pick<Replica, "pending">>(
 function isWorkspace(value: unknown): value is Workspace {
   const workspace = value as Workspace | null;
   return !!workspace?.preferences && [workspace.projects, workspace.sections, workspace.tasks, workspace.labels,
-    workspace.taskLabels, workspace.occurrences, workspace.comments, workspace.focusSessions].every(Array.isArray);
+    workspace.taskLabels, workspace.occurrences, workspace.comments, workspace.focusSessions, workspace.attachmentCounts].every(Array.isArray);
 }
 
 function applyTableChanges<Row extends { id: string }>(rows: Row[], changes?: TableChanges<Row>) {
@@ -200,6 +202,8 @@ function applySnapshotChanges(workspace: Workspace, changes: SnapshotChanges): W
     // Deleting a task removes its comments on the server without listing them.
     comments: applyTableChanges(workspace.comments, changes.comments).filter(({ taskId }) => ids.has(taskId)),
     focusSessions: applyTableChanges(workspace.focusSessions, changes.focusSessions),
+    attachmentCounts: [...new Map([...workspace.attachmentCounts, ...(changes.attachmentCounts ?? [])])]
+      .filter(([id, total]) => ids.has(id) && total > 0),
   };
 }
 

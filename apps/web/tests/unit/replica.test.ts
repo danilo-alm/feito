@@ -352,7 +352,7 @@ describe("synchronizeReplica", () => {
 describe("reconciliação em SQL contra o oráculo em memória", () => {
   const sqliteRoot = new URL("../../../../packages/core/sqlite/", import.meta.url);
   const readSql = (file: string) => readFileSync(new URL(file, sqliteRoot), "utf8");
-  const migrations = ["001-schema.sql", "002-postponements.sql", "003-time-format.sql", "004-profile.sql"].map((file) => readSql("migrations/" + file));
+  const migrations = ["001-schema.sql", "002-postponements.sql", "003-time-format.sql", "004-profile.sql", "005-attachment-counts.sql"].map((file) => readSql("migrations/" + file));
   const queries = Object.fromEntries(
     Object.entries(queryFiles).map(([key, file]) => [key, readSql("queries/" + file)]),
   ) as Parameters<typeof createSqliteStorage>[1];

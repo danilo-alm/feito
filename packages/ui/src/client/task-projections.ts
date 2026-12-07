@@ -287,6 +287,43 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
   }
 }
 
+/** Changes fields of one task that leave its revision and its place in every read, such as counts. */
+export function patchTaskFields(data: QueryData, id: string, patch: (task: TaskItem) => Partial<TaskItem>) {
+  const list = <T extends TaskItem>(tasks: T[]) => {
+    const index = tasks.findIndex((task) => task.id === id);
+    if (index < 0) return tasks;
+    const next = [...tasks];
+    next[index] = { ...tasks[index], ...patch(tasks[index]) };
+    return next;
+  };
+  const changed = <T extends object>(value: T, next: T) => Object.keys(next).some((key) => next[key as keyof T] !== value[key as keyof T]);
+  for (const [key, value] of data) {
+    if (!value) continue;
+    let next: object | undefined;
+    if (key.startsWith("project:") || key.startsWith("label:")) {
+      const page = value as ProjectPage | LabelTasks;
+      next = { ...page, tasks: list(page.tasks as TaskItem[]) };
+    } else if (key.startsWith("task:")) {
+      const detail = value as TaskDetail;
+      next = { ...detail, ...(detail.id === id && patch(detail)), children: list(detail.children) };
+    } else if (key.startsWith("today:")) {
+      const page = value as TodayView;
+      next = { ...page, overdue: list(page.overdue), today: list(page.today), ...(page.completedToday && { completedToday: list(page.completedToday) }) };
+    } else if (key.startsWith("upcoming:")) {
+      const page = value as UpcomingView;
+      const days = page.days.map((day) => {
+        const tasks = list(day.tasks);
+        return tasks === day.tasks ? day : { ...day, tasks };
+      });
+      next = { ...page, days };
+    } else if (key.startsWith("search:")) {
+      const page = value as SearchResult;
+      next = { ...page, results: list(page.results) };
+    }
+    if (next && changed(value as object, next)) data.set(key, next);
+  }
+}
+
 export function affectedTaskQuery(key: string, value: unknown, changes: TaskChanges) {
   if (value === undefined) return false;
   const data: QueryData = new Map([[key, value]]);

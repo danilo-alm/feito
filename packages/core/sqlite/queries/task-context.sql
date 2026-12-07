@@ -79,6 +79,11 @@ SELECT json_object(
         ))
         FROM task_comments AS comment
         WHERE comment.space_id = ?1 AND comment.layer = ?2 AND comment.task_id = root.id
+    )),
+    'attachmentCounts', json((
+        SELECT json_group_array(json_array(c.task_id, c.total))
+        FROM task_attachment_counts AS c
+        WHERE c.space_id = ?1 AND c.layer = ?2 AND c.task_id = root.id
     ))
 )
 FROM root

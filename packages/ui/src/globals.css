@@ -687,6 +687,8 @@ h1,h2,h3,p{margin:0}
 .t-body{flex:1;min-width:0}
 .t-title{display:block;font-size:14px;line-height:20px}
 .done-t .t-title{color:var(--text-2);text-decoration:line-through}
+.t-attach{display:inline-flex;align-items:center;gap:2px;margin-inline-start:6px;vertical-align:top;font-size:12px;font-weight:400;color:var(--text-3);white-space:nowrap}
+.t-attach svg{width:13px;height:13px}
 .t-desc{display:block;font-size:13px;line-height:18px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .t-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:5px;font-size:12px;line-height:16px;color:var(--text-2);align-items:center}
 .t-meta:empty{display:none}

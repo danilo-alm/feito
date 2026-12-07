@@ -192,6 +192,11 @@ SELECT json_object(
             GROUP BY c.task_id
         )
     )),
+    'attachmentCounts', json((
+        SELECT json_group_array(json_array(c.task_id, c.total))
+        FROM task_attachment_counts AS c
+        WHERE c.space_id = ?1 AND c.layer = ?2 AND c.task_id IN (SELECT id FROM loaded_tasks)
+    )),
     'existing', json((
         SELECT json_group_array(id)
         FROM (

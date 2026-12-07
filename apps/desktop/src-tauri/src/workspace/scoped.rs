@@ -760,6 +760,7 @@ fn merge_touched(left: Option<&Value>, right: &Value) -> Value {
         "occurrences",
         "comments",
         "focusSessions",
+        "attachmentCounts",
     ] {
         let mut set = BTreeSet::new();
         for obj in [left_obj, right_obj] {
@@ -1081,6 +1082,7 @@ pub(super) fn snapshot_for_workspace(workspace: Value) -> Value {
         "occurrences": [],
         "comments": { "upsert": workspace.get("comments").unwrap_or(&empty), "remove": [] },
         "focusSessions": { "upsert": workspace.get("focusSessions").unwrap_or(&empty), "remove": [] },
+        "attachmentCounts": workspace.get("attachmentCounts").unwrap_or(&empty),
     })
 }
 

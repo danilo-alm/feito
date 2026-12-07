@@ -16,6 +16,7 @@ const migrations = [
   readSql("migrations/002-postponements.sql"),
   readSql("migrations/003-time-format.sql"),
   readSql("migrations/004-profile.sql"),
+  readSql("migrations/005-attachment-counts.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -165,6 +166,36 @@ describe("shared offline SQLite workspace", () => {
     expect(db.selectValue("SELECT view ->> '$.layout' FROM projects WHERE space_id = 'remote' AND layer = 'working'"))
       .toBe("board");
     expect(children()).toEqual(["section", "task"]);
+  });
+
+  it("carries the attachment counts of the server from the confirmed layer to the task detail", async () => {
+    const run = (sql: string, bind: unknown[]) => {
+      for (const statement of sql.split(/;\s*(?:\n|$)/).map((part) => part.trim()).filter(Boolean)) {
+        db.exec({ sql: statement, bind: bind as string[] });
+      }
+    };
+    const receive = (counts: [string, number][]) => {
+      run(readSql("queries/apply-snapshot.sql"), ["remote", "confirmed", JSON.stringify({ attachmentCounts: counts })]);
+      run(queries.copyTouched, ["remote", JSON.stringify({ attachmentCounts: counts.map(([id]) => id) })]);
+    };
+    // The fixture IDs are not UUIDs, so the context the task detail reads stands for it.
+    const detail = async () => {
+      const context = JSON.parse(String(db.selectValue(queries.taskContext, ["remote", "working", "task"])));
+      return { attachmentCount: new Map(context.attachmentCounts).get("task") ?? 0 };
+    };
+
+    expect(await detail()).toMatchObject({ attachmentCount: 0 });
+    receive([["task", 2], ["missing", 1]]);
+    expect(db.selectObjects("SELECT layer, task_id, total FROM task_attachment_counts ORDER BY layer"))
+      .toEqual([{ layer: "confirmed", task_id: "task", total: 2 }, { layer: "working", task_id: "task", total: 2 }]);
+    expect(await detail()).toMatchObject({ attachmentCount: 2 });
+
+    // Copying the task again from the confirmed layer keeps its count.
+    run(queries.copyTouched, ["remote", JSON.stringify({ tasks: ["task"] })]);
+    expect(await detail()).toMatchObject({ attachmentCount: 2 });
+
+    receive([["task", 0]]);
+    expect(db.selectValue("SELECT count(*) FROM task_attachment_counts")).toBe(0);
   });
 
   it("keeps postponements and lists the postponed tasks", () => {

@@ -20,6 +20,13 @@ WHERE space_id = ?1 AND layer = 'working' AND (
     OR task_id IN (SELECT value FROM json_each(?2, '$.tasks'))
 );
 
+DELETE FROM task_attachment_counts
+WHERE space_id = ?1 AND layer = 'working' AND (
+    json_type(?2, '$.all') = 'true'
+    OR task_id IN (SELECT value FROM json_each(?2, '$.attachmentCounts'))
+    OR task_id IN (SELECT value FROM json_each(?2, '$.tasks'))
+);
+
 DELETE FROM completed_occurrences
 WHERE space_id = ?1 AND layer = 'working' AND (
     json_type(?2, '$.all') = 'true'
@@ -149,3 +156,14 @@ WHERE space_id = ?1 AND layer = 'confirmed' AND (
     json_type(?2, '$.all') = 'true'
     OR id IN (SELECT value FROM json_each(?2, '$.focusSessions'))
 );
+
+-- Tasks gone from the working layer, or not yet in it, keep no count.
+INSERT INTO task_attachment_counts (space_id, layer, task_id, total)
+SELECT c.space_id, 'working', c.task_id, c.total
+FROM task_attachment_counts AS c
+WHERE c.space_id = ?1 AND c.layer = 'confirmed' AND (
+    json_type(?2, '$.all') = 'true'
+    OR c.task_id IN (SELECT value FROM json_each(?2, '$.attachmentCounts'))
+    OR c.task_id IN (SELECT value FROM json_each(?2, '$.tasks'))
+) AND EXISTS (SELECT 1 FROM tasks AS t WHERE t.space_id = ?1 AND t.layer = 'working' AND t.id = c.task_id)
+ON CONFLICT (space_id, layer, task_id) DO UPDATE SET total = excluded.total;

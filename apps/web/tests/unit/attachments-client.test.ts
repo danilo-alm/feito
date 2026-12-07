@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
+import type { ProjectPage, TaskAttachment, TaskAttachments, TaskDetail, TaskItem } from "@feito/core/types";
 import { configureApi } from "@feito/ui/client/api";
 import { recorderFailure } from "@feito/ui/client/audio-recorder";
 import {
@@ -152,6 +152,43 @@ describe("lista de anexos", () => {
     await rejected;
     await second;
     expect(ids()).toEqual(["a"]);
+  });
+
+  it("conta os anexos na tarefa e nas listas ao enviar e ao excluir, e desfaz só a exclusão que falhou", async () => {
+    page([attachment("a")]);
+    const register = <T,>(name: string, value: T) => {
+      function Register() {
+        useQuery<T>(name, () => new Promise(() => {}));
+        return null;
+      }
+      renderToString(createElement(Register));
+      setQueryData<T>(name, () => value);
+    };
+    const item = { id: taskId, revision: 1, projectId: "p", attachmentCount: 1 } as TaskItem;
+    register<TaskDetail>(`task:${taskId}`, { ...item, children: [] } as unknown as TaskDetail);
+    register<ProjectPage>("project:p", { tasks: [item] } as unknown as ProjectPage);
+    const counts = () => [
+      getQueryData<TaskDetail>(`task:${taskId}`)!.attachmentCount,
+      getQueryData<ProjectPage>("project:p")!.tasks[0].attachmentCount,
+    ];
+    const requests = server();
+
+    attachFiles(taskId, [file("b")]);
+    await settle();
+    requests[0].respond(attachment("b"));
+    await settle();
+    expect(counts()).toEqual([2, 2]);
+
+    const removing = removeAttachment(attachment("a"));
+    expect(counts()).toEqual([1, 1]);
+    requests[1].respond(failure("ATTACHMENTS_UNAVAILABLE"), 503);
+    await expect(removing).rejects.toMatchObject({ code: "ATTACHMENTS_UNAVAILABLE" });
+    expect(counts()).toEqual([2, 2]);
+
+    const removed = removeAttachment(attachment("b"));
+    requests[2].respond(null, 204);
+    await removed;
+    expect(counts()).toEqual([1, 1]);
   });
 
   it("trata como vazia só a tarefa que ainda não chegou ao servidor", async () => {

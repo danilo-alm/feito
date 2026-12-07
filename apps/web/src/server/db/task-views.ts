@@ -7,7 +7,7 @@ import { logger } from "@/server/logger";
 import type { Transaction } from "./client";
 import { readLocalTaskList } from "./product-cache";
 import {
-  mapRows, mapTaskLabels, readCalendar, readLabelRecord, readOccurrenceRecord, readProjectRecord,
+  mapRows, mapTaskLabels, readAttachmentCounts, readCalendar, readLabelRecord, readOccurrenceRecord, readProjectRecord,
   readSectionRecord, readTaskRecord, type ProductAccess,
 } from "./product";
 import { withProductReader, type ProductReader } from "./product-crypto";
@@ -115,6 +115,7 @@ async function viewContext(
     taskLabels: mapTaskLabels(links),
     // Agenda, search and label pages list task items, which carry no comment count.
     commentCounts: new Map(),
+    attachmentCounts: await readAttachmentCounts(tx, [...related.keys()]),
     // Holds the results with the relatives their items walk.
     ...fullScope,
   } satisfies Product;

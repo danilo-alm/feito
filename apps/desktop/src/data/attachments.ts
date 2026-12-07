@@ -105,7 +105,10 @@ export async function localAttachments(
 }
 
 /** Guarda os arquivos na memória. Usado na prévia do navegador e nos testes. */
-export function memoryFiles(hasTask: (spaceId: string, taskId: string) => boolean): AttachmentFiles {
+export function memoryFiles(
+  hasTask: (spaceId: string, taskId: string) => boolean,
+  counted?: (spaceId: string, taskId: string, delta: 1 | -1) => void,
+): AttachmentFiles {
   const stored = new Map<string, { attachment: StoredAttachment; file: Blob }>();
   const key = (spaceId: string, id: string) => `${spaceId}/${id}`;
   return {
@@ -116,6 +119,7 @@ export function memoryFiles(hasTask: (spaceId: string, taskId: string) => boolea
       if (!hasTask(spaceId, attachment.taskId)) return "task-missing";
       if (stored.has(key(spaceId, attachment.id))) return "id-in-use";
       stored.set(key(spaceId, attachment.id), { attachment, file });
+      counted?.(spaceId, attachment.taskId, 1);
       return "stored";
     },
     read: async (spaceId, id) => await stored.get(key(spaceId, id))?.file.arrayBuffer() ?? null,
@@ -125,6 +129,12 @@ export function memoryFiles(hasTask: (spaceId: string, taskId: string) => boolea
       item.attachment = { ...item.attachment, thumbnail: item.attachment.thumbnail ?? thumbnail };
       return item.attachment;
     },
-    remove: async (spaceId, id) => stored.delete(key(spaceId, id)),
+    async remove(spaceId, id) {
+      const item = stored.get(key(spaceId, id));
+      if (!item) return false;
+      stored.delete(key(spaceId, id));
+      counted?.(spaceId, item.attachment.taskId, -1);
+      return true;
+    },
   };
 }

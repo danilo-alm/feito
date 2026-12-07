@@ -190,6 +190,7 @@ function predictCreate(draft: TaskDraft, id: string, input: CreateTask) {
     completedAt: null, dueDate, dueTime, overdue: false, recurrenceRule,
     recurrence: recurrenceRule ? { frequency: recurrenceRule.frequency } : null,
     occurrenceId: null, childIds: [], subtasks: { total: 0, completed: 0 }, labels: selectLabels(draft.data, input.labelIds ?? []),
+    attachmentCount: 0,
   }, anchor);
 }
 

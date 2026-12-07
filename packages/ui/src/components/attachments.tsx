@@ -162,12 +162,13 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
   const attachments = page?.attachments ?? [];
   const photos = attachments.filter(({ kind }) => kind === "image");
   const shown = allPhotos ? photos : photos.slice(0, PHOTOS_SHOWN);
-  const total = attachments.length;
+  // Antes da lista chegar, a contagem da tarefa diz se há o que esperar.
+  const total = page ? attachments.length : task.attachmentCount;
   const failed = !page && !!query.error;
   useReadReveal(page ? true : failed ? undefined : false, {
     ref: section, key: task.id, selector: ":scope > :is(.at-photos, .at-row:not([data-upload]))",
   });
-  if (page && !total && !uploads.length) {
+  if (!total && !uploads.length) {
     return variant === "mobile" ? null : (
       <div className="at-empty">
         <AttachButton onFiles={add} className="add-task" label={t("Anexar arquivo")}>
@@ -186,7 +187,7 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
           <AttachButton onFiles={add} className="btn ghost at-add" label={t("Anexar")}><IconPaperclip />{t("Anexar")}</AttachButton>
         )}
       </div>
-      {!page && !failed && <ListSkeleton kind="detail" rows={2} />}
+      {!page && !failed && <ListSkeleton kind="detail" rows={Math.min(total, 3)} />}
       {failed && (
         <div className="at-row at-bad" role="alert">
           <span className="at-text"><strong>{t("Não foi possível carregar os anexos.")}</strong><span>{errorMessage(query.error)}</span></span>

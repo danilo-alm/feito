@@ -15,7 +15,7 @@ function task(id: string, fields: Partial<TaskState> = {}): TaskState {
     id, title: id, revision: 1, projectId: "inbox", sectionId: null, parentId: null,
     descriptionExcerpt: null, priority: 4, status: "active", completedAt: null, dueDate: reference,
     dueTime: null, overdue: false, recurrence: null, occurrenceId: null, childIds: [],
-    subtasks: { total: 0, completed: 0 }, labels: [], ...fields,
+    subtasks: { total: 0, completed: 0 }, labels: [], attachmentCount: 0, ...fields,
   };
 }
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { crc32, readZip } from "@feito/core/portability/zip";
 import { starterIdCount } from "@feito/core/product/starter";
 import type { ImportPreview, SearchResult, TaskAttachments } from "@feito/core/types";
-import { memoryFiles, type AttachmentFiles } from "./attachments";
+import type { AttachmentFiles } from "./attachments";
 import { createDesktop, type Bridge, type LocalBackup } from "./desktop";
 import { memoryDesktopBridge } from "./memory-bridge";
 
@@ -79,7 +79,7 @@ async function exported() {
 
 function local(extra: Partial<Bridge> = {}, save?: AttachmentFiles["save"]) {
   const memory = memoryDesktopBridge(async () => { throw new Error("Sem internet"); });
-  const files = memoryFiles((spaceId, taskId) => memory.hasTask(spaceId, taskId));
+  const files = memory.files();
   const client = createDesktop({
     ...memory.bridge,
     files: save ? { ...files, save } : files,

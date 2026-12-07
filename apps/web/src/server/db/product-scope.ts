@@ -6,7 +6,7 @@ import {
 import type { MutationScope } from "@feito/core/product/port";
 import type { Transaction } from "./client";
 import {
-  mapRows, mapTaskLabels, readCalendar, readCommentCounts, readLabelRecord, readProjectRecord, readSectionRecord,
+  mapRows, mapTaskLabels, readCalendar, readAttachmentCounts, readCommentCounts, readLabelRecord, readProjectRecord, readSectionRecord,
   readTaskRecord,
 } from "./product";
 import type { ProductReader } from "./product-crypto";
@@ -220,6 +220,7 @@ export async function loadScopedProduct(
   const taskLabelMap = mapTaskLabels(linkRows);
 
   const commentCounts = await readCommentCounts(tx, [...taskRows.keys()]);
+  const attachmentCounts = await readAttachmentCounts(tx, [...taskRows.keys()]);
 
   const checkTasks: string[] = [];
   const checkSections: string[] = [];
@@ -289,6 +290,6 @@ export async function loadScopedProduct(
   return {
     ...cal,
     projects: projectMap, sections: sectionMap, tasks: taskMap, labels: labelMap, taskLabels: taskLabelMap,
-    commentCounts, coverage, counts, existing,
+    commentCounts, attachmentCounts, coverage, counts, existing,
   };
 }

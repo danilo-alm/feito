@@ -13,7 +13,7 @@ import { editTask, isTemporaryTask } from "../client/task-mutations";
 import { useQuery } from "../client/store";
 import type { TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
-import { DueIcon, IconCheck, IconFlag, IconInbox, IconClock, IconRepeat, IconSub, IconTag } from "./icons";
+import { DueIcon, IconCheck, IconFlag, IconInbox, IconClock, IconPaperclip, IconRepeat, IconSub, IconTag } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { DatePicker, LabelPicker, RepeatMenu, TimePicker } from "./pickers";
 import type { useTaskActions } from "./task-actions";
@@ -127,7 +127,12 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
     : <span className="t-origin" data-tooltip={destination ?? undefined}>{originContent}</span>);
 
   const excerpt = showDescription ? task.descriptionExcerpt : null;
-  const title = <span className="t-title">{task.title}</span>;
+  const attachments = task.attachmentCount > 0 && (
+    <span className="t-attach" aria-label={t(task.attachmentCount === 1 ? "1 anexo" : "{0} anexos", [task.attachmentCount])}>
+      <IconPaperclip aria-hidden="true" />{task.attachmentCount}
+    </span>
+  );
+  const title = <span className="t-title">{task.title}{attachments}</span>;
   return (
     <div className="t-body">
       {desktop ? (

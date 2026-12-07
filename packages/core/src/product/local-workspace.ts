@@ -26,6 +26,11 @@ export type Workspace = {
   occurrences: CompletedOccurrence[];
   comments: TaskComment[];
   focusSessions: FocusSession[];
+  /**
+   * Attachment count per task with attachments. The server reports it to replicas; the desktop keeps
+   * it for the files of its own workspace. Never part of a backup.
+   */
+  attachmentCounts: [string, number][];
 };
 
 /** Empty workspace: only the Inbox. Without `locale`, the default language and time zone. The starter comes with the first access. */
@@ -40,7 +45,7 @@ export function newWorkspace(locale?: Locale): Workspace {
         view: { ...defaultsForView }, createdAt: Temporal.Now.instant().toString(),
       },
     }],
-    sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+    sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [], attachmentCounts: [],
   };
 }
 
@@ -53,7 +58,7 @@ export function asProduct(workspace: Workspace, now = Temporal.Now.instant()): P
   return {
     projects: records(workspace.projects), sections: records(workspace.sections),
     tasks: records(workspace.tasks), labels: records(workspace.labels), taskLabels: new Map(workspace.taskLabels),
-    commentCounts: countComments(workspace.comments), ...fullScope, now, timezone, referenceDate: referenceDate(timezone, now),
+    commentCounts: countComments(workspace.comments), attachmentCounts: new Map(workspace.attachmentCounts), ...fullScope, now, timezone, referenceDate: referenceDate(timezone, now),
   };
 }
 
@@ -74,6 +79,7 @@ export type SqliteScopePayload = {
   labels: Label[];
   taskLabels: [string, string[]][];
   commentCounts: [string, number][];
+  attachmentCounts: [string, number][];
   existing: string[];
   counts: {
     activeByProject: [string, number][];
@@ -95,6 +101,7 @@ export function buildScopedProduct(
   const labels = records(payload.labels);
   const taskLabels = new Map(payload.taskLabels);
   const commentCounts = new Map(payload.commentCounts);
+  const attachmentCounts = new Map(payload.attachmentCounts);
   const existing = new Set(payload.existing);
   const byParent = childrenByParent(payload.tasks);
 
@@ -178,7 +185,7 @@ export function buildScopedProduct(
 
   return {
     product: {
-      projects, sections, tasks, labels, taskLabels, commentCounts, coverage, existing,
+      projects, sections, tasks, labels, taskLabels, commentCounts, attachmentCounts, coverage, existing,
       counts: {
         activeByProject: new Map(payload.counts.activeByProject),
         totalByProject: new Map(payload.counts.totalByProject),
@@ -206,6 +213,7 @@ export function loadScopedProduct(workspace: Workspace, scope: MutationScope, no
   const sections = new Map<string, Section>();
   const taskLabels = new Map<string, string[]>();
   const commentCounts = new Map<string, number>();
+  const attachmentCounts = new Map<string, number>();
   const existing = new Set<string>();
   const coverage = {
     all: false,
@@ -345,6 +353,9 @@ export function loadScopedProduct(workspace: Workspace, scope: MutationScope, no
   for (const comment of workspace.comments) {
     if (tasks.has(comment.taskId)) commentCounts.set(comment.taskId, (commentCounts.get(comment.taskId) ?? 0) + 1);
   }
+  for (const [taskId, total] of workspace.attachmentCounts) {
+    if (tasks.has(taskId)) attachmentCounts.set(taskId, total);
+  }
 
   const collections = { tasks: allTasks, projects: allProjects, sections: allSections, labels: allLabels };
   for (const { collection, id } of scope.ids ?? []) {
@@ -368,7 +379,7 @@ export function loadScopedProduct(workspace: Workspace, scope: MutationScope, no
   }
 
   return {
-    projects: allProjects, sections, tasks, labels: allLabels, taskLabels, commentCounts,
+    projects: allProjects, sections, tasks, labels: allLabels, taskLabels, commentCounts, attachmentCounts,
     coverage, counts, existing, now, timezone, referenceDate: referenceDate(timezone, now),
   };
 }
@@ -562,6 +573,7 @@ export type SqliteTaskViewPayload = {
   sections: Section[];
   taskLabels: [string, string[]][];
   labels: Label[];
+  attachmentCounts: [string, number][];
 };
 
 export function taskViewSpec(scope: TaskViewScope, now = Temporal.Now.instant()): SqliteTaskViewSpec {
@@ -628,6 +640,7 @@ export function buildSqliteTaskView(
     labels: records(payload.labels),
     taskLabels: new Map(payload.taskLabels),
     commentCounts: new Map(),
+    attachmentCounts: new Map(payload.attachmentCounts),
     ...fullScope,
   };
   return {

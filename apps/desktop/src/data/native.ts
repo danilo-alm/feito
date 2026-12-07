@@ -2,7 +2,6 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { ApiFailure } from "@feito/ui/client/api";
 import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { clearCache, invalidate } from "@feito/ui/client/store";
-import { memoryFiles } from "./attachments";
 import { memoryCopies } from "./attachment-copies";
 import { createDesktop, type Bridge } from "./desktop";
 import { memoryDesktopBridge } from "./memory-bridge";
@@ -70,7 +69,7 @@ function previewBridge(): Bridge {
       copies: memoryCopies(),
     },
   );
-  mem.bridge.files = memoryFiles((space, taskId) => mem.hasTask(space, taskId));
+  mem.bridge.files = mem.files();
   return mem.bridge;
 }
 

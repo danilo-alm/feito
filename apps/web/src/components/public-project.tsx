@@ -209,7 +209,7 @@ function PublicBoard({ page, tasks, onOpen }: LayoutProps) {
 
 /** Completa o DTO público com os campos que só a edição usa, para os layouts compartilhados com o app. */
 function readOnlyTasks(page: PublicProjectPage): TaskItem[] {
-  return page.tasks.map((task) => ({ ...task, revision: 0, occurrenceId: null, projectId: page.project.id }));
+  return page.tasks.map((task) => ({ ...task, revision: 0, occurrenceId: null, projectId: page.project.id, attachmentCount: 0 }));
 }
 
 function PublicCalendar({ page, tasks, onOpen, mobile }: LayoutProps & { mobile: boolean }) {

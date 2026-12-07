@@ -43,7 +43,7 @@ export function benchmarkWorkspace(size: number, inboxId = id(1, 0)): Workspace 
   });
   return {
     preferences: { ...defaultPreferences, timezone: "UTC" }, projects, tasks,
-    sections: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+    sections: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [], attachmentCounts: [],
   };
 }
 

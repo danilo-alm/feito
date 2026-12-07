@@ -1018,6 +1018,7 @@ export function createDesktop(
       const empty = {
         preferences: { timezone: "UTC", theme: "system" as const },
         projects: [], sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+        attachmentCounts: [],
       };
       return queueEntries({ ...server, notice: server.notice ?? undefined, confirmed: empty, working: empty });
     });

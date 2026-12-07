@@ -144,6 +144,7 @@ O espaço local do desktop guarda os arquivos na pasta `attachments` dos dados d
 
 - **Formato.** Cada arquivo é cifrado inteiro com XChaCha20-Poly1305 e nonce aleatório. A chave vem da chave do cofre do sistema por HKDF, com o ID do espaço, e o AAD é o ID do anexo. Cada espaço tem a própria pasta, com um nome que não revela endereço nem conta.
 - **Consistência.** O arquivo recebe o nome definitivo dentro da transação que grava o registro. Salvar o espaço sem uma tarefa remove os registros dela na mesma transação, e os arquivos logo depois.
+- **Contagem.** Gravar ou excluir um anexo atualiza `task_attachment_counts` na mesma transação, que o detalhe e as listas leem como `attachmentCount`. As réplicas de contas guardam ali a contagem que o servidor envia. Ao abrir, o app conta os arquivos que ainda não têm contagem.
 - **Limpeza.** Ao abrir, o app remove arquivos sem registro, deixados por uma gravação ou exclusão interrompida. “Abrir o Feito vazio” move os anexos para `recovery` com o banco.
 
 #### Cópias dos anexos do servidor no desktop

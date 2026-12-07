@@ -3,6 +3,7 @@ import { loadScopedProduct, type SqliteScopePayload } from "@feito/core/product/
 import type { MutationScope } from "@feito/core/product/port";
 import type { SnapshotChanges } from "@feito/core/product/replica";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
+import { memoryFiles } from "./attachments";
 import type { Workspace } from "./local";
 import type {
   Bridge, DesktopReconcileRequest, DesktopReplayCommit, DesktopScopeRequest, RemoteSpaceMeta, SpaceMeta, SpaceWrite,
@@ -31,6 +32,7 @@ function applySnapshotPayload(workspace: Workspace | undefined, payload: Record<
     ? {
       preferences: (payload.preferences ?? workspace?.preferences) as Workspace["preferences"],
       projects: [], sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+      attachmentCounts: [],
     }
     : workspace;
   const changes = payload as SnapshotChanges;
@@ -58,6 +60,8 @@ function applySnapshotPayload(workspace: Workspace | undefined, payload: Record<
     ],
     comments: applyTable(base.comments, changes.comments).filter(({ taskId }) => taskIds.has(taskId)),
     focusSessions: applyTable(base.focusSessions, changes.focusSessions),
+    attachmentCounts: [...new Map([...base.attachmentCounts, ...(changes.attachmentCounts ?? [])])]
+      .filter(([id, total]) => taskIds.has(id) && total > 0),
   };
 }
 
@@ -75,6 +79,7 @@ function scopePayloadFromWorkspace(workspace: Workspace, scope: MutationScope): 
     labels: [...product.labels.values()],
     taskLabels: [...product.taskLabels],
     commentCounts: [...product.commentCounts],
+    attachmentCounts: [...product.attachmentCounts],
     existing: [...product.existing],
     counts: {
       activeByProject: [...product.counts.activeByProject],
@@ -282,6 +287,7 @@ export function memoryDesktopBridge(
           sections: ws.sections.filter((s) => secIds.has(s.id)),
           taskLabels,
           labels: ws.labels.filter((l) => usedLabels.has(l.id)),
+          attachmentCounts: ws.attachmentCounts.filter(([id]) => related.some((t) => t.id === id)),
         });
       }
       if (query.kind === "history") {
@@ -442,5 +448,18 @@ export function memoryDesktopBridge(
     setMeta: (next: SpaceMeta | null) => { meta = next; },
     getLayer: (spaceId: string, layer: "working" | "confirmed" = "working") => getWorkspace(spaceId, layer),
     hasTask: (spaceId: string, taskId: string) => !!getWorkspace(spaceId, "working")?.tasks.some((t) => t.id === taskId),
+    /** Files of the local space, counted per task like the native triggers do. */
+    files: () => memoryFiles(
+      (spaceId, taskId) => !!getWorkspace(spaceId, "working")?.tasks.some((t) => t.id === taskId),
+      (spaceId, taskId, delta) => {
+        const entry = layers.get(spaceId);
+        if (!entry) return;
+        const counts = new Map(entry.working.attachmentCounts);
+        const total = (counts.get(taskId) ?? 0) + delta;
+        if (total > 0) counts.set(taskId, total);
+        else counts.delete(taskId);
+        entry.working = { ...entry.working, attachmentCounts: [...counts] };
+      },
+    ),
   };
 }

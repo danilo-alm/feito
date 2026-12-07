@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Me, TaskAttachment, TaskAttachments, TaskComment, TaskComments, TaskDetail } from "@feito/core/types";
+import type { Me, TaskAttachment, TaskAttachments, ProjectPage, TaskComment, TaskComments, TaskDetail } from "@feito/core/types";
 import type { Task } from "@feito/core/domain/product";
 import { memoryCopies } from "./attachment-copies";
 import { memoryFiles } from "./attachments";
@@ -85,7 +85,7 @@ function testBridge(serverOrigin = origin) {
   });
 
   return {
-    bridge: memory.bridge, getMeta: memory.getMeta, getLayer: memory.getLayer,
+    bridge: memory.bridge, getMeta: memory.getMeta, getLayer: memory.getLayer, files: memory.files,
     changeServer, attempts, receipts, loginEmails,
     setOnline: (value: boolean) => { online = value; },
     rejectTask: (title: string) => { rejectedTaskTitle = title; },
@@ -256,7 +256,7 @@ describe("sincronização do desktop", () => {
 
   it("guarda os anexos do espaço local neste computador, separados das contas", async () => {
     const server = testBridge();
-    server.bridge.files = memoryFiles(() => true);
+    server.bridge.files = server.files();
     const upload = vi.fn<NonNullable<Bridge["uploadAttachment"]>>();
     server.bridge.uploadAttachment = upload;
     const client = createDesktop(server.bridge, vi.fn());
@@ -285,6 +285,13 @@ describe("sincronização do desktop", () => {
     expect((await send(`/api/v1/tasks/${crypto.randomUUID()}/attachments`)).status).toBe(404);
     expect(await (await client.fetch(path, { method: "GET" })).json())
       .toEqual({ attachments: [attachment], maxBytes: 200 * 1024 * 1024, maxPerTask: 50 });
+    // A tarefa e as listas sabem quantos anexos há antes de abrir a lista.
+    const count = async () => {
+      const detail = await (await client.fetch(`/api/v1/tasks/${task.id}`, { method: "GET" })).json() as TaskDetail;
+      const page = await (await client.fetch(`/api/v1/projects/${task.projectId}`, { method: "GET" })).json() as ProjectPage;
+      return [detail.attachmentCount, page.tasks.find((item) => item.id === task.id)?.attachmentCount];
+    };
+    expect(await count()).toEqual([1, 1]);
     const content = `/api/v1/attachments/${id}/content`;
     expect(await (await client.fetch(content + "?download=1", { method: "GET" })).text()).toBe("bytes");
 
@@ -296,6 +303,7 @@ describe("sincronização do desktop", () => {
 
     expect((await client.fetch(`/api/v1/attachments/${id}`, { method: "DELETE" })).status).toBe(204);
     expect((await client.fetch(content, { method: "GET" })).status).toBe(404);
+    expect(await count()).toEqual([0, 0]);
   });
 
   function attachmentServer() {

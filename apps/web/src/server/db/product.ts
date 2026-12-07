@@ -125,6 +125,14 @@ export async function readCommentCounts(tx: Transaction, taskIds?: string[]) {
   return new Map(rows.map((row) => [row.taskId, row.count]));
 }
 
+/** Attachments per task, counted without opening their metadata. */
+export async function readAttachmentCounts(tx: Transaction, taskIds?: string[]) {
+  if (taskIds?.length === 0) return new Map<string, number>();
+  const rows = await tx.select({ taskId: taskAttachments.taskId, count: count() }).from(taskAttachments)
+    .where(taskIds ? inArray(taskAttachments.taskId, taskIds) : undefined).groupBy(taskAttachments.taskId);
+  return new Map(rows.map((row) => [row.taskId, row.count]));
+}
+
 async function loadProduct(tx: Transaction, reader: ProductReader) {
   const [preference] = await tx.select().from(preferences);
   if (!preference) throw new Error("Preferências indisponíveis.");
@@ -137,6 +145,7 @@ async function loadProduct(tx: Transaction, reader: ProductReader) {
     labels: await mapRows(await tx.select().from(labels), (row) => readLabelRecord(reader, row)),
     taskLabels: mapTaskLabels(await tx.select().from(taskLabels)),
     commentCounts: await readCommentCounts(tx),
+    attachmentCounts: await readAttachmentCounts(tx),
     ...fullScope,
   };
   return { product, settings };
@@ -250,6 +259,10 @@ async function readDesktopChanges(tx: Transaction, reader: ProductReader, refere
       const found = new Set(upsert.map(({ id }) => id));
       return { upsert, remove: focusIds.filter((id) => !found.has(id)) };
     })(),
+    attachmentCounts: references.attachmentCounts && await (async (ids) => {
+      const counted = await readAttachmentCounts(tx, ids);
+      return ids.map((id): [string, number] => [id, counted.get(id) ?? 0]);
+    })(references.attachmentCounts),
   };
 }
 
@@ -282,6 +295,7 @@ export async function readDesktopSnapshot(
           .map((row) => readOccurrenceRecord(reader, row))),
         comments: await Promise.all((await tx.select().from(taskComments)).map((row) => readCommentRecord(reader, row))),
         focusSessions: await readFocusRecords(tx, reader),
+        attachmentCounts: [...await readAttachmentCounts(tx)],
       };
     });
     return { cursor: tenant.revision, workspace };

@@ -4,7 +4,7 @@ import { fullScope, type Product, type Project } from "@feito/core/domain/produc
 import { notFound } from "@/server/errors";
 import type { Transaction } from "./client";
 import {
-  mapRows, mapTaskLabels, readCalendar, readCommentCounts, readLabelRecord, readProjectRecord, readSectionRecord,
+  mapRows, mapTaskLabels, readCalendar, readAttachmentCounts, readCommentCounts, readLabelRecord, readProjectRecord, readSectionRecord,
   readTaskRecord, type ProductAccess,
 } from "./product";
 import { withProductReader, type ProductReader } from "./product-crypto";
@@ -40,6 +40,7 @@ export async function loadProjectView(tx: Transaction, reader: ProductReader, te
     .where(and(eq(sections.tenantId, tenantId), eq(sections.projectId, project.id)));
   const scope = eq(tasks.projectId, project.id);
   const taskRows = await tx.select().from(tasks).where(and(eq(tasks.tenantId, tenantId), scope));
+  const taskIds = taskRows.map((row) => row.id);
   return {
     ...calendar,
     projects: new Map([[project.id, project]]),
@@ -48,6 +49,7 @@ export async function loadProjectView(tx: Transaction, reader: ProductReader, te
     ...await loadLabels(tx, reader, tenantId, scope),
     // Project pages list task items, which carry no comment count.
     commentCounts: new Map(),
+    attachmentCounts: await readAttachmentCounts(tx, taskIds),
     // Holds every task and section of the project, which is all the project page walks.
     ...fullScope,
   } satisfies Product;
@@ -99,6 +101,7 @@ export function readTaskDetail(access: ProductAccess, id: string) {
       tasks: related,
       ...await loadLabels(tx, reader, tenantId, or(eq(tasks.id, id), eq(tasks.parentId, id))!),
       commentCounts: await readCommentCounts(tx, [id]),
+      attachmentCounts: await readAttachmentCounts(tx, [...related.keys()]),
       // Holds the family the task detail walks.
       ...fullScope,
     } satisfies Product;

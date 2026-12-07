@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
 import { ApiFailure, api } from "./api";
 import { intlLocale } from "./locale";
-import { beginProjection, cacheScope, getQueryData, onCacheClear, setQueryData, useQuery } from "./store";
+import { beginProjection, cacheScope, getQueryData, onCacheClear, setQueryData, updateQueryData, useQuery, type QueryData } from "./store";
+import { patchTaskFields } from "./task-projections";
 import { createThumbnail } from "./thumbnail";
 
 /** Arquivo escolhido ou gravado que ainda não foi enviado. O `id` será o do anexo. */
@@ -36,6 +37,10 @@ export async function loadAttachments(taskId: string): Promise<TaskAttachments> 
     throw error;
   }
 }
+
+/** The count that lists and the task detail show. */
+const shiftCount = (taskId: string, delta: number) => (data: QueryData) =>
+  patchTaskFields(data, taskId, ({ attachmentCount }) => ({ attachmentCount: Math.max(0, attachmentCount + delta) }));
 
 export const useAttachments = (taskId: string | null) =>
   useQuery<TaskAttachments>(taskId && attachmentsKey(taskId), () => loadAttachments(taskId!));
@@ -158,9 +163,11 @@ async function send(taskId: string, id: string) {
     }
     // Cancelado ou em outro espaço: a resposta não pertence mais à tela.
     if (controller.signal.aborted) return;
+    const repeated = getQueryData<TaskAttachments>(attachmentsKey(taskId))?.attachments.some((item) => item.id === id);
     setQueryData<TaskAttachments>(attachmentsKey(taskId), (page) => page && {
       ...page, attachments: [...page.attachments.filter((item) => item.id !== id), attachment],
     });
+    if (!repeated) updateQueryData(shiftCount(taskId, 1));
     dropUpload(taskId, id);
   } catch (error) {
     if (controller.signal.aborted) return;
@@ -216,12 +223,14 @@ export async function removeAttachment({ id, taskId }: TaskAttachment) {
   const layer = beginProjection((data) => {
     const page = data.get(key) as TaskAttachments | undefined;
     if (page) data.set(key, without(page));
+    shiftCount(taskId, -1)(data);
   });
   try {
     await api.attachments.remove(id).catch((error: unknown) => {
       if (!(error instanceof ApiFailure && error.code === "NOT_FOUND")) throw error;
     });
     setQueryData<TaskAttachments>(key, (page) => page && without(page));
+    updateQueryData(shiftCount(taskId, -1));
   } finally {
     layer.finish();
   }

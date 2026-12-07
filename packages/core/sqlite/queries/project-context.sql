@@ -68,6 +68,11 @@ SELECT json_object(
         ))
         FROM related JOIN task_comments AS comment ON comment.space_id = related.space_id
             AND comment.layer = related.layer AND comment.task_id = related.id
+    )),
+    'attachmentCounts', json((
+        SELECT json_group_array(json_array(c.task_id, c.total))
+        FROM related JOIN task_attachment_counts AS c ON c.space_id = related.space_id
+            AND c.layer = related.layer AND c.task_id = related.id
     ))
 )
 FROM root AS project

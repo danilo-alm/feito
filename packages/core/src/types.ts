@@ -59,6 +59,8 @@ export type TaskItem = {
   childIds: string[];
   subtasks: { total: number; completed: number };
   labels: { id: string; name: string }[];
+  /** Attachments of this task. Load them with `GET /tasks/{id}/attachments`. */
+  attachmentCount: number;
   origin?: Origin;
 };
 

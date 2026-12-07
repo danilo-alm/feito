@@ -95,6 +95,9 @@ export function applyChangeset(workspace: Workspace, changes: ProductChangeset):
   const comments = removedTasks.size
     ? workspace.comments.filter((comment) => !removedTasks.has(comment.taskId))
     : workspace.comments;
+  const attachmentCounts = removedTasks.size
+    ? workspace.attachmentCounts.filter(([taskId]) => !removedTasks.has(taskId))
+    : workspace.attachmentCounts;
 
   return {
     preferences: workspace.preferences,
@@ -106,6 +109,7 @@ export function applyChangeset(workspace: Workspace, changes: ProductChangeset):
     occurrences,
     comments,
     focusSessions: workspace.focusSessions,
+    attachmentCounts,
   };
 }
 
@@ -128,6 +132,8 @@ export type TouchedRecords = {
   occurrences?: string[];
   comments?: string[];
   focusSessions?: string[];
+  /** Task IDs whose attachment count the server reported. */
+  attachmentCounts?: string[];
 };
 
 function unique(values: Iterable<string>) {
@@ -178,7 +184,7 @@ export function mergeTouched(left: TouchedRecords | undefined, right: TouchedRec
   if (!left) return right;
   const merged: TouchedRecords = {};
   if (left.preferences || right.preferences) merged.preferences = true;
-  for (const key of ["projects", "sections", "tasks", "labels", "taskLabels", "occurrences", "comments", "focusSessions"] as const) {
+  for (const key of ["projects", "sections", "tasks", "labels", "taskLabels", "occurrences", "comments", "focusSessions", "attachmentCounts"] as const) {
     const ids = unique([...(left[key] ?? []), ...(right[key] ?? [])]);
     if (ids) merged[key] = ids;
   }
@@ -213,6 +219,8 @@ export function touchedFromSnapshotChanges(changes: SnapshotChanges): TouchedRec
   if (occurrences) touched.occurrences = occurrences;
   if (comments) touched.comments = comments;
   if (focusSessions) touched.focusSessions = focusSessions;
+  const attachmentCounts = changes.attachmentCounts && unique(changes.attachmentCounts.map(([id]) => id));
+  if (attachmentCounts) touched.attachmentCounts = attachmentCounts;
   return touched;
 }
 
@@ -235,5 +243,6 @@ export function snapshotPayloadForWorkspace(workspace: Workspace) {
     occurrences: [...occurrences],
     comments: { upsert: workspace.comments, remove: [] as string[] },
     focusSessions: { upsert: workspace.focusSessions, remove: [] as string[] },
+    attachmentCounts: workspace.attachmentCounts,
   };
 }

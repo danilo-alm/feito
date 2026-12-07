@@ -60,8 +60,47 @@ pub(super) enum Saved {
     IdInUse,
 }
 
+/// Counts of the files saved before `task_attachment_counts` existed. Finds nothing once every
+/// file is counted, so it runs at each opening.
+const COUNT_MISSING: &str = "INSERT INTO task_attachment_counts (space_id, layer, task_id, total)
+SELECT a.space_id, 'working', a.task_id, count(*)
+FROM native_attachments AS a
+WHERE EXISTS (SELECT 1 FROM tasks AS t WHERE t.space_id = a.space_id AND t.layer = 'working' AND t.id = a.task_id)
+    AND NOT EXISTS (
+        SELECT 1 FROM task_attachment_counts AS c
+        WHERE c.space_id = a.space_id AND c.layer = 'working' AND c.task_id = a.task_id
+    )
+GROUP BY a.space_id, a.task_id";
+
 pub(super) fn create_table(db: &Connection) -> rusqlite::Result<()> {
-    db.execute_batch(TABLE)
+    db.execute_batch(TABLE)?;
+    db.execute(COUNT_MISSING, [])?;
+    Ok(())
+}
+
+/// Keeps the count of the task in the working layer, which task details and lists read.
+fn count_added(tx: &Transaction, space_id: &str, task_id: &str) -> rusqlite::Result<()> {
+    tx.execute(
+        "INSERT INTO task_attachment_counts (space_id, layer, task_id, total)
+         VALUES (?1, 'working', ?2, 1)
+         ON CONFLICT (space_id, layer, task_id) DO UPDATE SET total = total + 1",
+        [space_id, task_id],
+    )?;
+    Ok(())
+}
+
+fn count_removed(tx: &Transaction, space_id: &str, task_id: &str) -> rusqlite::Result<()> {
+    tx.execute(
+        "DELETE FROM task_attachment_counts
+         WHERE space_id = ?1 AND layer = 'working' AND task_id = ?2 AND total <= 1",
+        [space_id, task_id],
+    )?;
+    tx.execute(
+        "UPDATE task_attachment_counts SET total = total - 1
+         WHERE space_id = ?1 AND layer = 'working' AND task_id = ?2",
+        [space_id, task_id],
+    )?;
+    Ok(())
 }
 
 fn attachment_row(row: &Row) -> rusqlite::Result<LocalAttachment> {
@@ -290,6 +329,7 @@ impl WorkspaceStore {
         if inserted == 0 {
             return Ok(Saved::IdInUse);
         }
+        count_added(&tx, space_id, &attachment.task_id).map_err(|_| STORE_ERROR)?;
         file.persist(&path).map_err(|_| WRITE_ERROR)?;
         tx.commit().map_err(|_| STORE_ERROR)?;
         Ok(Saved::Stored)
@@ -343,15 +383,22 @@ impl WorkspaceStore {
         id: &str,
         load_key: impl FnOnce(bool) -> StoreResult<StoreKey>,
     ) -> StoreResult<bool> {
-        let db = self.open_relational(load_key)?;
-        let removed = db
-            .execute(
-                "DELETE FROM native_attachments WHERE space_id = ?1 AND id = ?2",
+        let mut db = self.open_relational(load_key)?;
+        let tx = db.transaction().map_err(|_| STORE_ERROR)?;
+        let task_id: Option<String> = tx
+            .query_row(
+                "DELETE FROM native_attachments WHERE space_id = ?1 AND id = ?2 RETURNING task_id",
                 [space_id, id],
+                |row| row.get(0),
             )
+            .optional()
             .map_err(|_| STORE_ERROR)?;
+        if let Some(task_id) = &task_id {
+            count_removed(&tx, space_id, task_id).map_err(|_| STORE_ERROR)?;
+        }
+        tx.commit().map_err(|_| STORE_ERROR)?;
         self.remove_attachment_files(&[(space_id.into(), id.into())]);
-        Ok(removed == 1)
+        Ok(task_id.is_some())
     }
 
     /// Removes files without a record, left by an interrupted write or deletion.
@@ -728,6 +775,41 @@ pub(super) mod tests {
             store.open_attachment("inbox", FIRST, key).unwrap(),
             Some(b"depois".to_vec())
         );
+    }
+
+    #[test]
+    fn counts_the_files_of_each_task_for_the_workspace() {
+        let (_directory, store) = store_with(&["one", "two"]);
+        let counts = || -> Vec<(String, i64)> {
+            let db = store.open_relational(key).unwrap();
+            let mut query = db
+                .prepare(
+                    "SELECT task_id, total FROM task_attachment_counts
+                     WHERE space_id = 'inbox' AND layer = 'working' ORDER BY task_id",
+                )
+                .unwrap();
+            let rows = query
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .unwrap();
+            rows.collect::<Result<_, _>>().unwrap()
+        };
+        save(&store, FIRST, "one", b"1");
+        save(&store, SECOND, "one", b"2");
+        save(&store, FIRST, "two", b"repetido");
+        assert_eq!(counts(), [("one".into(), 2)]);
+        assert!(store.delete_attachment("inbox", FIRST, key).unwrap());
+        assert_eq!(counts(), [("one".into(), 1)]);
+        assert!(store.delete_attachment("inbox", SECOND, key).unwrap());
+        assert!(counts().is_empty());
+
+        // Files saved before the counts existed are counted when the workspace opens.
+        save(&store, FIRST, "two", b"3");
+        store
+            .open_relational(key)
+            .unwrap()
+            .execute("DELETE FROM task_attachment_counts", [])
+            .unwrap();
+        assert_eq!(counts(), [("two".into(), 1)]);
     }
 
     #[test]

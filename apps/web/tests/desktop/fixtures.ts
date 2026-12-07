@@ -147,6 +147,7 @@ export async function mockDesktop(
         ? {
           preferences: (payload.preferences ?? ws?.preferences) as Workspace["preferences"],
           projects: [], sections: [], tasks: [], labels: [], taskLabels: [], occurrences: [], comments: [], focusSessions: [],
+          attachmentCounts: [],
         }
         : ws;
       const c = payload as SnapshotChanges;
@@ -167,6 +168,8 @@ export async function mockDesktop(
         ],
         comments: applyTable(base.comments, c.comments).filter((cm) => taskIds.has(cm.taskId)),
         focusSessions: applyTable(base.focusSessions, c.focusSessions),
+        attachmentCounts: [...new Map([...base.attachmentCounts, ...(c.attachmentCounts ?? [])])]
+          .filter(([id, total]) => taskIds.has(id) && total > 0),
       };
     };
 
@@ -197,7 +200,8 @@ export async function mockDesktop(
         : null;
       return {
         preferences: ws.preferences, projects: ws.projects, sections: ws.sections, tasks: ws.tasks,
-        labels: ws.labels, taskLabels: ws.taskLabels, commentCounts: [...commentCounts], existing,
+        labels: ws.labels, taskLabels: ws.taskLabels, commentCounts: [...commentCounts],
+        attachmentCounts: ws.attachmentCounts, existing,
         counts: {
           activeByProject: [...activeByProject], totalByProject: [...totalByProject],
           bySection: [...bySection], activeByLabel: [...activeByLabel],
@@ -207,6 +211,16 @@ export async function mockDesktop(
     };
 
     const attachments = new Map<string, StoredAttachment>();
+    // Like the native triggers, local files keep the count of their task.
+    const countAttachment = (spaceId: string, taskId: string, delta: number) => {
+      const entry = layers.get(spaceId);
+      if (!entry) return;
+      const counts = new Map(entry.working.attachmentCounts);
+      const total = (counts.get(taskId) ?? 0) + delta;
+      if (total > 0) counts.set(taskId, total);
+      else counts.delete(taskId);
+      entry.working = { ...entry.working, attachmentCounts: [...counts] };
+    };
     const attachmentBytes = new Map<string, ArrayBuffer>();
     let callbackId = 0;
     const callbacks = new Map<number, (data: unknown) => void>();
@@ -424,6 +438,7 @@ export async function mockDesktop(
                   sections: ws.sections.filter((s) => secIds.has(s.id)),
                   taskLabels,
                   labels: ws.labels.filter((l) => usedLabels.has(l.id)),
+                  attachmentCounts: ws.attachmentCounts.filter(([id]) => related.some((t) => t.id === id)),
                 });
               }
               if (q.kind === "history") {
@@ -605,14 +620,18 @@ export async function mockDesktop(
               const spaceId = decodeURIComponent(options!.headers!["x-space-id"]);
               const attachment = JSON.parse(decodeURIComponent(options!.headers!["x-attachment"])) as StoredAttachment;
               attachments.set(`${spaceId}:${attachment.id}`, attachment);
+              countAttachment(spaceId, attachment.taskId, 1);
               attachmentBytes.set(`${spaceId}:${attachment.id}`, (args as unknown as Uint8Array).slice().buffer);
               return "stored";
             }
             case "read_local_attachment": return attachmentBytes.get(`${args?.spaceId}:${args?.id}`) ?? null;
-            case "delete_local_attachment":
+            case "delete_local_attachment": {
+              const removed = attachments.get(`${args?.spaceId}:${args?.id}`);
+              if (removed) countAttachment(args!.spaceId!, removed.taskId, -1);
               attachments.delete(`${args?.spaceId}:${args?.id}`);
               attachmentBytes.delete(`${args?.spaceId}:${args?.id}`);
               return;
+            }
             case "set_local_thumbnail": {
               const key = `${args?.spaceId}:${args?.id}`;
               const attachment = attachments.get(key);

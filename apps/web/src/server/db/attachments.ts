@@ -54,9 +54,9 @@ async function requireRoom(tx: Transaction, taskId: string) {
   }
 }
 
-async function advanceRevision(tx: Transaction, tenant: typeof tenants.$inferSelect) {
-  // Attachments are not part of the desktop workspace, but its journal needs every revision.
-  await writeDesktopRevision(tx, tenant.id, tenant.productRevision + 1, {});
+/** `countOf` names the task whose attachment count changed, which replicas receive with the revision. */
+async function advanceRevision(tx: Transaction, tenant: typeof tenants.$inferSelect, countOf?: string) {
+  await writeDesktopRevision(tx, tenant.id, tenant.productRevision + 1, countOf ? { attachmentCounts: [countOf] } : {});
   await advanceProductRevision(tx, tenant);
 }
 
@@ -116,7 +116,7 @@ export async function finishUpload({ db, keys, tenantId }: ProductAccess, attach
         .returning({ key: attachmentObjects.objectKey });
       if (!reserved.length) throw unavailableObject();
       await tx.insert(taskAttachments).values({ tenantId, ...productEncoder(tenantId, version, dek.key).attachment(attachment) });
-      await advanceRevision(tx, tenant);
+      await advanceRevision(tx, tenant, taskId);
       return attachment;
     }, { version, dek }));
 }
@@ -170,12 +170,13 @@ export async function deleteAttachment({ db, keys, tenantId }: ProductAccess, id
   await ensureWorkspace({ db, keys, tenantId });
   await withTenant(db, tenantId, async (tx) => {
     const tenant = await lockTenant(tx, tenantId);
-    await withProductReader(tx, keys, tenantId, async (reader) => {
+    const taskId = await withProductReader(tx, keys, tenantId, async (reader) => {
       const [row] = await tx.select({ taskId: taskAttachments.taskId }).from(taskAttachments).where(eq(taskAttachments.id, id));
       if (!row) throw notFound();
       await requireWritableTask(tx, reader, row.taskId);
+      return row.taskId;
     });
     await tx.delete(taskAttachments).where(eq(taskAttachments.id, id));
-    await advanceRevision(tx, tenant);
+    await advanceRevision(tx, tenant, taskId);
   });
 }

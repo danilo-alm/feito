@@ -114,6 +114,10 @@ SELECT json_object(
             ) GROUP BY task_id
         )
     )),
+    'attachmentCounts', json((
+        SELECT json_group_array(json_array(task_id, total)) FROM task_attachment_counts
+        WHERE space_id = ?1 AND layer = ?2 AND task_id IN (SELECT id FROM related_tasks)
+    )),
     'labels', json((
         SELECT json_group_array(json_object(
             'id', id, 'revision', revision,

@@ -29,6 +29,13 @@
       "when": 1796591465916,
       "tag": "0003_drop_initial_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796661016960,
+      "tag": "0004_replica_attachment_counts",
+      "breakpoints": true
     }
   ]
 }

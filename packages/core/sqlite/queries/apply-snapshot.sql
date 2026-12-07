@@ -2,6 +2,8 @@ DELETE FROM focus_sessions WHERE space_id = ?1 AND layer = ?2 AND json_type(?3, 
 
 DELETE FROM task_comments WHERE space_id = ?1 AND layer = ?2 AND json_type(?3, '$.replace') = 'true';
 
+DELETE FROM task_attachment_counts WHERE space_id = ?1 AND layer = ?2 AND json_type(?3, '$.replace') = 'true';
+
 DELETE FROM completed_occurrences WHERE space_id = ?1 AND layer = ?2 AND json_type(?3, '$.replace') = 'true';
 
 DELETE FROM task_labels WHERE space_id = ?1 AND layer = ?2 AND json_type(?3, '$.replace') = 'true';
@@ -125,6 +127,13 @@ WHERE space_id = ?1 AND layer = ?2 AND (
 DELETE FROM focus_sessions
 WHERE space_id = ?1 AND layer = ?2 AND id IN (SELECT value FROM json_each(?3, '$.focusSessions.remove'));
 
+DELETE FROM task_attachment_counts
+WHERE space_id = ?1 AND layer = ?2 AND task_id IN (
+    SELECT value ->> '$[0]' FROM json_each(?3, '$.attachmentCounts')
+    UNION
+    SELECT value FROM json_each(?3, '$.tasks.remove')
+);
+
 DELETE FROM tasks
 WHERE space_id = ?1 AND layer = ?2 AND id IN (SELECT value FROM json_each(?3, '$.tasks.remove'));
 
@@ -180,3 +189,10 @@ WHERE true
 ON CONFLICT (space_id, layer, id) DO UPDATE SET
     revision = excluded.revision,
     data = excluded.data;
+
+INSERT INTO task_attachment_counts (space_id, layer, task_id, total)
+SELECT ?1, ?2, value ->> '$[0]', value ->> '$[1]'
+FROM json_each(?3, '$.attachmentCounts')
+WHERE value ->> '$[1]' > 0
+    AND EXISTS (SELECT 1 FROM tasks AS t WHERE t.space_id = ?1 AND t.layer = ?2 AND t.id = value ->> '$[0]')
+ON CONFLICT (space_id, layer, task_id) DO UPDATE SET total = excluded.total;

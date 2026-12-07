@@ -45,5 +45,5 @@ export function restoreLocalWorkspace(workspace: Workspace, document: PortableDo
     if (labels) labels.push(labelId);
     else taskLabels.set(taskId, [labelId]);
   }
-  return { ...data, preferences: document.preferences, taskLabels: [...taskLabels] };
+  return { ...data, preferences: document.preferences, taskLabels: [...taskLabels], attachmentCounts: [] };
 }

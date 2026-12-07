@@ -132,6 +132,22 @@ export function setQueryData<T>(key: string, update: (current: T | undefined) =>
   notify(entry);
 }
 
+/** Applies a confirmed change to every loaded read, like `setQueryData` for each key it changes. */
+export function updateQueryData(apply: QueryProjection) {
+  const data: QueryData = new Map([...cache].map(([key, entry]) => [key, entry.base]));
+  apply(data);
+  let changed = false;
+  for (const [key, entry] of cache) {
+    const next = data.get(key);
+    if (entry.base === next) continue;
+    entry.seq++;
+    entry.loading = false;
+    entry.base = next;
+    changed = true;
+  }
+  if (changed) publish();
+}
+
 export function getQueryData<T>(key: string) {
   return cache.get(key)?.data as T | undefined;
 }

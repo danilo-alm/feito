@@ -112,6 +112,7 @@ export function taskItem(
       .map((child) => child.id),
     subtasks: { total: children.length, completed: children.filter((child) => !isActive(child)).length },
     labels,
+    attachmentCount: product.attachmentCounts.get(id) ?? 0,
     ...(options.origin ? { origin: originFor(product, task) } : {}),
   };
 }

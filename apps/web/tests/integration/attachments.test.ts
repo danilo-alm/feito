@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, expect, test, vi } from "vitest";
-import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
+import type { ProjectPage, TaskAttachment, TaskAttachments, TodayView } from "@feito/core/types";
 import { removeDueObjects } from "@/server/attachments/cleanup";
 import { StorageError } from "@/server/attachments/object-store";
 import { BLOCK_SIZE, sealedSize } from "@/server/crypto/attachment";
@@ -100,6 +100,42 @@ test("envia, lista, renomeia e exclui um anexo, com metadados e conteúdo cifrad
   expect(await cleanUp()).toBeGreaterThanOrEqual(1);
   expect(await stored(row.objectKey)).toBe(false);
   expect(await queue(client)).toEqual([]);
+});
+
+test("conta os anexos no detalhe, nas listas e na sincronização das réplicas", async () => {
+  const client = await accountFixture();
+  const task = await newTask(client, "Contada", { dueDate: (await payload<{ referenceDate: string }>(await client("GET", "/views/today"))).referenceDate });
+  const other = await newTask(client, "Sem anexos");
+  const start = await revisionOf(client);
+  const counted = async () => {
+    const today = await payload<TodayView>(await client("GET", "/views/today"));
+    const project = await payload<ProjectPage>(await client("GET", `/projects/${task.projectId}`));
+    return {
+      detail: (await getTaskById(client, task.id)).attachmentCount,
+      today: today.today.find(({ id }) => id === task.id)?.attachmentCount,
+      project: project.tasks.find(({ id }) => id === task.id)?.attachmentCount,
+      other: (await getTaskById(client, other.id)).attachmentCount,
+    };
+  };
+  expect(await counted()).toEqual({ detail: 0, today: 0, project: 0, other: 0 });
+
+  const first = await attach(client, task.id, Buffer.from("um"));
+  await attach(client, task.id, Buffer.from("dois"));
+  expect(await counted()).toEqual({ detail: 2, today: 2, project: 2, other: 0 });
+  const base = await payload<{ workspace: { attachmentCounts: [string, number][] } }>(await client("GET", "/desktop-sync"));
+  expect(base.workspace.attachmentCounts).toEqual([[task.id, 2]]);
+  const changes = await payload<{ changes: { attachmentCounts: [string, number][] } }>(
+    await client("GET", `/desktop-sync?cursor=${start}&incremental=1`));
+  expect(changes.changes.attachmentCounts).toEqual([[task.id, 2]]);
+
+  const removedAt = await revisionOf(client);
+  expect((await client("DELETE", `/attachments/${first.id}`)).status).toBe(204);
+  expect(await counted()).toEqual({ detail: 1, today: 1, project: 1, other: 0 });
+  await client("DELETE", `/attachments/${(await list(client, task.id)).attachments[0].id}`);
+  const emptied = await payload<{ changes: { attachmentCounts: [string, number][] } }>(
+    await client("GET", `/desktop-sync?cursor=${removedAt}&incremental=1`));
+  expect(emptied.changes.attachmentCounts).toEqual([[task.id, 0]]);
+  expect(await counted()).toEqual({ detail: 0, today: 0, project: 0, other: 0 });
 });
 
 test("guarda a primeira miniatura de uma imagem, cifrada com os metadados", async () => {

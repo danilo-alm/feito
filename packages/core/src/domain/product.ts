@@ -60,6 +60,8 @@ export type Product = {
   taskLabels: Map<string, string[]>;
   /** Comment count per task. Readers that never build a task detail may leave it empty. */
   commentCounts: ReadonlyMap<string, number>;
+  /** Attachment count per task, under the same rule as `commentCounts`. A missing entry means none. */
+  attachmentCounts: ReadonlyMap<string, number>;
   coverage: Coverage;
   counts: ProductCounts;
   /** Checked IDs (see `Coverage.ids`) that belong to a stored record outside the loaded maps. */
