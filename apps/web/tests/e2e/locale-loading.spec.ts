@@ -45,7 +45,8 @@ test.describe("catálogos sob demanda", () => {
       await expect(title).toHaveValue("Hoje, café e organização");
       await expect(title).toBeFocused();
       await page.keyboard.press("Escape");
-      await expect(page.getByRole("heading", { name: "Darstellung", exact: true })).toBeVisible();
+      await page.getByRole("dialog", { name: "Aufgabe verwerfen?" }).getByRole("button", { name: "Verwerfen", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Sprache", exact: true })).toHaveText("Deutsch");
     } finally {
       release.resolve();
     }
@@ -63,9 +64,10 @@ test.describe("catálogos sob demanda", () => {
     await page.unroute("**/_next/static/chunks/*.js");
     await page.getByRole("button", { name: "Language", exact: true }).click();
     await page.getByRole("option", { name: "Deutsch", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Darstellung", exact: true })).toBeVisible();
+    const language = page.getByRole("button", { name: "Sprache", exact: true });
+    await expect(language).toHaveText("Deutsch");
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Darstellung", exact: true })).toBeVisible();
+    await expect(language).toHaveText("Deutsch");
     await expect(page.locator("html")).toHaveAttribute("lang", "de");
   });
 });
@@ -75,7 +77,7 @@ test("abre pela primeira vez todos os catálogos sem rede e restaura o idioma ap
   await page.goto("/account");
   await expect(page.getByRole("status").filter({ hasText: "Ready for offline use in this browser." })).toBeVisible({ timeout: 25_000 });
   await page.goto("/settings");
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "General");
   const offlineScripts = new Set<string>();
   page.on("response", (response) => {
     if (response.request().resourceType() === "script" && response.fromServiceWorker()) offlineScripts.add(response.url());
