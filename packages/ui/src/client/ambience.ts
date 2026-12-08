@@ -12,7 +12,7 @@ export const WALLPAPERS = [
 ] as const;
 export type Wallpaper = (typeof WALLPAPERS)[number];
 
-export const MASCOTS = ["broto", "novelo", "castanha", "pipoca", "picole"] as const;
+export const MASCOTS = ["broto", "novelo", "castanha", "pipoca", "picole", "tux"] as const;
 export type Mascot = (typeof MASCOTS)[number];
 
 export type AmbienceFace = "cozy" | "classic";

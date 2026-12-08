@@ -17,6 +17,10 @@ describe("ambiente do aparelho", () => {
       .toMatchObject({ face: "classic", titleFont: "classic", greeting: false, wallpaper: "none", mascot: "none" });
   });
 
+  it("restaura o Tux como mascote", () => {
+    expect(parseAmbience(JSON.stringify({ mascot: "tux" })).active.mascot).toBe("tux");
+  });
+
   it("aceita a OpenDyslexic como fonte dos títulos e descarta fontes desconhecidas", () => {
     expect(parseAmbience(JSON.stringify({ titleFont: "dyslexic" })).active.titleFont).toBe("dyslexic");
     expect(parseAmbience(JSON.stringify({ titleFont: "comic" })).active.titleFont).toBe("cozy");
