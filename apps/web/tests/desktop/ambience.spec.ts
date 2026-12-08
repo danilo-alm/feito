@@ -1,6 +1,26 @@
 import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
+test("o gorro aparece em dezembro e pode ser desligado nos Ajustes", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00Z"));
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/settings#ambiente");
+  const controls = page.getByRole("group", { name: "Mascote", exact: true });
+  const switcher = page.getByRole("switch", { name: "Acessórios sazonais" });
+  const hats = controls.locator(".mc-acc-santa-hat");
+  await expect(switcher).toBeChecked();
+  for (const name of ["Picolé", "Tux"]) {
+    await expect(controls.getByRole("button", { name, exact: true }).locator(".mc-acc-santa-hat")).toBeVisible();
+  }
+  await switcher.click();
+  await expect(hats).toHaveCount(0);
+  await page.reload();
+  await expect(switcher).not.toBeChecked();
+  await expect(hats).toHaveCount(0);
+  await switcher.click();
+  await expect(hats).toHaveCount(6);
+});
+
 for (const width of [1180, 390]) {
   test(`restaura os ajustes dos dois estilos após reabrir a janela (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

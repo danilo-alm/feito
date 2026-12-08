@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import type { Mascot } from "../client/ambience";
 import { onTaskReaction, playMascotSound } from "../client/ambience-events";
 import { hourIn } from "../client/greeting";
+import { accessoryArt, dressRig, useMascotAccessory } from "./mascot-accessory";
 
 export type MascotMood = "idle" | "walk" | "look" | "party" | "sleep" | "poke" | "dizzy" | "held" | "fall" | "land" | "shake";
 
@@ -16,9 +17,10 @@ const MOOD_EFFECTS = "<g class=\"mc-hearts\"><path d=\"M62 14 C58.5 10.5 59.5 6.
 export function MascotFigure({ species, mood = "idle", facing = "right", size = 64 }: {
   species: Mascot; mood?: MascotMood; facing?: "left" | "right"; size?: number;
 }) {
+  const accessory = useMascotAccessory();
   return (
     <span className={`mascot mc-${species} mc-${mood}${facing === "left" ? " mc-left" : ""}`} style={{ width: size, height: size }}>
-      <svg className="mascot-svg" viewBox="0 0 80 80" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: RIG + MOOD_EFFECTS }} />
+      <svg className="mascot-svg" viewBox="0 0 80 80" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: dressRig(RIG, accessory ? accessoryArt(accessory, species) : "") + MOOD_EFFECTS }} />
     </span>
   );
 }

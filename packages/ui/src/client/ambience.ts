@@ -30,6 +30,7 @@ export type Ambience = {
   mascotReacts: boolean;
   mascotInProjects: boolean;
   mascotSleeps: boolean;
+  seasonalAccessories: boolean;
   sounds: boolean;
 };
 
@@ -43,6 +44,7 @@ export const COZY_AMBIENCE: Ambience = {
   mascotReacts: true,
   mascotInProjects: true,
   mascotSleeps: true,
+  seasonalAccessories: true,
   sounds: true,
 };
 
@@ -78,6 +80,7 @@ function parseOptions(value: unknown, d: Ambience): Ambience {
     mascotReacts: bool(saved.mascotReacts, d.mascotReacts),
     mascotInProjects: bool(saved.mascotInProjects, d.mascotInProjects),
     mascotSleeps: bool(saved.mascotSleeps, d.mascotSleeps),
+    seasonalAccessories: bool(saved.seasonalAccessories, d.seasonalAccessories),
     sounds: bool(saved.sounds, d.sounds),
   };
 }

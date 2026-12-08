@@ -203,6 +203,9 @@ export function AmbienceSettings() {
             control={<Switch id="amb-projects" on={ambience.mascotInProjects} disabled={noMascot} label={t("Aparecer nos projetos")} onFlip={() => set({ mascotInProjects: !ambience.mascotInProjects })} />} />
           <SettingsRow icon={<IconMoon />} label={t("Dormir à noite")} labelFor="amb-sleeps" hint={t("Depois das 22h, tira um cochilo no canto.")}
             control={<Switch id="amb-sleeps" on={ambience.mascotSleeps} disabled={noMascot} label={t("Dormir à noite")} onFlip={() => set({ mascotSleeps: !ambience.mascotSleeps })} />} />
+          <SettingsRow icon={<IconSun />} label={t("Acessórios sazonais")} labelFor="amb-seasonal-accessories"
+            hint={t("Acessórios aparecem automaticamente nas épocas do ano correspondentes.")}
+            control={<Switch id="amb-seasonal-accessories" on={ambience.seasonalAccessories} label={t("Acessórios sazonais")} onFlip={() => set({ seasonalAccessories: !ambience.seasonalAccessories })} />} />
         </div>
       </SettingsGroup>
 

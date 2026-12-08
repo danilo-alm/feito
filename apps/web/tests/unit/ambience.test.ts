@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { Temporal } from "@js-temporal/polyfill";
+import { referenceDate } from "@feito/core/domain/preferences";
 import { COZY_AMBIENCE, parseAmbience } from "@feito/ui/client/ambience";
 import { greetingName, greetingPeriod, hourIn } from "@feito/ui/client/greeting";
+import { seasonalAccessory } from "@feito/ui/client/seasonal";
+import { accessoryArt, dressRig } from "@feito/ui/components/mascot-accessory";
 
 describe("ambiente do aparelho", () => {
   it("começa na cara aconchegante e descarta valores desconhecidos", () => {
@@ -21,9 +25,38 @@ describe("ambiente do aparelho", () => {
     expect(parseAmbience(JSON.stringify({ mascot: "tux" })).active.mascot).toBe("tux");
   });
 
+  it("ativa acessórios sazonais por padrão e permite desligá-los", () => {
+    expect(COZY_AMBIENCE.seasonalAccessories).toBe(true);
+    expect(parseAmbience(JSON.stringify({ seasonalAccessories: false })).active.seasonalAccessories).toBe(false);
+  });
+
   it("aceita a OpenDyslexic como fonte dos títulos e descarta fontes desconhecidas", () => {
     expect(parseAmbience(JSON.stringify({ titleFont: "dyslexic" })).active.titleFont).toBe("dyslexic");
     expect(parseAmbience(JSON.stringify({ titleFont: "comic" })).active.titleFont).toBe("cozy");
+  });
+});
+
+describe("acessório sazonal", () => {
+  it.each(["2026-12-01", "2026-12-31"]) ("usa o gorro em %s", (date) => {
+    expect(seasonalAccessory(date)).toBe("santa-hat");
+  });
+
+  it.each(["2026-11-30", "2027-01-01"]) ("não usa gorro em %s", (date) => {
+    expect(seasonalAccessory(date)).toBeNull();
+  });
+
+  it("usa a data civil no fuso da conta", () => {
+    const instant = Temporal.Instant.from("2026-12-01T00:30:00Z");
+    expect(seasonalAccessory(referenceDate("America/Maceio", instant))).toBeNull();
+    expect(seasonalAccessory(referenceDate("Asia/Tokyo", instant))).toBe("santa-hat");
+  });
+
+  it("posiciona o gorro para cada espécie e o prende ao corpo animado", () => {
+    for (const species of ["broto", "novelo", "castanha", "pipoca", "picole", "tux"] as const) {
+      expect(accessoryArt("santa-hat", species)).toContain('class="mc-accessory mc-acc-santa-hat"');
+    }
+    expect(dressRig('<g class="mc-body"><path /></g>', "<hat />"))
+      .toBe('<g class="mc-body"><path /><hat /></g>');
   });
 });
 
