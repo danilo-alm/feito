@@ -24,16 +24,19 @@ export function createToolHandler(desktop: Desktop, onChange: () => void) {
     if (status.active === "none") return toolFailure({ message: "No workspace is open in Feito. Ask the user to open one." });
 
     const workspace = openWorkspace(status);
-    const api = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const send = async (method: string, path: string, body?: unknown) => {
       // Entre a leitura e a escrita de uma ferramenta, o usuário pode abrir outro espaço.
       if (openWorkspace(desktop.getStatus()) !== workspace) {
         throw new ApiError(409, "WORKSPACE_CHANGED", "The open workspace changed. Nothing was saved.");
       }
       const response = await desktop.fetch(`/api/v1${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-      const reply = await response.json();
-      if (!response.ok) throw new ApiError(response.status, reply.error.code, reply.error.message, reply.error.details);
-      return reply as T;
+      if (!response.ok) {
+        const { error } = await response.json();
+        throw new ApiError(response.status, error.code, error.message, error.details);
+      }
+      return response;
     };
+    const api = async <T>(method: string, path: string, body?: unknown) => await (await send(method, path, body)).json() as T;
     const port: ToolPort = {
       getToday: (includeCompleted) => api("GET", `/views/today${query({ includeCompleted })}`),
       getUpcoming: (start) => api("GET", `/views/upcoming${query({ start })}`),
@@ -42,15 +45,21 @@ export function createToolHandler(desktop: Desktop, onChange: () => void) {
       searchTasks: (input) => api("POST", "/search", input),
       getTask: (id) => api("GET", `/tasks/${id}`),
       getComments: (taskId) => api("GET", `/tasks/${taskId}/comments`),
+      getAttachments: (taskId) => api("GET", `/tasks/${taskId}/attachments`),
+      readAttachment: async (id) => new Uint8Array(await (await send("GET", `/attachments/${id}/content`)).arrayBuffer()),
       createTask: (input) => api("POST", "/tasks", input),
       editTask: (id, input) => api("PATCH", `/tasks/${id}`, input),
       completeTask: (id, input) => api("POST", `/tasks/${id}/complete`, input),
       moveTask: (id, input) => api("POST", `/tasks/${id}/move`, input),
       reopenTask: (id, revision) => api("POST", `/tasks/${id}/reopen`, { revision }),
+      undoCompletion: (id, input) => api("POST", `/tasks/${id}/undo-completion`, input),
       addComment: (taskId, body) => api("POST", `/tasks/${taskId}/comments`, { body }),
       createProject: (details) => api("POST", "/projects", details),
+      editProject: (id, input) => api("PATCH", `/projects/${id}`, input),
       createLabel: (name) => api("POST", "/labels", { name }),
+      renameLabel: (id, revision, name) => api("PATCH", `/labels/${id}`, { revision, name }),
       createSection: (projectId, details, anchor) => api("POST", `/projects/${projectId}/sections`, { ...details, ...anchor }),
+      editSection: (id, input) => api("PATCH", `/sections/${id}`, input),
     };
     try {
       const { result, wrote } = await callTool(port, workspace, call);

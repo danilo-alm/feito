@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { CreatedMcpKey, McpKey } from "@feito/core/types";
 import { POST as mcpRoute } from "@/app/api/mcp/route";
@@ -111,6 +111,44 @@ describe("MCP no servidor", () => {
     expect(label).toMatchObject({ failed: false, value: { name: "design" } });
     expect(await tool(secret, "create_project", { name: "Novo", parentId: project.id }))
       .toMatchObject({ failed: false, value: { name: "Novo", parentId: project.id } });
+  });
+
+  it("edita projetos, seções e etiquetas, desfaz conclusões recorrentes e lê anexos", async () => {
+    const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
+    const [{ secret }, foreign] = await Promise.all([newKey(owner), newKey(other)]);
+    const project = await newProject(owner, "Casa");
+    expect(await tool(secret, "edit_project", { projectId: project.id, name: "Casa nova", defaultSectionName: "Geral" }))
+      .toMatchObject({ failed: false, value: { name: "Casa nova", defaultSectionName: "Geral" } });
+    expect(await tool(foreign.secret, "edit_project", { projectId: project.id, name: "Intrusa" }))
+      .toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
+    const section = (await tool(secret, "create_section", { projectId: project.id, name: "Sala" })).value.id as string;
+    expect(await tool(secret, "edit_section", { projectId: project.id, sectionId: section, description: "Sofá" }))
+      .toMatchObject({ failed: false, value: { name: "Sala", description: "Sofá" } });
+    const label = (await tool(secret, "create_label", { name: "casa" })).value.id as string;
+    expect(await tool(secret, "rename_label", { labelId: label, name: "lar" })).toMatchObject({ failed: false, value: { name: "lar" } });
+    expect(await tool(foreign.secret, "rename_label", { labelId: label, name: "x" })).toMatchObject({ failed: true });
+
+    const { referenceDate } = (await tool(secret, "list_projects")).value as { referenceDate: string };
+    const task = (await tool(secret, "create_task", {
+      title: "Regar", projectId: project.id, recurrence: { frequency: "weekly", anchorDate: referenceDate },
+    })).value as { id: string; occurrenceId: string };
+    await tool(secret, "complete_task", { taskId: task.id, occurrenceId: task.occurrenceId });
+    expect(await tool(secret, "reopen_task", { taskId: task.id, occurrenceId: task.occurrenceId }))
+      .toMatchObject({ failed: false, value: { task: { dueDate: referenceDate, occurrenceId: task.occurrenceId } } });
+
+    const attachmentId = randomUUID();
+    const text = Buffer.from("lista: café, pão");
+    expect((await owner("POST", `/tasks/${task.id}/attachments`, undefined, {
+      raw: text, headers: {
+        "content-type": "text/plain", "content-length": String(text.length), "x-attachment-id": attachmentId,
+        "x-file-name": encodeURIComponent("lista.txt"),
+      },
+    })).status).toBe(201);
+    expect((await tool(secret, "get_attachments", { taskId: task.id })).value.attachments).toMatchObject([{ id: attachmentId }]);
+    expect(await tool(secret, "read_attachment", { taskId: task.id, attachmentId }))
+      .toMatchObject({ failed: false, value: { text: "lista: café, pão", attachment: { name: "lista.txt" } } });
+    expect(await tool(foreign.secret, "read_attachment", { taskId: task.id, attachmentId }))
+      .toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
   });
 
   it("mostra o segredo uma vez, registra o uso e separa as contas", async () => {

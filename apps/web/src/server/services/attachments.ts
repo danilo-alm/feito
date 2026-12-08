@@ -151,6 +151,15 @@ async function openContent(
   }, { highWaterMark: 0 });
 }
 
+/** Reads a whole attachment into memory, for assistants. The caller checks the size first. */
+export async function readAttachmentBytes(access: ProductAccess, attachments: Attachments, id: string) {
+  const attachment = await readAttachment(access, id);
+  const { size } = attachment.data;
+  if (!size) return new Uint8Array();
+  const content = await withStorage("attachment_get", () => openContent(access, attachments, attachment, { start: 0, end: size - 1 }));
+  return new Uint8Array(await new Response(content).arrayBuffer());
+}
+
 export async function attachmentContent(request: Request, access: ProductAccess, attachments: Attachments, id: string, download: boolean) {
   const attachment = await readAttachment(access, id);
   const { name, contentType, size } = attachment.data;

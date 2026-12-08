@@ -2,11 +2,11 @@ import { z } from "zod";
 import { ApiError } from "../product/errors";
 import type {
   CompleteResponse, Label, MoveResponse, Navigation, NamedDetails, ProjectDetails, ProjectPage, ProjectSummary, ReopenResponse,
-  SearchResult, Section, TaskComment, TaskComments, TaskDetail, TodayView, UpcomingView,
+  SearchResult, Section, TaskAttachments, TaskComment, TaskComments, TaskDetail, TaskItem, TodayView, UpcomingView,
 } from "../types";
 import {
-  civilDate, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, editTaskInput, entityId,
-  nameInput, searchInput, taskMoveInput,
+  civilDate, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, editNamedDetailsInput, editProjectInput,
+  editTaskInput, entityId, nameInput, searchInput, taskMoveInput,
   type CompleteTaskInput, type CreateTaskInput, type EditTaskInput, type SearchInput, type TaskMoveInput,
 } from "../validation/product";
 
@@ -21,30 +21,46 @@ export type ToolPort = {
   searchTasks(input: SearchInput): Promise<SearchResult>;
   getTask(id: string): Promise<TaskDetail>;
   getComments(taskId: string): Promise<TaskComments>;
+  getAttachments(taskId: string): Promise<TaskAttachments>;
+  /** Conteúdo inteiro do anexo. A ferramenta confere o tamanho antes de pedir. */
+  readAttachment(id: string): Promise<Uint8Array>;
   createTask(input: CreateTaskInput): Promise<TaskDetail>;
   editTask(id: string, input: EditTaskInput): Promise<TaskDetail>;
   completeTask(id: string, input: CompleteTaskInput): Promise<CompleteResponse>;
   moveTask(id: string, input: TaskMoveInput): Promise<MoveResponse>;
   reopenTask(id: string, revision: number): Promise<ReopenResponse>;
+  undoCompletion(id: string, input: { revision: number; occurrenceId: string }): Promise<{ task: TaskItem }>;
   addComment(taskId: string, body: string): Promise<TaskComment>;
   createProject(details: ProjectDetails & { parentId: string | null }): Promise<ProjectSummary>;
+  editProject(id: string, input: ProjectEdit): Promise<ProjectSummary>;
   createLabel(name: string): Promise<Label>;
+  renameLabel(id: string, revision: number, name: string): Promise<Label>;
   createSection(projectId: string, details: NamedDetails, anchor: SectionAnchor): Promise<Section>;
+  editSection(id: string, input: { revision: number } & Partial<NamedDetails>): Promise<Section>;
 };
 
+export type ProjectEdit = z.output<typeof editProjectInput>;
+
+export type ToolContent = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+
 export type ToolCall = { name: string; arguments?: unknown };
-export type ToolResult = { content: { type: "text"; text: string }[]; isError?: true };
+export type ToolResult = { content: ToolContent[]; isError?: true };
+
+/** Resposta com uma imagem além do JSON. */
+class WithImage {
+  constructor(readonly value: object, readonly image: { data: string; mimeType: string }) {}
+}
 
 type Tool = {
   title: string;
   description: string;
   input: z.ZodObject;
   readOnly: boolean;
-  run: (port: ToolPort, input: unknown) => Promise<object>;
+  run: (port: ToolPort, input: unknown) => Promise<object | WithImage>;
 };
 
 function tool<Input extends z.ZodObject>(definition: Omit<Tool, "input" | "run"> & {
-  input: Input; run: (port: ToolPort, input: z.output<Input>) => Promise<object>;
+  input: Input; run: (port: ToolPort, input: z.output<Input>) => Promise<object | WithImage>;
 }): Tool {
   return { ...definition, run: (port, input) => definition.run(port, input as z.output<Input>) };
 }
@@ -116,6 +132,37 @@ async function withDescriptions(port: ToolPort, page: ProjectPage) {
       note: `The response limit was reached: ${omitted.length} tasks carry only descriptionExcerpt. Read them with get_tasks.`,
     } : {},
   };
+}
+
+const maxImageBytes = 1024 * 1024;
+const maxTextBytes = 200 * 1024;
+const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const textTypes = /^(text\/|application\/(json|xml|yaml|x-yaml|toml|javascript|x-sh|sql)\b|[^;]+\+(json|xml)\b)/;
+
+function base64(bytes: Uint8Array) {
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/** Devolve imagens e textos pequenos. Áudio, vídeo e outros arquivos ficam só com os dados do anexo. */
+async function readAttachment(port: ToolPort, taskId: string, attachmentId: string) {
+  const { attachments } = await port.getAttachments(taskId);
+  const attachment = attachments.find(({ id }) => id === attachmentId);
+  if (!attachment) throw new ApiError(404, "NOT_FOUND", "The attachment is not on this task.");
+  const { contentType, size } = attachment;
+  const unreadable = (reason: string) => new ApiError(422, "ATTACHMENT_NOT_READABLE", reason, { attachment });
+  if (imageTypes.has(contentType)) {
+    if (size > maxImageBytes) throw unreadable(`Images up to ${maxImageBytes} bytes can be read; this one has ${size}.`);
+    return new WithImage({ attachment }, { data: base64(await port.readAttachment(attachmentId)), mimeType: contentType });
+  }
+  if (textTypes.test(contentType)) {
+    if (size > maxTextBytes) throw unreadable(`Text files up to ${maxTextBytes} bytes can be read; this one has ${size}.`);
+    return { attachment, text: new TextDecoder().decode(await port.readAttachment(attachmentId)) };
+  }
+  throw unreadable(`Only images (PNG, JPEG, GIF, WebP) and text files can be read. This one is ${contentType}.`);
 }
 
 /** Ferramentas oferecidas aos clientes MCP. Ao mudar esta lista, atualize o tools.json do desktop com `pnpm test -u`. */
@@ -194,6 +241,22 @@ export const tools: Record<string, Tool> = {
     readOnly: true,
     run: (port, input) => port.getComments(input.taskId),
   }),
+  get_attachments: tool({
+    title: "Get a task's attachments",
+    description: "Lists the files attached to a task, oldest first, with name, type and size. "
+      + "Tasks report how many they have in attachmentCount.",
+    input: z.strictObject({ taskId }),
+    readOnly: true,
+    run: (port, input) => port.getAttachments(input.taskId),
+  }),
+  read_attachment: tool({
+    title: "Read an attachment",
+    description: `Returns the content of an attachment: images (PNG, JPEG, GIF, WebP) up to ${maxImageBytes} bytes as an image, `
+      + `and text files up to ${maxTextBytes} bytes as text. Other files cannot be read.`,
+    input: z.strictObject({ taskId, attachmentId: entityId.describe("Attachment id from get_attachments.") }),
+    readOnly: true,
+    run: (port, input) => readAttachment(port, input.taskId, input.attachmentId),
+  }),
   create_task: tool({
     title: "Create a task",
     description: "Creates a task. Without projectId it goes to the Inbox.",
@@ -257,13 +320,17 @@ export const tools: Record<string, Tool> = {
   }),
   reopen_task: tool({
     title: "Reopen a task",
-    description: "Reopens a completed task, and its completed parents. A recurring task cannot be reopened: "
-      + "completing it already moved it to its next date.",
-    input: z.strictObject({ taskId }),
+    description: "Reopens a completed task, and its completed parents. For a recurring task, give the occurrenceId used to "
+      + "complete it: the task moves back to that date. Only its latest completion can be undone.",
+    input: z.strictObject({
+      taskId,
+      occurrenceId: entityId.optional()
+        .describe("Recurring tasks only: the occurrenceId the task had when it was completed, as sent to complete_task."),
+    }),
     readOnly: false,
-    run: async (port, { taskId: id }) => {
+    run: async (port, { taskId: id, occurrenceId }) => {
       const { revision } = await port.getTask(id);
-      return port.reopenTask(id, revision);
+      return occurrenceId ? port.undoCompletion(id, { revision, occurrenceId }) : port.reopenTask(id, revision);
     },
   }),
   add_comment: tool({
@@ -286,12 +353,43 @@ export const tools: Record<string, Tool> = {
     readOnly: false,
     run: (port, input) => port.createProject(input),
   }),
+  edit_project: tool({
+    title: "Edit a project",
+    description: "Changes only the fields provided. The Inbox cannot be renamed or nested.",
+    input: z.strictObject({
+      projectId: entityId.describe("Project id from list_projects."),
+      name: editProjectInput.shape.name,
+      description: editProjectInput.shape.description.describe("Markdown text. Replaces the whole description."),
+      defaultSectionName: editProjectInput.shape.defaultSectionName
+        .describe("Name shown for the tasks outside any section, or null for the default name."),
+      color: editProjectInput.shape.color,
+      icon: editProjectInput.shape.icon,
+      parentId: editProjectInput.shape.parentId.describe("Project id to nest this project under, or null for the top level."),
+    }),
+    readOnly: false,
+    run: async (port, { projectId: id, ...changes }) => {
+      if (!Object.keys(changes).length) throw new ApiError(422, "VALIDATION_ERROR", "Give at least one field to change.");
+      const { project } = await port.getProject(id);
+      return port.editProject(id, { revision: project.revision, ...changes });
+    },
+  }),
   create_label: tool({
     title: "Create a label",
     description: "Creates a label. Assign it with labelIds in create_task or edit_task. Names are unique.",
     input: nameInput,
     readOnly: false,
     run: (port, input) => port.createLabel(input.name),
+  }),
+  rename_label: tool({
+    title: "Rename a label",
+    description: "Renames a label everywhere it is used. Names are unique.",
+    input: z.strictObject({ labelId: entityId.describe("Label id from list_projects."), name: nameInput.shape.name }),
+    readOnly: false,
+    run: async (port, { labelId, name }) => {
+      const label = (await port.getNavigation()).labels.find(({ id }) => id === labelId);
+      if (!label) throw new ApiError(404, "NOT_FOUND", "The label does not exist.");
+      return port.renameLabel(labelId, label.revision, name);
+    },
   }),
   create_section: tool({
     title: "Create a section",
@@ -309,9 +407,28 @@ export const tools: Record<string, Tool> = {
     readOnly: false,
     run: (port, { projectId: id, name, description, ...anchor }) => port.createSection(id, { name, description }, anchor),
   }),
+  edit_section: tool({
+    title: "Edit a section",
+    description: "Renames a section or replaces its description. Changes only the fields provided.",
+    input: z.strictObject({
+      projectId: entityId.describe("Project id of the section, from list_projects."),
+      sectionId: entityId.describe("Section id from get_project."),
+      name: editNamedDetailsInput.shape.name,
+      description: editNamedDetailsInput.shape.description.describe("Markdown text. Replaces the whole description."),
+    }),
+    readOnly: false,
+    run: async (port, { projectId: id, sectionId: section, ...changes }) => {
+      if (changes.name === undefined && changes.description === undefined) {
+        throw new ApiError(422, "VALIDATION_ERROR", "Give name or description.");
+      }
+      const found = (await port.getProject(id)).sections.find(({ id: candidate }) => candidate === section);
+      if (!found) throw new ApiError(404, "NOT_FOUND", "The section is not in this project.");
+      return port.editSection(section, { revision: found.revision, ...changes });
+    },
+  }),
 };
 
-const text = (value: unknown): ToolResult["content"] => [{ type: "text", text: JSON.stringify(value) }];
+const text = (value: unknown): ToolContent[] => [{ type: "text", text: JSON.stringify(value) }];
 
 export function toolFailure(error: object): ToolResult {
   return { content: text({ error }), isError: true };
@@ -327,8 +444,10 @@ export async function callTool(port: ToolPort, workspace: string, call: ToolCall
     return failed({ message: "Invalid arguments.", issues: input.error.issues.map(({ path, message }) => ({ path: path.join("."), message })) });
   }
   try {
-    const result = await tool.run(port, input.data);
-    return { result: { content: text({ workspace, ...result }) }, wrote: !tool.readOnly };
+    const output = await tool.run(port, input.data);
+    const [value, extra]: [object, ToolContent[]] = output instanceof WithImage
+      ? [output.value, [{ type: "image", ...output.image }]] : [output, []];
+    return { result: { content: [...text({ workspace, ...value }), ...extra] }, wrote: !tool.readOnly };
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     const { code, message, details } = error;
@@ -345,6 +464,6 @@ export function toolList() {
       // `format` já descreve datas e ids; o app valida os argumentos de novo.
       override: ({ jsonSchema }) => { if (jsonSchema.format) delete jsonSchema.pattern; },
     }),
-    annotations: { readOnlyHint: readOnly, destructiveHint: name === "edit_task", openWorldHint: false },
+    annotations: { readOnlyHint: readOnly, destructiveHint: name.startsWith("edit_") || name === "rename_label", openWorldHint: false },
   }));
 }

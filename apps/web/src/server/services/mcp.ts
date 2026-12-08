@@ -4,11 +4,13 @@ import { z } from "zod";
 import type { ProductAccess } from "@/server/db/product";
 import { version } from "../../../package.json";
 import { getToday, getUpcoming } from "./agenda";
+import { getRuntime } from "@/server/runtime";
+import { listTaskAttachments, readAttachmentBytes } from "./attachments";
 import { createComment, listComments } from "./comments";
-import { createLabel } from "./labels";
-import { createProject, createSection, getNavigation, getProject } from "./projects";
+import { createLabel, renameLabel } from "./labels";
+import { createProject, createSection, editProject, editSection, getNavigation, getProject } from "./projects";
 import { searchTasks } from "./search";
-import { completeTask, createTask, editTask, getTask, moveTask, reopenTask } from "./tasks";
+import { completeTask, createTask, editTask, getTask, moveTask, reopenTask, undoTaskCompletion } from "./tasks";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Feito is the user's personal task app. Tools act on the user's account on this Feito server, "
@@ -34,15 +36,21 @@ function toolPort({ access, secret }: Server): ToolPort {
     searchTasks: (input) => searchTasks(access, secret, input),
     getTask: (id) => getTask(access, id),
     getComments: (taskId) => listComments(access, taskId),
+    getAttachments: (taskId) => listTaskAttachments(access, getRuntime().attachments, taskId),
+    readAttachment: (id) => readAttachmentBytes(access, getRuntime().attachments, id),
     createTask: (input) => createTask(access, input),
     editTask: (id, input) => editTask(access, id, input),
     completeTask: (id, input) => completeTask(access, id, input),
     moveTask: (id, input) => moveTask(access, id, input),
     reopenTask: (id, revision) => reopenTask(access, id, revision),
+    undoCompletion: (id, input) => undoTaskCompletion(access, id, { ...input, completedChildIds: [] }),
     addComment: (taskId, body) => createComment(access, taskId, { body }),
     createProject: (details) => createProject(access, details),
+    editProject: (id, { revision, ...patch }) => editProject(access, id, revision, patch),
     createLabel: (name) => createLabel(access, name),
+    renameLabel: (id, revision, name) => renameLabel(access, id, revision, name),
     createSection: (projectId, details, anchor) => createSection(access, projectId, details, anchor),
+    editSection: (id, { revision, ...patch }) => editSection(access, id, revision, patch),
   };
 }
 

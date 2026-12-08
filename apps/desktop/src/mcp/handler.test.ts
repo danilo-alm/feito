@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type {
-  CompleteResponse, Label, MoveResponse, Navigation, ProjectPage, ProjectSummary, ReopenResponse, Section, TaskComments, TaskDetail,
+  CompleteResponse, Label, MoveResponse, Navigation, ProjectPage, ProjectSummary, ReopenResponse, Section, TaskAttachments, TaskComments,
+  TaskDetail,
   TodayView,
 } from "@feito/core/types";
 import { toolList } from "@feito/core/mcp/tools";
@@ -11,7 +12,8 @@ import { memoryDesktopBridge } from "../data/memory-bridge";
 import { createToolHandler } from "./handler";
 
 async function memoryBridge(): Promise<Bridge> {
-  const { bridge } = memoryDesktopBridge(async () => { throw new Error("Sem servidor neste teste."); });
+  const { bridge, files } = memoryDesktopBridge(async () => { throw new Error("Sem servidor neste teste."); });
+  bridge.files = files();
   const workspace = newWorkspace();
   await bridge.writeSpace(null, {
     kind: "init", localId: workspace.projects[0].id, snapshot: snapshotPayloadForWorkspace(workspace),
@@ -26,7 +28,9 @@ async function setup() {
   const handle = createToolHandler(desktop, onChange);
   const call = async <T>(name: string, args?: object) => {
     const { content, isError } = await handle({ name, arguments: args });
-    return { isError, body: JSON.parse(content[0].text) as T & { workspace: string } };
+    const [first, ...rest] = content;
+    if (first.type !== "text") throw new Error("A resposta começa pelo JSON.");
+    return { isError, body: JSON.parse(first.text) as T & { workspace: string }, extra: rest };
   };
   return { desktop, onChange, handle, call };
 }
@@ -155,6 +159,74 @@ describe("ferramentas MCP", () => {
     const { body: reopened } = await call<ReopenResponse>("reopen_task", { taskId: task.id });
     expect(reopened.task).toMatchObject({ id: task.id, status: "active", completedAt: null });
     expect(onChange).toHaveBeenCalledTimes(7);
+  });
+
+  it("edita projetos, seções e etiquetas sem pedir a revisão ao modelo", async () => {
+    const { call } = await setup();
+    const { body: project } = await call<ProjectSummary>("create_project", { name: "Casa" });
+    const { body: parent } = await call<ProjectSummary>("create_project", { name: "Vida" });
+    const { body: edited } = await call<ProjectSummary>("edit_project", {
+      projectId: project.id, name: "Casa nova", description: "Mudança", color: "azul", parentId: parent.id,
+    });
+    expect(edited).toMatchObject({ name: "Casa nova", description: "Mudança", color: "azul", parentId: parent.id });
+    expect((await call("edit_project", { projectId: project.id })).isError).toBe(true);
+
+    const { body: section } = await call<Section>("create_section", { projectId: project.id, name: "Cozinha" });
+    expect((await call<Section>("edit_section", { projectId: project.id, sectionId: section.id, name: "Copa" })).body)
+      .toMatchObject({ name: "Copa", description: "" });
+    expect((await call<Section>("edit_section", { projectId: project.id, sectionId: section.id, description: "Armários" })).body)
+      .toMatchObject({ name: "Copa", description: "Armários" });
+    expect((await call("edit_section", { projectId: parent.id, sectionId: section.id, name: "X" })))
+      .toMatchObject({ isError: true, body: { error: { code: "NOT_FOUND" } } });
+
+    const { body: label } = await call<Label>("create_label", { name: "urgente" });
+    expect((await call<Label>("rename_label", { labelId: label.id, name: "agora" })).body).toMatchObject({ id: label.id, name: "agora" });
+    expect((await call<Label>("rename_label", { labelId: label.id, name: "já" })).body.name).toBe("já");
+    expect((await call("rename_label", { labelId: section.id, name: "x" })).isError).toBe(true);
+  });
+
+  it("desfaz a última conclusão de uma tarefa recorrente", async () => {
+    const { call } = await setup();
+    const { body: { referenceDate } } = await call<Navigation>("list_projects");
+    const { body: task } = await call<TaskDetail>("create_task", {
+      title: "Regar plantas", recurrence: { frequency: "daily", anchorDate: referenceDate },
+    });
+    const { body: done } = await call<CompleteResponse>("complete_task", { taskId: task.id, occurrenceId: task.occurrenceId });
+    expect(done.task.dueDate).not.toBe(referenceDate);
+    const { body: undone } = await call<{ task: TaskDetail }>("reopen_task", { taskId: task.id, occurrenceId: task.occurrenceId });
+    expect(undone.task).toMatchObject({ dueDate: referenceDate, occurrenceId: task.occurrenceId });
+    expect((await call("reopen_task", { taskId: task.id, occurrenceId: task.occurrenceId })))
+      .toMatchObject({ isError: true, body: { error: { code: "UNDO_UNAVAILABLE" } } });
+  });
+
+  it("lista anexos e lê imagens e textos", async () => {
+    const { desktop, call } = await setup();
+    const { body: task } = await call<TaskDetail>("create_task", { title: "Com anexos" });
+    const attach = async (name: string, type: string, body: BlobPart) => {
+      const id = crypto.randomUUID();
+      const response = await desktop.fetch(`/api/v1/tasks/${task.id}/attachments`, {
+        method: "POST", body: new Blob([body]),
+        headers: { "X-Attachment-Id": id, "X-File-Name": encodeURIComponent(name), "Content-Type": type },
+      });
+      expect(response.status).toBe(201);
+      return id;
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const image = await attach("tela.png", "image/png", png);
+    const notes = await attach("notas.md", "text/markdown", "# Notas\nção");
+    const audio = await attach("nota.m4a", "audio/mp4", "áudio");
+
+    const { body: list } = await call<TaskAttachments>("get_attachments", { taskId: task.id });
+    expect(list.attachments.map(({ id }) => id)).toEqual([image, notes, audio]);
+    const read = await call<{ attachment: { name: string } }>("read_attachment", { taskId: task.id, attachmentId: image });
+    expect(read.body.attachment.name).toBe("tela.png");
+    expect(read.extra).toEqual([{ type: "image", mimeType: "image/png", data: btoa(String.fromCharCode(...png)) }]);
+    expect((await call<{ text: string }>("read_attachment", { taskId: task.id, attachmentId: notes })).body.text).toBe("# Notas\nção");
+    expect(await call("read_attachment", { taskId: task.id, attachmentId: audio }))
+      .toMatchObject({ isError: true, body: { error: { code: "ATTACHMENT_NOT_READABLE" } } });
+    const { body: other } = await call<TaskDetail>("create_task", { title: "Outra" });
+    expect(await call("read_attachment", { taskId: other.id, attachmentId: image }))
+      .toMatchObject({ isError: true, body: { error: { code: "NOT_FOUND" } } });
   });
 
   it("não conclui a ocorrência seguinte quando a chamada se repete", async () => {
