@@ -4,7 +4,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Bolinha de sincronização: em telas largas fica abaixo do nome, no menu da barra lateral, e a fila abre
- * pelo item “Alterações pendentes”; no celular é um botão no canto direito da barra do topo.
+ * pelo item “Alterações pendentes”; no celular é um botão no canto esquerdo da barra do topo.
  */
 export function syncIndicator(page: Page) {
   const narrow = page.viewportSize()!.width < 600;

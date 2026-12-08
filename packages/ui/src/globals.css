@@ -2323,23 +2323,24 @@ svg.ic-repeat{color:var(--accent-text)}
   }
 }
 
-/* No celular, a bolinha fecha a barra do topo, no canto direito, com o tamanho dos outros botões. */
+/* No celular, a bolinha abre a barra do topo, no canto esquerdo (depois do Voltar), com o tamanho dos outros botões. */
 .m-top .sync-top {
+  flex: none;
   width: 44px;
   height: 44px;
-  margin-inline-start: auto;
 }
 
 .m-top .sync-top::before {
   content: none;
 }
 
-.m-top .tools + .sync-top,
-.m-top .m-top-title ~ .sync-top {
-  margin-inline-start: 0;
+.m-top .sync-top .sync-status-label {
+  inset-inline-start: calc(100% + 4px);
+  inset-inline-end: auto;
 }
 
-.sync-top .sync-status-label {
+/* Na faixa de título da janela estreita, a bolinha fecha as ferramentas, à direita. */
+.tb-tools-compact .sync-top .sync-status-label {
   inset-inline-end: calc(100% + 4px);
 }
 

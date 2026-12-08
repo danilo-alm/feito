@@ -6,24 +6,6 @@ const matchesTheme = (locator: Locator) => expect.poll(() => locator.evaluate((e
   getComputedStyle(element).backgroundColor === getComputedStyle(document.documentElement).backgroundColor,
 )).toBe(true);
 
-test("permite esconder o indicador e mantém a escolha ao recarregar", async ({ page }) => {
-  await page.goto("/settings#aparencia");
-  const toggle = page.getByRole("switch", { name: "Mostrar indicador de sincronização", exact: true });
-  const sync = syncIndicator(page);
-  await expect(toggle).toBeChecked();
-  await expect(sync.dot).toBeVisible();
-  await toggle.click();
-  await expect(toggle).not.toBeChecked();
-  await expect(sync.dot).toHaveCount(0);
-  await page.reload();
-  await expect(toggle).not.toBeChecked();
-  await expect(sync.dot).toHaveCount(0);
-  await toggle.focus();
-  await toggle.press("Space");
-  await expect(toggle).toBeChecked();
-  await expect(sync.dot).toBeVisible();
-});
-
 test("a bolinha fica no menu do nome ou no topo e revela o estado ao receber foco", async ({ page }) => {
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
@@ -34,11 +16,11 @@ test("a bolinha fica no menu do nome ou no topo e revela o estado ao receber foc
   await expect(page.locator(".sync-status:visible, .sync-dot:visible")).toHaveCount(1);
   await expect(sync.label).toHaveCSS("opacity", "0");
   if (sync.narrow) {
-    // No canto direito da barra do topo, do tamanho dos outros botões.
+    // No canto esquerdo da barra do topo, do tamanho dos outros botões.
     const box = (await sync.button.boundingBox())!;
     const top = (await page.locator(".m-top").boundingBox())!;
     await expect(sync.button).toHaveCSS("width", "44px");
-    expect(box.x + box.width).toBeGreaterThan(top.x + top.width - 16);
+    expect(box.x).toBeLessThan(top.x + 24);
     expect(box.y).toBeGreaterThanOrEqual(top.y);
     expect(box.y + box.height).toBeLessThanOrEqual(top.y + top.height);
   } else {

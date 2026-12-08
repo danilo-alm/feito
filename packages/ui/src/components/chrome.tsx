@@ -476,6 +476,7 @@ export function PageHeader({
       </div>
       <div className={`m-top${scrolled ? " scrolled" : ""}${back ? "" : " no-back"}`}>
         {back ? <BackButton to={back} label={backLabel} /> : !sidebar && crumb}
+        <SyncStatusTop />
         {compactTitle ? <>
           {compactTitle}
           <div className="tools">{mobileTools ?? tools}</div>
@@ -483,7 +484,6 @@ export function PageHeader({
           <span className="m-top-title" style={{ flex: 1, fontWeight: 700, fontSize: "1.0625rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} aria-hidden={!scrolled}>{mobileTitle}</span>
           {mobileTools ?? tools}
         </>}
-        <SyncStatusTop />
       </div>
     </>
   );

@@ -4,7 +4,7 @@ import { useSyncIndicator, type SyncIndicator } from "./app";
 import { useT } from "./language";
 
 // A bolinha da sincronização tem três lugares: o menu do nome (account-menu.tsx) em telas largas,
-// o canto direito da barra do topo no celular e, com a barra lateral recolhida, o canto de baixo da tela.
+// o canto esquerdo da barra do topo no celular (o direito na faixa de título da janela estreita) e, com a barra lateral recolhida, o canto de baixo da tela.
 
 function SyncButton({ sync, className }: { sync: SyncIndicator; className: string }) {
   const t = useT();
@@ -27,7 +27,7 @@ export function SyncStatus() {
   return sync ? <SyncButton sync={sync} className="sync-corner" /> : null;
 }
 
-/** Canto direito da barra do topo no celular. */
+/** Barra do topo no celular, à esquerda; na faixa de título da janela estreita, à direita. */
 export function SyncStatusTop() {
   const sync = useSyncIndicator();
   return sync ? <SyncButton sync={sync} className="sync-top" /> : null;

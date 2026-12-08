@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { FONT_SIZE, fontSize, rootFontSize } from "@feito/ui/client/appearance";
-import { syncIndicatorShown } from "@feito/ui/client/device-preferences";
 import type { Appearance } from "@feito/ui/client/themes";
 
 describe("tamanho do texto do aparelho", () => {
@@ -19,13 +18,3 @@ describe("tamanho do texto do aparelho", () => {
   });
 });
 
-describe("indicador de sincronização", () => {
-  it("aparece em todos os estados quando ligado", () => {
-    for (const state of ["current", "syncing", "paused", "offline", "error"]) expect(syncIndicatorShown(state, false)).toBe(true);
-  });
-
-  it("desligado, só volta quando a sincronização tem um problema", () => {
-    for (const state of ["current", "syncing", "paused"]) expect(syncIndicatorShown(state, true)).toBe(false);
-    for (const state of ["offline", "login", "error", "disconnected"]) expect(syncIndicatorShown(state, true)).toBe(true);
-  });
-});

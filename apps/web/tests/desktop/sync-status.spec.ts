@@ -10,23 +10,12 @@ for (const narrow of [false, true]) {
       origin: "https://feito.example", user: { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" },
       confirmed: workspace, working: workspace, pending: [], cursor: 0,
     } } });
-    await page.goto("/#/settings#aparencia");
-    const toggle = page.getByRole("switch", { name: "Mostrar indicador de sincronização", exact: true });
+    await page.goto("/#/today");
     const sync = syncIndicator(page);
-    await expect(toggle).toBeChecked();
     await expect(sync.dot).toBeVisible();
     // Uma bolinha só: no canto de baixo ela só aparece com a barra lateral recolhida.
     await expect(page.locator(".sync-corner")).toBeHidden();
     await expect(page.locator(".sync-status:visible, .sync-dot:visible")).toHaveCount(1);
-    await toggle.click();
-    await expect(sync.dot).toHaveCount(0);
-    await page.reload();
-    await expect(toggle).not.toBeChecked();
-    await expect(sync.dot).toHaveCount(0);
-    await toggle.focus();
-    await toggle.press("Space");
-    await expect(toggle).toBeChecked();
-    await expect(sync.dot).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`light-${narrow ? "narrow" : "wide"}.png`) });
 
     await page.emulateMedia({ colorScheme: "dark" });

@@ -87,10 +87,6 @@ function deviceNumber(key: string) {
   return { set, useValue };
 }
 
-export const { set: setSyncIndicatorHidden, useValue: useSyncIndicatorHidden } = deviceToggle("feito:hide-sync-indicator");
-/** Estados em que a sincronização vai bem; com o indicador desligado, a bolinha só volta quando algo dá errado. */
-const QUIET_SYNC_STATES = new Set(["current", "syncing", "paused"]);
-export const syncIndicatorShown = (state: string, hidden: boolean) => !hidden || !QUIET_SYNC_STATES.has(state);
 /** Corretor ortográfico nos campos de título, descrição e comentário; ligado até a pessoa desligar. */
 export const { set: setSpellcheckDisabled, useValue: useSpellcheckDisabled } = deviceToggle("feito:spellcheck-off");
 export const useSpellcheck = () => !useSpellcheckDisabled();
