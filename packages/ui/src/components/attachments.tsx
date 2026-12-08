@@ -405,12 +405,10 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
           <div className="pv-message" role="alert">{errorMessage(error)}<button type="button" className="btn" onClick={retry}>{t("Tentar de novo")}</button></div>
         ) : broken === photo.id ? <div className="pv-message" role="alert">{t("Não dá para mostrar esta foto aqui. Baixe o arquivo para abrir.")}</div>
           : (!content || !zoom.ready) && <Skeleton className="sk-photo"><SkeletonBlock width="100%" height={240} /></Skeleton>}
-        {photos.length > 1 && (
-          <>
-            <button type="button" className="icon-btn pv-nav prev" aria-label={t("Foto anterior")} disabled={index === 0} onClick={() => step(-1)}><IconChevronLeft /></button>
-            <button type="button" className="icon-btn pv-nav next" aria-label={t("Próxima foto")} disabled={index === photos.length - 1} onClick={() => step(1)}><IconChevronRight /></button>
-          </>
-        )}
+      </div>
+      <div className="pv-controls">
+        {photos.length > 1 && <button type="button" className="icon-btn pv-nav prev" aria-label={t("Foto anterior")}
+          disabled={index === 0} onClick={() => step(-1)}><IconChevronLeft /></button>}
         {shown && zoom.ready && (
           // aria-disabled mantém o foco no botão quando a ação o desativa, e os atalhos continuam valendo.
           <div className="pv-tools" role="toolbar" aria-label={t("Zoom")}>
@@ -426,6 +424,8 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
               aria-disabled={zoom.percent === 100} onClick={zoom.actualSize}><IconActualSize /></button>
           </div>
         )}
+        {photos.length > 1 && <button type="button" className="icon-btn pv-nav next" aria-label={t("Próxima foto")}
+          disabled={index === photos.length - 1} onClick={() => step(1)}><IconChevronRight /></button>}
       </div>
       {photos.length > 1 && (
         <div className="pv-strip">

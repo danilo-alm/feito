@@ -4,7 +4,7 @@ import type { StoredAttachment } from "../../../desktop/src/data/attachments";
 import { handleLocal } from "../../../desktop/src/data/local";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
-for (const viewport of [{ width: 1000, height: 700 }, { width: 390, height: 700 }]) {
+for (const viewport of [{ width: 1000, height: 700 }, { width: 375, height: 700 }]) {
   test(`o detalhe longo e a foto aberta cabem abaixo da barra de título (${viewport.width}px)`, async ({ page }, info) => {
     await page.setViewportSize(viewport);
     const created = await handleLocal(newPortugueseWorkspace(), {
@@ -22,10 +22,11 @@ for (const viewport of [{ width: 1000, height: 700 }, { width: 390, height: 700 
       internals.invoke = async (command, args) => {
         if (command === "list_local_attachments") return photos;
         if (command !== "read_local_attachment") return invoke(command, args);
-        const canvas = new OffscreenCanvas(1200, 1600);
+        const landscape = (args as { id: string }).id === photos[1].id;
+        const canvas = new OffscreenCanvas(landscape ? 1600 : 1200, landscape ? 1200 : 1600);
         const context = canvas.getContext("2d")!;
         context.fillStyle = "#88aacc";
-        context.fillRect(0, 0, 1200, 1600);
+        context.fillRect(0, 0, canvas.width, canvas.height);
         return (await canvas.convertToBlob()).arrayBuffer();
       };
     }, photos);
@@ -61,6 +62,21 @@ for (const viewport of [{ width: 1000, height: 700 }, { width: 390, height: 700 
     await expect(viewer.getByRole("img", { name: "frente.png" })).toBeVisible();
     await fits(viewer);
     await page.screenshot({ path: info.outputPath("foto.png") });
+    if (viewport.width < 600) {
+      for (const name of ["frente.png", "fundos.png"]) {
+        const image = viewer.getByRole("img", { name });
+        const zoom = viewer.getByRole("toolbar", { name: "Zoom" });
+        await expect(image).toBeVisible();
+        await expect(zoom).toBeVisible();
+        const imageBox = (await image.boundingBox())!;
+        for (const control of [zoom, viewer.getByRole("button", { name: "Foto anterior" }), viewer.getByRole("button", { name: "Próxima foto" })]) {
+          expect((await control.boundingBox())!.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height);
+        }
+        const close = (await viewer.getByRole("button", { name: "Fechar (Esc)" }).boundingBox())!;
+        expect(close.y + close.height).toBeLessThanOrEqual(imageBox.y);
+        if (name === "frente.png") await viewer.getByRole("button", { name: "Próxima foto" }).click();
+      }
+    }
     // Um clique real falha se a barra cobrir o botão.
     await viewer.getByRole("button", { name: "Fechar (Esc)" }).click();
     await expect(viewer).toHaveCount(0);
