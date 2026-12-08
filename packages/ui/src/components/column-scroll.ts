@@ -15,6 +15,12 @@ const INTENT = 5;
 export const isColumnBody = (node: EventTarget | null): node is HTMLElement =>
   node instanceof HTMLElement && node.matches(COLUMN_BODY);
 
+/** `onScroll` da coluna: longe do topo, ela marca `data-scrolled` e as tarefas que passam do cabeçalho esmaecem. */
+export function markColumnScroll(event: { currentTarget: HTMLElement }) {
+  const body = event.currentTarget;
+  body.toggleAttribute("data-scrolled", body.scrollTop > 0);
+}
+
 /**
  * Rola a coluna do Painel até o item aparecer; sem coluna em volta, não faz nada.
  * Mede pela posição no layout: durante as animações de lista, o item é desenhado onde estava antes.

@@ -15,18 +15,20 @@ export function SkeletonBlock({ width, height = 12, round = false }: { width: nu
   return <span className={`sk-block${round ? " round" : ""}`} style={{ width, height }} />;
 }
 
+const ICON_SIZE = { task: 18, menu: 18, card: 18, detail: 32, attachment: 40, text: 0 } as const;
+
 export function SkeletonRows({ rows = 4, kind = "task", heading = false }: {
-  rows?: number; kind?: "task" | "menu" | "detail" | "text" | "card"; heading?: boolean;
+  rows?: number; kind?: "task" | "menu" | "detail" | "text" | "card" | "attachment"; heading?: boolean;
 }) {
   return (
     <div className={`sk-rows sk-${kind}-rows`}>
       {heading && <div className="sk-group-head"><SkeletonBlock width={126} height={14} /></div>}
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="sk-row">
-          {kind !== "text" && <SkeletonBlock width={kind === "detail" ? 32 : 18} height={kind === "detail" ? 32 : 18} round={kind === "task" || kind === "card"} />}
+          {kind !== "text" && <SkeletonBlock width={ICON_SIZE[kind]} height={ICON_SIZE[kind]} round={kind === "task" || kind === "card"} />}
           <div className="sk-row-copy">
             <SkeletonBlock width={`${[72, 54, 65, 46][index % 4]}%`} />
-            {kind === "detail" && <SkeletonBlock width="38%" height={9} />}
+            {(kind === "detail" || kind === "attachment") && <SkeletonBlock width="38%" height={9} />}
           </div>
         </div>
       ))}

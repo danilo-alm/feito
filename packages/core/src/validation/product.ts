@@ -61,6 +61,8 @@ export const projectView = z.strictObject({
   layout: z.enum(["list", "board", "calendar", "table"]),
   sortMode: z.enum(["manual", "date", "priority"]),
   showCompleted: z.boolean(),
+  /** Activity chart above the tasks. Absent, it follows the default chosen in Settings. */
+  showActivity: z.boolean().optional(),
 });
 export const defaultsForView: z.infer<typeof projectView> = {
   layout: "list", sortMode: "manual", showCompleted: false,

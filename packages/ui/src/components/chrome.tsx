@@ -480,7 +480,7 @@ export function PageHeader({
           {compactTitle}
           <div className="tools">{mobileTools ?? tools}</div>
         </> : <>
-          <span className="m-top-title" style={{ flex: 1, fontWeight: 700, fontSize: 17, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} aria-hidden={!scrolled}>{mobileTitle}</span>
+          <span className="m-top-title" style={{ flex: 1, fontWeight: 700, fontSize: "1.0625rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} aria-hidden={!scrolled}>{mobileTitle}</span>
           {mobileTools ?? tools}
         </>}
         <SyncStatusTop />

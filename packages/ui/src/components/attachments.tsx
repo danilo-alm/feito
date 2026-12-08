@@ -16,7 +16,7 @@ import { AudioPlayer } from "./audio-player";
 import { AudioRecorderDialog } from "./audio-recorder";
 import {
   IconActualSize, IconCamera, IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconFileUp, IconFitScreen, IconImage, IconMic, IconMore,
-  IconPaperclip, IconTrash, IconUpload, IconX, IconZoomIn, IconZoomOut,
+  IconTrash, IconUpload, IconX, IconZoomIn, IconZoomOut,
 } from "./icons";
 import { usePhotoZoom } from "./photo-zoom";
 import { translateMessage } from "../client/locale";
@@ -157,7 +157,6 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
   // No celular, a lista costuma estar abaixo da parte visível quando o arquivo é escolhido.
   useEffect(() => { if (newest && variant === "mobile") section.current?.scrollIntoView({ block: "end" }); }, [newest, variant]);
   const page = query.data;
-  const add = (files: PendingFile[]) => attachFiles(task.id, files);
 
   const attachments = page?.attachments ?? [];
   const photos = attachments.filter(({ kind }) => kind === "image");
@@ -168,26 +167,16 @@ export function TaskAttachments({ task, variant }: { task: TaskDetail; variant: 
   useReadReveal(page ? true : failed ? undefined : false, {
     ref: section, key: task.id, selector: ":scope > :is(.at-photos, .at-row:not([data-upload]))",
   });
-  if (!total && !uploads.length) {
-    return variant === "mobile" ? null : (
-      <div className="at-empty">
-        <AttachButton onFiles={add} className="add-task" label={t("Anexar arquivo")}>
-          <span className="plus"><IconPaperclip /></span>{t("Anexar arquivo")}
-        </AttachButton>
-      </div>
-    );
-  }
+  // O botão de anexar fica no detalhe da tarefa, ao lado de "Adicionar subtarefa".
+  if (!total && !uploads.length) return null;
   return (
     <section ref={section} className={`at at-${variant}`} aria-label={t("Anexos")}>
       <div className="at-h">
         <h3>{t("Anexos")}</h3>
         {total > 0 && <span className="sub">{total}</span>}
         {page?.offline && <span className="at-offline" role="status">{t("Sem conexão")}</span>}
-        {variant === "desktop" && (
-          <AttachButton onFiles={add} className="btn ghost at-add" label={t("Anexar")}><IconPaperclip />{t("Anexar")}</AttachButton>
-        )}
       </div>
-      {!page && !failed && <ListSkeleton kind="detail" rows={Math.min(total, 3)} />}
+      {!page && !failed && <ListSkeleton kind="attachment" rows={Math.min(total, 4)} />}
       {failed && (
         <div className="at-row at-bad" role="alert">
           <span className="at-text"><strong>{t("Não foi possível carregar os anexos.")}</strong><span>{errorMessage(query.error)}</span></span>

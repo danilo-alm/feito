@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { isHexAccent } from "@feito/core/types";
 import { customAccentTokens } from "./accent-colors";
 import { MOTION_FALLBACK_MS, parseDuration } from "./presence";
-import { chosenDark, chosenLight, isFeitoTheme, systemColorScheme, type Appearance } from "./themes";
+import { chosenDark, chosenLight, FONT_SIZES, isFeitoTheme, systemColorScheme, type Appearance, type FontSize } from "./themes";
 
 // O tema pertence ao aparelho: não entra nas preferências da conta nem na sincronização.
 // O script em apps/web/src/app/layout.tsx lê a mesma chave antes da primeira pintura.
@@ -77,6 +77,12 @@ export const contentWidth = (value: Appearance) =>
     ? Math.round(Math.min(CONTENT_WIDTH.max, Math.max(CONTENT_WIDTH.min, value.contentWidth)))
     : CONTENT_WIDTH.default;
 
+/** Escala do texto sobre o tamanho do navegador. O CSS usa rem nas fontes, então o tamanho na raiz muda todo o texto. */
+export const FONT_SCALE: Record<FontSize, number> = { small: 0.875, default: 1, large: 1.125, larger: 1.25 };
+
+export const fontSize = (value: Appearance): FontSize =>
+  FONT_SIZES.includes(value.fontSize as FontSize) ? value.fontSize as FontSize : "default";
+
 export const useAppearance = () => useSyncExternalStore(subscribe, getAppearance, () => initial);
 
 function isDark(value: Appearance, systemDark: boolean) {
@@ -87,7 +93,7 @@ function displayedTheme(value: Appearance, systemDark: boolean) {
   return isDark(value, systemDark) ? chosenDark(value) : chosenLight(value);
 }
 
-/** Aplica o modo, o tema claro ou escuro escolhido, a cor de destaque e a largura do conteúdo no elemento raiz. */
+/** Aplica o modo, o tema claro ou escuro escolhido, a cor de destaque, a largura do conteúdo e o tamanho do texto no elemento raiz. */
 export function applyAppearance() {
   const value = getAppearance();
   const systemDark = systemColorScheme().matches;
@@ -99,6 +105,9 @@ export function applyAppearance() {
   const width = contentWidth(value);
   if (width === CONTENT_WIDTH.default) root.style.removeProperty("--content-width");
   else root.style.setProperty("--content-width", `${width}px`);
+  const scale = FONT_SCALE[fontSize(value)];
+  if (scale === 1) root.style.removeProperty("font-size");
+  else root.style.fontSize = `${scale * 100}%`;
   if (isHexAccent(value.accent) && isFeitoTheme(theme)) {
     const { accent, hover, foreground } = customAccentTokens(value.accent, dark);
     root.dataset.accent = "custom";

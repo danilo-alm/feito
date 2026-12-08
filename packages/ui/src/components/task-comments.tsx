@@ -9,6 +9,7 @@ import { useQuery } from "../client/store";
 import { useApp } from "./app";
 import { IconArrowUp, IconChevronDown, IconEdit, IconMore, IconTrash } from "./icons";
 import { useT } from "./language";
+import { useSpellcheck } from "../client/device-preferences";
 import { Collapse, useReadReveal } from "./motion";
 import { TaskMarkdown } from "./task-markdown";
 import { MenuButton, ReadFallback, useAutoGrow } from "./ui";
@@ -152,6 +153,7 @@ function CommentField({ value, label, placeholder, autoFocus, onChange, onSubmit
   onChange: (value: string) => void; onSubmit: () => void; onCancel: (field: HTMLTextAreaElement) => void;
 }) {
   const grow = useAutoGrow(value);
+  const spellCheck = useSpellcheck();
   const ref = useCallback((element: HTMLTextAreaElement | null) => {
     grow(element);
     // Ao editar, o cursor começa no fim do texto.
@@ -172,7 +174,7 @@ function CommentField({ value, label, placeholder, autoFocus, onChange, onSubmit
     }
   };
   return (
-    <textarea ref={ref} className="cm-field" rows={1} value={value} aria-label={label} placeholder={placeholder}
+    <textarea ref={ref} className="cm-field" rows={1} value={value} aria-label={label} placeholder={placeholder} spellCheck={spellCheck}
       maxLength={MAX_COMMENT} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} />
   );
 }

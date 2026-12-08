@@ -41,9 +41,9 @@ export function ExportForm({ target, onDone }: { target: Target; onDone: () => v
               <span className={s.choiceText}>
                 <span style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
                   <span className={s.choiceName}>{item.name}</span>
-                  <span className={s.sub} style={{ fontSize: 12 }}>{t(item.fileKind)}</span>
+                  <span className={s.sub} style={{ fontSize: ".75rem" }}>{t(item.fileKind)}</span>
                 </span>
-                <span className={s.sub} style={{ fontSize: 13 }}>{t(item.description)}</span>
+                <span className={s.sub} style={{ fontSize: ".8125rem" }}>{t(item.description)}</span>
               </span>
               <span className={s.tick} aria-hidden="true"><IconCheck /></span>
             </button>
@@ -55,7 +55,7 @@ export function ExportForm({ target, onDone }: { target: Target; onDone: () => v
         <div key={option.id} className={s.option}>
           <div>
             <span id={`export-${option.id}`} style={{ fontWeight: 600 }}>{t(option.label)}</span>
-            <span className={s.sub} style={{ fontSize: 13 }}>{t(option.hint)}</span>
+            <span className={s.sub} style={{ fontSize: ".8125rem" }}>{t(option.hint)}</span>
           </div>
           <button type="button" className={`switch${options[option.id] ? " on" : ""}`} role="switch"
             aria-checked={options[option.id]} aria-labelledby={`export-${option.id}`}

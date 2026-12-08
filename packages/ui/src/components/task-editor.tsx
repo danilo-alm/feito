@@ -1,6 +1,7 @@
 "use client";
 import { ListSkeleton } from "./skeleton";
 import { useT } from "./language";
+import { useSpellcheck } from "../client/device-preferences";
 
 // Editor rápido de tarefa: o mesmo formulário serve à edição em linha (no lugar da tarefa), à criação em linha
 // (no lugar de "Adicionar tarefa") e ao diálogo de adicionar (Q, botão da barra lateral e celular).
@@ -108,6 +109,15 @@ async function saveEdits(task: TaskItem, before: TaskDraft, after: TaskDraft, fu
   return "saved" as const;
 }
 
+/** Pergunta antes de descartar uma criação com texto ou anexos escolhidos. */
+export async function confirmDiscardDraft(app: ReturnType<typeof useApp>, t: ReturnType<typeof useT>, text: DraftText | null, files = 0) {
+  if (!files && (!text || (!text.title.trim() && !text.description.trim()))) return true;
+  return app.confirm({
+    title: t("Descartar a tarefa?"), body: t("O que você escreveu nesta tarefa será perdido."),
+    confirmLabel: t("Descartar"), danger: true,
+  });
+}
+
 export function TaskEditor({
   initial, variant, parentTitle, canRepeat = true, lockDestination = false, lateDescription, descriptionFallback, submitLabel, resetOnSubmit = false,
   onSubmit, onCancel, titleRef, flipKey, hint,
@@ -129,6 +139,7 @@ export function TaskEditor({
   hint?: ReactNode;
 }) {
   const t = useT();
+  const spellCheck = useSpellcheck();
   const app = useApp();
   const id = useId();
   const [draft, setDraft] = useState(initial);
@@ -198,6 +209,14 @@ export function TaskEditor({
     };
   }, [inline, title]);
 
+  const cancel = async () => {
+    if (resetOnSubmit && !await confirmDiscardDraft(app, t, latest.current, latest.current.files?.length)) {
+      title.current?.focus();
+      return;
+    }
+    onCancel();
+  };
+
   const submit = async () => {
     const text = draft.title.trim();
     if (!text || busy) return;
@@ -257,17 +276,17 @@ export function TaskEditor({
       {chip("more", <IconPlus />, false, t("Mais opções"), "te-plus")}
       {chip("date", <>{draft.dueDate
         ? <DueIcon tone={dueTone(draft.dueDate, app.reference)} day={dayOfMonth(draft.dueDate)} />
-        : <IconCalendar />}{draft.dueDate ? dateLabel(draft.dueDate, app.reference) : t("Data")}</>, !!draft.dueDate, t("Data"),
+        : <IconCalendar />}<span className="pill-text">{draft.dueDate ? dateLabel(draft.dueDate, app.reference) : t("Data")}</span></>, !!draft.dueDate, t("Data"),
         draft.dueDate ? `tone-${dueTone(draft.dueDate, app.reference)}` : "")}
-      {hasDate && draft.dueTime && chip("time", <><IconClock />{formatTime(draft.dueTime, app.timeFormat)}</>, true, t("Horário"))}
-      {draft.frequency && chip("repeat", <><IconRepeat />{t(FREQUENCIES.find((option) => option.value === draft.frequency)?.label ?? "").split(",")[0]}</>, true, t("Repetir"))}
-      {chip("priority", <><IconFlag style={{ color: "var(--pc)" }} />{draft.priority < 4 ? `P${draft.priority}` : t("Prioridade")}</>,
+      {hasDate && draft.dueTime && chip("time", <><IconClock /><span className="pill-text">{formatTime(draft.dueTime, app.timeFormat)}</span></>, true, t("Horário"))}
+      {draft.frequency && chip("repeat", <><IconRepeat /><span className="pill-text">{t(FREQUENCIES.find((option) => option.value === draft.frequency)?.label ?? "").split(",")[0]}</span></>, true, t("Repetir"))}
+      {chip("priority", <><IconFlag style={{ color: "var(--pc)" }} /><span className="pill-text">{draft.priority < 4 ? `P${draft.priority}` : t("Prioridade")}</span></>,
         draft.priority < 4, t("Prioridade"), `p${draft.priority}`)}
       {draft.labelIds.length > 0 && chip("labels", <><IconTag style={{ color: tagColor(draft.labelIds[0]) }} />
-        {draft.labelIds.map((labelId) => labels.find((label) => label.id === labelId)?.name ?? t("Etiqueta")).join(", ")}</>, true, t("Etiquetas"))}
+        <span className="pill-text">{draft.labelIds.map((labelId) => labels.find((label) => label.id === labelId)?.name ?? t("Etiqueta")).join(", ")}</span></>, true, t("Etiquetas"))}
       {attachable && (
         <AttachButton className={`pill${files.length ? " on" : ""}`} label={t("Anexar")} onFiles={addFiles}>
-          <IconPaperclip />{files.length === 1 ? t("1 anexo") : files.length ? t("{0} anexos", [files.length]) : t("Anexar")}
+          <IconPaperclip /><span className="pill-text">{files.length === 1 ? t("1 anexo") : files.length ? t("{0} anexos", [files.length]) : t("Anexar")}</span>
         </AttachButton>
       )}
       {inline && !lockDestination && destination}
@@ -285,13 +304,15 @@ export function TaskEditor({
         // Eventos de diálogos abertos pelo editor também passam por aqui.
         if (inline && event.key === "Escape" && event.currentTarget.contains(event.target as Node)) {
           event.preventDefault();
-          onCancel();
+          // A confirmação abre ainda neste evento: sem parar aqui, o mesmo Esc chega ao document e a fecha.
+          event.stopPropagation();
+          void cancel();
         }
       }}>
       {parentTitle && <div className="crumb"><IconSub className="sm" />{t("Subtarefa de")}{" "}{parentTitle}</div>}
       <label htmlFor={`${id}-title`} className="sr-only">{t("Título da tarefa")}</label>
       <input id={`${id}-title`} ref={titleField} className={inline ? "te-title" : "qa-title"} placeholder={t("Nome da tarefa")} value={draft.title}
-        maxLength={500} autoComplete="off" onChange={(event) => set({ title: event.target.value })} />
+        maxLength={500} autoComplete="off" spellCheck={spellCheck} onChange={(event) => set({ title: event.target.value })} />
       {loadingDescription && descriptionFallback ? descriptionFallback : <TaskDescription id={`${id}-desc`} className={inline ? "te-desc" : "qa-desc"} rows={1} maxLength={10_000}
         placeholder={loadingDescription ? t("Carregando descrição…") : t("Descrição")} readOnly={loadingDescription} value={draft.description}
         onValueChange={(description) => { descTouched.current = true; set({ description }); }}
@@ -309,7 +330,7 @@ export function TaskEditor({
         <div className="te-bar">
           {chips}
           <span className="te-actions">
-            <button type="button" className="icon-btn" onClick={onCancel} aria-label={t("Cancelar (Esc)")} data-tooltip={t("Cancelar (Esc)")}><IconX /></button>
+            <button type="button" className="icon-btn" onClick={() => void cancel()} aria-label={t("Cancelar (Esc)")} data-tooltip={t("Cancelar (Esc)")}><IconX /></button>
             <button type="submit" className="te-ok" disabled={!draft.title.trim() || busy} aria-label={submitLabel} data-tooltip={`${submitLabel} (Enter)`}>
               <IconCheck />
             </button>
@@ -322,7 +343,7 @@ export function TaskEditor({
             {!lockDestination && destination}
             {hint}
             <span style={{ flex: 1 }} />
-            <button type="button" className="btn ghost" onClick={onCancel}>{t("Cancelar")}</button>
+            <button type="button" className="btn ghost" onClick={() => void cancel()}>{t("Cancelar")}</button>
             <button type="submit" className="btn primary" disabled={!draft.title.trim() || busy}>{submitLabel}</button>
           </div>
         </>

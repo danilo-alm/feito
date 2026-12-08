@@ -20,7 +20,7 @@ import { useApp } from "./app";
 import {
   IconCheck, IconCheckCircle, IconChevronRight, IconFocus, IconInbox, IconHelp, IconMinus, IconPause, IconPlay, IconPlus, IconSearch, IconX,
 } from "./icons";
-import { useContentResize } from "./motion";
+import { prefersReducedMotion, useContentResize } from "./motion";
 import { useT } from "./language";
 import { ProjectGlyph } from "./project-style";
 import { SidebarName } from "./sidebar-resize";
@@ -363,6 +363,16 @@ export function FocusStartDialog({ defaults, onClose }: { defaults: FocusDefault
     { id: nav.inbox.projectId, name: t("Entrada"), count: nav.inbox.activeCount, depth: 0, inbox: true },
     ...projectTree(nav.projects).map(({ project, depth }) => ({ id: project.id, name: project.name, count: project.activeCount, depth, inbox: false })),
   ] : [];
+
+  // “Focar” on a project preselects it, and it may sit below the visible part of the list.
+  const projectCount = projects.length;
+  useEffect(() => {
+    if (!open || scope !== "project" || !projectId || !projectCount) return;
+    const frame = requestAnimationFrame(() => panel.current
+      ?.querySelector<HTMLElement>('#focus-scope [role="radio"][aria-checked="true"]')
+      ?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }));
+    return () => cancelAnimationFrame(frame);
+  }, [open, scope, projectId, projectCount]);
 
   const choose = (next: Scope, focusTab = false) => {
     setScope(next);

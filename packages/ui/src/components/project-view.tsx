@@ -17,8 +17,9 @@ import { applySavedProject, restyleProject } from "../client/project-mutations";
 import { editKey, insertKey, useEditorOpen } from "../client/editor-store";
 import { sidewaysScroll } from "../client/sideways-scroll";
 import { getQueryData, invalidate, setQueryData, useQuery } from "../client/store";
+import { useProjectActivityHidden } from "../client/device-preferences";
 import {
-  keyboardPlan, maxOverviewDepth, menuActions, originSlot, resolveSlot, sectionName, slotRows, taskBranch, taskMap,
+  boardColumns, keyboardPlan, maxOverviewDepth, menuActions, originSlot, resolveSlot, sectionName, slotRows, taskBranch, taskMap,
   unnamedColumnTitle, type KeyAction, type Plan, type Slot,
 } from "../client/tree";
 import { isTemporaryTask, moveTask } from "../client/task-mutations";
@@ -29,13 +30,13 @@ import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader, PageTaskCount, useTitleAboveView } from "./chrome";
 import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
-import { isColumnBody, revealInColumn, useColumnAutoScroll } from "./column-scroll";
+import { isColumnBody, markColumnScroll, revealInColumn, useColumnAutoScroll } from "./column-scroll";
 import { Collapse, flipFrom, motionMs, refreshFlip, useReadReveal } from "./motion";
 import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
 import { usePageFilter } from "./page-filter";
-import { ProjectActivity } from "./project-activity";
+import { ProjectActivity, ProjectEmptyState } from "./project-activity";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
 import { useTaskActions } from "./task-actions";
@@ -47,7 +48,6 @@ import { SORT_LABEL, ViewMenu } from "./view-menu";
 import { CalendarLayout } from "./project-calendar";
 import { TableLayout } from "./project-table";
 import { useViewToolsSlot, ViewToolsProvider } from "./view-tools";
-import { EmptyState } from "./empty-state";
 
 const groupNode = (sectionId: string | null) => document.querySelector<HTMLElement>(`[data-drop-group="${groupKey(sectionId)}"]`);
 const noCollapsedTasks: ReadonlySet<string> = new Set();
@@ -246,6 +246,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     arrange(task.id, action);
   }, [page, arrange]);
 
+  const activityHiddenByDefault = useProjectActivityHidden();
   const changeView = async (patch: Parameters<typeof api.projects.setView>[1]) => {
     if (!page) return;
     query.mutate((current) => current && { ...current, project: { ...current.project, view: { ...current.project.view, ...patch } } });
@@ -281,6 +282,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const table = view.layout === "table" && !phone;
   const wide = board || calendar || table;
   const manual = view.sortMode === "manual";
+  // A escolha do projeto vale sobre o padrão deste dispositivo, definido em Ajustes.
+  const showActivity = view.showActivity ?? !activityHiddenByDefault;
   const canDrag = manual || board;
   const tasks = taskMap(page);
   const activeTasks = page.tasks.filter((task) => task.status === "active").length;
@@ -517,7 +520,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     <>
       {visible && viewTools.target}
       {!project.isInbox && <ShareMenu projectId={project.id} archived={archived} sharing={sharing} />}
-      {!archived && <ViewMenu view={view} scope={project.isInbox ? "inbox" : "project"} onChange={(patch) => void changeView(patch)} />}
+      {!archived && <ViewMenu view={view} scope={project.isInbox ? "inbox" : "project"} onChange={(patch) => void changeView(patch)}
+        showActivity={project.isInbox ? undefined : showActivity} />}
       {!project.isInbox && (
         <MenuButton label={t("Mais ações")} tooltip={t("Mais ações")} title={project.isInbox ? t("Entrada") : project.name} items={projectMenu} contextMenu={visible ? contextMenu : undefined}><IconMore /></MenuButton>
       )}
@@ -571,7 +575,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
               </div>
             </Collapse>
             {!project.isInbox && <ProjectActivity key={project.id} projectId={project.id}
-              color={project.color ? colorValue(project.color) : tagColor(project.id)} />}
+              color={project.color ? colorValue(project.color) : tagColor(project.id)}
+              shown={showActivity} onShownChange={archived ? undefined : (next) => void changeView({ showActivity: next })} />}
           </div>
         </div>
         {calendar && <CalendarLayout page={page} actions={actions} archived={archived} mobile={mobile} />}
@@ -590,7 +595,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
             } : undefined} />
           ) : board
             ? <BoardLayout page={page} collapsed={collapsed} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
-              dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />
+              dropGap={dropGap} mobile={mobile} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived}
+              filtering={filter.active} filterEmpty={filter.active && filter.empty} />
             : <ListLayout page={page} collapsed={collapsed} collapsedSections={shownCollapsedSections} onToggleSection={filter.active ? undefined : toggleSection}
               filtering={filter.active} filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} dragging={drag?.live ?? false} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
@@ -996,7 +1002,7 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
               </div>
               {done.length > 0 && (
                 <>
-                  <div className="sec-h" data-flip={`done:${group.sectionId ?? "none"}`} style={{ color: "var(--text-2)", fontSize: 13, paddingTop: 12 }}>{t("Concluídas")}<span className="count">{done.length}</span></div>
+                  <div className="sec-h" data-flip={`done:${group.sectionId ?? "none"}`} style={{ color: "var(--text-2)", fontSize: ".8125rem", paddingTop: 12 }}>{t("Concluídas")}<span className="count">{done.length}</span></div>
                   <div className="task-card">{done.flatMap(block)}</div>
                 </>
               )}
@@ -1034,16 +1040,20 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
           </div>
         )}
         {page.tasks.length === 0 && (filterEmpty ||
-          <EmptyState image={project.isInbox ? "inbox" : "project"} title={project.isInbox ? t("Entrada vazia") : t("Nenhuma tarefa ainda")}>
-            {project.isInbox ? t("Capture qualquer coisa com Q ou com o botão +.") : t("Adicione tarefas e organize em seções.")}
-          </EmptyState>
+          <ProjectEmptyState projectId={project.id} isInbox={project.isInbox} />
         )}
       </div>
     </div>
   );
 }
 
-function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSection, dropGap, sectionMenu, renameSection, archived, mobile }: LayoutProps & { mobile: boolean }) {
+function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSection, dropGap, sectionMenu, renameSection, archived, mobile, filtering, filterEmpty }: LayoutProps & {
+  mobile: boolean;
+  /** Com o filtro da tela em uso, as colunas sem tarefas somem. */
+  filtering: boolean;
+  /** Com o filtro da tela em uso: o aviso de que nada foi encontrado. */
+  filterEmpty: ReactNode;
+}) {
   const t = useT();
   const app = useApp();
   const [adding, setAdding] = useState(false);
@@ -1065,11 +1075,12 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
       setAdding(false);
     }
   };
+  const shown = new Set(boardColumns(page, filtering));
   return (
     <>
       {mobile && (
         <div className="col-tabs" role="tablist" aria-label={t("Colunas")}>
-          {page.groups.map((group) => {
+          {page.groups.filter((group) => shown.has(group.sectionId)).map((group) => {
             const { active } = rowsOf(page, tasks, group.sectionId);
             return (
               <button key={group.sectionId ?? "none"} type="button" role="tab" aria-selected={false} className="pill" onClick={() => scrollTo(group.sectionId)}>
@@ -1091,10 +1102,10 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
           return (
             <Fragment key={group.sectionId ?? "none"}>
               <GroupDrop sectionId={group.sectionId} as="section" label={t("Coluna {0}", [title])} id={`col-${group.sectionId ?? "none"}`}
-                className={`column${target ? " target" : ""}`}>
+                className={`column${target ? " target" : ""}`} hidden={!shown.has(group.sectionId)}>
                 <SectionHeader board sectionId={group.sectionId} name={name} count={active.length}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu} />
-                <div className="col-body">
+                <div className="col-body" onScroll={markColumnScroll}>
                   {description && <p className="section-description">{description}</p>}
                   {dropGap(group.sectionId, null)}
                   {active.flatMap(block)}
@@ -1118,7 +1129,8 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
             </Fragment>
           );
         })}
-        {!archived && (adding ? (
+        {filterEmpty && !shown.size && <div className="board-empty">{filterEmpty}</div>}
+        {!archived && !filtering && (adding ? (
           <div className="col-new-editor">
             <NamedDetailsForm kind="seção" submitLabel={t("Adicionar seção")} onCancel={() => setAdding(false)} onSave={createSection} />
           </div>

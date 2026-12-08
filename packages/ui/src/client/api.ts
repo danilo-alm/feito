@@ -1,10 +1,10 @@
 import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
-  Activity, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks, Layout,
+  Activity, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks,
   Locale, McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PostponedPage, PublicProjectPage, ReopenResponse,
-  SearchInput, SearchResult, Section, Session, SortMode, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
+  SearchInput, SearchResult, Section, Session, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
   TaskComment, TaskComments,
   TaskDetail, TaskHistory, TaskMutation,
   TodayView, UndoCompletionInput, UndoCompletionResponse, UpcomingView,
@@ -165,7 +165,7 @@ export const api = {
       request<ProjectPage>("GET", `/projects/${enc(id)}${query({ includeCompleted })}`),
     edit: (id: string, revision: number, patch: Partial<ProjectDetails & Pick<ProjectSummary, "defaultSectionName" | "parentId">>) =>
       request<ProjectSummary>("PATCH", `/projects/${enc(id)}`, { revision, ...patch }),
-    setView: (id: string, view: Partial<{ layout: Layout; sortMode: SortMode; showCompleted: boolean }>) =>
+    setView: (id: string, view: Partial<ProjectView>) =>
       request<ProjectView>("PATCH", `/projects/${enc(id)}/view`, view),
     archive: (id: string, revision: number) => request<ProjectSummary>("POST", `/projects/${enc(id)}/archive`, { revision }),
     unarchive: (id: string, revision: number) =>

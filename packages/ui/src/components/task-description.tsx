@@ -5,6 +5,7 @@ import { continueMarkdownBlock, formatDescription, indentDescription, type Descr
 import { selectedSource } from "../client/description-selection";
 import { IconBold, IconBulletList, IconCode, IconHeading, IconItalic, IconLink, IconNumberList, IconQuote, IconStrike, IconTaskList } from "./icons";
 import { useT } from "./language";
+import { useSpellcheck } from "../client/device-preferences";
 import { Collapse } from "./motion";
 import { TaskMarkdown } from "./task-markdown";
 import { useAutoGrow } from "./ui";
@@ -27,6 +28,7 @@ const formats = [
 
 export function TaskDescription({ value, defaultPreview = false, toolbar = false, readOnly, onValueChange, onCommit, ...props }: Props) {
   const t = useT();
+  const spellCheck = useSpellcheck();
   const generatedId = useId();
   const id = props.id ?? generatedId;
   const [preview, setPreview] = useState(defaultPreview && !!value);
@@ -161,7 +163,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
         {value ? <TaskMarkdown>{value}</TaskMarkdown> : <p className="hint">{t(readOnly ? "Sem descrição." : "Descrição")}</p>}
       </div> : <>
         <label htmlFor={id} className="sr-only">{t("Descrição")}</label>
-        <textarea {...props} id={id} ref={(element) => { editor.current = element; input(element); }} value={value} rows={1} maxLength={10_000}
+        <textarea {...props} id={id} spellCheck={spellCheck} ref={(element) => { editor.current = element; input(element); }} value={value} rows={1} maxLength={10_000}
           onChange={(event) => { setLimitError(false); onValueChange(event.target.value); }}
           onKeyDown={(event) => {
             const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey

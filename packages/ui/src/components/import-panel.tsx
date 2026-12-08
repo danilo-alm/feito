@@ -34,7 +34,7 @@ function SourceChoices({ selected, onSelect }: { selected: ImportSource["id"]; o
             <Monogram name={item.name} />
             <span className={s.choiceText}>
               <span className={s.choiceName}>{item.name}</span>
-              <span className={s.sub} style={{ fontSize: 12 }}>{t(item.fileKind)}</span>
+              <span className={s.sub} style={{ fontSize: ".75rem" }}>{t(item.fileKind)}</span>
             </span>
             <span className={s.tick} aria-hidden="true"><IconCheck /></span>
           </button>
@@ -222,8 +222,8 @@ export function ImportFlow({ variant, target, onClose }: { variant: Variant; tar
         <div className={s.done}>
           <div className={s.badge}><span><IconCheck /></span></div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <h3 className={s.title} style={{ fontSize: 20 }}>{t("Tudo importado do")}{" "}{source.name}</h3>
-            <p className={s.sub} style={{ fontSize: 14 }}>
+            <h3 className={s.title} style={{ fontSize: "1.25rem" }}>{t("Tudo importado do")}{" "}{source.name}</h3>
+            <p className={s.sub} style={{ fontSize: ".875rem" }}>
               {target
                 ? t("{0} em “{1}”{2}.", [plural(summary.tasks, t("tarefa entrou"), t("tarefas entraram")), target.name, labels])
                 : t("{0} com {1}{2} já estão na sua barra lateral.", [plural(summary.projects, t("projeto novo"), t("projetos novos")), plural(summary.tasks, t("tarefa"), t("tarefas")), labels])}
@@ -328,7 +328,7 @@ export function ImportFlow({ variant, target, onClose }: { variant: Variant; tar
           <Monogram name={source.name} small />
           <span className={s.choiceText}>
             <span className={s.choiceName}>{source.name}</span>
-            <span className={s.sub} style={{ fontSize: 12 }}>{t(source.fileKind)}</span>
+            <span className={s.sub} style={{ fontSize: ".75rem" }}>{t(source.fileKind)}</span>
           </span>
         </div>
       )}

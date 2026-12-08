@@ -135,7 +135,11 @@ export type TaskAttachments = {
 
 export type NamedDetails = { name: string; description: string };
 export type Section = NamedDetails & { id: string; revision: number; taskCount: number };
-export type ProjectView = { layout: Layout; sortMode: SortMode; showCompleted: boolean };
+export type ProjectView = {
+  layout: Layout; sortMode: SortMode; showCompleted: boolean;
+  /** Gráfico de atividade acima das tarefas. Ausente, segue o padrão escolhido em Ajustes. */
+  showActivity?: boolean;
+};
 
 export type ProjectStyle = { color: ProjectColor | null; icon: ProjectIcon };
 export type ProjectDetails = NamedDetails & ProjectStyle;

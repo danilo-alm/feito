@@ -27,6 +27,19 @@ export function sectionName(page: ProjectPage, sectionId: string | null) {
   return page.sections.find((section) => section.id === sectionId)?.name ?? t("Seção");
 }
 
+/**
+ * Colunas que o Painel mostra. A coluna sem seção só aparece com tarefas, com nome dado pelo usuário ou num projeto
+ * sem seções, em que ela é o único lugar para adicionar. Com o filtro da tela em uso, só ficam as colunas com resultados.
+ */
+export function boardColumns(page: ProjectPage, filtering: boolean): (string | null)[] {
+  const shown = new Set(page.tasks.map((task) => task.id));
+  return page.groups.flatMap(({ sectionId, rootIds }) => {
+    if (rootIds.some((id) => shown.has(id))) return [sectionId];
+    if (filtering || sectionId === null && !page.project.defaultSectionName && page.sections.length) return [];
+    return [sectionId];
+  });
+}
+
 function rootIds(page: ProjectPage, sectionId: string | null) {
   return page.groups.find((group) => group.sectionId === sectionId)?.rootIds ?? [];
 }

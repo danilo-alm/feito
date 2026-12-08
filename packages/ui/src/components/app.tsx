@@ -5,7 +5,7 @@ import { LanguageLoadError, LanguageProvider, useLocale, useT } from "./language
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "../navigation";
 import { setLocale } from "../client/locale";
-import { useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
+import { syncIndicatorShown, useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
 import { api, ApiFailure, configureApi, errorMessage } from "../client/api";
 import { registerTagOrder } from "../client/colors";
 import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../client/composer";
@@ -98,11 +98,11 @@ export function useApp() {
   return value;
 }
 
-/** Sincronização do espaço aberto; nada fora do app, sem sincronização ou com o indicador escondido nos Ajustes. */
+/** Sincronização do espaço aberto; nada fora do app, sem sincronização ou, com o indicador desligado nos Ajustes, enquanto tudo vai bem. */
 export function useSyncIndicator() {
   const sync = useContext(AppContext)?.account.sync;
   const hidden = useSyncIndicatorHidden();
-  return hidden ? undefined : sync;
+  return sync && syncIndicatorShown(sync.state, hidden) ? sync : undefined;
 }
 
 /** O que Calendário e Tabela leem do app. A página pública fornece o seu, sem sessão nem edição. */

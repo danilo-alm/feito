@@ -9,7 +9,9 @@ import { addDays, rangeLabel, shortDate, weekday } from "../client/dates";
 import { useQuery } from "../client/store";
 import { ActivityMap } from "./activity-map";
 import { CompletedEntryRow } from "./completed-entry";
+import { IconChevronDown } from "./icons";
 import { useT } from "./language";
+import { EmptyState } from "./empty-state";
 import { Collapse } from "./motion";
 import { ReadFallback } from "./ui";
 
@@ -18,10 +20,28 @@ const RECENT_DAYS = 28;
 const PROJECT_DAY_LEVELS = [1, 2, 3, 4] as const;
 const PROJECT_WEEK_LEVELS = [1, 4, 7, 10] as const;
 
+/** Projeto sem tarefas abertas: distingue o projeto novo do que já teve tudo concluído. */
+export function ProjectEmptyState({ projectId, isInbox }: { projectId: string; isInbox: boolean }) {
+  const t = useT();
+  const activity = useQuery<Activity>("history:activity", () => api.views.activity());
+  if (isInbox) {
+    return <EmptyState image="inbox" title={t("Entrada vazia")}>{t("Capture qualquer coisa com Q ou com o botão +.")}</EmptyState>;
+  }
+  const done = activity.data?.days.some((day) => day.projectId === projectId && day.count > 0);
+  return done
+    ? <EmptyState image="completed" title={t("Tudo concluído")}>{t("Todas as tarefas deste projeto foram concluídas.")}</EmptyState>
+    : <EmptyState image="project" title={t("Nenhuma tarefa ainda")}>{t("Adicione tarefas e organize em seções.")}</EmptyState>;
+}
+
 const mondayOf = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
 
-/** Faixa de conclusões do projeto. Sem nenhuma conclusão no período, não ocupa espaço. */
-export function ProjectActivity({ projectId, color }: { projectId: string; color?: string }) {
+/**
+ * Faixa de conclusões do projeto. Sem nenhuma conclusão no período, não ocupa espaço.
+ * Recolhida (`shown` falso), fica só o resumo com o botão de expandir; sem `onShownChange`, não há botão.
+ */
+export function ProjectActivity({ projectId, color, shown, onShownChange }: {
+  projectId: string; color?: string; shown: boolean; onShownChange?: (shown: boolean) => void;
+}) {
   const t = useT();
   const query = useQuery<Activity>("history:activity", () => api.views.activity());
   const root = useRef<HTMLElement>(null);
@@ -50,7 +70,7 @@ export function ProjectActivity({ projectId, color }: { projectId: string; color
         <span role="alert">{errorMessage(query.error)}</span>
         <button type="button" className="btn ghost" disabled={query.loading} onClick={() => void query.reload()}>{t("Tentar de novo")}</button>
       </p>
-    ) : <div className="proj-activity"><HistorySkeleton rows={0} bars={12} /></div>;
+    ) : shown ? <div className="proj-activity"><HistorySkeleton rows={0} bars={12} /></div> : null;
   }
 
   const day = unit === "day";
@@ -62,23 +82,30 @@ export function ProjectActivity({ projectId, color }: { projectId: string; color
 
   return (
     <Collapse open={byDay.size > 0} className="proj-activity-block">
-      <section className="proj-activity" ref={root} aria-label={t("Atividade do projeto")}>
+      <section className="proj-activity" ref={root} aria-label={t("Atividade do projeto")} data-collapsed={!shown || undefined}>
         <div className="proj-activity-h">
+          {onShownChange && <button type="button" className="icon-btn section-collapse proj-activity-toggle"
+            aria-label={shown ? t("Recolher gráfico") : t("Expandir gráfico")} data-tooltip={shown ? t("Recolher gráfico") : t("Expandir gráfico")}
+            aria-expanded={shown} onClick={() => { onShownChange(!shown); setPicked(null); }}>
+            <IconChevronDown aria-hidden="true" />
+          </button>}
           <span><strong>{completed(recent)}</strong> {t("nas últimas 4 semanas")}</span>
-          <button type="button" className="btn ghost" onClick={() => { setUnit(day ? "week" : "day"); setPicked(null); }}>
+          <button type="button" className="btn ghost proj-activity-unit" onClick={() => { setUnit(day ? "week" : "day"); setPicked(null); }}>
             {day ? t("Ver por semana") : t("Ver por dia")}
           </button>
         </div>
-        <ActivityMap start={activity.start} end={activity.referenceDate} unit={unit} color={color}
-          label={day ? t("Conclusões por dia") : t("Conclusões por semana")}
-          levels={day ? PROJECT_DAY_LEVELS : PROJECT_WEEK_LEVELS}
-          count={(date) => (day ? byDay : byWeek).get(date) ?? 0} describe={completed}
-          hint={day ? t("Cada quadrado é um dia.") : t("Cada quadrado é uma semana.")}
-          selected={picked} onPick={(date) => setPicked(date === picked ? null : date)} />
-        <Collapse open={picked !== null}>
-          {picked && <PickedEntries key={`${unit}:${picked}`} projectId={projectId} from={picked}
-            to={day ? picked : [addDays(picked, 6), activity.referenceDate].sort()[0]}
-            title={day ? shortDate(picked) : rangeLabel(picked, addDays(picked, 6))} onClose={close} />}
+        <Collapse open={shown} appear={false}>
+          <ActivityMap start={activity.start} end={activity.referenceDate} unit={unit} color={color}
+            label={day ? t("Conclusões por dia") : t("Conclusões por semana")}
+            levels={day ? PROJECT_DAY_LEVELS : PROJECT_WEEK_LEVELS}
+            count={(date) => (day ? byDay : byWeek).get(date) ?? 0} describe={completed}
+            hint={day ? t("Cada quadrado é um dia.") : t("Cada quadrado é uma semana.")}
+            selected={picked} onPick={(date) => setPicked(date === picked ? null : date)} />
+          <Collapse open={picked !== null}>
+            {picked && <PickedEntries key={`${unit}:${picked}`} projectId={projectId} from={picked}
+              to={day ? picked : [addDays(picked, 6), activity.referenceDate].sort()[0]}
+              title={day ? shortDate(picked) : rangeLabel(picked, addDays(picked, 6))} onClose={close} />}
+          </Collapse>
         </Collapse>
       </section>
     </Collapse>

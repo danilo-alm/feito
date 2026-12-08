@@ -2,6 +2,7 @@
 
 import { Skeleton, SkeletonBlock, SkeletonRows } from "./skeleton";
 import { useT } from "./language";
+import { useSpellcheck } from "../client/device-preferences";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure } from "../client/api";
@@ -189,8 +190,9 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   const togglePop = (key: Exclude<Pop, null>) => setPop(pop === key ? null : key);
 
   type TitleElement = HTMLInputElement | HTMLTextAreaElement;
+  const spellCheck = useSpellcheck();
   const titleProps = {
-    value: title, readOnly: completed, maxLength: 500,
+    value: title, readOnly: completed, maxLength: 500, spellCheck,
     onPointerDown: () => { editingTitle.current = true; },
     onChange: (event: React.ChangeEvent<TitleElement>) => { editingTitle.current = true; updateText("title", event.target.value); },
     onBlur: (event: React.FocusEvent<TitleElement>) => {
@@ -230,7 +232,12 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     </div>
   );
 
-  const subtaskRows = (current: Detail) => (
+  const addSubtask = (current: Detail) => !completed && !current.recurrence && (
+    <button type="button" className="add-task" onClick={() => app.openQuickAdd({ parentId: current.id })}>
+      <span className="plus"><IconPlus /></span>{t("Adicionar subtarefa")}</button>
+  );
+
+  const subtaskRows = (current: Detail, withAdd = true) => (
     <>
       {current.children.map((child) => (
         <div key={child.id} className={`task${child.status === "completed" ? " done-t" : ""}`} style={{ background: "transparent" }}>
@@ -239,10 +246,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             onOpen={(id) => openRelatedTask(id, current.children.map((item) => item.id))} />
         </div>
       ))}
-      {!completed && !current.recurrence && (
-        <button type="button" className="add-task" onClick={() => app.openQuickAdd({ parentId: current.id })}>
-          <span className="plus"><IconPlus /></span>{t("Adicionar subtarefa")}</button>
-      )}
+      {withAdd && addSubtask(current)}
     </>
   );
 
@@ -367,7 +371,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           {!description && <IconMenu className="md-ic" aria-hidden="true" />}
           <div className="md-grow">{descriptionField(task)}</div>
         </div>
-        {task.children.length > 0 ? (
+        {task.children.length > 0 && (
           <section className="td-subs" aria-label={t("Subtarefas")}>
             <button type="button" className="td-sec-h" aria-expanded={subtasksOpen} onClick={() => setSubtasksOpen((value) => !value)}
               aria-label={subtasksOpen ? t("Recolher subtarefas de “{0}”", [task.title]) : t("Mostrar subtarefas de “{0}”", [task.title])}>
@@ -376,11 +380,19 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
               <span className="sub">{task.subtasks.completed}/{task.subtasks.total}</span>
             </button>
             <Collapse open={subtasksOpen} appear={false}>
-              <div className="td-list">{subtaskRows(task)}</div>
+              <div className="td-list">{subtaskRows(task, false)}</div>
             </Collapse>
           </section>
-        ) : !completed && !task.recurrence && (
-          <div className="td-list td-list-empty">{subtaskRows(task)}</div>
+        )}
+        {(addSubtask(task) || canAttach) && (
+          <div className="td-adds">
+            {addSubtask(task)}
+            {canAttach && (
+              <AttachButton onFiles={(files) => attachFiles(task.id, files)} className="add-task" label={t("Anexar arquivo")}>
+                <span className="plus"><IconPaperclip /></span>{t("Anexar arquivo")}
+              </AttachButton>
+            )}
+          </div>
         )}
         {task.recurrenceRule && (
           <TaskHistory key={`history:${task.id}`} taskId={task.id} frequency={task.recurrenceRule.frequency} variant="desktop" />

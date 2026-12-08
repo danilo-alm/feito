@@ -3,7 +3,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AVATARS, type Avatar } from "@feito/core/types";
 import { MASCOTS, setAmbience, setAmbienceFace, TITLE_FONTS, useAmbience, WALLPAPERS, type Ambience, type AmbienceFace, type TitleFont, type Wallpaper } from "../client/ambience";
 import { playTaskSound, type AmbienceReaction } from "../client/ambience-events";
+import { setAppearance, useAppearance, fontSize as chosenFontSize } from "../client/appearance";
 import { greetingName } from "../client/greeting";
+import { FONT_SIZES, type FontSize } from "../client/themes";
 import { useApp } from "./app";
 import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, MASCOT_NAMES, useAvatarLabel } from "./avatar";
 import { TodayGreeting } from "./greeting";
@@ -11,6 +13,7 @@ import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, I
 import { useT } from "./language";
 import { MascotFigure } from "./mascot";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
+import { SegmentedControl } from "./ui";
 import { WallpaperPattern } from "./wallpaper";
 
 // Ajustes › Ambiente e Ajustes › Perfil, como no protótipo "Feito Cozy".
@@ -68,6 +71,28 @@ export function FacePreview({ face }: { face: AmbienceFace }) {
   );
 }
 
+/** Tamanho do texto neste aparelho. O "Aa" de cada opção tem tamanho fixo, para comparar mesmo depois da troca. */
+function FontSizeSetting() {
+  const t = useT();
+  const current = chosenFontSize(useAppearance());
+  const names: Record<FontSize, string> = { small: t("Pequeno"), default: t("Médio"), large: t("Grande"), larger: t("Muito grande") };
+  const samples: Record<FontSize, number> = { small: 13, default: 15, large: 17, larger: 19 };
+  return (
+    <SettingsRow icon={<IconEdit />} label={t("Tamanho do texto")} hint={t("Aumenta ou diminui o texto de todas as telas neste aparelho.")}
+      extra={(
+        <SegmentedControl count={FONT_SIZES.length} activeIndex={FONT_SIZES.indexOf(current)} role="group" aria-label={t("Tamanho do texto")}>
+          {FONT_SIZES.map((size) => (
+            <button key={size} type="button" className={`seg-o${current === size ? " on" : ""}`} aria-pressed={current === size}
+              onClick={() => setAppearance({ fontSize: size === "default" ? undefined : size })}>
+              <span aria-hidden="true" style={{ fontSize: samples[size], fontWeight: 600, lineHeight: 1 }}>Aa</span>
+              {names[size]}
+            </button>
+          ))}
+        </SegmentedControl>
+      )} />
+  );
+}
+
 export function AmbienceSettings() {
   const t = useT();
   const ambience = useAmbience();
@@ -99,6 +124,7 @@ export function AmbienceSettings() {
                 {TITLE_FONTS.map((font) => <option key={font} value={font}>{fonts[font]}</option>)}
               </select>
             )} />
+          <FontSizeSetting />
           <SettingsRow icon={<IconMoon />} label={t("Saudação no Hoje")} labelFor="amb-greeting"
             hint={t("Cumprimenta pelo nome e diz quantas tarefas faltam.")}
             control={<Switch id="amb-greeting" on={ambience.greeting} label={t("Saudação no Hoje")} onFlip={() => set({ greeting: !ambience.greeting })} />} />

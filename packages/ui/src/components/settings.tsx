@@ -9,7 +9,7 @@ import { Link, useRouter } from "../navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
-import { setShowScrollbars, setSyncIndicatorHidden, useShowScrollbars, useSyncIndicatorHidden } from "../client/device-preferences";
+import { setProjectActivityHidden, setShowScrollbars, setSpellcheckDisabled, setSyncIndicatorHidden, useProjectActivityHidden, useShowScrollbars, useSpellcheck, useSyncIndicatorHidden } from "../client/device-preferences";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
 import { computedRgbToHex } from "../client/accent-colors";
@@ -20,7 +20,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconEdit, IconEye, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconRepeat, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { AmbienceSettings } from "./ambience-settings";
@@ -473,6 +473,8 @@ export function AppearanceSettings() {
   const save = useSavePreferences();
   const showScrollbars = useShowScrollbars();
   const syncIndicatorHidden = useSyncIndicatorHidden();
+  const spellcheck = useSpellcheck();
+  const projectActivityHidden = useProjectActivityHidden();
   const language = (
     <SettingsRow icon={<IconMonitor />} label={t("Idioma")} labelFor="language" hint={t("Idioma da interface neste espaço.")}
       control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
@@ -487,11 +489,25 @@ export function AppearanceSettings() {
             onClick={() => setShowScrollbars(!showScrollbars)} />
         } />
       <SettingsRow icon={<IconRepeat />} label={t("Mostrar indicador de sincronização")} labelFor="sync-indicator"
-        hint={t("Exibe a bolinha com o estado da sincronização neste dispositivo.")}
+        hint={t("Exibe a bolinha com o estado da sincronização neste dispositivo. Desligado, ela só aparece quando a sincronização tem um problema.")}
         control={
           <button id="sync-indicator" type="button" role="switch" aria-checked={!syncIndicatorHidden}
             aria-label={t("Mostrar indicador de sincronização")} className={`switch${syncIndicatorHidden ? "" : " on"}`}
             onClick={() => setSyncIndicatorHidden(!syncIndicatorHidden)} />
+        } />
+      <SettingsRow icon={<IconEdit />} label={t("Corretor ortográfico")} labelFor="spellcheck"
+        hint={t("Sublinha erros de digitação no título, na descrição e nos comentários das tarefas.")}
+        control={
+          <button id="spellcheck" type="button" role="switch" aria-checked={spellcheck}
+            aria-label={t("Corretor ortográfico")} className={`switch${spellcheck ? " on" : ""}`}
+            onClick={() => setSpellcheckDisabled(spellcheck)} />
+        } />
+      <SettingsRow icon={<IconEye />} label={t("Mostrar gráfico nos projetos")} labelFor="project-activity"
+        hint={t("Padrão para os projetos; cada projeto pode mudar no menu de visualização.")}
+        control={
+          <button id="project-activity" type="button" role="switch" aria-checked={!projectActivityHidden}
+            aria-label={t("Mostrar gráfico nos projetos")} className={`switch${projectActivityHidden ? "" : " on"}`}
+            onClick={() => setProjectActivityHidden(!projectActivityHidden)} />
         } />
     </>
   );

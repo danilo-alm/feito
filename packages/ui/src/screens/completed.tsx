@@ -262,7 +262,8 @@ function EntryDays({ entries, activity, timezone, today }: {
   entries: readonly CompletedEntry[]; activity: Activity; timezone: string; today: string;
 }) {
   const t = useT();
-  if (!entries.length) return <EmptyState image="completed">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</EmptyState>;
+  // O resumo acima já mostra o zero: sem ilustração, a tela cabe na altura de notebooks.
+  if (!entries.length) return <p className="empty">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</p>;
   const days = new Map<string, CompletedEntry[]>();
   for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry]);
   const projects = new Map(activity.projects.map((project) => [project.id, project]));

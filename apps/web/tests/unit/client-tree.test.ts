@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TaskDraft } from "@feito/ui/client/task-mutations";
 import { applyTaskChanges } from "@feito/ui/client/task-projections";
 import {
-  groupPlan, keyboardPlan, maxOverviewDepth, menuActions, originSlot, resolveSlot, slotRows, taskBranch, taskMap,
+  boardColumns, groupPlan, keyboardPlan, maxOverviewDepth, menuActions, originSlot, resolveSlot, slotRows, taskBranch, taskMap,
 } from "@feito/ui/client/tree";
 import type { MoveTarget, ProjectPage, SortMode, TaskItem } from "@feito/core/types";
 
@@ -53,6 +53,34 @@ function fixture(sortMode: SortMode = "manual"): ProjectPage {
     ],
   };
 }
+
+describe("boardColumns", () => {
+  const withoutLoose = (page: ProjectPage): ProjectPage => ({
+    ...page,
+    groups: page.groups.map((group) => group.sectionId === null ? { ...group, rootIds: [] } : group),
+    tasks: page.tasks.filter((item) => item.id !== "s"),
+  });
+
+  it("shows the no-section column only while it has tasks", () => {
+    expect(boardColumns(fixture(), false)).toEqual([null, "plan", "buy"]);
+    expect(boardColumns(withoutLoose(fixture()), false)).toEqual(["plan", "buy"]);
+  });
+
+  it("keeps the no-section column when it is the only one or the user named it", () => {
+    const page = withoutLoose(fixture());
+    expect(boardColumns({ ...page, sections: [], groups: [{ sectionId: null, rootIds: [] }] }, false)).toEqual([null]);
+    expect(boardColumns({ ...page, project: { ...page.project, defaultSectionName: "Geral" } }, false)).toEqual([null, "plan", "buy"]);
+  });
+
+  it("hides the columns without results while filtering", () => {
+    const page = fixture();
+    const filtered = { ...page, tasks: page.tasks.filter((item) => item.id === "f") };
+    expect(boardColumns(filtered, true)).toEqual(["buy"]);
+    expect(boardColumns({ ...page, tasks: [] }, true)).toEqual([]);
+    // Uma subtarefa encontrada traz a tarefa-mãe, que mantém a coluna.
+    expect(boardColumns({ ...page, tasks: page.tasks.filter((item) => item.id === "c" || item.id === "d") }, true)).toEqual(["plan"]);
+  });
+});
 
 describe("groupPlan", () => {
   it("moves a root to the end of another column", () => {

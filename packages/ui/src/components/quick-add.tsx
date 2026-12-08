@@ -7,7 +7,8 @@ import { useMemo, useRef } from "react";
 import { getQueryData } from "../client/store";
 import { useApp, type QuickAddDefaults } from "./app";
 import { destinationLabel } from "./pickers";
-import { createFromDraft, draftFromDefaults, sectionNameOf, TaskEditor } from "./task-editor";
+import { composerText } from "../client/composer";
+import { confirmDiscardDraft, createFromDraft, draftFromDefaults, sectionNameOf, TaskEditor } from "./task-editor";
 import { Dialog } from "./ui";
 
 function inferDefaults(pathname: string, reference: string): QuickAddDefaults {
@@ -43,8 +44,13 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults | n
   const parentId = session?.initial.parentId ?? null;
   const parentTitle = parentId ? getQueryData<{ title: string }>(`task:${parentId}`)?.title : undefined;
 
+  // Esc, clique fora e o botão de fechar do diálogo também perguntam antes de perder o texto.
+  const dismiss = async () => {
+    if (await confirmDiscardDraft(app, t, composerText())) onClose();
+  };
+
   return (
-    <Dialog open={open} onClose={onClose} title={t("Adicionar tarefa")} hideHeader initialFocus={titleRef} width={640}>
+    <Dialog open={open} onClose={() => void dismiss()} title={t("Adicionar tarefa")} hideHeader initialFocus={titleRef} width={640}>
       {session && (
         <TaskEditor
           key={session.key}

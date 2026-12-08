@@ -26,12 +26,13 @@ export const viewport: Viewport = {
   ],
 };
 
-// Pinta o tema e a fonte dos títulos deste aparelho antes do React. Depois, valem `applyAppearance` e `applyAmbience` em packages/ui/src/client.
+// Pinta o tema, o tamanho do texto e a fonte dos títulos deste aparelho antes do React. Depois, valem `applyAppearance` e `applyAmbience` em packages/ui/src/client.
 const deviceTheme = `{let a;try{a=JSON.parse(localStorage.getItem("feito:appearance"))}catch{}
 const r=document.documentElement,d=a?.theme==="dark"||a?.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches;
 r.classList.toggle("dark",d);r.dataset.theme=(d?a?.darkTheme:a?.lightTheme)??(d?"feito-dark":"feito-light");
 if(a?.accent&&a.accent!=="green"&&a.accent[0]!=="#")r.dataset.accent=a.accent;
 const w=a?.contentWidth;if(w>=560&&w<=1600)r.style.setProperty("--content-width",Math.round(w)+"px");
+const s={small:87.5,large:112.5,larger:125}[a?.fontSize];if(s)r.style.fontSize=s+"%";
 let b;try{b=JSON.parse(localStorage.getItem("feito:ambience"))}catch{}const f=b?.titleFont;if(f!=="classic")r.dataset.titleFont=f==="dyslexic"?f:"cozy"}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {

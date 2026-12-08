@@ -9,6 +9,7 @@ import { ProjectGlyph } from "./project-style";
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
+import { markColumnScroll } from "./column-scroll";
 import { TaskRow } from "./task-row";
 import { RescheduleGroupAction } from "./flat-list";
 import { ViewMenu } from "./view-menu";
@@ -66,7 +67,7 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
               {group.project && (group.project.inbox ? <IconInbox className="ic-inbox" /> : <ProjectGlyph id={group.project.id} />)}
               {group.title}<span className="count">{active.length}</span>
               {group.late && <RescheduleGroupAction tasks={group.tasks} actions={actions} />}</div>
-            <div className="col-body">
+            <div className="col-body" onScroll={markColumnScroll}>
               {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin={!group.project}
                 timeOnly={!!group.date && task.dueDate === group.date} />)}
               {!group.tasks.length && <p className="hint agenda-empty">{t("Nada planejado.")}</p>}
