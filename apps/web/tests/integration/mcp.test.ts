@@ -151,6 +151,34 @@ describe("MCP no servidor", () => {
       .toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
   });
 
+  it("edita em lote, lista concluídas e arquiva projetos só na própria conta", async () => {
+    const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
+    const [{ secret }, foreign] = await Promise.all([newKey(owner), newKey(other)]);
+    const project = await newProject(owner, "Antigo");
+    const ids: string[] = [];
+    for (const title of ["Um", "Dois"]) ids.push((await tool(secret, "create_task", { title, projectId: project.id })).value.id);
+    const batch = await tool(secret, "edit_tasks", { edits: ids.map((taskId) => ({ taskId, priority: 2 })) });
+    expect(batch.value.tasks.map(({ priority }: { priority: number }) => priority)).toEqual([2, 2]);
+    expect(batch.value.failed).toEqual([]);
+    expect((await tool(foreign.secret, "edit_tasks", { edits: [{ taskId: ids[0], priority: 1 }] })).value.failed)
+      .toMatchObject([{ taskId: ids[0], error: { code: "NOT_FOUND" } }]);
+    expect((await getTaskById(owner, ids[0])).priority).toBe(2);
+
+    await tool(secret, "complete_task", { taskId: ids[0] });
+    const { referenceDate } = (await tool(secret, "list_projects")).value as { referenceDate: string };
+    const completed = await tool(secret, "get_completed", { from: referenceDate, to: referenceDate });
+    expect(completed.value.entries.map(({ taskId }: { taskId: string }) => taskId)).toEqual([ids[0]]);
+    expect((await tool(foreign.secret, "get_completed", { from: referenceDate, to: referenceDate })).value.entries).toEqual([]);
+
+    expect(await tool(foreign.secret, "archive_project", { projectId: project.id, archived: true }))
+      .toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
+    expect(await tool(secret, "archive_project", { projectId: project.id, archived: true }))
+      .toMatchObject({ failed: false, value: { status: "archived" } });
+    const listed = (await tool(secret, "list_projects", { includeArchived: true })).value;
+    expect(listed.archivedProjects.map(({ id }: { id: string }) => id)).toEqual([project.id]);
+    expect((await tool(foreign.secret, "list_projects", { includeArchived: true })).value.archivedProjects).toEqual([]);
+  });
+
   it("mostra o segredo uma vez, registra o uso e separa as contas", async () => {
     const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
     const key = await newKey(owner, "  Claude Code  ");

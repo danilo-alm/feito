@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type {
-  CompleteResponse, Label, MoveResponse, Navigation, ProjectPage, ProjectSummary, ReopenResponse, Section, TaskAttachments, TaskComments,
+  CompletedPage, CompleteResponse, Label, MoveResponse, Navigation, ProjectPage, ProjectSummary, ReopenResponse, Section, TaskAttachments, TaskComments,
   TaskDetail,
   TodayView,
 } from "@feito/core/types";
@@ -227,6 +227,48 @@ describe("ferramentas MCP", () => {
     const { body: other } = await call<TaskDetail>("create_task", { title: "Outra" });
     expect(await call("read_attachment", { taskId: other.id, attachmentId: image }))
       .toMatchObject({ isError: true, body: { error: { code: "NOT_FOUND" } } });
+  });
+
+  it("edita várias tarefas numa chamada e lista as que falharam", async () => {
+    const { call, onChange } = await setup();
+    const { body: first } = await call<TaskDetail>("create_task", { title: "Um" });
+    const { body: second } = await call<TaskDetail>("create_task", { title: "Dois" });
+    const { body: label } = await call<Label>("create_label", { name: "revisar" });
+    onChange.mockClear();
+    const missing = "00000000-0000-4000-8000-000000000002";
+    const { body } = await call<{ tasks: TaskDetail[]; failed: { taskId: string; error: { code: string } }[] }>("edit_tasks", {
+      edits: [
+        { taskId: first.id, priority: 1, labelIds: [label.id] },
+        { taskId: missing, priority: 2 },
+        { taskId: second.id, title: "Dois e meio", dueTime: "10:00" },
+        { taskId: second.id, title: "Dois e meio" },
+      ],
+    });
+    expect(body.tasks.map(({ id, title, priority }) => [id, title, priority]))
+      .toEqual([[first.id, "Um", 1], [second.id, "Dois e meio", 4]]);
+    expect(body.tasks[0].labels.map(({ id }) => id)).toEqual([label.id]);
+    expect(body.failed.map(({ taskId, error }) => [taskId, error.code])).toEqual([[missing, "NOT_FOUND"], [second.id, "VALIDATION_FAILED"]]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect((await call("edit_tasks", { edits: [] })).isError).toBe(true);
+  });
+
+  it("lista concluídas por período e arquiva projetos", async () => {
+    const { call } = await setup();
+    const { body: { referenceDate } } = await call<Navigation>("list_projects");
+    const { body: project } = await call<ProjectSummary>("create_project", { name: "Antigo" });
+    const { body: task } = await call<TaskDetail>("create_task", { title: "Feita", projectId: project.id });
+    await call("complete_task", { taskId: task.id });
+    const { body: completed } = await call<CompletedPage>("get_completed", { from: referenceDate, to: referenceDate });
+    expect(completed.entries.map(({ taskId }) => taskId)).toEqual([task.id]);
+    expect((await call("get_completed", { from: "2026-01-01", to: "2026-03-01" })).isError).toBe(true);
+
+    expect((await call<ProjectSummary>("archive_project", { projectId: project.id, archived: true })).body.status).toBe("archived");
+    const { body: listed } = await call<Navigation & { archivedProjects?: ProjectSummary[] }>("list_projects", { includeArchived: true });
+    expect(listed.projects.map(({ id }) => id)).not.toContain(project.id);
+    expect(listed.archivedProjects?.map(({ id }) => id)).toEqual([project.id]);
+    expect((await call<Navigation>("list_projects")).body).not.toHaveProperty("archivedProjects");
+    expect((await call<ProjectSummary>("archive_project", { projectId: project.id, archived: false })).body.status).toBe("active");
+    expect((await call("archive_project", { projectId: listed.inbox.projectId, archived: true })).isError).toBe(true);
   });
 
   it("não conclui a ocorrência seguinte quando a chamada se repete", async () => {

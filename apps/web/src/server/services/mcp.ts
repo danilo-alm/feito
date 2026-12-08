@@ -8,7 +8,10 @@ import { getRuntime } from "@/server/runtime";
 import { listTaskAttachments, readAttachmentBytes } from "./attachments";
 import { createComment, listComments } from "./comments";
 import { createLabel, renameLabel } from "./labels";
-import { createProject, createSection, editProject, editSection, getNavigation, getProject } from "./projects";
+import { getCompleted } from "./history";
+import {
+  createProject, createSection, editProject, editSection, getNavigation, getProject, listProjects, setProjectArchived,
+} from "./projects";
 import { searchTasks } from "./search";
 import { completeTask, createTask, editTask, getTask, moveTask, reopenTask, undoTaskCompletion } from "./tasks";
 
@@ -32,6 +35,8 @@ function toolPort({ access, secret }: Server): ToolPort {
     getToday: (includeCompleted) => getToday(access, includeCompleted),
     getUpcoming: (start) => getUpcoming(access, start),
     getNavigation: () => getNavigation(access),
+    listArchivedProjects: () => listProjects(access, "archived"),
+    getCompleted: (from, to) => getCompleted(access, from, to),
     getProject: (id, includeCompleted) => getProject(access, id, includeCompleted),
     searchTasks: (input) => searchTasks(access, secret, input),
     getTask: (id) => getTask(access, id),
@@ -47,6 +52,7 @@ function toolPort({ access, secret }: Server): ToolPort {
     addComment: (taskId, body) => createComment(access, taskId, { body }),
     createProject: (details) => createProject(access, details),
     editProject: (id, { revision, ...patch }) => editProject(access, id, revision, patch),
+    setProjectArchived: (id, revision, archived) => setProjectArchived(access, id, revision, archived),
     createLabel: (name) => createLabel(access, name),
     renameLabel: (id, revision, name) => renameLabel(access, id, revision, name),
     createSection: (projectId, details, anchor) => createSection(access, projectId, details, anchor),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiError } from "../product/errors";
 import type {
-  CompleteResponse, Label, MoveResponse, Navigation, NamedDetails, ProjectDetails, ProjectPage, ProjectSummary, ReopenResponse,
+  CompletedPage, CompleteResponse, Label, MoveResponse, Navigation, NamedDetails, ProjectDetails, ProjectPage, ProjectSummary, ReopenResponse,
   SearchResult, Section, TaskAttachments, TaskComment, TaskComments, TaskDetail, TaskItem, TodayView, UpcomingView,
 } from "../types";
 import {
@@ -17,6 +17,8 @@ export type ToolPort = {
   getToday(includeCompleted?: boolean): Promise<TodayView>;
   getUpcoming(start?: string): Promise<UpcomingView>;
   getNavigation(): Promise<Navigation>;
+  listArchivedProjects(): Promise<{ projects: ProjectSummary[] }>;
+  getCompleted(from: string, to: string): Promise<CompletedPage>;
   getProject(id: string, includeCompleted?: boolean): Promise<ProjectPage>;
   searchTasks(input: SearchInput): Promise<SearchResult>;
   getTask(id: string): Promise<TaskDetail>;
@@ -33,6 +35,7 @@ export type ToolPort = {
   addComment(taskId: string, body: string): Promise<TaskComment>;
   createProject(details: ProjectDetails & { parentId: string | null }): Promise<ProjectSummary>;
   editProject(id: string, input: ProjectEdit): Promise<ProjectSummary>;
+  setProjectArchived(id: string, revision: number, archived: boolean): Promise<ProjectSummary>;
   createLabel(name: string): Promise<Label>;
   renameLabel(id: string, revision: number, name: string): Promise<Label>;
   createSection(projectId: string, details: NamedDetails, anchor: SectionAnchor): Promise<Section>;
@@ -78,6 +81,7 @@ const taskFields = {
 };
 
 const maxBatch = 50;
+const maxCompletedDays = 31;
 /** Total de caracteres de descrição que get_project devolve numa chamada. */
 const descriptionBudget = 100_000;
 
@@ -134,6 +138,18 @@ async function withDescriptions(port: ToolPort, page: ProjectPage) {
   };
 }
 
+const taskEdit = z.strictObject({
+  taskId, title: editTaskInput.shape.title, ...taskFields,
+  recurrence: editTaskInput.shape.recurrence
+    .describe("Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating."),
+  destination: editTaskInput.shape.destination.describe("Moves the task to a project, and to one of its sections or null."),
+});
+
+async function editOne(port: ToolPort, { taskId: id, ...changes }: z.output<typeof taskEdit>) {
+  const { revision } = await port.getTask(id);
+  return port.editTask(id, { revision, ...changes });
+}
+
 const maxImageBytes = 1024 * 1024;
 const maxTextBytes = 200 * 1024;
 const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -183,10 +199,27 @@ export const tools: Record<string, Tool> = {
   }),
   list_projects: tool({
     title: "List projects and labels",
-    description: "Lists the Inbox, the active projects and the labels, with their ids and task counts.",
-    input: z.strictObject({}),
+    description: "Lists the Inbox, the active projects and the labels, with their ids and task counts. "
+      + "Archived projects are only counted, unless includeArchived is set.",
+    input: z.strictObject({
+      includeArchived: z.boolean().optional().describe("Also list the archived projects, in archivedProjects. Defaults to false."),
+    }),
     readOnly: true,
-    run: (port) => port.getNavigation(),
+    run: async (port, { includeArchived }) => {
+      const navigation = await port.getNavigation();
+      return includeArchived ? { ...navigation, archivedProjects: (await port.listArchivedProjects()).projects } : navigation;
+    },
+  }),
+  get_completed: tool({
+    title: "Get completed tasks",
+    description: `Lists the tasks completed between two dates, newest first, including each completed date of recurring tasks. `
+      + `The period has at most ${maxCompletedDays} days; for longer periods, call once per period.`,
+    input: z.strictObject({
+      from: civilDate.describe("First day as YYYY-MM-DD. Resolve relative dates from referenceDate."),
+      to: civilDate.describe(`Last day as YYYY-MM-DD, at most ${maxCompletedDays - 1} days after from.`),
+    }),
+    readOnly: true,
+    run: (port, input) => port.getCompleted(input.from, input.to),
   }),
   get_project: tool({
     title: "Get a project",
@@ -272,17 +305,31 @@ export const tools: Record<string, Tool> = {
   }),
   edit_task: tool({
     title: "Edit a task",
-    description: "Changes only the fields provided. Read the task first when the new value depends on the current one.",
-    input: z.strictObject({
-      taskId, title: editTaskInput.shape.title, ...taskFields,
-      recurrence: editTaskInput.shape.recurrence
-        .describe("Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating."),
-      destination: editTaskInput.shape.destination.describe("Moves the task to a project, and to one of its sections or null."),
-    }),
+    description: "Changes only the fields provided. Read the task first when the new value depends on the current one. "
+      + "To change several tasks, use edit_tasks.",
+    input: taskEdit,
     readOnly: false,
-    run: async (port, { taskId: id, ...changes }) => {
-      const { revision } = await port.getTask(id);
-      return port.editTask(id, { revision, ...changes });
+    run: (port, edit) => editOne(port, edit),
+  }),
+  edit_tasks: tool({
+    title: "Edit several tasks",
+    description: `Applies up to ${maxBatch} edits in one call, in order, each like edit_task. The edits are not atomic: `
+      + "each one is saved on its own, and the ones that fail are listed in failed with their error.",
+    input: z.strictObject({ edits: z.array(taskEdit).min(1).max(maxBatch).describe("One entry per task, with its own changes.") }),
+    readOnly: false,
+    run: async (port, { edits }) => {
+      const tasks: TaskDetail[] = [];
+      const failed: { taskId: string; error: object }[] = [];
+      for (const edit of edits) {
+        try {
+          tasks.push(await editOne(port, edit));
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          const { code, message, details } = error;
+          failed.push({ taskId: edit.taskId, error: { code, message, details } });
+        }
+      }
+      return { tasks, failed };
     },
   }),
   move_task: tool({
@@ -368,9 +415,23 @@ export const tools: Record<string, Tool> = {
     }),
     readOnly: false,
     run: async (port, { projectId: id, ...changes }) => {
-      if (!Object.keys(changes).length) throw new ApiError(422, "VALIDATION_ERROR", "Give at least one field to change.");
+      if (!Object.keys(changes).length) throw new ApiError(422, "VALIDATION_FAILED", "Give at least one field to change.");
       const { project } = await port.getProject(id);
       return port.editProject(id, { revision: project.revision, ...changes });
+    },
+  }),
+  archive_project: tool({
+    title: "Archive or restore a project",
+    description: "Archives a project, which hides it and its tasks from the lists, or restores an archived one. "
+      + "Nothing is deleted. The Inbox cannot be archived.",
+    input: z.strictObject({
+      projectId: entityId.describe("Project id from list_projects, including archivedProjects."),
+      archived: z.boolean().describe("true to archive, false to restore."),
+    }),
+    readOnly: false,
+    run: async (port, { projectId: id, archived }) => {
+      const { project } = await port.getProject(id);
+      return port.setProjectArchived(id, project.revision, archived);
     },
   }),
   create_label: tool({
@@ -419,7 +480,7 @@ export const tools: Record<string, Tool> = {
     readOnly: false,
     run: async (port, { projectId: id, sectionId: section, ...changes }) => {
       if (changes.name === undefined && changes.description === undefined) {
-        throw new ApiError(422, "VALIDATION_ERROR", "Give name or description.");
+        throw new ApiError(422, "VALIDATION_FAILED", "Give name or description.");
       }
       const found = (await port.getProject(id)).sections.find(({ id: candidate }) => candidate === section);
       if (!found) throw new ApiError(404, "NOT_FOUND", "The section is not in this project.");
