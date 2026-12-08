@@ -72,19 +72,19 @@ test("mostra as barras de rolagem ao ativar a opção e lembra a escolha", async
 
   const switcher = page.getByRole("switch", { name: "Mostrar barras de rolagem" });
   const root = page.locator("html");
-  const language = page.getByRole("button", { name: "Idioma", exact: true });
-  const options = page.getByRole("listbox", { name: "Idioma" });
+  const font = page.getByRole("button", { name: "Fonte", exact: true });
+  const options = page.getByRole("listbox", { name: "Fonte" });
   await expect(switcher).not.toBeChecked();
   await expect(root).toHaveCSS("scrollbar-width", "none");
-  await language.click();
+  await font.click();
   await expect(options).toHaveCSS("scrollbar-width", "none");
-  await options.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
+  await options.getByRole("option", { selected: true }).click();
 
   if (isMobile) await switcher.tap();
   else await switcher.press("Space");
   await expect(switcher).toBeChecked();
   await expect(root).toHaveCSS("scrollbar-width", "auto");
-  await language.click();
+  await font.click();
   await expect(options).toHaveCSS("scrollbar-width", "auto");
   if (await page.evaluate(() => CSS.supports("scrollbar-color", "red transparent"))) {
     const scrollbarColor = await root.evaluate((element) => getComputedStyle(element).scrollbarColor);

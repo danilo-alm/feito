@@ -178,8 +178,7 @@ for (const narrow of [false, true]) {
 
     await expect(detail.getByRole("button", { name: /^(Editar|Visualizar)$/ })).toHaveCount(0);
     await expect(detail.getByText("Descrição · Markdown", { exact: true })).toHaveCount(0);
-    await preview.focus();
-    await preview.press("Enter");
+    await detail.getByRole("textbox", { name: "Título", exact: true }).press("Tab");
     const input = detail.getByRole("textbox", { name: "Descrição", exact: true });
     await expect(input).toBeFocused();
     await expect(input).toHaveValue(markdown);
