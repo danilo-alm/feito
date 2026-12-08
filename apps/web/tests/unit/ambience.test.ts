@@ -53,7 +53,16 @@ describe("acessório sazonal", () => {
 
   it("posiciona o gorro para cada espécie e o prende ao corpo animado", () => {
     for (const species of ["broto", "novelo", "castanha", "pipoca", "picole", "tux"] as const) {
-      expect(accessoryArt("santa-hat", species)).toContain('class="mc-accessory mc-acc-santa-hat"');
+      const art = accessoryArt("santa-hat", species);
+      expect(art).toContain('class="mc-accessory mc-acc-santa-hat"');
+      // O CSS usa `transform-box: fill-box`: um `transform` giraria o gorro em volta da própria caixa e ele flutuaria.
+      expect(art).not.toContain("transform");
+      // O gorro fica na metade de cima do quadro, assentado na cabeça.
+      const ys = [...art.matchAll(/(?:d="[^"]*"|cy="([\d.-]+)")/g)].flatMap((match) => match[1]
+        ? [Number(match[1])]
+        : [...match[0].matchAll(/-?\d+(?:\.\d+)?/g)].filter((_, index) => index % 2 === 1).map(Number));
+      expect(Math.min(...ys)).toBeGreaterThan(0);
+      expect(Math.max(...ys)).toBeLessThan(40);
     }
     expect(dressRig('<g class="mc-body"><path /></g>', "<hat />"))
       .toBe('<g class="mc-body"><path /><hat /></g>');
