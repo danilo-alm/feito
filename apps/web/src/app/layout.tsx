@@ -32,7 +32,7 @@ const r=document.documentElement,d=a?.theme==="dark"||a?.theme!=="light"&&matchM
 r.classList.toggle("dark",d);r.dataset.theme=(d?a?.darkTheme:a?.lightTheme)??(d?"feito-dark":"feito-light");
 if(a?.accent&&a.accent!=="green"&&a.accent[0]!=="#")r.dataset.accent=a.accent;
 const w=a?.contentWidth;if(w>=560&&w<=1600)r.style.setProperty("--content-width",Math.round(w)+"px");
-const s={small:87.5,large:112.5,larger:125}[a?.fontSize];if(s)r.style.fontSize=s+"%";
+const s=a?.fontSize;if(typeof s==="number"&&s>=10&&s<=24&&s!==14)r.style.fontSize=Math.round(s)*16/14+"px";
 let b;try{b=JSON.parse(localStorage.getItem("feito:ambience"))}catch{}const f=b?.titleFont;if(f!=="classic")r.dataset.titleFont=f==="dyslexic"?f:"cozy"}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {

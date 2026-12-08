@@ -4,13 +4,15 @@ import { useSyncExternalStore } from "react";
 import { isHexAccent } from "@feito/core/types";
 import { customAccentTokens } from "./accent-colors";
 import { MOTION_FALLBACK_MS, parseDuration } from "./presence";
-import { chosenDark, chosenLight, FONT_SIZES, isFeitoTheme, systemColorScheme, type Appearance, type FontSize } from "./themes";
+import { chosenDark, chosenLight, isFeitoTheme, systemColorScheme, type Appearance } from "./themes";
 
 // O tema pertence ao aparelho: não entra nas preferências da conta nem na sincronização.
 // O script em apps/web/src/app/layout.tsx lê a mesma chave antes da primeira pintura.
 const KEY = "feito:appearance";
 /** Limites da largura da coluna principal; o padrão acompanha `.col` em globals.css. */
 export const CONTENT_WIDTH = { min: 560, max: 1600, default: 780 } as const;
+/** Tamanho do texto base (o corpo das listas), em pixels. */
+export const FONT_SIZE = { min: 10, max: 24, default: 14 } as const;
 const initial: Appearance = { theme: "system" };
 const listeners = new Set<() => void>();
 let raw: string | null = null;
@@ -77,11 +79,16 @@ export const contentWidth = (value: Appearance) =>
     ? Math.round(Math.min(CONTENT_WIDTH.max, Math.max(CONTENT_WIDTH.min, value.contentWidth)))
     : CONTENT_WIDTH.default;
 
-/** Escala do texto sobre o tamanho do navegador. O CSS usa rem nas fontes, então o tamanho na raiz muda todo o texto. */
-export const FONT_SCALE: Record<FontSize, number> = { small: 0.875, default: 1, large: 1.125, larger: 1.25 };
+export const fontSize = (value: Appearance) =>
+  typeof value.fontSize === "number" && Number.isFinite(value.fontSize)
+    ? Math.round(Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, value.fontSize)))
+    : FONT_SIZE.default;
 
-export const fontSize = (value: Appearance): FontSize =>
-  FONT_SIZES.includes(value.fontSize as FontSize) ? value.fontSize as FontSize : "default";
+/**
+ * Tamanho da raiz para um texto base em pixels. As fontes do CSS estão em rem sobre 16px, com o texto base em .875rem
+ * (14px): a raiz cresce na mesma proporção do texto escolhido.
+ */
+export const rootFontSize = (size: number) => size * 16 / FONT_SIZE.default;
 
 export const useAppearance = () => useSyncExternalStore(subscribe, getAppearance, () => initial);
 
@@ -105,9 +112,9 @@ export function applyAppearance() {
   const width = contentWidth(value);
   if (width === CONTENT_WIDTH.default) root.style.removeProperty("--content-width");
   else root.style.setProperty("--content-width", `${width}px`);
-  const scale = FONT_SCALE[fontSize(value)];
-  if (scale === 1) root.style.removeProperty("font-size");
-  else root.style.fontSize = `${scale * 100}%`;
+  const size = fontSize(value);
+  if (size === FONT_SIZE.default) root.style.removeProperty("font-size");
+  else root.style.fontSize = `${rootFontSize(size)}px`;
   if (isHexAccent(value.accent) && isFeitoTheme(theme)) {
     const { accent, hover, foreground } = customAccentTokens(value.accent, dark);
     root.dataset.accent = "custom";

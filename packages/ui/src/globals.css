@@ -408,7 +408,8 @@ html[data-accent="custom"]{--accent:var(--custom-accent);--accent-hover:var(--cu
   --dur-fast:120ms;--dur-base:180ms;--dur-slow:260ms;--dur-compact-title:500ms;
   --ease-spring:cubic-bezier(.2,.8,.2,1);--ease-out:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.4,0,1,1);--ease-in-out:cubic-bezier(.4,0,.2,1);
   font-family:var(--font-inter),Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);
-  font-size:.875rem;line-height:1.45;-webkit-font-smoothing:antialiased;box-sizing:border-box;
+  /* A raiz fica em 16px: as fontes em rem partem daqui (o texto base é .875rem). O tamanho escolhido nos Ajustes muda este valor. */
+  font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;box-sizing:border-box;
 }
 /* Cores interpoladas na raiz, incluindo o fundo sob o vidro da barra de título. */
 @property --bg{syntax:"<color>";inherits:true;initial-value:transparent}
@@ -1287,6 +1288,12 @@ button.t-origin:hover{background:var(--hover)}
 .accent-channel .accent-hue{appearance:none;background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red) center / 100% 10px no-repeat}
 .accent-hue::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:2px solid var(--text);border-radius:50%;background:var(--surface)}
 .accent-hue::-moz-range-thumb{width:14px;height:14px;border:2px solid var(--text);border-radius:50%;background:var(--surface)}
+.font-size-control{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.font-size-control input[type=range]{flex:1 1 180px;min-width:140px;margin:0;min-height:28px;accent-color:var(--accent)}
+.font-size-field{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--text-2);font-size:.8125rem}
+.font-size-field:focus-within{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.font-size-field input{width:3ch;border:0;background:none;color:var(--text);font:inherit;font-variant-numeric:tabular-nums;text-align:right;outline:none;-moz-appearance:textfield;appearance:textfield}
+.font-size-field input::-webkit-inner-spin-button,.font-size-field input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .accent-channel-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .accent-hex{display:flex;align-items:center;gap:10px}
 .accent-hex input{flex:1;min-width:0;font-family:ui-monospace,monospace}

@@ -3,9 +3,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AVATARS, type Avatar } from "@feito/core/types";
 import { MASCOTS, setAmbience, setAmbienceFace, TITLE_FONTS, useAmbience, WALLPAPERS, type Ambience, type AmbienceFace, type TitleFont, type Wallpaper } from "../client/ambience";
 import { playTaskSound, type AmbienceReaction } from "../client/ambience-events";
-import { setAppearance, useAppearance, fontSize as chosenFontSize } from "../client/appearance";
+import { FONT_SIZE, setAppearance, useAppearance, fontSize as chosenFontSize } from "../client/appearance";
 import { greetingName } from "../client/greeting";
-import { FONT_SIZES, type FontSize } from "../client/themes";
 import { useApp } from "./app";
 import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, MASCOT_NAMES, useAvatarLabel } from "./avatar";
 import { TodayGreeting } from "./greeting";
@@ -13,7 +12,6 @@ import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, I
 import { useT } from "./language";
 import { MascotFigure } from "./mascot";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
-import { SegmentedControl } from "./ui";
 import { WallpaperPattern } from "./wallpaper";
 
 // Ajustes › Ambiente e Ajustes › Perfil, como no protótipo "Feito Cozy".
@@ -71,24 +69,41 @@ export function FacePreview({ face }: { face: AmbienceFace }) {
   );
 }
 
-/** Tamanho do texto neste aparelho. O "Aa" de cada opção tem tamanho fixo, para comparar mesmo depois da troca. */
+/** Tamanho do texto base neste aparelho, em pixels: o slider e o campo mudam o app na hora. */
 function FontSizeSetting() {
   const t = useT();
   const current = chosenFontSize(useAppearance());
-  const names: Record<FontSize, string> = { small: t("Pequeno"), default: t("Médio"), large: t("Grande"), larger: t("Muito grande") };
-  const samples: Record<FontSize, number> = { small: 13, default: 15, large: 17, larger: 19 };
+  // O campo guarda o que está sendo digitado; só um número dentro dos limites muda o app.
+  const [draft, setDraft] = useState<string | null>(null);
+  const apply = (size: number) => setAppearance({ fontSize: size === FONT_SIZE.default ? undefined : size });
+  const type = (text: string) => {
+    setDraft(text);
+    const size = Number(text);
+    if (text.trim() && Number.isInteger(size) && size >= FONT_SIZE.min && size <= FONT_SIZE.max) apply(size);
+  };
+  const commit = () => {
+    const size = Number(draft);
+    if (draft !== null && draft.trim() && Number.isFinite(size)) apply(chosenFontSize({ theme: "system", fontSize: size }));
+    setDraft(null);
+  };
   return (
-    <SettingsRow icon={<IconEdit />} label={t("Tamanho do texto")} hint={t("Aumenta ou diminui o texto de todas as telas neste aparelho.")}
+    <SettingsRow icon={<IconEdit />} label={t("Tamanho do texto")}
+      hint={t("Tamanho do texto das listas, em pixels. Títulos e detalhes acompanham na mesma proporção. Vale neste aparelho.")}
       extra={(
-        <SegmentedControl count={FONT_SIZES.length} activeIndex={FONT_SIZES.indexOf(current)} role="group" aria-label={t("Tamanho do texto")}>
-          {FONT_SIZES.map((size) => (
-            <button key={size} type="button" className={`seg-o${current === size ? " on" : ""}`} aria-pressed={current === size}
-              onClick={() => setAppearance({ fontSize: size === "default" ? undefined : size })}>
-              <span aria-hidden="true" style={{ fontSize: samples[size], fontWeight: 600, lineHeight: 1 }}>Aa</span>
-              {names[size]}
-            </button>
-          ))}
-        </SegmentedControl>
+        <div className="font-size-control">
+          <input type="range" min={FONT_SIZE.min} max={FONT_SIZE.max} step={1} value={current}
+            aria-label={t("Tamanho do texto")} aria-valuetext={`${current} px`}
+            onChange={(event) => { setDraft(null); apply(Number(event.target.value)); }} />
+          <label className="font-size-field">
+            <input type="number" inputMode="numeric" min={FONT_SIZE.min} max={FONT_SIZE.max} step={1}
+              value={draft ?? String(current)} aria-label={t("Tamanho do texto em pixels")}
+              onChange={(event) => type(event.target.value)} onBlur={commit}
+              onKeyDown={(event) => { if (event.key === "Enter") commit(); }} />
+            <span aria-hidden="true">px</span>
+          </label>
+          <button type="button" className="btn ghost" disabled={current === FONT_SIZE.default}
+            onClick={() => { setDraft(null); apply(FONT_SIZE.default); }}>{t("Restaurar padrão")}</button>
+        </div>
       )} />
   );
 }
