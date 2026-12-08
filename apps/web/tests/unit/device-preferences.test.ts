@@ -17,4 +17,3 @@ describe("tamanho do texto do aparelho", () => {
     expect(rootFontSize(21)).toBe(24);
   });
 });
-

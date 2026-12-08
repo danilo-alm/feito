@@ -67,4 +67,3 @@ export function useScrollMemory(main: RefObject<HTMLElement | null>, pathname: s
     };
   }, [main, pathname]);
 }
-
