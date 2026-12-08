@@ -7,6 +7,38 @@ test.use({
   storageState: { cookies: [], origins: [{ origin: "http://127.0.0.1:1421", localStorage: [{ name: "feito:locale", value: "pt-BR" }] }] },
 });
 
+for (const { width, height, colorScheme } of [
+  { width: 375, height: 667, colorScheme: "light" },
+  { width: 390, height: 844, colorScheme: "dark" },
+] as const) {
+  test(`ações e escolha de mascote no onboarding (${width}×${height}, ${colorScheme})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+    await page.goto("/#/today");
+    const next = page.getByRole("button", { name: "Continuar", exact: true });
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+    await page.getByLabel("Nome", { exact: true }).fill("Ana");
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+    await page.getByRole("button", { name: /^Aconchegante/ }).click();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+    const choices = page.getByRole("group", { name: "Mascote", exact: true });
+    const mascot = page.locator(".onb-pet");
+    await choices.getByRole("button", { name: "Broto", exact: true }).click();
+    await expect(mascot).toBeVisible();
+    await choices.getByRole("button", { name: "Nenhum", exact: true }).click();
+    await expect(mascot).toHaveCount(0);
+    await choices.getByRole("button", { name: "Broto", exact: true }).click();
+    await expect(mascot).toBeVisible();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+    await expect(page.getByRole("button", { name: "Abrir o Hoje" })).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test("no primeiro acesso, a faixa de título mostra só os botões da janela", { tag: "@platform" }, async ({ page }, testInfo) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");
