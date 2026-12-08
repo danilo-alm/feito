@@ -21,7 +21,7 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
     await expect.poll(async () => api("GET", "/me")).toMatchObject({ preferences: { timeFormat: "12h" } });
     await page.reload();
     await openSettingsSection(page, "Geral");
-    await expect(format).toHaveValue("12h");
+    await expect(format).toHaveText("12 horas (2:30 PM)");
     await page.screenshot({ path: test.info().outputPath("date-time-settings.png") });
 
     await page.goto(`/projects/${projectId}`);
