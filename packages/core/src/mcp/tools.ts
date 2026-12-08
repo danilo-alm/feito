@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { ApiError } from "../product/errors";
 import type {
-  CompleteResponse, MoveResponse, Navigation, NamedDetails, ProjectPage, SearchResult, Section, TaskDetail, TodayView,
-  UpcomingView,
+  CompleteResponse, Label, MoveResponse, Navigation, NamedDetails, ProjectDetails, ProjectPage, ProjectSummary, ReopenResponse,
+  SearchResult, Section, TaskComment, TaskComments, TaskDetail, TodayView, UpcomingView,
 } from "../types";
 import {
-  civilDate, completeTaskInput, createSectionInput, createTaskInput, editTaskInput, entityId, searchInput, taskMoveInput,
+  civilDate, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, editTaskInput, entityId,
+  nameInput, searchInput, taskMoveInput,
   type CompleteTaskInput, type CreateTaskInput, type EditTaskInput, type SearchInput, type TaskMoveInput,
 } from "../validation/product";
 
@@ -19,10 +20,15 @@ export type ToolPort = {
   getProject(id: string, includeCompleted?: boolean): Promise<ProjectPage>;
   searchTasks(input: SearchInput): Promise<SearchResult>;
   getTask(id: string): Promise<TaskDetail>;
+  getComments(taskId: string): Promise<TaskComments>;
   createTask(input: CreateTaskInput): Promise<TaskDetail>;
   editTask(id: string, input: EditTaskInput): Promise<TaskDetail>;
   completeTask(id: string, input: CompleteTaskInput): Promise<CompleteResponse>;
   moveTask(id: string, input: TaskMoveInput): Promise<MoveResponse>;
+  reopenTask(id: string, revision: number): Promise<ReopenResponse>;
+  addComment(taskId: string, body: string): Promise<TaskComment>;
+  createProject(details: ProjectDetails & { parentId: string | null }): Promise<ProjectSummary>;
+  createLabel(name: string): Promise<Label>;
   createSection(projectId: string, details: NamedDetails, anchor: SectionAnchor): Promise<Section>;
 };
 
@@ -52,8 +58,65 @@ const taskFields = {
   priority: priority.describe("1 is the highest priority and 4 means no priority."),
   dueDate: dueDate.describe("Due date as YYYY-MM-DD, or null for none. Resolve relative dates from referenceDate."),
   dueTime: dueTime.describe("Local time as HH:MM. Requires a due date."),
-  labelIds: labelIds.describe("Ids of existing labels, from list_projects. Replaces the current labels when editing."),
+  labelIds: labelIds.describe("Label ids from list_projects or create_label. Replaces the current labels when editing."),
 };
+
+const maxBatch = 50;
+/** Total de caracteres de descrição que get_project devolve numa chamada. */
+const descriptionBudget = 100_000;
+
+/** Lê as tarefas aos poucos, na ordem pedida. Ids ausentes ou de outra conta voltam em notFound. */
+async function readTasks(port: ToolPort, ids: string[]) {
+  const found = new Map<string, TaskDetail>();
+  for (let start = 0; start < ids.length; start += 5) {
+    await Promise.all(ids.slice(start, start + 5).map(async (id) => {
+      try {
+        found.set(id, await port.getTask(id));
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    }));
+  }
+  return { tasks: ids.flatMap((id) => found.get(id) ?? []), notFound: ids.filter((id) => !found.has(id)) };
+}
+
+/** Mantém só a seção pedida; null é o grupo sem seção. */
+function sectionPage(page: ProjectPage, sectionId: string | null): ProjectPage {
+  if (sectionId !== null && !page.sections.some(({ id }) => id === sectionId)) {
+    throw new ApiError(404, "NOT_FOUND", "The section is not in this project.");
+  }
+  return {
+    ...page,
+    sections: page.sections.filter(({ id }) => id === sectionId),
+    groups: page.groups.filter((group) => group.sectionId === sectionId),
+    tasks: page.tasks.filter((task) => task.sectionId === sectionId),
+  };
+}
+
+/** Troca o trecho pela descrição completa até o limite de tarefas e de texto, e lista as que ficaram de fora. */
+async function withDescriptions(port: ToolPort, page: ProjectPage) {
+  const descriptions = new Map<string, string>();
+  let size = 0;
+  const candidates = page.tasks.slice(0, maxBatch).map(({ id }) => id);
+  for (let start = 0; start < candidates.length && size <= descriptionBudget; start += 5) {
+    for (const task of (await readTasks(port, candidates.slice(start, start + 5))).tasks) {
+      if (size + task.description.length > descriptionBudget) { size = descriptionBudget + 1; break; }
+      size += task.description.length;
+      descriptions.set(task.id, task.description);
+    }
+  }
+  const tasks = page.tasks.map(({ descriptionExcerpt, ...task }) => descriptions.has(task.id)
+    ? { ...task, description: descriptions.get(task.id)! }
+    : { ...task, descriptionExcerpt });
+  const omitted = page.tasks.filter(({ id }) => !descriptions.has(id)).map(({ id }) => id);
+  return {
+    ...page, tasks,
+    ...omitted.length ? {
+      descriptionsOmitted: omitted,
+      note: `The response limit was reached: ${omitted.length} tasks carry only descriptionExcerpt. Read them with get_tasks.`,
+    } : {},
+  };
+}
 
 /** Ferramentas oferecidas aos clientes MCP. Ao mudar esta lista, atualize o tools.json do desktop com `pnpm test -u`. */
 export const tools: Record<string, Tool> = {
@@ -80,10 +143,23 @@ export const tools: Record<string, Tool> = {
   }),
   get_project: tool({
     title: "Get a project",
-    description: "Returns a project with its sections and tasks. The Inbox is also a project.",
-    input: z.strictObject({ projectId: entityId.describe("Project id from list_projects."), includeCompleted }),
+    description: "Returns a project with its sections and tasks. The Inbox is also a project. Tasks carry a description excerpt; "
+      + "set includeDescriptions to get full descriptions, and sectionId to read one section, in a single call.",
+    input: z.strictObject({
+      projectId: entityId.describe("Project id from list_projects."),
+      sectionId: entityId.nullable().optional()
+        .describe("Return only this section and its tasks, or null for the tasks outside any section."),
+      includeCompleted,
+      includeDescriptions: z.boolean().optional().describe(
+        `Replace descriptionExcerpt with the full description, for up to ${maxBatch} tasks and ${descriptionBudget} characters. `
+        + "Tasks past the limit are listed in descriptionsOmitted. Defaults to false."),
+    }),
     readOnly: true,
-    run: (port, input) => port.getProject(input.projectId, input.includeCompleted),
+    run: async (port, { projectId: id, sectionId: section, includeCompleted: completed, includeDescriptions }) => {
+      const page = await port.getProject(id, completed);
+      const shown = section === undefined ? page : sectionPage(page, section);
+      return includeDescriptions ? withDescriptions(port, shown) : shown;
+    },
   }),
   search_tasks: tool({
     title: "Search tasks",
@@ -95,10 +171,28 @@ export const tools: Record<string, Tool> = {
   }),
   get_task: tool({
     title: "Get a task",
-    description: "Returns a task with its full description and subtasks. Lists only carry an excerpt of the description.",
+    description: "Returns a task with its full description and subtasks. Lists only carry an excerpt of the description. "
+      + "To read several tasks, use get_tasks, or get_project with includeDescriptions.",
     input: z.strictObject({ taskId }),
     readOnly: true,
     run: (port, input) => port.getTask(input.taskId),
+  }),
+  get_tasks: tool({
+    title: "Get several tasks",
+    description: `Returns up to ${maxBatch} tasks in one call, each as get_task does, in the order asked. `
+      + "Ids that do not exist are listed in notFound.",
+    input: z.strictObject({
+      taskIds: z.array(entityId).min(1).max(maxBatch).describe("Task ids returned by other tools."),
+    }),
+    readOnly: true,
+    run: (port, input) => readTasks(port, [...new Set(input.taskIds)]),
+  }),
+  get_comments: tool({
+    title: "Get a task's comments",
+    description: "Lists the comments on a task, oldest first. Tasks report how many they have in commentCount.",
+    input: z.strictObject({ taskId }),
+    readOnly: true,
+    run: (port, input) => port.getComments(input.taskId),
   }),
   create_task: tool({
     title: "Create a task",
@@ -160,6 +254,44 @@ export const tools: Record<string, Tool> = {
       const { revision } = await port.getTask(id);
       return port.completeTask(id, { revision, ...options });
     },
+  }),
+  reopen_task: tool({
+    title: "Reopen a task",
+    description: "Reopens a completed task, and its completed parents. A recurring task cannot be reopened: "
+      + "completing it already moved it to its next date.",
+    input: z.strictObject({ taskId }),
+    readOnly: false,
+    run: async (port, { taskId: id }) => {
+      const { revision } = await port.getTask(id);
+      return port.reopenTask(id, revision);
+    },
+  }),
+  add_comment: tool({
+    title: "Comment on a task",
+    description: "Adds a comment to a task, for notes and progress that should not replace the description.",
+    input: z.strictObject({ taskId, body: createCommentInput.shape.body.describe("Markdown text.") }),
+    readOnly: false,
+    run: (port, input) => port.addComment(input.taskId, input.body),
+  }),
+  create_project: tool({
+    title: "Create a project",
+    description: "Creates a project. Create sections in it with create_section.",
+    input: z.strictObject({
+      name: createProjectInput.shape.name,
+      description: createProjectInput.shape.description.describe("Markdown text."),
+      color: createProjectInput.shape.color,
+      icon: createProjectInput.shape.icon,
+      parentId: createProjectInput.shape.parentId.describe("Project id from list_projects, to nest the new project under it."),
+    }),
+    readOnly: false,
+    run: (port, input) => port.createProject(input),
+  }),
+  create_label: tool({
+    title: "Create a label",
+    description: "Creates a label. Assign it with labelIds in create_task or edit_task. Names are unique.",
+    input: nameInput,
+    readOnly: false,
+    run: (port, input) => port.createLabel(input.name),
   }),
   create_section: tool({
     title: "Create a section",

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CompleteResponse, MoveResponse, Navigation, ProjectPage, Section, TaskDetail, TodayView } from "@feito/core/types";
+import type {
+  CompleteResponse, Label, MoveResponse, Navigation, ProjectPage, ProjectSummary, ReopenResponse, Section, TaskComments, TaskDetail,
+  TodayView,
+} from "@feito/core/types";
 import { toolList } from "@feito/core/mcp/tools";
 import { snapshotPayloadForWorkspace } from "@feito/core/product/changeset";
 import { createDesktop, type Bridge } from "../data/desktop";
@@ -83,6 +86,74 @@ describe("ferramentas MCP", () => {
     });
     expect(placed.groups.find((group) => group.sectionId === first.id && group.parentId === null)?.orderedIds)
       .toEqual([task.id, parent.id]);
+    expect(onChange).toHaveBeenCalledTimes(7);
+  });
+
+  it("lê uma seção com as descrições completas e várias tarefas numa chamada", async () => {
+    const { desktop, call } = await setup();
+    const response = await desktop.fetch("/api/v1/projects", { method: "POST", body: JSON.stringify({ name: "App" }) });
+    const { id: projectId } = await response.json() as { id: string };
+    const { body: section } = await call<Section>("create_section", { projectId, name: "Interface" });
+    const long = "Detalhe ".repeat(60);
+    const { body: first } = await call<TaskDetail>("create_task", { title: "Menu", description: long, projectId, sectionId: section.id });
+    const { body: child } = await call<TaskDetail>("create_task", { title: "Ícone", description: "Ícone novo", parentId: first.id });
+    const { body: outside } = await call<TaskDetail>("create_task", { title: "Fora", description: "Sem seção", projectId });
+
+    type DescribedPage = Omit<ProjectPage, "tasks"> & { tasks: { id: string; description?: string; descriptionExcerpt?: string }[] };
+    const { body: page } = await call<DescribedPage>("get_project", { projectId, sectionId: section.id, includeDescriptions: true });
+    expect(page.sections.map(({ id }) => id)).toEqual([section.id]);
+    expect(page.tasks.map(({ id, description }) => [id, description])).toEqual([[first.id, long], [child.id, "Ícone novo"]]);
+    expect(page.tasks[0].descriptionExcerpt).toBeUndefined();
+    expect(page).not.toHaveProperty("descriptionsOmitted");
+    const { body: loose } = await call<DescribedPage>("get_project", { projectId, sectionId: null });
+    expect(loose.tasks.map(({ id, descriptionExcerpt }) => [id, descriptionExcerpt])).toEqual([[outside.id, "Sem seção"]]);
+    expect((await call("get_project", { projectId, sectionId: "00000000-0000-4000-8000-000000000000" })))
+      .toMatchObject({ isError: true, body: { error: { code: "NOT_FOUND" } } });
+
+    const missing = "00000000-0000-4000-8000-000000000001";
+    const { body: batch } = await call<{ tasks: TaskDetail[]; notFound: string[] }>("get_tasks", {
+      taskIds: [outside.id, missing, first.id, outside.id],
+    });
+    expect(batch.tasks.map(({ id, description }) => [id, description])).toEqual([[outside.id, "Sem seção"], [first.id, long]]);
+    expect(batch.tasks[1].children.map(({ id }) => id)).toEqual([child.id]);
+    expect(batch.notFound).toEqual([missing]);
+    expect((await call("get_tasks", { taskIds: [] })).isError).toBe(true);
+  });
+
+  it("limita as descrições devolvidas pelo projeto e aponta as que ficaram de fora", async () => {
+    const { call } = await setup();
+    const { body: { inbox } } = await call<Navigation>("list_projects");
+    const description = "x".repeat(10_000);
+    const ids: string[] = [];
+    for (let index = 0; index < 11; index++) {
+      ids.push((await call<TaskDetail>("create_task", { title: `Tarefa ${index}`, description })).body.id);
+    }
+    const { body } = await call<Omit<ProjectPage, "tasks"> & { descriptionsOmitted: string[]; tasks: { id: string; description?: string }[] }>(
+      "get_project", { projectId: inbox.projectId, includeDescriptions: true });
+    expect(body.tasks.filter((task) => task.description !== undefined)).toHaveLength(10);
+    expect(body.descriptionsOmitted).toHaveLength(1);
+    expect(ids).toContain(body.descriptionsOmitted[0]);
+  });
+
+  it("comenta, reabre e cria projetos e etiquetas", async () => {
+    const { call, onChange } = await setup();
+    const { body: label } = await call<Label>("create_label", { name: "urgente" });
+    const { body: project } = await call<ProjectSummary>("create_project", { name: "Mudança", color: null });
+    expect(project).toMatchObject({ workspace: "local", name: "Mudança", icon: "hash", parentId: null });
+    const { body: child } = await call<ProjectSummary>("create_project", { name: "Caixas", parentId: project.id });
+    expect(child.parentId).toBe(project.id);
+    const { body: task } = await call<TaskDetail>("create_task", { title: "Embalar", projectId: project.id, labelIds: [label.id] });
+    expect(task.labels).toEqual([{ id: label.id, name: "urgente" }]);
+    expect((await call("create_label", { name: "urgente" })).isError).toBe(true);
+
+    await call("add_comment", { taskId: task.id, body: "Faltam *duas* caixas" });
+    expect((await call<TaskComments>("get_comments", { taskId: task.id })).body.comments.map(({ body }) => body))
+      .toEqual(["Faltam *duas* caixas"]);
+    expect((await call<TaskDetail>("get_task", { taskId: task.id })).body.commentCount).toBe(1);
+
+    await call("complete_task", { taskId: task.id });
+    const { body: reopened } = await call<ReopenResponse>("reopen_task", { taskId: task.id });
+    expect(reopened.task).toMatchObject({ id: task.id, status: "active", completedAt: null });
     expect(onChange).toHaveBeenCalledTimes(7);
   });
 

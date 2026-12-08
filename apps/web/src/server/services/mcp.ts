@@ -4,9 +4,11 @@ import { z } from "zod";
 import type { ProductAccess } from "@/server/db/product";
 import { version } from "../../../package.json";
 import { getToday, getUpcoming } from "./agenda";
-import { createSection, getNavigation, getProject } from "./projects";
+import { createComment, listComments } from "./comments";
+import { createLabel } from "./labels";
+import { createProject, createSection, getNavigation, getProject } from "./projects";
 import { searchTasks } from "./search";
-import { completeTask, createTask, editTask, getTask, moveTask } from "./tasks";
+import { completeTask, createTask, editTask, getTask, moveTask, reopenTask } from "./tasks";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Feito is the user's personal task app. Tools act on the user's account on this Feito server, "
@@ -31,10 +33,15 @@ function toolPort({ access, secret }: Server): ToolPort {
     getProject: (id, includeCompleted) => getProject(access, id, includeCompleted),
     searchTasks: (input) => searchTasks(access, secret, input),
     getTask: (id) => getTask(access, id),
+    getComments: (taskId) => listComments(access, taskId),
     createTask: (input) => createTask(access, input),
     editTask: (id, input) => editTask(access, id, input),
     completeTask: (id, input) => completeTask(access, id, input),
     moveTask: (id, input) => moveTask(access, id, input),
+    reopenTask: (id, revision) => reopenTask(access, id, revision),
+    addComment: (taskId, body) => createComment(access, taskId, { body }),
+    createProject: (details) => createProject(access, details),
+    createLabel: (name) => createLabel(access, name),
     createSection: (projectId, details, anchor) => createSection(access, projectId, details, anchor),
   };
 }

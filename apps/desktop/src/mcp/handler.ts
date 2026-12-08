@@ -41,10 +41,15 @@ export function createToolHandler(desktop: Desktop, onChange: () => void) {
       getProject: (id, includeCompleted) => api("GET", `/projects/${id}${query({ includeCompleted })}`),
       searchTasks: (input) => api("POST", "/search", input),
       getTask: (id) => api("GET", `/tasks/${id}`),
+      getComments: (taskId) => api("GET", `/tasks/${taskId}/comments`),
       createTask: (input) => api("POST", "/tasks", input),
       editTask: (id, input) => api("PATCH", `/tasks/${id}`, input),
       completeTask: (id, input) => api("POST", `/tasks/${id}/complete`, input),
       moveTask: (id, input) => api("POST", `/tasks/${id}/move`, input),
+      reopenTask: (id, revision) => api("POST", `/tasks/${id}/reopen`, { revision }),
+      addComment: (taskId, body) => api("POST", `/tasks/${taskId}/comments`, { body }),
+      createProject: (details) => api("POST", "/projects", details),
+      createLabel: (name) => api("POST", "/labels", { name }),
       createSection: (projectId, details, anchor) => api("POST", `/projects/${projectId}/sections`, { ...details, ...anchor }),
     };
     try {

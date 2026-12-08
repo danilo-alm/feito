@@ -75,6 +75,44 @@ describe("MCP no servidor", () => {
     expect((await getTaskById(owner, taskId)).completedAt).not.toBeNull();
   });
 
+  it("lê uma seção com descrições completas e tarefas em lote, sem expor outra conta", async () => {
+    const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
+    const [{ secret }, foreign] = await Promise.all([newKey(owner), newKey(other)]);
+    const project = await newProject(owner, "App");
+    const section = (await tool(secret, "create_section", { projectId: project.id, name: "Interface" })).value.id as string;
+    const created = [];
+    for (const [title, description] of [["Menu", "Menu lateral **novo**"], ["Cores", "Tema escuro"]]) {
+      created.push((await tool(secret, "create_task", { title, description, projectId: project.id, sectionId: section })).value.id as string);
+    }
+    const outside = (await tool(secret, "create_task", { title: "Fora", projectId: project.id })).value.id as string;
+
+    const page = await tool(secret, "get_project", { projectId: project.id, sectionId: section, includeDescriptions: true });
+    expect(page.failed).toBe(false);
+    expect(page.value.tasks.map(({ id, description }: { id: string; description: string }) => [id, description]))
+      .toEqual([[created[0], "Menu lateral **novo**"], [created[1], "Tema escuro"]]);
+    expect(page.value).not.toHaveProperty("descriptionsOmitted");
+    expect(await tool(foreign.secret, "get_project", { projectId: project.id, sectionId: section, includeDescriptions: true }))
+      .toMatchObject({ failed: true, value: { error: { code: "NOT_FOUND" } } });
+
+    const foreignTask = (await newTask(other, "Alheia")).id;
+    const batch = await tool(secret, "get_tasks", { taskIds: [outside, foreignTask, created[1]] });
+    expect(batch.value.tasks.map(({ id }: { id: string }) => id)).toEqual([outside, created[1]]);
+    expect(batch.value.tasks[1]).toMatchObject({ description: "Tema escuro", revision: 1 });
+    expect(batch.value.notFound).toEqual([foreignTask]);
+    expect((await tool(foreign.secret, "get_tasks", { taskIds: created })).value).toMatchObject({ tasks: [], notFound: created });
+
+    await tool(secret, "add_comment", { taskId: outside, body: "Revisado" });
+    expect((await tool(secret, "get_comments", { taskId: outside })).value.comments).toMatchObject([{ body: "Revisado" }]);
+    expect(await tool(foreign.secret, "get_comments", { taskId: outside })).toMatchObject({ failed: true });
+    await tool(secret, "complete_task", { taskId: outside });
+    expect(await tool(secret, "reopen_task", { taskId: outside }))
+      .toMatchObject({ failed: false, value: { task: { id: outside, status: "active" } } });
+    const label = await tool(secret, "create_label", { name: "design" });
+    expect(label).toMatchObject({ failed: false, value: { name: "design" } });
+    expect(await tool(secret, "create_project", { name: "Novo", parentId: project.id }))
+      .toMatchObject({ failed: false, value: { name: "Novo", parentId: project.id } });
+  });
+
   it("mostra o segredo uma vez, registra o uso e separa as contas", async () => {
     const [owner, other] = await Promise.all([accountFixture(), accountFixture()]);
     const key = await newKey(owner, "  Claude Code  ");
