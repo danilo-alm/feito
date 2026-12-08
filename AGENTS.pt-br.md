@@ -67,18 +67,9 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 - O [workflow desktop](.github/workflows/desktop.yml) verifica TypeScript e Rust em seis alvos. Pushes de tags `vX.Y.Z` e execuções manuais geram os 11 instaladores e os guardam nos artefatos da execução. Pushes dessas tags também publicam os instaladores no GitHub Releases após a matriz passar. [Matriz de instaladores](apps/desktop/README.pt-br.md#ci-e-releases)
 - Os dois workflows verificam pull requests e pushes para `main` e `dev`, inclusive alterações nos pacotes compartilhados. Para uma release oficial, ambos usam a mesma tag, que deve corresponder à versão em `apps/desktop/src-tauri/tauri.conf.json`. [Instruções de release](docs/03-operations.md#releases)
 
-## Publicar uma release
+## Skills
 
-Quando o usuário pedir uma release nova, siga este fluxo e pare para relatar se alguma etapa falhar:
-
-1. Revise a árvore de trabalho. Commite as mudanças pendentes em Conventional Commits separados na `dev`, sem incluir mudanças não relacionadas.
-2. Avance a versão como descrito acima, se ainda não tiver sido avançada, e confirme com `RELEASE_TAG=vX.Y.Z node scripts/check-release-version.mjs`.
-3. Rode `pnpm typecheck` e `pnpm test` localmente com Node 24. Rode os specs E2E relacionados à mudança num PostgreSQL descartável (`scripts/new-env.sh` num diretório privado, um projeto `docker compose -p` próprio, `pnpm db:migrate`) e remova o contêiner ao final.
-4. Faça push da `dev` e espere os workflows Web e Desktop terminarem no commit enviado. Se algum falhar, leia o log ou o artefato `playwright-failure`, corrija a causa com um teste de regressão e envie de novo. Nunca promova um commit com CI falhando.
-5. Com os dois workflows verdes, avance a `main` para a `dev` por fast-forward (`git push origin dev:main`), crie a tag anotada `vX.Y.Z` no mesmo commit e faça push dela.
-6. Crie a release no GitHub com `gh release create vX.Y.Z --verify-tag --title "Feito vX.Y.Z"`, usando `--prerelease` em versões `-beta`. O workflow desktop anexa os instaladores a uma release existente.
-7. Escreva as notas da release em inglês. Use `## What's New` e `## Fixes` com resumos curtos em negrito a partir de `git log vANTERIOR..vX.Y.Z` e termine com o link `**Full Changelog**`. Agrupe commits relacionados, deixe de fora testes, docs e tarefas internas e descreva o efeito para quem usa o app.
-8. Espere os workflows da tag. Confirme que a release está publicada (não rascunho) com os 11 instaladores anexados e que as imagens foram publicadas. Relate o que passou, o que foi corrigido no caminho e o que não foi verificado localmente.
+As skills dos agentes ficam em [.agents/skills](.agents/skills), no formato aberto [Agent Skills](https://agentskills.io), com `.claude/skills` como link simbólico para o Claude Code. Quando o usuário pedir uma release nova, siga a [skill de release](.agents/skills/release/SKILL.md).
 
 ## Testes
 
