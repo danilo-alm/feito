@@ -8,9 +8,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage } from "../client/api";
+import { moveFocus } from "../client/focus-modality";
 import { IconCheck, IconX } from "./icons";
 import { exitingProps, motionMs, useFlip, usePresence, useSticky } from "./motion";
 import { useSwipeDown } from "./swipe-dismiss";
+import { menuKeyLabel, menuKeyOf, menuKeyShortcuts, type MenuKey } from "../client/menu-keys";
 
 export function SegmentedControl({ count, activeIndex, className = "", children, ...props }:
   Omit<ComponentPropsWithoutRef<"div">, "style"> & { count: number; activeIndex: number }) {
@@ -55,7 +57,7 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
     const previous = document.activeElement as HTMLElement | null;
     const node = ref.current;
     const first = initial?.current ?? node?.querySelector<HTMLElement>("[data-autofocus]") ?? node?.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
+    moveFocus(first);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Tab" || !node) return;
       const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
@@ -74,7 +76,7 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
     node?.addEventListener("keydown", onKey);
     return () => {
       node?.removeEventListener("keydown", onKey);
-      if (previous?.isConnected && previous !== document.body) previous.focus();
+      if (previous?.isConnected && previous !== document.body) moveFocus(previous);
       // O nó continua montado durante a saída: o foco não pode ficar preso nele.
       else if (node?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     };
@@ -120,6 +122,7 @@ export function Dialog({
   const view = useSticky({ title, children, className, footer, wide, labelledBy, hideHeader, width, expandable }, open);
   useFocusTrap(ref, open, initialFocus);
   const sheet = useExpandableSheet(ref, open && mobile && !!view.expandable, onClose);
+  const sheetLayout = useSticky({ active: sheet.active, expanded: sheet.expanded }, open);
   useEffect(() => {
     if (!open) return;
     const token = {};
@@ -148,7 +151,7 @@ export function Dialog({
       <div className="scrim" onClick={open ? onClose : undefined} />
       <div
         ref={ref}
-        className={`pop dialog${view.wide ? " wide" : ""}${sheet.active ? ` sheet-x${sheet.expanded ? " full" : ""}` : ""}${view.className ? ` ${view.className}` : ""}`}
+        className={`pop dialog${view.wide ? " wide" : ""}${sheetLayout.active ? ` sheet-x${sheetLayout.expanded ? " full" : ""}` : ""}${view.className ? ` ${view.className}` : ""}`}
         style={view.width ? { width: `min(${view.width}px, 100%)` } : undefined}
         onScroll={sheet.onScroll}
         onKeyDown={onKeyDown}
@@ -158,9 +161,9 @@ export function Dialog({
         aria-label={view.labelledBy ? undefined : view.title}
         aria-labelledby={view.labelledBy}
       >
-        {sheet.active && (
+        {sheetLayout.active && (
           <button type="button" className="sheet-grab" {...sheet.grabProps}
-            aria-label={sheet.expanded ? t("Reduzir painel") : t("Expandir painel")} aria-expanded={sheet.expanded} />
+            aria-label={sheetLayout.expanded ? t("Reduzir painel") : t("Expandir painel")} aria-expanded={sheetLayout.expanded} />
         )}
         {!view.hideHeader && (
           <div className="dialog-h">
@@ -179,11 +182,17 @@ export function Dialog({
 // ---------- Folha expansível (celular) ----------
 
 const SHEET_SNAP = 48;
+const SHEET_FLICK_DISTANCE = 16;
+const SHEET_FLICK_SPEED = 0.4; // px/ms
+
+function shouldDismissSheet(distance: number, elapsed: number) {
+  return distance > SHEET_SNAP || (distance >= SHEET_FLICK_DISTANCE && distance / Math.max(elapsed, 16) >= SHEET_FLICK_SPEED);
+}
 
 /**
  * Folha inferior em dois tamanhos: abre pela metade e ocupa a tela ao arrastar a alça para cima ou rolar o conteúdo.
- * Arrastar a alça para baixo reduz a folha cheia e fecha a folha pela metade. A folha cheia também reduz ao puxar o
- * conteúdo para baixo a partir do topo. Tocar na alça alterna os tamanhos (teclado também).
+ * Arrastar a alça para baixo ou puxar o conteúdo para baixo a partir do topo fecha a folha.
+ * Tocar na alça alterna os tamanhos (teclado também).
  */
 function useExpandableSheet(ref: RefObject<HTMLDivElement | null>, active: boolean, onClose: () => void) {
   const [expanded, setExpanded] = useState(false);
@@ -192,25 +201,25 @@ function useExpandableSheet(ref: RefObject<HTMLDivElement | null>, active: boole
     setWasActive(active);
     if (!active) setExpanded(false);
   }
-  const drag = useRef<{ id: number; y: number; height: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; y: number; time: number; height: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
   // Volta ao topo antes de reduzir: com o conteúdo rolado, o próximo evento de rolagem ocuparia a tela de novo.
   const collapse = () => {
     if (ref.current) ref.current.scrollTop = 0;
     setExpanded(false);
   };
-  const pulledDown = useEffectEvent(collapse);
+  const pulledDown = useEffectEvent(onClose);
   useEffect(() => {
     const node = ref.current;
-    if (node && active && expanded) return watchPullDown(node, () => pulledDown());
-  }, [ref, active, expanded]);
+    if (node && active) return watchPullDown(node, () => pulledDown());
+  }, [ref, active]);
   const grabProps = {
     onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
       const node = ref.current;
       if (!node || event.button !== 0) return;
       dragged.current = false;
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ponteiro já liberado */ }
-      drag.current = { id: event.pointerId, y: event.clientY, height: node.offsetHeight, moved: false };
+      drag.current = { id: event.pointerId, y: event.clientY, time: event.timeStamp, height: node.offsetHeight, moved: false };
     },
     onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => {
       const node = ref.current;
@@ -239,10 +248,7 @@ function useExpandableSheet(ref: RefObject<HTMLDivElement | null>, active: boole
       // O clique que segue um arraste não deve alternar o tamanho de novo.
       dragged.current = true;
       if (dy < -SHEET_SNAP) setExpanded(true);
-      else if (dy > SHEET_SNAP) {
-        if (expanded) collapse();
-        else onClose();
-      }
+      else if (shouldDismissSheet(dy, event.timeStamp - current.time)) onClose();
     },
     onPointerCancel: () => {
       if (ref.current) resetSheet(ref.current);
@@ -276,11 +282,11 @@ function scrolledWithin(target: Element, sheet: Element) {
 }
 
 /**
- * Puxar o conteúdo da folha cheia para baixo, com a rolagem no topo. Usa eventos de toque porque o navegador
+ * Puxar o conteúdo da folha para baixo, com a rolagem no topo. Usa eventos de toque porque o navegador
  * cancela os eventos de ponteiro quando assume a rolagem; a alça tem o próprio arraste.
  */
 function watchPullDown(sheet: HTMLElement, onPull: () => void) {
-  let start: { id: number; x: number; y: number; pulling: boolean } | null = null;
+  let start: { id: number; x: number; y: number; time: number; pulling: boolean } | null = null;
   const cancel = () => {
     if (start?.pulling) resetSheet(sheet);
     start = null;
@@ -293,7 +299,7 @@ function watchPullDown(sheet: HTMLElement, onPull: () => void) {
     if (target === document.activeElement && target.matches("input,textarea,[contenteditable=true]")) return;
     if (scrolledWithin(target, sheet)) return;
     const { identifier: id, clientX: x, clientY: y } = event.touches[0];
-    start = { id, x, y, pulling: false };
+    start = { id, x, y, time: event.timeStamp, pulling: false };
   };
   const onMove = (event: TouchEvent) => {
     const touch = start && Array.from(event.touches).find((item) => item.identifier === start?.id);
@@ -314,7 +320,7 @@ function watchPullDown(sheet: HTMLElement, onPull: () => void) {
   const onEnd = (event: TouchEvent) => {
     const touch = start && Array.from(event.changedTouches).find((item) => item.identifier === start?.id);
     if (!start || !touch) return;
-    const pulled = start.pulling && touch.clientY - start.y > SHEET_SNAP;
+    const pulled = start.pulling && shouldDismissSheet(touch.clientY - start.y, event.timeStamp - start.time);
     cancel();
     if (pulled) onPull();
   };
@@ -461,7 +467,7 @@ export function Popover({
     const node = ref.current;
     if (!open || !node || !anchor) return;
     const first = node.querySelector<HTMLElement>("[data-autofocus]") ?? node.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
+    moveFocus(first);
     popoverStack.push(node);
     const above = () => popoverStack.slice(popoverStack.indexOf(node) + 1);
     const onDown = (event: PointerEvent) => {
@@ -489,6 +495,7 @@ export function Popover({
           : items[(index + direction + items.length) % items.length];
         next?.focus();
       }
+      if (role === "menu" && runMenuKey(node, event)) event.stopPropagation();
     };
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("keydown", onKey, true);
@@ -522,7 +529,10 @@ export type MenuChoice = { label: string; icon: ReactNode; active?: boolean; cla
 export type MenuItem = {
   label: string;
   icon?: ReactNode;
+  /** Atalho global mostrado como dica (não é acionado pelo menu). */
   shortcut?: string;
+  /** Tecla que aciona o item com o menu aberto; veja a tabela em client/menu-keys.ts. */
+  accelerator?: MenuKey;
   danger?: boolean;
   disabled?: boolean;
   onSelect: () => void;
@@ -532,6 +542,17 @@ export type MenuItem = {
   label: string;
   options: MenuChoice[];
 };
+
+/** Aciona o item do menu com a tecla de acesso do evento. Itens desativados consomem a tecla sem agir. */
+function runMenuKey(menu: HTMLElement, event: KeyboardEvent) {
+  if (!(event.target instanceof Node) || (!menu.contains(event.target) && event.target !== document.body)) return false;
+  const key = menuKeyOf(event);
+  const item = key && menu.querySelector<HTMLButtonElement>(`[role="menuitem"][data-accelerator="${key}"]`);
+  if (!item) return false;
+  event.preventDefault();
+  if (!item.disabled) item.click();
+  return true;
+}
 
 function MenuEntries({ items, onClose, large }: { items: MenuItem[]; onClose: () => void; large?: boolean }) {
   const [sub, setSub] = useState<{ label: string; anchor: HTMLElement } | null>(null);
@@ -576,6 +597,8 @@ function MenuEntries({ items, onClose, large }: { items: MenuItem[]; onClose: ()
             className={`mi${item.danger ? " danger" : ""}`}
             style={large ? { minHeight: 48, fontSize: 15 } : undefined}
             disabled={item.disabled}
+            data-accelerator={item.accelerator}
+            aria-keyshortcuts={item.accelerator && menuKeyShortcuts(item.accelerator)}
             onClick={() => {
               onClose();
               item.onSelect();
@@ -584,6 +607,7 @@ function MenuEntries({ items, onClose, large }: { items: MenuItem[]; onClose: ()
             {item.icon}
             <span style={{ flex: 1 }}>{item.label}</span>
             {!large && item.shortcut && <span className="kbd">{item.shortcut}</span>}
+            {!large && item.accelerator && <span className="mkey" aria-hidden="true">{menuKeyLabel(item.accelerator)}</span>}
           </button>
         );
       })}
@@ -643,7 +667,7 @@ export function MenuButton({
   const closeContextMenu = contextMenu?.close;
   const close = useCallback(() => {
     // Um diálogo aberto pela ação deve registrar o botão como retorno, não o item temporário do menu.
-    anchor?.focus();
+    moveFocus(anchor);
     setButtonOpen(false);
     closeContextMenu?.();
   }, [anchor, closeContextMenu]);
@@ -671,7 +695,8 @@ export function MenuButton({
         {children}
       </button>
       {mobile ? (
-        <Dialog open={open} onClose={close} title={title ?? label}>
+        <Dialog open={open} onClose={close} title={title ?? label}
+          onKeyDown={(event) => { if (runMenuKey(event.currentTarget, event.nativeEvent)) event.stopPropagation(); }}>
           <div style={{ padding: "4px 10px 18px" }}>
             <div className="menu" role="menu" aria-label={title ?? label}>
               <MenuEntries items={list} onClose={close} large />

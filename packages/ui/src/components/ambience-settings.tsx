@@ -8,7 +8,7 @@ import { greetingName } from "../client/greeting";
 import { useApp } from "./app";
 import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, MASCOT_NAMES, useAvatarLabel } from "./avatar";
 import { TodayGreeting } from "./greeting";
-import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, IconList, IconMoon, IconPlay, IconSofa, IconSun } from "./icons";
+import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, IconList, IconMonitor, IconMoon, IconPlay, IconSofa, IconSun } from "./icons";
 import { useT } from "./language";
 import { MascotFigure } from "./mascot";
 import { SelectMenu } from "./select-menu";
@@ -266,6 +266,10 @@ export function ProfileSettings() {
             control={<ProfileField id="profile-name" value={displayName} maxLength={80} onSave={(value) => save({ displayName: value })} />} />
           <SettingsRow icon={<IconSofa />} label={t("Como prefere ser chamado")} labelFor="profile-nickname" hint={t("Opcional. Sem ele, usamos o primeiro nome.")}
             control={<ProfileField id="profile-nickname" value={nickname} maxLength={40} placeholder={firstName} onSave={(value) => save({ nickname: value })} />} />
+          {app.account.kind === "spaces" && app.account.hint && (
+            <SettingsRow icon={<IconMonitor />} label={app.account.label}
+              control={<span className="set-value profile-workspace-address" title={app.account.hint}>{app.account.hint}</span>} />
+          )}
         </div>
       </SettingsGroup>
       <SettingsGroup id="avatar" title={t("Avatar")} footer={t("O perfil vai com a sua conta e aparece em todos os aparelhos.")}>

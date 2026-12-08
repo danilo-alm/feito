@@ -43,6 +43,7 @@ import { useTaskActions } from "./task-actions";
 import { AddTaskSlot, CreateSlot, useStartCreate } from "./task-editor";
 import { TaskRow, type ArrangeItem, type InsertSide, type SubtaskToggle } from "./task-row";
 import { Dialog, MenuButton, ReadFallback, useAutoGrow, useContextMenu, useIsMobile, useIsPhone, useToast, type MenuItem } from "./ui";
+import { MENU_KEYS } from "../client/menu-keys";
 import { ShareMenu, useProjectShare, type ProjectSharing } from "./share-menu";
 import { SORT_LABEL, ViewMenu } from "./view-menu";
 import { CalendarLayout } from "./project-calendar";
@@ -435,13 +436,13 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     const move = (anchor: { afterSectionId?: string; beforeSectionId?: string }) =>
       app.run(() => api.sections.move(section.id, section.revision, anchor), { success: t("Seção reordenada"), revalidate: (cached) => cached === key });
     return [
-      { label: t("Editar seção"), icon: <IconEdit />, onSelect: () => setSectionToEdit(section) },
+      { label: t("Editar seção"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: () => setSectionToEdit(section) },
       { label: board ? t("Mover para a esquerda") : t("Mover para cima"), icon: <IconArrowUp />, disabled: index === 0,
         onSelect: () => void move({ beforeSectionId: page.sections[index - 1]?.id }) },
       { label: board ? t("Mover para a direita") : t("Mover para baixo"), icon: <IconArrowDown />, disabled: index === page.sections.length - 1,
         onSelect: () => void move({ afterSectionId: page.sections[index + 1]?.id }) },
       "separator",
-      { label: t("Excluir seção…"), icon: <IconTrash />, danger: true, onSelect: async () => {
+      { label: t("Excluir seção…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
         const ok = await app.confirm({
           title: t("Excluir a seção “{0}”?", [section.name]),
           body: section.taskCount
@@ -455,12 +456,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   };
 
   const projectMenu = (): MenuItem[] => [
-    ...(archived ? [] : [{ label: t("Editar projeto"), icon: <IconEdit />, onSelect: () => projectDetails.edit(project) }]),
-    ...(archived ? [] : [{ label: t("Importar…"), icon: <IconUpload />, onSelect: () => openImport({ id: project.id, name: project.name }) }]),
-    { label: t("Exportar…"), icon: <IconDownload />, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
+    ...(archived ? [] : [{ label: t("Editar projeto"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: () => projectDetails.edit(project) }]),
+    ...(archived ? [] : [{ label: t("Importar…"), icon: <IconUpload />, accelerator: MENU_KEYS.import, onSelect: () => openImport({ id: project.id, name: project.name }) }]),
+    { label: t("Exportar…"), icon: <IconDownload />, accelerator: MENU_KEYS.export, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
     archived
-      ? { label: t("Reativar projeto"), icon: <IconArchive />, onSelect: () => void app.run(() => api.projects.unarchive(project.id, project.revision), { success: t("Projeto reativado"), revalidate: refreshProjects }) }
-      : { label: t("Arquivar projeto"), icon: <IconArchive />, onSelect: async () => {
+      ? { label: t("Reativar projeto"), icon: <IconArchive />, accelerator: MENU_KEYS.reopen, onSelect: () => void app.run(() => api.projects.unarchive(project.id, project.revision), { success: t("Projeto reativado"), revalidate: refreshProjects }) }
+      : { label: t("Arquivar projeto"), icon: <IconArchive />, accelerator: MENU_KEYS.archive, onSelect: async () => {
         const ok = await app.confirm({
           title: t("Arquivar “{0}”?", [project.name]),
           body: t("O projeto sai das listas, da busca e da agenda, com tarefas e estados guardados. Você pode reativar em Ajustes."),
@@ -469,7 +470,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects })) router.push("/today");
       } },
     "separator",
-    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, onSelect: async () => {
+    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
       const ok = await app.confirm({
         title: t("Excluir “{0}”?", [project.name]),
         body: t("Só projetos sem tarefas, ativas ou concluídas, podem ser excluídos. Seções vazias vão junto."),

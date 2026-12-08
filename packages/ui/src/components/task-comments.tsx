@@ -13,6 +13,7 @@ import { useSpellcheck } from "../client/device-preferences";
 import { Collapse, useReadReveal } from "./motion";
 import { TaskMarkdown } from "./task-markdown";
 import { MenuButton, ReadFallback, useAutoGrow } from "./ui";
+import { MENU_KEYS } from "../client/menu-keys";
 
 const MAX_COMMENT = 10_000;
 
@@ -99,9 +100,9 @@ function CommentItem({ comment }: { comment: TaskComment }) {
           {comment.editedAt && <span className="cm-edited">{t("(editado)")}</span>}
           {draft === null && (
             <MenuButton className="icon-btn cm-menu" label={t("Ações do comentário")} items={() => [
-              { label: t("Editar"), icon: <IconEdit />, onSelect: () => setDraft(comment.body) },
+              { label: t("Editar"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: () => setDraft(comment.body) },
               "separator",
-              { label: t("Excluir"), icon: <IconTrash />, danger: true, onSelect: () => void remove() },
+              { label: t("Excluir"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: () => void remove() },
             ]}><IconMore /></MenuButton>
           )}
         </div>

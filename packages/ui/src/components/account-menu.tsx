@@ -2,6 +2,8 @@
 import { useCallback, useState, type KeyboardEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "../navigation";
 import { greetingName } from "../client/greeting";
+import { moveFocus } from "../client/focus-modality";
+import { MENU_KEYS, type MenuKey } from "../client/menu-keys";
 import { useApp, useSyncIndicator, type SyncIndicator } from "./app";
 import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
 import { IconArchive, IconChevronsUpDown, IconGear, IconLogout, IconMail, IconMonitor, IconUser } from "./icons";
@@ -11,7 +13,7 @@ import { Popover, useToast } from "./ui";
 // Menu do nome: Perfil, Projetos arquivados, Conta (web) ou Espaços de trabalho (desktop), Ajustes e, com sessão, Sair.
 // A barra lateral o abre para cima, preso ao botão; a aba Navegar do celular o abre como folha.
 
-type Entry = { id: string; label: string; icon: ReactNode; href?: string; count?: number; hint?: string; danger?: boolean; onSelect?: () => void } | "separator";
+type Entry = { id: string; label: string; icon: ReactNode; href?: string; count?: number; hint?: string; accelerator?: MenuKey; danger?: boolean; onSelect?: () => void } | "separator";
 
 function useEntries(close: () => void): Entry[] {
   const t = useT();
@@ -28,11 +30,11 @@ function useEntries(close: () => void): Entry[] {
         sync.onOpen();
       },
     }, "separator" as const] : [],
-    { id: "profile", href: "/profile", label: t("Perfil"), icon: <IconUser /> },
-    { id: "archived", href: "/archived", label: t("Projetos arquivados"), icon: <IconArchive />, count: app.nav?.archivedCount || undefined },
+    { id: "profile", href: "/profile", label: t("Perfil"), icon: <IconUser />, accelerator: MENU_KEYS.profile },
+    { id: "archived", href: "/archived", label: t("Projetos arquivados"), icon: <IconArchive />, count: app.nav?.archivedCount || undefined, accelerator: MENU_KEYS.archive },
     { id: account.kind, href: account.href, label: account.label, icon: account.kind === "spaces" ? <IconMonitor /> : <IconMail />, hint: account.hint },
     "separator",
-    { id: "settings", href: "/settings", label: t("Ajustes"), icon: <IconGear /> },
+    { id: "settings", href: "/settings", label: t("Ajustes"), icon: <IconGear />, accelerator: MENU_KEYS.settings },
   ];
   if (signOut) entries.push("separator", {
     id: "sign-out", label: t("Sair"), icon: <IconLogout />, danger: true,
@@ -76,6 +78,7 @@ function AccountEntries({ onClose, large = false }: { onClose: () => void; large
         first = false;
         return (
           <button key={entry.id} type="button" role="menuitem" data-autofocus={autofocus || undefined}
+            data-accelerator={entry.accelerator} aria-keyshortcuts={entry.accelerator}
             aria-current={current ? "page" : undefined}
             className={`mi${entry.danger ? " danger" : ""}${current ? " cur" : ""}`}
             onClick={() => {
@@ -85,7 +88,8 @@ function AccountEntries({ onClose, large = false }: { onClose: () => void; large
             }}>
             {entry.icon}
             <span className="mi-label">{entry.label}</span>
-            {entry.count ? <span className="mi-x">{entry.count}</span> : entry.hint ? <span className="mi-x">{entry.hint}</span> : null}
+            {entry.count ? <span className="mi-x">{entry.count}</span> : entry.hint ? <span className="mi-x" title={entry.hint}>{entry.hint}</span> : null}
+            {!large && entry.accelerator && <span className="mkey" aria-hidden="true">{entry.accelerator}</span>}
           </button>
         );
       })}
@@ -105,7 +109,7 @@ export function AccountMenuButton() {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
-    anchor?.focus();
+    moveFocus(anchor);
   }, [anchor]);
   const active = ACCOUNT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
   // Em telas largas, a bolinha abaixo do nome é o indicador de sincronização; sem servidor, só o texto.
@@ -119,7 +123,7 @@ export function AccountMenuButton() {
         <span className="account-av"><AvatarImage avatar={app.me.preferences.avatar ?? DEFAULT_AVATAR} size={34} /></span>
         <span className="account-txt">
           <span className="account-name">{name}</span>
-          {sub && <span className="account-sub">{sync && <SyncDot sync={sync} />}{sub}</span>}
+          {sub && <span className="account-sub">{sync && <SyncDot sync={sync} />}<span title={sub}>{sub}</span></span>}
         </span>
         <IconChevronsUpDown className="account-chev" />
         {sync && <span className="sync-status-label" aria-hidden="true">{sync.label}</span>}
@@ -140,7 +144,7 @@ export function AccountCard() {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
-    anchor?.focus();
+    moveFocus(anchor);
   }, [anchor]);
   const hint = app.account.hint;
   return (
@@ -150,7 +154,7 @@ export function AccountCard() {
         <span className="account-av"><AvatarImage avatar={app.me.preferences.avatar ?? DEFAULT_AVATAR} size={44} /></span>
         <span className="account-txt">
           <span className="account-name">{name}</span>
-          {hint && <span className="account-sub">{hint}</span>}
+          {hint && <span className="account-sub"><span title={hint}>{hint}</span></span>}
         </span>
         <IconChevronsUpDown className="account-chev" />
       </button>

@@ -3,12 +3,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from "react";
 import { continueMarkdownBlock, formatDescription, indentDescription, type DescriptionFormat, type TextSelection } from "../client/description-formatting";
 import { selectedSource } from "../client/description-selection";
+import { lastInputModality } from "../client/focus-modality";
 import { IconBold, IconBulletList, IconCode, IconHeading, IconItalic, IconLink, IconNumberList, IconQuote, IconStrike, IconTaskList } from "./icons";
 import { useT } from "./language";
 import { useSpellcheck } from "../client/device-preferences";
 import { Collapse } from "./motion";
 import { TaskMarkdown } from "./task-markdown";
-import { useAutoGrow } from "./ui";
+import { useAutoGrow, useIsTouch } from "./ui";
 
 type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "children" | "onChange" | "onBlur"> & {
   value: string;
@@ -41,6 +42,8 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
   const [limitError, setLimitError] = useState(false);
   const pointerActive = useRef(false);
   const previewPending = useRef(false);
+  const pressedPreview = useRef(false);
+  const touch = useIsTouch();
 
   useEffect(() => {
     if (showingPreview) return;
@@ -102,7 +105,8 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
     }
   };
 
-  useEffect(() => {
+  // Antes da pintura: a prévia que recebeu o foco pelo teclado não chega a aparecer selecionada.
+  useLayoutEffect(() => {
     if (!showingPreview && focusEditor.current) {
       editor.current?.focus();
       if (focusEditor.current !== true) editor.current?.setSelectionRange(focusEditor.current.start, focusEditor.current.end);
@@ -147,10 +151,23 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
         // Sem texto não há o que selecionar. O CSS não basta no WebKit, que deixa o arraste começar aqui e marcar o título.
         onMouseDown={(event) => {
           if (!value) event.preventDefault();
-          else if (!readOnly && event.button === 0) editSelection(event.currentTarget);
+          else if (!readOnly && event.button === 0 && (!touch || pressedPreview.current)) editSelection(event.currentTarget);
         }}
+        onFocus={(event) => {
+          // Pelo teclado (Tab a partir do título), o foco entra direto no texto editável, sem parar na prévia.
+          // O mouse segue pelo clique, que preserva o trecho selecionado; o foco vindo de dentro (ex.: "Tentar de novo") fica.
+          if (readOnly || event.target !== event.currentTarget || event.currentTarget.contains(event.relatedTarget)
+            || lastInputModality() === "pointer") return;
+          focusEditor.current = true;
+          setPreview(false);
+        }}
+        onPointerDown={() => { pressedPreview.current = true; }}
+        onPointerCancel={() => { pressedPreview.current = false; }}
         onClick={(event) => {
-          if (readOnly || (event.target as HTMLElement).closest("a") || !window.getSelection()?.isCollapsed) return;
+          // O clique que abriu a folha pode cair sob o dedo. Só um toque iniciado na prévia entra em edição.
+          const pressed = pressedPreview.current;
+          pressedPreview.current = false;
+          if ((touch && event.detail > 0 && !pressed) || readOnly || (event.target as HTMLElement).closest("a") || !window.getSelection()?.isCollapsed) return;
           focusEditor.current = true;
           setPreview(false);
         }}

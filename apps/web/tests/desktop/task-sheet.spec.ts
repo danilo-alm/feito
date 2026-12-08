@@ -44,21 +44,17 @@ async function swipe(page: Page, from: Locator, dy: number) {
 
 const scrollTop = (sheet: Locator) => sheet.evaluate((node) => node.scrollTop);
 
-test("puxar o conteúdo para baixo no topo reduz a folha cheia sem fechá-la", async ({ page }) => {
-  const sheet = await openSheet(page);
-  await sheet.getByRole("button", { name: "Expandir painel" }).tap();
-  const grab = sheet.getByRole("button", { name: "Reduzir painel" });
-  await expect(grab).toBeVisible();
-
-  for (const origin of [sheet.locator(".task-detail-head .crumb"), sheet.locator(".md-origin")]) {
-    await swipe(page, origin, 200);
-    await expect(sheet.getByRole("button", { name: "Expandir painel" })).toBeVisible();
-    await expect(sheet).not.toHaveClass(/\bfull\b/);
-    await expect(sheet).not.toHaveClass(/\bdragging\b/);
-    await sheet.getByRole("button", { name: "Expandir painel" }).tap();
-    await expect(grab).toBeVisible();
-  }
-});
+for (const expanded of [false, true]) {
+  test(`puxar o conteúdo no topo fecha a folha ${expanded ? "cheia" : "pela metade"} em um gesto`, async ({ page }) => {
+    const sheet = await openSheet(page);
+    if (expanded) {
+      await sheet.getByRole("button", { name: "Expandir painel" }).tap();
+      await expect(sheet).toHaveClass(/\bfull\b/);
+    }
+    await swipe(page, sheet.locator(".md-origin"), 140);
+    await expect(sheet).toBeHidden();
+  });
+}
 
 /** Abre a folha cheia e deixa o conteúdo rolado. */
 async function openScrolledSheet(page: Page) {
@@ -77,9 +73,15 @@ test("com o conteúdo rolado, puxar para baixo só rola", async ({ page }) => {
   await expect(sheet).toHaveClass(/\bfull\b/);
 });
 
-test("com o conteúdo rolado, a alça reduz a folha e ela continua reduzida", async ({ page }) => {
+test("com o conteúdo rolado, arrastar a alça para baixo fecha a folha cheia em um gesto", async ({ page }) => {
   const sheet = await openScrolledSheet(page);
   await swipe(page, sheet.getByRole("button", { name: "Reduzir painel" }), 200);
+  await expect(sheet).toBeHidden();
+});
+
+test("tocar na alça continua alternando os tamanhos da folha", async ({ page }) => {
+  const sheet = await openScrolledSheet(page);
+  await sheet.getByRole("button", { name: "Reduzir painel" }).tap();
   await expect(sheet.getByRole("button", { name: "Expandir painel" })).toBeVisible();
   await expect.poll(() => scrollTop(sheet)).toBe(0);
   await expect(sheet).not.toHaveClass(/\bfull\b/);
@@ -118,7 +120,11 @@ test("o toque gira a roleta sem arrastar a folha da tarefa", async ({ page }) =>
   const minutes = page.getByRole("spinbutton", { name: "Minuto", exact: true });
   const before = await hours.getAttribute("aria-valuetext");
 
+  await hours.evaluate((node) => {
+    node.addEventListener("scrollend", () => { node.setAttribute("data-scroll-ended", ""); }, { once: true });
+  });
   await swipe(page, hours, -65);
+  await expect(hours).toHaveAttribute("data-scroll-ended", "");
   await expect(hours).not.toHaveAttribute("aria-valuetext", before!);
   await expect(hours).toHaveAttribute("aria-valuetext", /^\d{2}$/);
   await expect(sheet.getByRole("button", { name: "Expandir painel" })).toBeVisible();

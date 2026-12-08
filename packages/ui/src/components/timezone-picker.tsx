@@ -1,5 +1,6 @@
 "use client";
 import { getLocale, translate as t } from "../client/locale";
+import { moveFocus } from "../client/focus-modality";
 import { useT } from "./language";
 
 import { describeZone, deviceTimezone, listZones, searchTerms, zoneKey, type Zone } from "@feito/core/domain/timezones";
@@ -39,7 +40,7 @@ export function TimezonePicker({ id, value, onChange, fill = false }: { id?: str
 
   const pick = (zone: string) => {
     setOpen(false);
-    anchor?.focus();
+    moveFocus(anchor);
     if (zoneKey(zone) !== zoneKey(value)) onChange(zone);
   };
 

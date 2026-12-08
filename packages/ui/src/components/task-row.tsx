@@ -20,6 +20,7 @@ import type { useTaskActions } from "./task-actions";
 import { TaskContent } from "./task-content";
 import { InlineEdit } from "./task-editor";
 import { MenuButton, Popover, useContextMenu, useIsMobile, type MenuItem } from "./ui";
+import { MENU_KEYS } from "../client/menu-keys";
 
 export type TaskActions = ReturnType<typeof useTaskActions>;
 
@@ -159,7 +160,7 @@ export function taskMenu({ task, actions, reference, edit, datePicker, insert, a
       { label: t("Próxima semana"), date: nextWeek(reference), icon: <IconNextWeek />, className: "c-week" },
     ];
     items.push(
-      { label: t("Editar"), icon: <IconEdit />, onSelect: edit },
+      { label: t("Editar"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: edit },
       "separator",
       {
         kind: "choices",
@@ -191,14 +192,14 @@ export function taskMenu({ task, actions, reference, edit, datePicker, insert, a
   if (arrange.length) items.push("separator");
   if (active) {
     items.push(
-      { label: t("Focar nesta tarefa"), icon: <IconFocus />, onSelect: () => actions.focus(task) },
-      { label: t("Mover para…"), icon: <IconMove />, onSelect: () => actions.openMove(task) },
-      { label: t("Duplicar"), icon: <IconCopy />, onSelect: () => void actions.duplicate(task) },
+      { label: t("Focar nesta tarefa"), icon: <IconFocus />, accelerator: MENU_KEYS.focus, onSelect: () => actions.focus(task) },
+      { label: t("Mover para…"), icon: <IconMove />, accelerator: MENU_KEYS.move, onSelect: () => actions.openMove(task) },
+      { label: t("Duplicar"), icon: <IconCopy />, accelerator: MENU_KEYS.duplicate, onSelect: () => void actions.duplicate(task) },
     );
   } else {
-    items.push({ label: t("Reabrir"), icon: <IconCheck />, onSelect: () => void actions.reopen(task) });
+    items.push({ label: t("Reabrir"), icon: <IconCheck />, accelerator: MENU_KEYS.reopen, onSelect: () => void actions.reopen(task) });
   }
-  items.push("separator", { label: t("Excluir…"), icon: <IconTrash />, danger: true, onSelect: () => void actions.remove(task) });
+  items.push("separator", { label: t("Excluir…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: () => void actions.remove(task) });
   return items;
 }
 

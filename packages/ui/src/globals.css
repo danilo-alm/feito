@@ -826,6 +826,8 @@ button.t-origin:hover{background:var(--hover)}
 .mi:hover,.mi.hl{background:light-dark(color-mix(in srgb,var(--text) 8%,var(--overlay)),color-mix(in srgb,var(--text) 15%,var(--overlay)))}
 .mi svg{color:var(--text-2);width:16px;height:16px}
 .mi .kbd{margin-left:auto}
+/* Tecla de acesso do item (client/menu-keys.ts): discreta, sem a moldura de tecla. */
+.mi .mkey{margin-left:auto;padding-left:12px;font-size:.75rem;font-weight:500;color:var(--text-3);letter-spacing:.02em}
 .mi.danger,.mi.danger svg{color:var(--late)}
 .msep{height:1px;background:var(--line);margin:6px 4px}
 .seg{--seg-gap:4px;--seg-padding:4px;--seg-radius:9px;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(var(--seg-count),minmax(0,1fr));gap:var(--seg-gap);background:var(--surface-sunken);border:1px solid var(--line);padding:var(--seg-padding);border-radius:12px}
@@ -1225,6 +1227,7 @@ button.t-origin:hover{background:var(--hover)}
 .set-list .set-row{min-height:56px}
 .set-list .set-text .hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .set-value{flex:0 1 auto;min-width:0;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
+.profile-workspace-address{max-width:min(100%,20rem)}
 .set-list .set-text{flex-basis:auto}
 .set-list .set-chev{margin-left:0}
 .set-back{margin-left:-10px;padding:0 10px 0 6px}
@@ -3178,7 +3181,8 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .account-av{display:grid;flex:none;line-height:0}
 .account-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .account-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.account-sub{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-sub{display:flex;align-items:center;gap:6px;min-width:0;font-size:.75rem;color:var(--text-2)}
+.account-sub>span:not(.sync-dot){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .account-chev{flex:none;width:16px;height:16px;color:var(--text-2)}
 .account-card{min-height:64px;margin-bottom:16px;padding:10px 14px;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow)}
 .account-card .account-name{font-size:1rem}

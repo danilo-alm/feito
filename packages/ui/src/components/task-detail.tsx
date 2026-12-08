@@ -29,7 +29,8 @@ import { TaskDescription } from "./task-description";
 import { TaskHistory } from "./task-history";
 import { Checkbox } from "./task-row";
 import { Collapse, useContentResize, useSticky, useReadReveal } from "./motion";
-import { Dialog, MenuButton, Popover, ReadFallback, useContextMenu, useIsMobile, useToast } from "./ui";
+import { Dialog, MenuButton, Popover, ReadFallback, useContextMenu, useIsMobile, useIsTouch, useToast } from "./ui";
+import { MENU_KEYS } from "../client/menu-keys";
 
 type Pop = "date" | "time" | "repeat" | "priority" | "labels" | null;
 type TextField = "title" | "description";
@@ -62,6 +63,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   const description = draft.description?.value ?? task?.description ?? "";
   const [pop, setPop] = useState<Pop>(null);
   const mobile = useIsMobile();
+  // Em telas de toque, o foco inicial fica no diálogo para manter o teclado recolhido.
+  const touch = useIsTouch();
   const [subtasksOpen, setSubtasksOpen] = useState(true);
   const [manualLink, setManualLink] = useState<string | null>(null);
   const anchors = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -172,16 +175,16 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   };
 
   const menu = task && <MenuButton key={task.id} label={t("Ações da tarefa")} contextMenu={contextMenu} items={() => [
-    ...(task.status === "active" ? [{ label: t("Focar nesta tarefa"), icon: <IconFocus />, onSelect: () => actions.focus(task) }] : []),
-    { label: t("Duplicar"), icon: <IconCopy />, onSelect: () => void actions.duplicate(task) },
+    ...(task.status === "active" ? [{ label: t("Focar nesta tarefa"), icon: <IconFocus />, accelerator: MENU_KEYS.focus, onSelect: () => actions.focus(task) }] : []),
+    { label: t("Duplicar"), icon: <IconCopy />, accelerator: MENU_KEYS.duplicate, onSelect: () => void actions.duplicate(task) },
     ...(app.browserTools ? [
-      { label: t("Copiar link para a tarefa"), icon: <IconLink />, onSelect: () => void copyLink(task.id) },
-      { label: t("Abrir em nova janela"), icon: <IconExternal />, onSelect: () => {
+      { label: t("Copiar link para a tarefa"), icon: <IconLink />, accelerator: MENU_KEYS.copyLink, onSelect: () => void copyLink(task.id) },
+      { label: t("Abrir em nova janela"), icon: <IconExternal />, accelerator: MENU_KEYS.newWindow, onSelect: () => {
         window.open(taskLink(task.id), "_blank", "noopener,popup");
       } },
     ] : []),
     "separator",
-    { label: t("Excluir"), icon: <IconTrash />, danger: true, onSelect: async () => {
+    { label: t("Excluir"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
       const removed = await actions.remove(task);
       if (removed && currentTaskId.current === task.id) onClose();
     } },
@@ -467,7 +470,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
 
   return (
     <Dialog open={!!taskId} onClose={onClose} title={task?.title ?? t("Detalhe da tarefa")} wide hideHeader expandable
-      initialFocus={mobile ? titleArea : titleRef} panelRef={panel} onKeyDown={navigateWithArrows}
+      initialFocus={touch ? panel : mobile ? titleArea : titleRef} panelRef={panel} onKeyDown={navigateWithArrows}
       onPaste={fileDrop.onPaste}>
       <div className="dialog-h task-detail-head" onContextMenu={contextMenu.onContextMenu}>
         <div className="crumb">

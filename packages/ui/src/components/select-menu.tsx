@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { moveFocus } from "../client/focus-modality";
 import { IconCheck, IconChevronDown } from "./icons";
 import { Dialog, Popover, useIsMobile } from "./ui";
 
@@ -43,7 +44,7 @@ export function SelectMenu<T extends string>({ id, label, value, options, onChan
   const busy = saving || disabled;
   const select = async (next: T) => {
     close();
-    anchor.current?.focus();
+    moveFocus(anchor.current);
     if (next === value) {
       onReselect?.();
       return;

@@ -22,6 +22,7 @@ import { usePhotoZoom } from "./photo-zoom";
 import { translateMessage } from "../client/locale";
 import { useT } from "./language";
 import { Dialog, MenuButton, useIsMobile, useToast, type MenuItem } from "./ui";
+import { MENU_KEYS } from "../client/menu-keys";
 
 const PHOTOS_SHOWN = 6;
 // Áudios pequenos abrem com a tarefa para mostrar a forma de onda.
@@ -278,9 +279,9 @@ function AudioItem({ attachment, offline }: { attachment: TaskAttachment; offlin
       <div className="at-audio-h">
         <strong title={attachment.name}>{title}</strong>
         <MenuButton label={t("Ações de {0}", [attachment.name])} items={() => [
-          { label: t("Baixar"), icon: <IconDownload />, disabled: missing, onSelect: () => void actions.download(attachment) },
+          { label: t("Baixar"), icon: <IconDownload />, disabled: missing, accelerator: MENU_KEYS.download, onSelect: () => void actions.download(attachment) },
           "separator",
-          { label: t("Excluir"), icon: <IconTrash />, danger: true, onSelect: () => void actions.remove(attachment) },
+          { label: t("Excluir"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: () => void actions.remove(attachment) },
         ]}><IconMore /></MenuButton>
       </div>
       {state && <span className={`at-state ${state.tone}`}>{state.text}</span>}

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { attachmentFileName, formatDuration, type PendingFile } from "../client/attachments";
 import { useAudioRecorder, type RecorderFailure } from "../client/audio-recorder";
 import { intlLocale } from "../client/locale";
+import { moveFocus } from "../client/focus-modality";
 import { AudioPlayer } from "./audio-player";
 import { IconCheck, IconChevronDown, IconMic, IconMicOff, IconPause, IconPlay, IconX } from "./icons";
 import { useT } from "./language";
@@ -167,7 +168,7 @@ function Recorder({ maxBytes, onClose, onRecorded, onPickFile, onHold }: Recorde
   }
 
   const options = [{ id: "", label: defaultOptionLabel }, ...recorder.devices.map((item) => ({ ...item, label: item.label || t("Microfone") }))];
-  const closeChoice = () => { choice.current?.focus(); setChoosing(false); };
+  const closeChoice = () => { moveFocus(choice.current); setChoosing(false); };
   return (
     <div className="rec">
       {header(t("Gravar áudio"))}

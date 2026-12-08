@@ -26,6 +26,7 @@ import {
 import { LicensesButton } from "./licenses";
 import { AmbienceSettings, TextSettings } from "./ambience-settings";
 import { useAmbience } from "../client/ambience";
+import { moveFocus } from "../client/focus-modality";
 import { PickerGrid } from "./project-style";
 import { TimezonePicker } from "./timezone-picker";
 import { Dialog, Popover, ReadFallback, useIsMobile, useToast } from "./ui";
@@ -348,13 +349,13 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
 
   const pick = (accent: Accent) => {
     setOpen(false);
-    anchor?.focus();
+    moveFocus(anchor);
     if (accent !== value) onPick(accent);
   };
   const openCustom = () => {
     const current = swatch.current && computedRgbToHex(getComputedStyle(swatch.current).backgroundColor);
     setOpen(false);
-    anchor?.focus();
+    moveFocus(anchor);
     setCustomStart(custom ? value : current ?? "#1e6b4e");
   };
   return (

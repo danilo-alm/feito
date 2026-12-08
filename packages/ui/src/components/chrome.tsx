@@ -24,6 +24,7 @@ import { useLabelMenu } from "./label-actions";
 import { useFlip } from "./motion";
 import { ReorderList, type ReorderHandle } from "./reorder";
 import { ReadFallback, MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
+import { MENU_KEYS } from "../client/menu-keys";
 import { SidebarName, useSidebarResize, useSidebarSplit } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TabBar } from "./tab-bar";
@@ -240,11 +241,11 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
   const [exportDialog, openExport] = useExportDialog();
 
   const menu = (): MenuItem[] => [
-    { label: t("Editar projeto"), icon: <IconEdit />, onSelect: onEdit },
+    { label: t("Editar projeto"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: onEdit },
     ...orderMenu(),
-    { label: t("Importar…"), icon: <IconUpload />, onSelect: () => openImport({ id: project.id, name: project.name }) },
-    { label: t("Exportar…"), icon: <IconDownload />, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
-    { label: t("Arquivar projeto"), icon: <IconArchive />, onSelect: async () => {
+    { label: t("Importar…"), icon: <IconUpload />, accelerator: MENU_KEYS.import, onSelect: () => openImport({ id: project.id, name: project.name }) },
+    { label: t("Exportar…"), icon: <IconDownload />, accelerator: MENU_KEYS.export, onSelect: () => openExport({ id: project.id, name: project.name, activeCount: project.activeCount }) },
+    { label: t("Arquivar projeto"), icon: <IconArchive />, accelerator: MENU_KEYS.archive, onSelect: async () => {
       const ok = await app.confirm({
         title: t("Arquivar “{0}”?", [project.name]),
         body: t("O projeto sai das listas, da busca e da agenda, com tarefas e estados guardados. Você pode reativar em Ajustes."),
@@ -253,7 +254,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
       if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects }) && active) router.push("/today");
     } },
     "separator",
-    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, onSelect: async () => {
+    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
       const ok = await app.confirm({
         title: t("Excluir “{0}”?", [project.name]),
         body: t("Só projetos sem tarefas, ativas ou concluídas, podem ser excluídos. Seções vazias vão junto."),

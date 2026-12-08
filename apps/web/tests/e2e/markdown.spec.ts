@@ -28,3 +28,38 @@ test("renderiza Markdown e preserva a fonte ao editar a descrição", async ({ p
   await page.keyboard.press("Escape");
   await expect(row(page, task.title)).toBeVisible();
 });
+
+test("Tab no título da nova tarefa entra na descrição editável também depois de adicionar outra", async ({ page, isMobile }) => {
+  await page.goto("/inbox");
+  const open = isMobile
+    ? page.locator(".fab").and(page.getByRole("button", { name: "Adicionar tarefa", exact: true }))
+    : page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Adicionar tarefa/ });
+  await open.click();
+  const quickAdd = page.getByRole("dialog", { name: "Adicionar tarefa" });
+  const title = quickAdd.getByRole("textbox", { name: "Título da tarefa" });
+  const description = quickAdd.getByRole("textbox", { name: "Descrição", exact: true });
+  const preview = quickAdd.getByRole("region", { name: "Descrição", exact: true });
+
+  // Pelo teclado: Enter na descrição adiciona e devolve o foco ao título, com a descrição em prévia.
+  await title.fill("Comprar tinta");
+  await title.press("Tab");
+  await expect(description).toBeFocused();
+  await description.fill("Branca, fosca");
+  await description.press("Enter");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("");
+  await expect(preview).toBeVisible();
+  await title.fill("Comprar pincel");
+  await title.press("Tab");
+  await expect(description).toBeFocused();
+  await expect(preview).toHaveCount(0);
+
+  // Pelo mouse: o botão de adicionar também deixa a prévia, e o Tab seguinte ainda chega ao texto.
+  await description.fill("Largo");
+  await quickAdd.getByRole("button", { name: "Adicionar tarefa", exact: true }).click();
+  await expect(preview).toBeVisible();
+  await title.click();
+  await title.fill("Comprar rolo");
+  await title.press("Tab");
+  await expect(description).toBeFocused();
+});
