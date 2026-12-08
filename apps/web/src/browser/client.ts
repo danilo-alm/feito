@@ -4,6 +4,7 @@ import { clearDownloadUrls, configureApi, type ApiInit } from "@feito/ui/client/
 import { registerTagOrder } from "@feito/ui/client/colors";
 import { clearComposer } from "@feito/ui/client/composer";
 import { closeEditor } from "@feito/ui/client/editor-store";
+import { forgetRoute } from "@feito/ui/client/last-route";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
 import { clearInlineCreateQueues } from "@feito/ui/components/task-editor";
@@ -71,6 +72,7 @@ export const workspace = createBrowserWorkspace({
   report: signalSync,
   onData: () => { void invalidate(undefined, { retainInactive: true }); },
   onSwitch: clearMemory,
+  onForget: (userId) => forgetRoute(`account:${userId}`),
 });
 
 export function useBrowserStatus() {

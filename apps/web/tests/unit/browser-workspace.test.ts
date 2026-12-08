@@ -315,7 +315,8 @@ describe("espaços no navegador", () => {
     const options = { storage: persisted.storage, network: remote.network };
     const first = createBrowserWorkspace(options);
     const switched = vi.fn();
-    const second = createBrowserWorkspace({ ...options, onSwitch: switched });
+    const forgotten = vi.fn();
+    const second = createBrowserWorkspace({ ...options, onSwitch: switched, onForget: forgotten });
     await first.openLocal("pt-BR");
     const localTask = await (await add(first, "Guardada localmente")).json();
     await login(first);
@@ -328,10 +329,12 @@ describe("espaços no navegador", () => {
     await remote.pushed;
     const { epoch } = second.getStatus();
     expect(await second.logout(false, epoch)).toEqual({ pending: 1 });
+    expect(forgotten).not.toHaveBeenCalled();
     expect(await title(second, accountTask.id)).toBe("Pendente desta conta");
 
     remote.offline();
     await second.logout(true, epoch);
+    expect(forgotten).toHaveBeenCalledExactlyOnceWith(accountA.id);
     await first.refresh();
     expect(first.getStatus().space.kind).toBe("none");
     expect(switched).toHaveBeenCalledOnce();

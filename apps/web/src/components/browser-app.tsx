@@ -7,6 +7,8 @@ import { AppProviders, AppShell } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { QuickAdd } from "@feito/ui/components/quick-add";
+import { LastPage } from "@feito/ui/components/last-page";
+import { markRestored, readRoute } from "@feito/ui/client/last-route";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
@@ -79,6 +81,8 @@ function BrowserContent() {
   const login = pathname === "/sign-in";
   const password = pathname === "/change-password";
   const home = pathname === "/" || pathname === "/browser";
+  // Cada conta deste navegador, e o espaço sem conta, lembra a própria página.
+  const spaceScope = status.space.kind === "account" ? `account:${status.space.user.id}` : "local";
   const replayLogin = route.searchParams.get("reauthenticate") === "1";
 
   let destination: string | undefined;
@@ -88,12 +92,15 @@ function BrowserContent() {
       destination = password || home ? "/sign-in" : `/sign-in?next=${encodeURIComponent(pathname + route.search + route.hash)}`;
     } else if (status.space.kind === "account" && login && !replayLogin && status.sync !== "login") {
       destination = safeNext(route);
-    } else if (status.space.kind !== "none" && home) destination = "/today";
+    } else if (status.space.kind !== "none" && home) destination = readRoute(spaceScope) ?? "/today";
     else if (status.space.kind === "local" && password) destination = "/account";
   }
 
   useEffect(() => {
-    if (destination) browserRouter.replace(destination);
+    if (!destination) return;
+    // A página lembrada ainda será conferida contra a navegação da conta, que só carrega depois deste redirecionamento.
+    if (home && destination !== "/today") markRestored(spaceScope, destination);
+    browserRouter.replace(destination);
   }, [destination]);
 
   useEffect(() => {
@@ -146,6 +153,7 @@ function BrowserContent() {
         <>
           <MobileChrome />
           <QuickAdd defaults={state.quickAdd} onClose={() => close("quickAdd")} />
+          <LastPage scope={spaceScope} />
           <TaskDetailDialog selection={state.task ?? (linked ? { id: linked, order: [] } : null)}
             onClose={() => {
               if (linked) {

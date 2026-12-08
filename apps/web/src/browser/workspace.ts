@@ -49,6 +49,8 @@ type Options = {
   report?: (report: SyncReport) => void;
   onData?: () => void;
   onSwitch?: () => void;
+  /** A conta saiu deste navegador: apaga o que o aparelho guardou só para ela. */
+  onForget?: (userId: string) => void;
 };
 
 export const initialStatus: BrowserStatus = {
@@ -71,7 +73,7 @@ function matches(record: BrowserRecord, epoch: string) {
 
 export function createBrowserWorkspace({
   storage, network = (url, init) => globalThis.fetch(url, init),
-  exclusive = (_name, run) => run(), changed = () => {}, report = () => {}, onData = () => {}, onSwitch = () => {},
+  exclusive = (_name, run) => run(), changed = () => {}, report = () => {}, onData = () => {}, onSwitch = () => {}, onForget = () => {},
 }: Options) {
   let status = initialStatus;
   let seenGeneration = -1;
@@ -398,12 +400,14 @@ export function createBrowserWorkspace({
   }
 
   async function logout(confirmedPending: boolean, epoch: string) {
+    let userId: string | undefined;
     const completed = await transact((record) => {
       matches(record, epoch);
       const space = record.selection.space;
       if (space.kind !== "account") throw noWorkspace();
       const count = accountReplica(record)?.pending.length ?? 0;
       if (count && !confirmedPending) return { value: { pending: count } };
+      userId = space.user.id;
       return {
         value: { pending: 0 },
         update: {
@@ -414,7 +418,10 @@ export function createBrowserWorkspace({
         },
       };
     });
-    if (!completed.pending) void exclusive("auth", revokeRemote).catch(() => undefined);
+    if (!completed.pending) {
+      if (userId) onForget(userId);
+      void exclusive("auth", revokeRemote).catch(() => undefined);
+    }
     return completed;
   }
 

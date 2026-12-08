@@ -1,5 +1,5 @@
 import { SkipToContent, useT } from "@feito/ui/components/language";
-import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
@@ -10,6 +10,8 @@ import { applyAppearance } from "@feito/ui/client/appearance";
 import { AppProviders, AppShell, useApp, type SyncIndicator } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
 import { QuickAdd } from "@feito/ui/components/quick-add";
+import { LastPage } from "@feito/ui/components/last-page";
+import { markRestored, readRoute } from "@feito/ui/client/last-route";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
@@ -50,6 +52,12 @@ const routes: Record<string, ReactNode> = {
   "/spaces": <DesktopSpaces />,
 };
 
+/** Só a abertura do app reabre a última página; um endereço já presente (recarga da janela) vale mais. */
+let opening = !location.hash.startsWith("#/");
+
+/** Cada espaço de trabalho lembra a própria página. */
+const spaceScope = (status: DesktopStatus) => status.active === "server" ? `server:${status.server?.origin ?? ""}` : "local";
+
 function OpenSpaceQueue({ status, open, onClose }: { status: DesktopStatus; open: boolean; onClose: () => void }) {
   const { confirm } = useApp();
   if (!status.server) return null;
@@ -68,6 +76,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
   const t = useT();
   const route = useRoute();
   const router = useRouter();
+  const scope = spaceScope(status);
   const remoteOrigin = status.active === "server" && status.sync !== "login" ? status.server?.origin : undefined;
   const [storageError, setStorageError] = useState<StorageFailure>();
   const [queueOpen, setQueueOpen] = useState(false);
@@ -97,6 +106,17 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
     }
     page = <Suspense fallback={<DeferredRouteSkeleton path="/labels" />}><Label key={id[2]} params={params} /></Suspense>;
   }
+
+  const open = status.ready && status.active !== "none";
+  // Antes da primeira pintura, para a página padrão não piscar na abertura.
+  useLayoutEffect(() => {
+    if (!open || !opening) return;
+    opening = false;
+    const last = readRoute(scope);
+    if (!last || last === route.pathname) return;
+    markRestored(scope, last);
+    router.replace(last);
+  }, [open, scope]);
 
   useEffect(() => {
     const onReconnect = () => { void desktop.sync().catch(() => undefined); };
@@ -147,6 +167,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
         <>
           <MobileChrome />
           <QuickAdd defaults={state.quickAdd} onClose={() => close("quickAdd")} />
+          <LastPage scope={scope} />
           <TaskDetailDialog selection={state.task ?? (linked ? { id: linked, order: [] } : null)} onClose={() => {
             if (linked) {
               const destination = new URL(route);
