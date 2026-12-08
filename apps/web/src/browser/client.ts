@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 import { clearDownloadUrls, configureApi, type ApiInit } from "@feito/ui/client/api";
 import { registerTagOrder } from "@feito/ui/client/colors";
 import { clearComposer } from "@feito/ui/client/composer";
-import { closeEditor } from "@feito/ui/client/editor-store";
+import { clearParkedEditors, closeEditor } from "@feito/ui/client/editor-store";
+import { clearScrollPositions } from "@feito/ui/client/scroll-memory";
 import { forgetRoute } from "@feito/ui/client/last-route";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
@@ -30,6 +31,8 @@ function clearMemory() {
   clearDownloadUrls();
   clearComposer();
   closeEditor();
+  clearParkedEditors();
+  clearScrollPositions();
   clearTaskMutationQueues();
   clearInlineCreateQueues();
   registerTagOrder([], []);

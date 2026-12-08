@@ -9,8 +9,9 @@ import { useShowScrollbars } from "../client/device-preferences";
 import { api, ApiFailure, configureApi, errorMessage } from "../client/api";
 import { registerTagOrder } from "../client/colors";
 import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../client/composer";
-import { closeEditor, type InsertDefaults } from "../client/editor-store";
+import { leaveScreen, openEditor, takeParkedEditor, type InsertDefaults } from "../client/editor-store";
 import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
+import { useScrollMemory } from "../client/scroll-memory";
 import { UploadNotices } from "./attachments";
 import { SyncStatus } from "./sync-status";
 import { watchAmbience } from "../client/ambience";
@@ -221,8 +222,14 @@ export function AppShell({
     };
   }, []);
 
-  // O editor em linha pertence à tela em que foi aberto.
-  useEffect(() => closeEditor(), [pathname]);
+  // O editor em linha pertence à tela em que foi aberto: uma criação em andamento fica guardada e volta com a tela.
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    leaveScreen(previousPath.current);
+    previousPath.current = pathname;
+    const parked = takeParkedEditor(pathname);
+    if (parked) openEditor(parked);
+  }, [pathname]);
 
   const [overlay, setOverlay] = useState<Overlay>({ quickAdd: null, task: null });
   const close = useCallback((key: keyof Overlay) => setOverlay((current) => ({ ...current, [key]: null })), []);
@@ -433,6 +440,7 @@ function Main({ children }: { children: ReactNode }) {
   }, [pathname]);
   // Pausa durante o arraste: o @dnd-kit mede posições e o FLIP as distorceria.
   useFlip(main, { paused: isDragging });
+  useScrollMemory(main, pathname);
   return <main ref={main} className="main" id="conteudo">{children}</main>;
 }
 

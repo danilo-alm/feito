@@ -11,12 +11,13 @@ import { attachFiles, type PendingFile } from "../client/attachments";
 import { composerText, recoverDraft, registerComposer, type DraftText } from "../client/composer";
 import { tagColor } from "../client/colors";
 import { dateLabel, dayOfMonth, dueTone, formatTime } from "../client/dates";
-import { closeEditor, currentEditor, editKey, insertKey, openEditor, useEditorOpen, type InsertDefaults } from "../client/editor-store";
+import { closeEditor, currentEditor, editKey, insertKey, keepDraft, openEditor, useEditorOpen, type InsertDefaults } from "../client/editor-store";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { cacheScope, getQueryData, useQuery } from "../client/store";
 import { createTask, editTask, type MutationContext } from "../client/task-mutations";
 import type { EditTask, Frequency, Label, Priority, ProjectPage, TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
+import { usePathname } from "../navigation";
 import { AttachButton, AttachmentTray, DropOverlay, useAcceptFiles, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import { revealInColumn } from "./column-scroll";
 import {
@@ -120,7 +121,7 @@ export async function confirmDiscardDraft(app: ReturnType<typeof useApp>, t: Ret
 
 export function TaskEditor({
   initial, variant, parentTitle, canRepeat = true, lockDestination = false, lateDescription, descriptionFallback, submitLabel, resetOnSubmit = false,
-  onSubmit, onCancel, titleRef, flipKey, hint,
+  onSubmit, onCancel, onChange, titleRef, flipKey, hint,
 }: {
   initial: TaskDraft;
   variant: "inline" | "dialog";
@@ -134,6 +135,8 @@ export function TaskEditor({
   resetOnSubmit?: boolean;
   onSubmit: (draft: TaskDraft) => Promise<boolean>;
   onCancel: () => void;
+  /** Recebe o rascunho a cada mudança. */
+  onChange?: (draft: TaskDraft) => void;
   titleRef?: RefObject<HTMLInputElement | null>;
   flipKey?: string;
   hint?: ReactNode;
@@ -159,6 +162,7 @@ export function TaskEditor({
   const fileDrop = useFileDrop(attachable, addFiles);
   const latest = useRef(draft);
   latest.current = draft;
+  useEffect(() => onChange?.(draft), [draft, onChange]);
 
   // Criação: o editor aberto recebe de volta o texto de uma gravação que falhou (veja client/composer.ts).
   useEffect(() => {
@@ -424,15 +428,20 @@ export function InlineCreate({ slot, defaults }: { slot: string; defaults: Inser
   const t = useT();
   const app = useApp();
   const inboxId = app.nav?.inbox.projectId ?? app.me.inboxProjectId;
+  const pathname = usePathname();
   const [initial] = useState(() => {
     const target = currentEditor();
     const carried = target?.kind === "create" && target.key === slot ? target.text : undefined;
     return { ...draftFromDefaults(defaults, inboxId), ...carried };
   });
+  const latest = useRef(initial);
+  // A tela saiu de vista com o editor aberto: o rascunho fica guardado e volta quando ela voltar.
+  useEffect(() => () => keepDraft(pathname, slot, latest.current), [pathname, slot]);
   const parentId = defaults.parentId ?? null;
   return (
     <TaskEditor
       variant="inline"
+      onChange={(draft) => { latest.current = draft; }}
       flipKey={`editor:${slot}`}
       initial={initial}
       lockDestination={!!parentId}
@@ -441,7 +450,8 @@ export function InlineCreate({ slot, defaults }: { slot: string; defaults: Inser
       resetOnSubmit
       onCancel={() => closeEditor(slot)}
       onSubmit={async (draft) => {
-        const samePlace = draft.projectId === initial.projectId && draft.sectionId === initial.sectionId;
+        const home = draftFromDefaults(defaults, inboxId);
+        const samePlace = draft.projectId === home.projectId && draft.sectionId === home.sectionId;
         const create = (afterId = samePlace ? defaults.afterId : undefined) => app.run(() => createFromDraft(draft, {
           parentId, ...(samePlace ? { beforeId: defaults.beforeId, afterId } : {}),
         }, app.taskContext), {
