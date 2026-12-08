@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { TaskDetail } from "@feito/core/types";
 import { expect, row, test } from "./fixtures";
+import { syncIndicator } from "./sync-indicator";
 
 // Os testes de abertura offline cobrem o service worker. Aqui controlamos o transporte da fila.
 test.use({ serviceWorkers: "block" });
@@ -307,10 +308,11 @@ test("a subtarefa da fila continua visível após falha de rede e reabertura", a
   await page.reload();
   await parentButton.click();
   await expect(child).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Sincronização interrompida.*1 alteração pendente/ })).toBeVisible();
-  await page.unroute(matchSync, abort);
+  const status = syncIndicator(page);
+  await status.expectLabel("Sincronização interrompida · 1 alteração pendente");
   await context.setOffline(true);
-  await expect(page.getByRole("button", { name: /^Sem conexão.*1 alteração pendente/ })).toBeVisible();
+  await status.expectLabel("Sem conexão · 1 alteração pendente");
+  await page.unroute(matchSync, abort);
   await context.setOffline(false);
   await expect.poll(() => api<TaskDetail>("GET", `/tasks/${parent.id}`).then(({ childIds }) => childIds.length)).toBe(1);
   await expect(child).toBeVisible();
