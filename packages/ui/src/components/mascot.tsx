@@ -197,7 +197,20 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
       publish();
     };
     publish();
-    const timer = window.setInterval(step, TICK);
+    // Com a janela oculta ou minimizada, o mascote para por completo: sem timer e sem física.
+    let timer = document.hidden ? 0 : window.setInterval(step, TICK);
+    const onVisibility = () => {
+      window.clearInterval(timer);
+      timer = 0;
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        return;
+      }
+      timer = window.setInterval(step, TICK);
+      if (walk.current.mood === "fall") startPhysics();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const stop = reacts ? onTaskReaction((kind) => {
       const state = walk.current;
       if (state.mood === "held" || state.mood === "fall") return;
@@ -208,6 +221,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
       publish();
     }) : undefined;
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(timer);
       cancelAnimationFrame(frame);
       controls.current = null;
