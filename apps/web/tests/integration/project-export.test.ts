@@ -84,7 +84,7 @@ describe("project export", () => {
     expect(copy.sections.map((item) => item.name)).toEqual(["Jardim"]);
     expect(shape(copy.tasks)).toEqual(shape(original.tasks).map((task) =>
       task.labels.includes("Fim de semana") ? { ...task, labels: ["Fim_de_semana", "casa"] } : task));
-    expect(copy.tasks[0].descriptionExcerpt).toBe("Linha 1");
+    expect(copy.tasks[0].descriptionExcerpt).toBe("Linha 1…");
     expect(copy.tasks[2].parentId).toBe(copy.tasks[1].id);
   });
 

@@ -79,7 +79,7 @@ describe("Todoist import", () => {
     const [bread, wholegrain] = market.tasks;
     expect(bread).toMatchObject({ title: "Pão", dueDate: "2026-11-23", dueTime: "08:00", recurrence: null, childIds: [wholegrain.id] });
     expect(bread.labels.map((label) => label.name).sort()).toEqual(["Casa", "mercado"]);
-    expect(wholegrain).toMatchObject({ parentId: bread.id, descriptionExcerpt: "Comentários do Todoist:" });
+    expect(wholegrain).toMatchObject({ parentId: bread.id, descriptionExcerpt: "Comentários do Todoist:…" });
   });
 
   it("imports a recurring root task", async () => {

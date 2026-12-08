@@ -440,7 +440,7 @@ describe("tasks, labels and cross-account isolation", () => {
       ...positionFields(project.id, section.id), dueDate: "2025-01-01", dueTime: "08:30",
       description: "\n   \nPrimeira linha\nSegunda",
     });
-    expect(root).toMatchObject({ title: "Tarefa", descriptionExcerpt: "Primeira linha", priority: 4, overdue: true });
+    expect(root).toMatchObject({ title: "Tarefa", descriptionExcerpt: "Primeira linha…", priority: 4, overdue: true });
     const long = "😀".repeat(10_000);
     const unicode = await newTask(call, "🧪".repeat(500), { description: long });
     expect(unicode.description).toBe(long);
