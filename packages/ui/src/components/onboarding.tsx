@@ -6,10 +6,10 @@ import { MASCOTS, setAmbience, setAmbienceFace, useAmbience, type Mascot, type W
 import { setAppearance, useAppearance } from "../client/appearance";
 import { greetingName, greetingPeriod, hourIn } from "../client/greeting";
 import { DEFAULT_LOCALE, knownLocale, languages } from "../client/locale";
-import { likelyTimeFormat, setOnboardingShowing } from "../client/onboarding";
+import { likelyTimeFormat, onboardingMascot, setOnboardingShowing } from "../client/onboarding";
 import { FacePreview, Option, SoftSoundsControl, WALLPAPER_NAMES } from "./ambience-settings";
 import { useApp } from "./app";
-import { Collapse, useContentResize } from "./motion";
+import { Collapse, exitingProps, useContentResize, usePresence, useSticky } from "./motion";
 import { api } from "../client/api";
 import { cacheScope, invalidate, isTaskProjection } from "../client/store";
 import { starterIdCount } from "@feito/core/product/starter";
@@ -157,7 +157,10 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
     pronto: [cozy && called ? t("Tudo pronto, {0}!", [called]) : t("Tudo pronto"), t("Confira as escolhas. Elas ficam nos Ajustes e no Perfil.")],
   };
 
-  const mascotOnTop: Mascot = ambience.mascot !== "none" ? ambience.mascot : isMascot(avatar) ? avatar : "broto";
+  // O alto do cartão segue a escolha na hora: com "Nenhum" o mascote sai e o título sobe para o lugar dele.
+  const topMascot = onboardingMascot(ambience.face, ambience.mascot);
+  const petPresence = usePresence(topMascot !== null, { appear: false });
+  const mascotOnTop = useSticky(topMascot ?? "broto", topMascot !== null);
   const stepMood: MascotMood = step === "pronto" ? "party" : (step === "voce" && named) || step === "companhia" ? "look" : "idle";
   const pet = usePetPlay();
   const mood = pet.play?.mood ?? stepMood;
@@ -195,9 +198,9 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
     <main id="conteudo" ref={screen} className={`onb-screen${cozy ? "" : " sober"}`}>
       {cozy && ambience.wallpaper !== "none" && <WallpaperLayer pattern={ambience.wallpaper} intensity={ambience.wallpaperIntensity} />}
       <div className="onb-brand"><Logo size={22} />Feito</div>
-      <form className="onb-card" onSubmit={submit} noValidate aria-labelledby="onb-h">
-        {cozy && (
-          <span className="onb-pet" aria-hidden="true">
+      <form className={`onb-card${cozy && !topMascot ? " no-pet" : ""}`} onSubmit={submit} noValidate aria-labelledby="onb-h">
+        {cozy && petPresence.mounted && (
+          <span className="onb-pet" data-state={petPresence.state} aria-hidden="true" {...exitingProps(petPresence.state)}>
             <button type="button" className="onb-pet-btn" tabIndex={-1} onClick={pet.poke}>
               <MascotFigure key={pet.play?.key} species={mascotOnTop} mood={mood} size={mobile ? 92 : 110} />
             </button>

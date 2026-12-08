@@ -3199,9 +3199,13 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .onb-step,.onb-body{display:flex;flex-direction:column;gap:16px}
 /* Só corta embaixo, enquanto a altura anima: o mascote e os anéis de foco ficam inteiros. */
 .onb-body{overflow-x:visible;overflow-y:clip;overflow-clip-margin:8px}
-.onb-pet{position:absolute;top:-64px;left:50%;transform:translateX(-50%);line-height:0;pointer-events:none}
+.onb-pet{position:absolute;top:-64px;left:50%;transform:translateX(-50%);line-height:0;pointer-events:none;opacity:1;translate:0 0;transition:opacity var(--dur-base) var(--ease-out),translate var(--dur-base) var(--ease-out)}
+@starting-style{.onb-pet[data-state=entering]{opacity:0;translate:0 10px}}
+.onb-pet[data-state=exiting]{opacity:0;translate:0 10px;transition-duration:var(--dur-fast);transition-timing-function:var(--ease-in)}
 .onb-pet-btn{display:block;padding:0;margin:0;border:0;background:none;line-height:0;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-.onb-h{display:flex;flex-direction:column;gap:6px;padding-top:26px;text-align:center}
+.onb-h{display:flex;flex-direction:column;gap:6px;padding-top:26px;text-align:center;transition:padding-top var(--dur-base) var(--ease-out)}
+/* Sem o mascote, o título sobe para o lugar dele: o espaço reservado para o mascote fecha junto com a saída. */
+.onb-card.no-pet .onb-h{padding-top:0}
 .onb-h h1{margin:0;font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600;font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;outline:none}
 .onb-h p{margin:0;font-size:.9375rem;color:var(--text-2)}
 .sober .onb-h{padding-top:0;text-align:left}

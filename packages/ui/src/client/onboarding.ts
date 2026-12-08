@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { Locale, TimeFormat } from "@feito/core/types";
+import type { Ambience, Mascot } from "./ambience";
 
 // O primeiro acesso é por aparelho: a conta guarda idioma, fuso, nome e avatar; este aparelho guarda que a pessoa
 // já passou pela apresentação, assim como guarda a aparência, o mascote e o papel de parede.
@@ -46,4 +47,9 @@ const LIKELY_TIME_FORMAT: Record<Locale, TimeFormat> = { "pt-BR": "24h", "pt-PT"
 
 export function likelyTimeFormat(locale: Locale): TimeFormat {
   return LIKELY_TIME_FORMAT[locale];
+}
+
+/** O mascote do alto do cartão: só na aconchegante e só enquanto o escolhido não for "Nenhum". */
+export function onboardingMascot(face: Ambience["face"], mascot: Ambience["mascot"]): Mascot | null {
+  return face === "cozy" && mascot !== "none" ? mascot : null;
 }
