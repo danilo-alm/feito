@@ -5,8 +5,8 @@ import { Dialog, Popover, useIsMobile } from "./ui";
 
 export type SelectOption<T extends string> = { value: T; label: ReactNode; lang?: string };
 
-function OptionList<T extends string>({ label, value, options, onSelect }: {
-  label: string; value: T; options: readonly SelectOption<T>[]; onSelect: (value: T) => void;
+function OptionList<T extends string>({ label, value, options, onSelect, fill }: {
+  label: string; value: T; options: readonly SelectOption<T>[]; onSelect: (value: T) => void; fill: boolean;
 }) {
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -17,7 +17,8 @@ function OptionList<T extends string>({ label, value, options, onSelect }: {
       : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     items[next]?.focus();
   };
-  return <div className="menu" role="listbox" aria-label={label} onKeyDown={onKey}>
+  // Com a largura do campo, a lista não impõe a largura mínima do menu: ela estouraria o popover.
+  return <div className="menu" role="listbox" aria-label={label} onKeyDown={onKey} style={fill ? { minWidth: 0 } : undefined}>
     {options.map((option) => <button key={option.value} type="button" role="option"
       aria-selected={value === option.value} data-autofocus={value === option.value || undefined}
       className="mi" lang={option.lang} onClick={() => onSelect(option.value)}>
@@ -51,7 +52,7 @@ export function SelectMenu<T extends string>({ id, label, value, options, onChan
     try { await onChange(next); } finally { setSaving(false); }
   };
   const current = options.find((option) => option.value === value);
-  const choices = <OptionList label={label} value={value} options={options} onSelect={(next) => void select(next)} />;
+  const choices = <OptionList label={label} value={value} options={options} onSelect={(next) => void select(next)} fill={fill && !mobile} />;
   return <>
     <button id={id} ref={anchor} type="button" className="select" aria-disabled={busy} aria-busy={saving}
       aria-haspopup={mobile ? "dialog" : "listbox"} aria-expanded={open}
@@ -59,7 +60,7 @@ export function SelectMenu<T extends string>({ id, label, value, options, onChan
       <span lang={current?.lang}>{current?.label}</span><IconChevronDown />
     </button>
     {mobile ? <Dialog open={open} onClose={close} title={label}>{choices}</Dialog>
-      : <Popover anchor={anchor.current} open={open} onClose={close} label={label} align={fill ? "start" : "end"} width={fill ? anchor.current?.offsetWidth : 240}>
+      : <Popover anchor={anchor.current} open={open} onClose={close} label={label} align={fill ? "start" : "end"} width={fill ? anchor.current?.offsetWidth : undefined}>
         {choices}
       </Popover>}
   </>;
