@@ -1066,8 +1066,9 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
     const column = document.getElementById(`col-${sectionId ?? "none"}`);
     const board = column?.parentElement;
     if (!column || !board) return;
-    board.scrollBy({
-      left: column.getBoundingClientRect().left - board.getBoundingClientRect().left,
+    const padding = Number.parseFloat(getComputedStyle(board).scrollPaddingInlineStart) || 0;
+    board.scrollTo({
+      left: board.scrollLeft + column.getBoundingClientRect().left - board.getBoundingClientRect().left - padding,
       behavior: motionMs("base") ? "smooth" : "instant",
     });
   };

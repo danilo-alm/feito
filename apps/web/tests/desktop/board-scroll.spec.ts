@@ -432,15 +432,15 @@ test.describe("no celular", () => {
       expect(await pageOverflow(page)).toEqual({ content: 0, document: 0 });
       await page.getByRole("tab", { name: /^Comprar/ }).tap();
       await expect(first).toBeInViewport({ ratio: 0.99 });
-      // A coluna termina acima da barra de abas, com o botão de adicionar alcançável.
+      // A coluna chega ao fim da janela e o conteúdo tem folga para rolar acima das abas.
       const tabs = (await page.locator(".tabbar").boundingBox())!;
       const box = (await first.boundingBox())!;
       expect(box.height).toBeGreaterThan(400);
-      expect(box.y + box.height).toBeLessThanOrEqual(tabs.y);
+      expect(box.y + box.height).toBeGreaterThan(tabs.y + tabs.height);
 
       const touch = await finger(page);
       const swipeX = box.x + box.width / 2;
-      const swipeY = box.y + box.height - 40;
+      const swipeY = tabs.y - 16;
       await touch("touchStart", swipeX, swipeY);
       for (let step = 1; step <= 10; step++) {
         await touch("touchMove", swipeX, swipeY - 30 * step);
@@ -479,8 +479,7 @@ test.describe("no celular", () => {
     await openProject(page);
     const left = async (name: string) => Math.round((await column(page, name).boundingBox())!.x);
     await expect(card(page, "Comprar 01")).toBeVisible();
-    // A primeira coluna é a das tarefas sem seção.
-    await expect.poll(async () => Math.round((await page.locator(".board>.column").first().boundingBox())!.x)).toBe(16);
+    await expect.poll(() => left("Comprar")).toBe(16);
     await page.screenshot({ path: test.info().outputPath("celular-respiro.png") });
     await page.getByRole("tab", { name: /^Resolver/ }).tap();
     await expect.poll(() => left("Resolver")).toBe(16);
