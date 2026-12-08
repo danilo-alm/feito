@@ -297,7 +297,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
                     <span className="opt-pet" aria-hidden="true"><MascotFigure species={mascot} mood={ambience.mascot === mascot ? "look" : "idle"} size={56} /></span>
                   </Option>
                 ))}
-                <Option on={ambience.mascot === "none"} onPick={() => setAmbience({ mascot: "none" })} className="pet"
+                <Option on={ambience.mascot === "none"} onPick={() => setAmbience({ mascot: "none" })} className="pet pet-none"
                   label={<span className="opt-label">{t("Nenhum")}</span>}>
                   <span className="opt-pet" aria-hidden="true"><span className="opt-empty" /></span>
                 </Option>
