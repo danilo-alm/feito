@@ -117,10 +117,10 @@ describe("single-process product cache", () => {
     });
     const queries = observeQueries();
     for (let read = 0; read < 2; read++) {
-      expect((await today(call)).today).toMatchObject([{ id: task.id, descriptionExcerpt: "Primeira linha" }]);
+      expect((await today(call)).today).toMatchObject([{ id: task.id, descriptionExcerpt: "Primeira linha…" }]);
       expect((await upcoming(call)).days[0].tasks).toMatchObject([{ descriptionExcerpt: "Outro trecho" }]);
       expect((await page(call, project.id)).tasks).toMatchObject([
-        { descriptionExcerpt: "Primeira linha" }, { descriptionExcerpt: "Outro trecho" },
+        { descriptionExcerpt: "Primeira linha…" }, { descriptionExcerpt: "Outro trecho" },
       ]);
     }
     expect(queries.tasks()).toHaveLength(6);

@@ -108,12 +108,13 @@ test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api
   await page.goto(`/inbox?task=${task.id}`);
   const detail = page.getByRole("dialog", { name: task.title, exact: true });
   const section = detail.getByRole("region", { name: "Anexos", exact: true });
-  await choose(page, detail, isMobile ? "Anexar" : "Anexar arquivo", isMobile ? "Escolher da galeria" : "Foto", [
+  const attachLabel = isMobile ? "Anexar" : "Anexar arquivo";
+  await choose(page, detail, attachLabel, isMobile ? "Escolher da galeria" : "Foto", [
     await photo(page, "verde.png", "#54705f"), await photo(page, "azul.png", "#4d6a94"),
   ]);
   await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(2);
   await loaded(section.getByRole("button", { name: "Abrir verde.png" }).locator("img"), THUMBNAIL);
-  await choose(page, detail, "Anexar", isMobile ? "Arquivo" : "Arquivo do computador", {
+  await choose(page, detail, attachLabel, isMobile ? "Arquivo" : "Arquivo do computador", {
     name: "orçamento da pintura.txt", mimeType: "text/plain", buffer: Buffer.from("R$ 800"),
   });
   await expect(section.getByText("orçamento da pintura.txt")).toBeVisible();
