@@ -5,10 +5,10 @@ import { useApp } from "./app";
 import { MascotWalk } from "./mascot";
 import { WallpaperLayer } from "./wallpaper";
 
-/** Telas de lista em que o mascote passeia. Nos projetos, só se a pessoa pedir. */
+/** O mascote passeia fora do Foco. Nos projetos, segue a preferência do aparelho. */
 function mascotFits(pathname: string, inProjects: boolean) {
   if (pathname.startsWith("/projects/")) return inProjects;
-  return !/^\/(settings|focus)(\/|$)/.test(pathname);
+  return pathname !== "/focus" && !pathname.startsWith("/focus/");
 }
 
 /** Papel de parede e mascote do aparelho (Ajustes › Ambiente), atrás e em volta da área principal. */
