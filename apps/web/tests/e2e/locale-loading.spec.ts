@@ -9,7 +9,7 @@ async function openSettings(page: Page) {
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Use in this browser without an account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
-  await page.goto("/settings#aparencia");
+  await page.goto("/settings#idioma");
   await expect(page.getByRole("button", { name: "Language", exact: true })).toContainText("English");
 }
 

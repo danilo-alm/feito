@@ -2,7 +2,7 @@
 import { ListSkeleton } from "./skeleton";
 import { defaultLocale } from "@feito/core/domain/preferences";
 import { useT } from "./language";
-import { loadLocale } from "../client/locale";
+import { languages, loadLocale } from "../client/locale";
 
 import { LanguagePicker } from "./language-picker";
 import { SelectMenu } from "./select-menu";
@@ -21,13 +21,13 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconEdit, IconEye, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconEdit, IconEye, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
-import { AmbienceSettings } from "./ambience-settings";
+import { AmbienceSettings, TextSettings } from "./ambience-settings";
 import { useAmbience } from "../client/ambience";
 import { PickerGrid } from "./project-style";
-import { TimezonePicker, zoneCity } from "./timezone-picker";
+import { TimezonePicker } from "./timezone-picker";
 import { Dialog, Popover, ReadFallback, useIsMobile, useToast } from "./ui";
 
 // Ajustes em grupos de linhas: ícone, nome e explicação à esquerda, controle à direita.
@@ -40,10 +40,11 @@ const TAB_KEY = "feito:settings-tab";
  * Ajustes do web e do desktop. Em telas largas, as seções são abas e a última aberta volta na próxima visita.
  * No celular, a página é uma lista de seções e cada uma abre em tela própria, pela âncora da rota.
  */
-export function SettingsScreen({ route, crumb, hint, version, data, mcp, misc, openSupportPage }: {
+export function SettingsScreen({ route, crumb, hint, version, data, mcp, general, openSupportPage }: {
   route: URL; crumb: string; hint: string; version: string;
   data: ReactNode; mcp: ReactNode;
-  misc?: SettingsSection;
+  /** Grupos próprios da plataforma no fim de Geral (no desktop, a barra do sistema). */
+  general?: ReactNode;
   openSupportPage?: () => Promise<void>;
 }) {
   const t = useT();
@@ -52,9 +53,10 @@ export function SettingsScreen({ route, crumb, hint, version, data, mcp, misc, o
   const page = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const preferences: SettingsSection[] = [
-    { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings /> },
-    { id: "ambiente", label: t("Ambiente"), icon: <IconSofa />, value: <CurrentFaceName />, content: <AmbienceSettings />, anchors: ["papel-de-parede", "mascote", "sons"] },
-    { id: "fuso", label: t("Data e hora"), icon: <IconClock />, value: <CurrentZone />, content: <DateTimeSettings /> },
+    { id: "geral", label: t("Geral"), icon: <IconSliders />, value: <CurrentLanguage />, content: <GeneralSettings extra={general} />,
+      anchors: ["idioma", "data-e-hora", "dispositivo", "barra-do-sistema"] },
+    { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings />, anchors: ["tema", "texto", "layout"] },
+    { id: "ambiente", label: t("Ambiente"), icon: <IconSofa />, value: <CurrentFaceName />, content: <AmbienceSettings />, anchors: ["estilo", "papel-de-parede", "mascote", "sons"] },
   ];
   const tasks: SettingsSection[] = [
     { id: "dados", label: t("Dados"), icon: <IconDownload />, hint: t("Importar, exportar e restaurar"), content: data },
@@ -62,7 +64,7 @@ export function SettingsScreen({ route, crumb, hint, version, data, mcp, misc, o
   const connections: SettingsSection[] = [
     { id: "mcp", label: "MCP", icon: <IconLink />, hint: t("Assistentes como o Claude"), content: mcp },
   ];
-  const sections = [...preferences, ...tasks, ...connections, ...(misc ? [misc] : [])];
+  const sections = [...preferences, ...tasks, ...connections];
   const anchor = route.hash.slice(1);
   const linked = sections.find((section) => section.id === anchor || section.anchors?.includes(anchor));
   const opened = mobile ? linked : undefined;
@@ -109,7 +111,6 @@ export function SettingsScreen({ route, crumb, hint, version, data, mcp, misc, o
                 {group(t("Preferências"), preferences)}
                 {group(t("Suas tarefas"), tasks)}
                 {group(t("Conexões"), connections)}
-                {misc && <ul className="set-card set-list">{row(misc)}</ul>}
                 <ul className="set-card set-list">
                   <li>
                     <SupportLink className="set-row set-link" openSupportPage={openSupportPage}>
@@ -396,8 +397,9 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
   );
 }
 
-function CurrentZone() {
-  return zoneCity(useApp().timezone);
+function CurrentLanguage() {
+  const locale = useApp().me.preferences.locale ?? defaultLocale;
+  return <span lang={locale}>{languages.find((language) => language.value === locale)?.label}</span>;
 }
 
 function subscribeSystemColorScheme(onChange: () => void) {
@@ -467,79 +469,78 @@ function ContentWidthSetting() {
   );
 }
 
-export function AppearanceSettings() {
+/** Geral: idioma, data e hora e o que vale só neste aparelho. */
+function GeneralSettings({ extra }: { extra?: ReactNode }) {
   const t = useT();
   const app = useApp();
-  const mobile = useIsMobile();
   const save = useSavePreferences();
-  const showScrollbars = useShowScrollbars();
   const spellcheck = useSpellcheck();
-  const projectActivityHidden = useProjectActivityHidden();
-  const language = (
-    <SettingsRow icon={<IconMonitor />} label={t("Idioma")} labelFor="language" hint={t("Idioma da interface neste espaço.")}
-      control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
-        onChange={async (locale) => { await save({ locale }); }} />} />
-  );
-  const device = (
-    <>
-      <SettingsRow icon={<IconList />} label={t("Mostrar barras de rolagem")} labelFor="show-scrollbars"
-        control={
-          <button id="show-scrollbars" type="button" role="switch" aria-checked={showScrollbars}
-            className={`switch${showScrollbars ? " on" : ""}`}
-            onClick={() => setShowScrollbars(!showScrollbars)} />
-        } />
-      <SettingsRow icon={<IconEdit />} label={t("Corretor ortográfico")} labelFor="spellcheck"
-        hint={t("Sublinha erros de digitação no título, na descrição e nos comentários das tarefas.")}
-        control={
-          <button id="spellcheck" type="button" role="switch" aria-checked={spellcheck}
-            aria-label={t("Corretor ortográfico")} className={`switch${spellcheck ? " on" : ""}`}
-            onClick={() => setSpellcheckDisabled(spellcheck)} />
-        } />
-      <SettingsRow icon={<IconEye />} label={t("Mostrar gráfico nos projetos")} labelFor="project-activity"
-        hint={t("Padrão para os projetos; cada projeto pode mudar no menu de visualização.")}
-        control={
-          <button id="project-activity" type="button" role="switch" aria-checked={!projectActivityHidden}
-            aria-label={t("Mostrar gráfico nos projetos")} className={`switch${projectActivityHidden ? "" : " on"}`}
-            onClick={() => setProjectActivityHidden(!projectActivityHidden)} />
-        } />
-    </>
-  );
-  if (mobile) return (
-    <>
-      <SettingsGroup id="aparencia" title={t("Idioma")}><div className="set-card">{language}</div></SettingsGroup>
-      <SettingsGroup id="tema" title={t("Tema")}><div className="set-card"><ThemeSettings /></div></SettingsGroup>
-      <SettingsGroup id="dispositivo" title={t("Neste dispositivo")}><div className="set-card">{device}</div></SettingsGroup>
-    </>
-  );
   return (
-    <SettingsGroup id="aparencia" title={t("Aparência")}>
-      <div className="set-card">
-        {language}
-        <ThemeSettings />
-        <ContentWidthSetting />
-        {device}
-      </div>
-    </SettingsGroup>
+    <>
+      <SettingsGroup id="idioma" title={t("Idioma")}>
+        <div className="set-card">
+          <SettingsRow icon={<IconMonitor />} label={t("Idioma")} labelFor="language" hint={t("Idioma da interface neste espaço.")}
+            control={<LanguagePicker id="language" value={app.me.preferences.locale ?? defaultLocale}
+              onChange={async (locale) => { await save({ locale }); }} />} />
+        </div>
+      </SettingsGroup>
+      <SettingsGroup id="data-e-hora" title={t("Data e hora")}>
+        <div className="set-card">
+          <SettingsRow icon={<IconGlobe />} label={t("Fuso horário do perfil")} labelFor="tz"
+            hint={t("Define o que é “Hoje” e quando uma tarefa fica atrasada.")}
+            control={<TimezonePicker id="tz" value={app.timezone} onChange={(timezone) => void save({ timezone })} />} />
+          <SettingsRow icon={<IconClock />} label={t("Formato de hora")} labelFor="time-format"
+            control={<SelectMenu id="time-format" label={t("Formato de hora")} value={app.timeFormat} options={[
+              { value: "24h", label: `${t("24 horas")} (14:30)` },
+              { value: "12h", label: `${t("12 horas")} (2:30 PM)` },
+            ]} onChange={async (timeFormat) => { await save({ timeFormat }); }} />} />
+        </div>
+      </SettingsGroup>
+      <SettingsGroup id="dispositivo" title={t("Neste dispositivo")}>
+        <div className="set-card">
+          <SettingsRow icon={<IconEdit />} label={t("Corretor ortográfico")} labelFor="spellcheck"
+            hint={t("Sublinha erros de digitação no título, na descrição e nos comentários das tarefas.")}
+            control={
+              <button id="spellcheck" type="button" role="switch" aria-checked={spellcheck}
+                aria-label={t("Corretor ortográfico")} className={`switch${spellcheck ? " on" : ""}`}
+                onClick={() => setSpellcheckDisabled(spellcheck)} />
+            } />
+        </div>
+      </SettingsGroup>
+      {extra}
+    </>
   );
 }
 
-function DateTimeSettings() {
+/** Aparência: tema, texto e o desenho das telas. Tudo fica só neste aparelho. */
+export function AppearanceSettings() {
   const t = useT();
-  const app = useApp();
-  const save = useSavePreferences();
+  const mobile = useIsMobile();
+  const showScrollbars = useShowScrollbars();
+  const projectActivityHidden = useProjectActivityHidden();
   return (
-    <SettingsGroup id="agenda" title={t("Data e hora")}>
-      <div className="set-card">
-        <SettingsRow icon={<IconGlobe />} label={t("Fuso horário do perfil")} labelFor="tz"
-          hint={t("Define o que é “Hoje” e quando uma tarefa fica atrasada.")}
-          control={<TimezonePicker id="tz" value={app.timezone} onChange={(timezone) => void save({ timezone })} />} />
-        <SettingsRow icon={<IconClock />} label={t("Formato de hora")} labelFor="time-format"
-          control={<SelectMenu id="time-format" label={t("Formato de hora")} value={app.timeFormat} options={[
-            { value: "24h", label: `${t("24 horas")} (14:30)` },
-            { value: "12h", label: `${t("12 horas")} (2:30 PM)` },
-          ]} onChange={async (timeFormat) => { await save({ timeFormat }); }} />} />
-      </div>
-    </SettingsGroup>
+    <>
+      <SettingsGroup id="tema" title={t("Tema")}><div className="set-card"><ThemeSettings /></div></SettingsGroup>
+      <SettingsGroup id="texto" title={t("Texto")}><div className="set-card"><TextSettings /></div></SettingsGroup>
+      <SettingsGroup id="layout" title={t("Layout")}>
+        <div className="set-card">
+          {!mobile && <ContentWidthSetting />}
+          <SettingsRow icon={<IconList />} label={t("Mostrar barras de rolagem")} labelFor="show-scrollbars"
+            control={
+              <button id="show-scrollbars" type="button" role="switch" aria-checked={showScrollbars}
+                className={`switch${showScrollbars ? " on" : ""}`}
+                onClick={() => setShowScrollbars(!showScrollbars)} />
+            } />
+          <SettingsRow icon={<IconEye />} label={t("Mostrar gráfico nos projetos")} labelFor="project-activity"
+            hint={t("Padrão para os projetos; cada projeto pode mudar no menu de visualização.")}
+            control={
+              <button id="project-activity" type="button" role="switch" aria-checked={!projectActivityHidden}
+                aria-label={t("Mostrar gráfico nos projetos")} className={`switch${projectActivityHidden ? "" : " on"}`}
+                onClick={() => setProjectActivityHidden(!projectActivityHidden)} />
+            } />
+        </div>
+      </SettingsGroup>
+    </>
   );
 }
 

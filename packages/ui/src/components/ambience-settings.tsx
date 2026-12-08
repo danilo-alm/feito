@@ -15,7 +15,7 @@ import { SelectMenu } from "./select-menu";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
 import { WallpaperPattern } from "./wallpaper";
 
-// Ajustes › Ambiente e Ajustes › Perfil, como no protótipo "Feito Cozy".
+// Ajustes › Ambiente, a fonte e o tamanho do texto de Ajustes › Aparência e a página Perfil, como no protótipo "Feito Cozy".
 // O ambiente fica só neste aparelho; o perfil (nome, apelido e avatar) vai com a conta.
 
 export const WALLPAPER_NAMES: Record<Wallpaper, string> = {
@@ -109,18 +109,35 @@ function FontSizeSetting() {
   );
 }
 
+/** Fonte e tamanho do texto, em Aparência. A fonte faz parte do estilo do Ambiente: cada estilo lembra a sua. */
+export function TextSettings() {
+  const t = useT();
+  const { titleFont } = useAmbience();
+  const fonts: Record<TitleFont, string> = { cozy: t("Aconchegante"), classic: t("Clássica"), dyslexic: "OpenDyslexic" };
+  return (
+    <>
+      <SettingsRow icon={<IconList />} label={t("Fonte")} labelFor="amb-title-font" hint={t("Aconchegante e Clássica mudam só os títulos. A OpenDyslexic vale para todo o texto.")}
+        control={(
+          <SelectMenu id="amb-title-font" label={t("Fonte")} value={titleFont}
+            options={TITLE_FONTS.map((font) => ({ value: font, label: fonts[font] }))}
+            onChange={(next) => setAmbience({ titleFont: next })} />
+        )} />
+      <FontSizeSetting />
+    </>
+  );
+}
+
 export function AmbienceSettings() {
   const t = useT();
   const ambience = useAmbience();
   const set = (patch: Partial<Ambience>) => setAmbience(patch);
   const noMascot = ambience.mascot === "none";
-  const fonts: Record<TitleFont, string> = { cozy: t("Aconchegante"), classic: t("Clássica"), dyslexic: "OpenDyslexic" };
   return (
     <>
-      <SettingsGroup id="ambiente" title={t("Estilo")}>
+      <SettingsGroup id="estilo" title={t("Estilo")}>
         <div className="set-card">
           <SettingsRow icon={<IconSun />} tone="brand" label={t("Cara do app")}
-            hint={t("Cada estilo lembra as escolhas que você fizer abaixo.")}
+            hint={t("Cada estilo lembra suas escolhas de fonte, papel de parede, mascote e sons.")}
             extra={(
               <div className="opt-grid two" role="group" aria-label={t("Cara do app")}>
                 <Option on={ambience.face === "cozy"} onPick={() => setAmbienceFace("cozy")}
@@ -133,13 +150,6 @@ export function AmbienceSettings() {
                 </Option>
               </div>
             )} />
-          <SettingsRow icon={<IconList />} label={t("Fonte")} labelFor="amb-title-font" hint={t("Aconchegante e Clássica mudam só os títulos. A OpenDyslexic vale para todo o texto.")}
-            control={(
-              <SelectMenu id="amb-title-font" label={t("Fonte")} value={ambience.titleFont}
-                options={TITLE_FONTS.map((font) => ({ value: font, label: fonts[font] }))}
-                onChange={(titleFont) => set({ titleFont })} />
-            )} />
-          <FontSizeSetting />
           <SettingsRow icon={<IconMoon />} label={t("Saudação no Hoje")} labelFor="amb-greeting"
             hint={t("Cumprimenta pelo nome e diz quantas tarefas faltam.")}
             control={<Switch id="amb-greeting" on={ambience.greeting} label={t("Saudação no Hoje")} onFlip={() => set({ greeting: !ambience.greeting })} />} />

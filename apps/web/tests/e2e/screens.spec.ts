@@ -442,7 +442,7 @@ test.describe("telas do dia a dia", () => {
 
   test("Ajustes escolhe o fuso horário pela busca", async ({ page }) => {
     await page.goto("/settings");
-    await openSettingsSection(page, "Data e hora");
+    await openSettingsSection(page, "Geral");
     const trigger = page.getByRole("button", { name: "Fuso horário do perfil" });
     const original = (await trigger.textContent()) ?? "";
     await trigger.click();

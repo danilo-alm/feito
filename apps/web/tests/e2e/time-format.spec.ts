@@ -7,7 +7,7 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
 
   if (isMobile) await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/settings");
-  await openSettingsSection(page, "Data e hora");
+  await openSettingsSection(page, "Geral");
   const format = page.getByLabel("Formato de hora", { exact: true });
   const pick = async (name: RegExp) => {
     await format.click();
@@ -20,7 +20,7 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
     await pick(/12 horas/);
     await expect.poll(async () => api("GET", "/me")).toMatchObject({ preferences: { timeFormat: "12h" } });
     await page.reload();
-    await openSettingsSection(page, "Data e hora");
+    await openSettingsSection(page, "Geral");
     await expect(format).toHaveValue("12h");
     await page.screenshot({ path: test.info().outputPath("date-time-settings.png") });
 
@@ -70,7 +70,7 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
     await expect.poll(async () => api("GET", `/tasks/${id}`)).toMatchObject({ dueTime: "00:58" });
   } finally {
     await page.goto("/settings");
-    await openSettingsSection(page, "Data e hora");
+    await openSettingsSection(page, "Geral");
     await pick(/24 horas/);
   }
   await page.goto(`/projects/${projectId}`);

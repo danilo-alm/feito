@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 for (const width of [320, 390]) {
-  test(`no celular, os Ajustes listam as seções e cada uma abre em tela própria (${width} px)`, { tag: "@platform" }, async ({ page }, testInfo) => {
+  test(`no celular, os Ajustes listam as seções e cada uma abre em tela própria (${width} px)`, { tag: "@platform" }, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
     await page.goto("/#/settings");
@@ -10,12 +10,9 @@ for (const width of [320, 390]) {
     await expect(title("Ajustes")).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
     const rows = page.locator(".set-list a");
-    const supportsFocusTray = testInfo.project.name !== "windows";
-    await expect(rows).toHaveCount(supportsFocusTray ? 6 : 5);
-    await expect(page.getByRole("link", { name: "Misc", exact: true })).toHaveCount(supportsFocusTray ? 1 : 0);
-    if (supportsFocusTray) await expect(rows.last()).toHaveText("Misc");
+    await expect(rows).toHaveCount(5);
     // Os espaços de trabalho, o perfil e os arquivados abrem pelo menu do nome, fora dos Ajustes.
-    await expect(rows.first()).toContainText("Aparência");
+    await expect(rows.first()).toContainText("Geral");
     for (const label of await rows.locator(".set-label").all()) {
       expect(await label.evaluate((node) => node.getClientRects()[0].height)).toBeLessThan(24);
     }
@@ -35,8 +32,8 @@ for (const width of [320, 390]) {
     await page.getByRole("link", { name: "Ajustes", exact: true }).click();
     await expect(title("Ajustes")).toBeVisible();
     await expect(appearance).toBeFocused();
-    await page.getByRole("link", { name: /^Data e hora/ }).click();
-    await expect(title("Data e hora")).toBeFocused();
+    await page.getByRole("link", { name: /^Geral/ }).click();
+    await expect(title("Geral")).toBeFocused();
     const format = page.getByLabel("Formato de hora", { exact: true });
     await expect(format).toHaveText(/24 horas/);
     await format.click();
@@ -45,7 +42,7 @@ for (const width of [320, 390]) {
     await expect(format).not.toHaveAttribute("aria-busy", "true");
     expect(await fits()).toBe(true);
     await page.goBack();
-    await expect(page.getByRole("link", { name: /^Data e hora/ })).toBeFocused();
+    await expect(page.getByRole("link", { name: /^Geral/ })).toBeFocused();
 
     // A seção aberta continua a mesma ao alargar a janela.
     await appearance.click();

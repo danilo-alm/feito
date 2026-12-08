@@ -23,7 +23,7 @@ async function swipeUp(page: Page, x: number, y: number, distance = 160) {
 async function openLanguageDialog(page: Page) {
   await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/settings#aparencia");
+  await page.goto("/settings#idioma");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   return page.getByRole("dialog", { name: "Idioma" });
 }
@@ -81,11 +81,11 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await expect(page.getByRole("region", { name: "Acesso offline" }).getByRole("status"))
     .toHaveText("Pronto para uso offline neste navegador.", { timeout: 25_000 });
   await page.goto("/settings");
-  await openSettingsSection(page, "Aparência");
+  await openSettingsSection(page, "Geral");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Language", exact: true })).toBeVisible();
   await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
   if (isMobile) await page.locator("button[aria-label='Add task']").click();
@@ -95,7 +95,7 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await editor.getByLabel("Task title").press("Enter");
   await expect(page.getByText(/Task added to/)).toBeVisible();
   await expect(page.getByText("Hoje, café e organização", { exact: true })).toBeVisible();
-  await page.goto("/settings#aparencia");
+  await page.goto("/settings#idioma");
   await page.screenshot({ path: `/tmp/feito-web-language-${isMobile ? "mobile" : "desktop"}.png`, fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -106,7 +106,7 @@ test("troca o idioma, preserva textos pessoais e reabre em inglês offline", asy
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Aparência", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Idioma", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

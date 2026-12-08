@@ -14,10 +14,7 @@ test("a barra acompanha a sessão de foco e a preferência do dispositivo", { ta
   }, detail);
 
   await page.goto("/#/settings");
-  if (testInfo.project.name === "macos") {
-    await expect(page.getByRole("tab").last()).toHaveText("Misc");
-  }
-  await openSettingsSection(page, "Misc");
+  await openSettingsSection(page, "Geral");
   const always = page.getByRole("switch", { name: "Sempre mostrar o Pomodoro na barra do sistema" });
   await expect(always).toHaveAttribute("aria-checked", "false");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -54,7 +51,7 @@ test("a barra acompanha a sessão de foco e a preferência do dispositivo", { ta
   await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle","millis":1800000/);
 
   await page.goto("/#/settings");
-  await openSettingsSection(page, "Misc");
+  await openSettingsSection(page, "Geral");
   await page.reload();
   await expect(always).toHaveAttribute("aria-checked", "true");
   await expect(tray).toHaveAttribute("data-test-focus-tray", /"mode":"idle","millis":1800000/);

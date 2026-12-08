@@ -112,7 +112,7 @@ export async function mouseDrag(
 /** Select Portuguese explicitly for existing interaction scenarios. */
 export async function usePortuguese(page: Page) {
   const path = new URL(page.url()).pathname;
-  await page.goto("/settings#aparencia");
+  await page.goto("/settings#idioma");
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("option", { name: "Português (Brasil)", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");

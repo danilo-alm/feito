@@ -1,7 +1,7 @@
 import { useT } from "@feito/ui/components/language";
 import { useSyncExternalStore } from "react";
 import { useApp } from "@feito/ui/components/app";
-import { IconClock, IconSliders } from "@feito/ui/components/icons";
+import { IconClock } from "@feito/ui/components/icons";
 import { AccountPage } from "@feito/ui/components/account-pages";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { SettingsGroup, SettingsRow, SettingsScreen } from "@feito/ui/components/settings";
@@ -18,7 +18,7 @@ function FocusTraySettings() {
   const alwaysVisible = useFocusTrayAlwaysVisible();
   const label = t("Sempre mostrar o Pomodoro na barra do sistema");
   return (
-    <SettingsGroup id="focus-tray-settings" title={t("Barra do sistema")}>
+    <SettingsGroup id="barra-do-sistema" title={t("Barra do sistema")}>
       <div className="set-card">
         <SettingsRow icon={<IconClock />} label={label} labelFor="focus-tray-always-visible"
           hint={t("Mantém o contador visível mesmo sem uma sessão de foco ativa neste dispositivo.")}
@@ -48,7 +48,7 @@ export function DesktopSettings() {
     <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências e seus dados.")} version={version}
       openSupportPage={openSupportPage}
       data={<DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} />} mcp={<McpSettings />}
-      misc={focusTrayPlatform ? { id: "misc", label: "Misc", icon: <IconSliders />, content: <FocusTraySettings /> } : undefined} />
+      general={focusTrayPlatform && <FocusTraySettings />} />
   );
 }
 

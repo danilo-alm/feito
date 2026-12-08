@@ -8,7 +8,7 @@ test("Ajustes no celular: lista, seção em tela própria e link direto", async 
   await page.getByRole("menuitem", { name: "Ajustes", exact: true }).click();
   await expect(title("Ajustes")).toBeVisible();
   // Perfil, Projetos arquivados e Conta saíram da lista: abrem pelo menu do nome.
-  await expect(page.locator(".set-list a")).toHaveText([/^Aparência/, /^Ambiente/, /^Data e hora/, /^Dados/, /^MCP/, /^Apoie o Feito/]);
+  await expect(page.locator(".set-list a")).toHaveText([/^Geral/, /^Aparência/, /^Ambiente/, /^Dados/, /^MCP/, /^Apoie o Feito/]);
   await page.screenshot({ path: "/tmp/feito-web-settings-list.png" });
 
   const appearance = page.getByRole("link", { name: /^Aparência/ });

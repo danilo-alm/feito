@@ -26,12 +26,15 @@ for (const width of [1180, 390]) {
     await intensity.press("End");
     await greeting.click();
     await sounds.click();
+    // A fonte fica em Aparência, mas faz parte do estilo: cada cara do app lembra a sua.
+    await page.goto("/#/settings#texto");
     await pickFont("OpenDyslexic");
     await expect(page.locator("html")).toHaveAttribute("data-title-font", "dyslexic");
     await expect(page.locator("h1.title").first()).toHaveCSS("font-family", /^OpenDyslexic/);
     await expect(page.locator("body")).toHaveCSS("font-family", /^OpenDyslexic/);
     await expect(font).toHaveCSS("font-family", /^OpenDyslexic/);
     await pickFont("Clássica");
+    await page.goto("/#/settings#ambiente");
     await cozy.click();
     await expect(greeting).not.toBeChecked();
     await expect(page.locator("html")).not.toHaveAttribute("data-title-font");
@@ -50,8 +53,10 @@ for (const width of [1180, 390]) {
     await expect(intensity).toHaveValue("100");
     await expect(greeting).not.toBeChecked();
     await expect(sounds).not.toBeChecked();
-    await expect(font).toHaveValue("classic");
+    await page.goto("/#/settings#texto");
+    await expect(font).toHaveText("Clássica");
 
+    await page.goto("/#/settings#ambiente");
     await classic.click();
     await expect(pets.getByRole("button", { name: "Novelo" })).toHaveAttribute("aria-pressed", "true");
     await expect(greeting).toBeChecked();
