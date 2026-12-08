@@ -37,6 +37,9 @@ const DIZZY_TAPS = 4;
 const DIZZY_WINDOW = 1400;
 const GRAVITY = 2600;
 const MAX_THROW = 700;
+const MAX_TOSS = 1800;
+// A velocidade do arremesso vem do arrasto nos últimos 100 ms antes de soltar; parado mais que isso, ele só cai.
+const THROW_WINDOW = 100;
 const MAX_TILT = 28;
 
 type Facing = "left" | "right";
@@ -46,12 +49,23 @@ type Walk = {
   target: number; speed: number; mood: MascotMood; facing: Facing; wait: number;
   until: number; next?: { mood: MascotMood; ms: number };
 };
-type Grab = { id: number; startX: number; startY: number; offsetX: number; offsetY: number; dragging: boolean };
+type TrailPoint = { at: number; x: number; y: number };
+type Grab = { id: number; startX: number; startY: number; offsetX: number; offsetY: number; dragging: boolean; trail: TrailPoint[] };
+
+/** Velocidade do arrasto logo antes de soltar, em px/s, com `y` positivo para cima. */
+export function throwSpeed(trail: TrailPoint[], now: number) {
+  const recent = trail.filter((point) => now - point.at <= THROW_WINDOW);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (!first || !last || last.at - first.at < 8) return { vx: 0, vy: 0 };
+  const seconds = (last.at - first.at) / 1000;
+  return { vx: (last.x - first.x) / seconds, vy: (last.y - first.y) / seconds };
+}
 
 /**
  * Passeio pela borda de baixo da área principal: anda só para os lados, para quieto, olha para o meio da tela
  * quando presta atenção e cochila de vez em quando. Com movimento reduzido, fica parado no canto.
- * Um toque cutuca; arrastado, ele balança pendurado e, solto, cai de volta na borda de baixo.
+ * Um toque cutuca; arrastado, ele balança pendurado e, solto, segue o impulso do arremesso e cai de volta na borda de baixo.
  */
 export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mascot; reacts: boolean; sleeps: boolean; timezone: string }) {
   const area = useRef<HTMLDivElement>(null);
@@ -84,7 +98,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
       setShown((current) => current.mood === mood && current.facing === facing ? current : { mood, facing });
     };
 
-    // Queda livre até a borda de baixo, com o arremesso para os lados quicando nas paredes.
+    // Queda livre até a borda de baixo, com o arremesso quicando nas paredes e no alto da área.
     let frame = 0;
     let last = 0;
     let previousX = walk.current.x;
@@ -106,6 +120,11 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
         if (state.x < 0 || state.x > maxX) {
           state.x = clamp(state.x, 0, maxX);
           state.vx = -state.vx * 0.5;
+        }
+        const maxY = height();
+        if (state.y > maxY) {
+          state.y = maxY;
+          state.vy = -state.vy * 0.5;
         }
         if (state.y <= 0) {
           state.y = 0;
@@ -239,6 +258,8 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
     const state = walk.current;
     state.x = clamp(event.clientX - rect.left - current.offsetX, 0, Math.max(0, rect.width - SIZE));
     state.y = clamp(rect.bottom - (event.clientY - current.offsetY + SIZE), 0, Math.max(0, rect.bottom - SIZE));
+    const at = performance.now();
+    current.trail = [...current.trail.filter((point) => at - point.at <= THROW_WINDOW), { at, x: state.x, y: state.y }];
   };
 
   const startDrag = (current: Grab) => {
@@ -255,7 +276,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
     const box = event.currentTarget.getBoundingClientRect();
     const current: Grab = {
       id: event.pointerId, startX: event.clientX, startY: event.clientY,
-      offsetX: event.clientX - box.left, offsetY: event.clientY - box.top, dragging: false,
+      offsetX: event.clientX - box.left, offsetY: event.clientY - box.top, dragging: false, trail: [],
     };
     grab.current = current;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -283,9 +304,10 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
     grab.current = null;
     const state = walk.current;
     if (current.dragging) {
+      const speed = throwSpeed(current.trail, performance.now());
       state.mood = "fall";
-      state.vx = clamp(state.vx, -MAX_THROW, MAX_THROW) * 0.6;
-      state.vy = 0;
+      state.vx = clamp(speed.vx, -MAX_THROW, MAX_THROW) * 0.6;
+      state.vy = clamp(speed.vy, -MAX_TOSS, MAX_TOSS) * 0.6;
       controls.current?.startPhysics();
       return;
     }
