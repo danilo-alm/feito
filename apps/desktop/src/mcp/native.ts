@@ -7,10 +7,10 @@ import { createToolHandler } from "./handler";
 const STORAGE_KEY = "feito:mcp";
 const handle = createToolHandler(desktop, () => { void invalidate(); });
 
-export type McpClient = "claude-desktop" | "claude-code";
+export type McpClient = "claude-desktop" | "claude-code" | "codex";
 export type McpClientState = { state: "missing" | "disconnected" | "app" } | { state: "server"; origin: string };
 export type McpConnection = { kind: "app" } | { kind: "server"; origin: string; key: string };
-export type McpClients = { claudeDesktop: McpClientState; claudeCode: McpClientState };
+export type McpClients = { claudeDesktop: McpClientState; claudeCode: McpClientState; codex: McpClientState };
 
 type McpState = { enabled: boolean; error?: string };
 let state: McpState = { enabled: false };

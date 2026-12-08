@@ -1131,6 +1131,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tempfile",
  "tokio",
+ "toml_edit",
  "zeroize",
  "zip",
 ]
@@ -4571,6 +4572,7 @@ dependencies = [
  "indexmap 2.14.2",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 

@@ -73,10 +73,40 @@ test("conecta o Claude ao servidor da conta e gerencia as chaves", async ({ page
   await page.getByLabel("Nome do assistente").fill("Notebook");
   await page.getByRole("dialog").getByRole("button", { name: "Criar chave" }).click();
   await expect(page.getByText("claude mcp add")).toContainText("https://feito.example/api/mcp");
+  await expect(page.getByLabel("Configuração do Codex", { exact: true }))
+    .toContainText('url = "https://feito.example/api/mcp"');
   await page.getByRole("button", { name: "Revogar Notebook" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Revogar" }).click();
   await expect(page.getByRole("button", { name: "Revogar Notebook" })).toHaveCount(0);
   await expect(page.getByText("claude mcp add")).toHaveCount(0);
+  await expect(page.getByLabel("Configuração do Codex", { exact: true })).toHaveCount(0);
+});
+
+test("conecta o Codex ao computador e ao servidor com o mesmo botão", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const workspace = newPortugueseWorkspace();
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "server", server: {
+    origin: "https://feito.example", user: { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" },
+    confirmed: workspace, working: workspace, pending: [], cursor: 0,
+  } } }, true);
+  await page.goto("/#/settings");
+  await openSettingsSection(page, "MCP");
+
+  const connect = page.getByRole("button", { name: "Conectar Codex", exact: true });
+  const disconnect = page.getByRole("button", { name: "Desconectar Codex", exact: true });
+  await page.getByRole("switch", { name: "Permitir acesso por MCP" }).click();
+  await connect.click();
+  await expect(disconnect).toBeVisible();
+  await expect(page.getByText("Conectado. Reinicie o app do Codex ou abra uma nova sessão no terminal.")).toBeVisible();
+
+  await page.getByRole("radio", { name: "Servidor" }).click();
+  await connect.click();
+  const key = page.getByRole("button", { name: "Revogar Codex", exact: true });
+  await expect(key).toBeVisible();
+  await expect(disconnect).toBeVisible();
+  await disconnect.click();
+  await expect(connect).toBeEnabled();
+  await expect(key).toHaveCount(0);
 });
 
 test("explica que o acesso pelo servidor precisa de um espaço conectado", async ({ page }) => {

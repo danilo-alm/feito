@@ -227,7 +227,9 @@ export async function mockDesktop(
     let callbackId = 0;
     const callbacks = new Map<number, (data: unknown) => void>();
     const focusTrayListeners = new Map<number, EventListener>();
-    let claude: { kind: "app" } | { kind: "server"; origin: string; key: string } | null = null;
+    type Connection = { kind: "app" } | { kind: "server"; origin: string; key: string };
+    let claude: Connection | null = null;
+    let codex: Connection | null = null;
     let mcpKeys: { id: string; name: string; createdAt: string; lastUsedAt: string | null }[] = [];
     let failNextClient = true;
 
@@ -253,7 +255,7 @@ export async function mockDesktop(
           request?: DesktopScopeRequest & DesktopReconcileRequest & DesktopReplayCommit & { action?: string };
           commit?: SQLiteChangesCommit;
           path?: string; body?: { email: string; name?: string }; origin?: string;
-          method?: string; connection?: typeof claude; code?: string; id?: string;
+          method?: string; client?: string; connection?: Connection | null; code?: string; id?: string;
           spaceId?: string; taskId?: string; thumbnail?: string;
           presentation?: { clock: { mode: string }; tooltip: string };
           event?: string; handler?: number; eventId?: number;
@@ -656,8 +658,14 @@ export async function mockDesktop(
             case "mcp_clients": return {
               claudeDesktop: !claude ? { state: "disconnected" } : claude.kind === "app" ? { state: "app" } : { state: "server", origin: claude.origin },
               claudeCode: { state: "missing" },
+              codex: !codex ? { state: "disconnected" } : codex.kind === "app" ? { state: "app" } : { state: "server", origin: codex.origin },
             };
             case "set_mcp_client":
+              if (args?.client === "codex") {
+                if (codex?.kind === "server") mcpKeys = mcpKeys.filter(({ name }) => name !== "Codex");
+                codex = args.connection ?? null;
+                return;
+              }
               if (failNextClient) {
                 failNextClient = false;
                 throw "O arquivo de configuração do Claude tem um erro e não foi alterado. Corrija-o e tente de novo.";

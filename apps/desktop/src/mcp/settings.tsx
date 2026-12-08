@@ -74,6 +74,10 @@ function ClientRows({ clients, server, onChange }: { clients: McpClients; server
         disconnected: t("Vale para as próximas sessões."),
         connected: t("Conectado. Vale para as próximas sessões."),
       }} />
+      <ClientRow client="codex" name="Codex" state={clients.codex} server={server} onChange={onChange} hints={{
+        disconnected: t("O app e o terminal do Codex usam a mesma configuração."),
+        connected: t("Conectado. Reinicie o app do Codex ou abra uma nova sessão no terminal."),
+      }} />
     </>
   );
 }
@@ -98,7 +102,7 @@ export function McpSettings() {
   const clients = clientsQuery.data;
   const [chosen, setChosen] = useState<Mode>();
   const refresh = clientsQuery.reload;
-  const usesServer = clients && [clients.claudeDesktop, clients.claudeCode].some(({ state }) => state === "server");
+  const usesServer = clients && Object.values(clients).some(({ state }) => state === "server");
   const mode = chosen ?? (usesServer ? "server" : "app");
   const command = useQuery<string>(enabled && mode === "app" ? "desktop:mcp:command" : null, mcp.command);
   const clientRows = !clients && <ReadFallback {...clientsQuery} onRetry={refresh} skeleton={<ListSkeleton kind="detail" rows={2} />} />;

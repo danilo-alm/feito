@@ -1,16 +1,18 @@
-//! Connects Claude to Feito when the user asks for it, so they do not have to edit its files.
+//! Connects assistants to Feito when the user asks for it.
 
 use std::{
     env, fs,
     io::{self, Write},
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Mutex,
     time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tokio::{process::Command, time::timeout};
+use toml_edit::{value, Array, DocumentMut, Item, Table};
 
 use crate::{
     mcp::{mcp_command, revoke_key, KEY_VARIABLE},
@@ -22,12 +24,17 @@ const CONNECT_ERROR: &str = "Não foi possível alterar a configuração do Clau
 const CONFIG_ERROR: &str =
     "O arquivo de configuração do Claude tem um erro e não foi alterado. Corrija-o e tente de novo.";
 const CLI_TIMEOUT: Duration = Duration::from_secs(30);
+const CODEX_CONNECT_ERROR: &str = "Não foi possível alterar a configuração do Codex.";
+const CODEX_CONFIG_ERROR: &str =
+    "O arquivo de configuração do Codex tem um erro e não foi alterado. Corrija-o e tente de novo.";
+static CODEX_CONFIG_WRITE: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Client {
     ClaudeDesktop,
     ClaudeCode,
+    Codex,
 }
 
 /// The open app, or a Feito server with the access key created for this client.
@@ -53,6 +60,7 @@ pub enum ClientState {
 pub struct Clients {
     claude_desktop: ClientState,
     claude_code: ClientState,
+    codex: ClientState,
 }
 
 fn entry(command: &str, connection: &Connection) -> Value {
@@ -125,6 +133,108 @@ fn state(available: bool, config: &Path, command: &str) -> ClientState {
         },
         _ => ClientState::Disconnected,
     }
+}
+
+fn codex_config(home: &Path) -> PathBuf {
+    let directory = env::var_os("CODEX_HOME")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".codex"));
+    directory.join("config.toml")
+}
+
+fn read_codex_config(path: &Path) -> Result<DocumentMut, &'static str> {
+    match fs::read_to_string(path) {
+        Ok(text) => text.parse().map_err(|_| CODEX_CONFIG_ERROR),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(DocumentMut::new()),
+        Err(_) => Err(CODEX_CONNECT_ERROR),
+    }
+}
+
+fn codex_connection(config: &DocumentMut, command: &str) -> Option<Connection> {
+    let server = config.get("mcp_servers")?.get(SERVER)?;
+    if let Some(url) = server.get("url").and_then(Item::as_str) {
+        let origin = url.strip_suffix("/api/mcp")?.to_owned();
+        let key = server
+            .get("http_headers")?
+            .get("Authorization")?
+            .as_str()?
+            .strip_prefix("Bearer ")?
+            .to_owned();
+        let connection = Connection::Server { origin, key };
+        return is_valid(&connection).then_some(connection);
+    }
+    let args = server.get("args")?.as_array()?;
+    (server.get("command")?.as_str()? == command
+        && args.len() == 1
+        && args.get(0)?.as_str()? == "--mcp")
+        .then_some(Connection::App)
+}
+
+fn codex_state(path: &Path, command: &str) -> ClientState {
+    match read_codex_config(path)
+        .ok()
+        .and_then(|config| codex_connection(&config, command))
+    {
+        Some(Connection::App) => ClientState::App,
+        Some(Connection::Server { origin, .. }) => ClientState::Server { origin },
+        None => ClientState::Disconnected,
+    }
+}
+
+/// The Codex app and CLI share this file. Keep comments and settings for other servers.
+fn edit_codex_config(
+    path: &Path,
+    command: &str,
+    connection: Option<&Connection>,
+) -> Result<Option<Connection>, &'static str> {
+    let _guard = CODEX_CONFIG_WRITE.lock().map_err(|_| CODEX_CONNECT_ERROR)?;
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let mut config = read_codex_config(&path)?;
+    let previous = codex_connection(&config, command);
+    if connection.is_none() && previous.is_none() {
+        return Ok(None);
+    }
+    let servers = config
+        .entry("mcp_servers")
+        .or_insert_with(|| {
+            let mut table = Table::new();
+            table.set_implicit(true);
+            Item::Table(table)
+        })
+        .as_table_like_mut()
+        .ok_or(CODEX_CONFIG_ERROR)?;
+    if let Some(connection) = connection {
+        let mut server = Table::new();
+        match connection {
+            Connection::App => {
+                let args: Array = ["--mcp"].into_iter().collect();
+                server.insert("command", value(command));
+                server.insert("args", value(args));
+            }
+            Connection::Server { origin, key } => {
+                let mut headers = Table::new();
+                headers.insert("Authorization", value(format!("Bearer {key}")));
+                server.insert("url", value(format!("{origin}/api/mcp")));
+                server.insert("http_headers", Item::Table(headers));
+            }
+        }
+        servers.insert(SERVER, Item::Table(server));
+    } else {
+        servers.remove(SERVER);
+    }
+
+    let replace = || -> io::Result<()> {
+        let directory = path.parent().ok_or(io::ErrorKind::NotFound)?;
+        fs::create_dir_all(directory)?;
+        let mut file = tempfile::NamedTempFile::new_in(directory)?;
+        write!(file, "{config}")?;
+        file.as_file().sync_all()?;
+        file.persist(&path)?;
+        Ok(())
+    };
+    replace().map_err(|_| CODEX_CONNECT_ERROR)?;
+    Ok(previous)
 }
 
 fn desktop_directory() -> Option<PathBuf> {
@@ -299,6 +409,7 @@ pub async fn mcp_clients() -> Result<Clients, String> {
             &home.join(".claude.json"),
             &command,
         ),
+        codex: codex_state(&codex_config(&home), &command),
     })
 }
 
@@ -322,6 +433,11 @@ pub async fn set_mcp_client(client: Client, connection: Option<Connection>) -> R
             let previous = saved(&home.join(".claude.json"));
             edit_code_config(&executable, &home, &command, connection).await?;
             previous
+        }
+        Client::Codex => {
+            let home = dirs::home_dir().ok_or(CODEX_CONNECT_ERROR)?;
+            edit_codex_config(&codex_config(&home), &command, connection)?
+                .map(|previous| (command, previous))
         }
     };
     if let Some((_, Connection::Server { origin, key })) = previous {
@@ -396,6 +512,52 @@ mod tests {
                 Err(CONFIG_ERROR)
             );
             assert_eq!(fs::read_to_string(&path).unwrap(), broken);
+        }
+    }
+
+    #[test]
+    fn connects_codex_in_both_modes_and_removes_only_feito() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(".codex/config.toml");
+        assert_eq!(codex_state(&path, COMMAND), ClientState::Disconnected);
+        assert_eq!(
+            edit_codex_config(&path, COMMAND, Some(&Connection::App)),
+            Ok(None)
+        );
+        assert_eq!(codex_state(&path, COMMAND), ClientState::App);
+
+        let original =
+            "# Preferências\nmodel = \"example\"\n\n[mcp_servers.other]\ncommand = \"other\"\n";
+        fs::write(&path, original).unwrap();
+        assert_eq!(edit_codex_config(&path, COMMAND, Some(&server())), Ok(None));
+        assert_eq!(
+            codex_state(&path, COMMAND),
+            ClientState::Server {
+                origin: ORIGIN.into()
+            }
+        );
+        assert_eq!(
+            edit_codex_config(&path, COMMAND, Some(&Connection::App)),
+            Ok(Some(server()))
+        );
+        assert_eq!(
+            edit_codex_config(&path, COMMAND, None),
+            Ok(Some(Connection::App))
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+
+    #[test]
+    fn leaves_invalid_codex_settings_untouched() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        for invalid in ["[mcp_servers", "mcp_servers = []"] {
+            fs::write(&path, invalid).unwrap();
+            assert_eq!(
+                edit_codex_config(&path, COMMAND, Some(&Connection::App)),
+                Err(CODEX_CONFIG_ERROR)
+            );
+            assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
         }
     }
 

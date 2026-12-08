@@ -9,6 +9,9 @@ test("cria uma chave de acesso, usa a conta por MCP e revoga a chave", async ({ 
   await page.getByRole("dialog").getByRole("button", { name: "Criar chave" }).click();
   const secret = (await page.getByLabel("Chave de acesso", { exact: true }).textContent())!;
   expect(secret).toMatch(/^feito_mcp_[\w-]{43}$/);
+  const codex = page.getByLabel("Configuração do Codex", { exact: true });
+  await expect(codex).toContainText("[mcp_servers.feito]");
+  await expect(codex).toContainText(`Authorization = "Bearer ${secret}"`);
 
   const { id: taskId } = await api<{ id: string }>("POST", "/tasks", { title: "Consultada por MCP" });
   const call = () => request.post("/api/mcp", {

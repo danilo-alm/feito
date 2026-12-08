@@ -102,6 +102,9 @@ export function McpKeys({ origin }: { origin: string }) {
             <p>{t("Para o Claude Code, execute este comando no terminal:")}</p>
             <CopyBlock label={t("Comando do Claude Code")}
               text={`claude mcp add --transport http --scope user feito ${address} --header "Authorization: Bearer ${created.secret}"`} />
+            <p>{t("Para o app e o terminal do Codex, adicione este trecho ao arquivo {0} e reinicie o Codex.", ["~/.codex/config.toml"])}</p>
+            <CopyBlock label={t("Configuração do Codex")}
+              text={`[mcp_servers.feito]\nurl = ${JSON.stringify(address)}\nhttp_headers = { Authorization = "Bearer ${created.secret}" }`} />
           </div>
         )} />
       {!keys.data && !keys.error && <ListSkeleton rows={2} kind="detail" />}
