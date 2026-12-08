@@ -23,7 +23,7 @@ async function swipeUp(page: Page, x: number, y: number, distance = 160) {
 async function openLanguageDialog(page: Page) {
   await page.goto("/sign-in");
   await openPortugueseLocalWorkspace(page);
-  await page.goto("/settings#idioma");
+  await page.goto("/settings#geral");
   await page.getByRole("button", { name: "Idioma", exact: true }).click();
   return page.getByRole("dialog", { name: "Idioma" });
 }
@@ -36,6 +36,7 @@ test.describe("rolagem do menu de idiomas", () => {
   test.skip(({ isMobile }) => !isMobile, "Somente no perfil de celular");
 
   test("mantém a página parada com uma lista curta", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
     const dialog = await openLanguageDialog(page);
     const list = dialog.getByRole("listbox");
     await expect(list.getByRole("option").last()).toBeInViewport();
