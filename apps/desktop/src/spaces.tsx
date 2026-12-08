@@ -14,6 +14,7 @@ import { AttachmentStorage, serverName, useAttachmentUsage, type Confirm } from 
 function syncLabel(status: DesktopStatus) {
   const count = status.server?.pending ?? 0;
   if (status.server?.syncPaused) return t("Sincronização pausada");
+  if (status.version?.compatibility.status === "incompatible") return t("Versão incompatível");
   if (status.sync === "login") return count ? t("Sessão encerrada · {0} na fila", [count]) : t("Sessão encerrada");
   if (status.sync === "offline") return count ? t("Sem conexão · {0} na fila", [count]) : t("Sem conexão com o servidor");
   if (status.sync === "syncing") return t("Sincronizando…");
@@ -119,11 +120,15 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
     return [label, count > 0 && !counted && t("{0} na fila", [count])].filter(Boolean).join(" · ");
   };
   const issue = (server: DesktopStatus["servers"][number]) => {
-    if (!isActive(server.origin) || !(status.blocked || (status.error && status.sync !== "login") || server.notice)) return undefined;
+    const version = status.version?.compatibility.status === "compatible" ? undefined : status.version;
+    if (!isActive(server.origin) || !(status.blocked || (status.error && status.sync !== "login") || server.notice || version)) return undefined;
     return (
       <div className="set-status space-issue">
         <div>
           {status.error && status.sync !== "login" && <span>{translateMessage(status.error)}</span>}
+          {version?.compatibility.status === "server-behind" && <span role="status">
+            {t("O servidor usa uma versão anterior à deste app. Alguns recursos podem não funcionar até você atualizar o Feito no servidor.")}</span>}
+          {version && <span>{t("Servidor {0} · este app {1}", [version.server ?? t("versão desconhecida"), version.app])}</span>}
           {server.notice && <span role="status">{translateMessage(server.notice)}</span>}
           {status.blocked && <span>{t("As próximas mudanças esperam por ela. Descartar restaura o valor do servidor.")}</span>}
         </div>

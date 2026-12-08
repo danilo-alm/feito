@@ -20,6 +20,8 @@ use zeroize::Zeroizing;
 
 use crate::workspace::WorkspaceStore;
 
+/// Public: answers with the installation version, checked before signing in and syncing.
+const HEALTH_PATH: &str = "/api/health/live";
 const LOGIN_PATH: &str = "/api/v1/auth/login";
 const LOGOUT_PATH: &str = "/api/v1/auth/logout";
 const PASSWORD_PATH: &str = "/api/v1/auth/password";
@@ -213,7 +215,7 @@ fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'stati
     };
     let allowed = match route {
         LOGIN_PATH | LOGOUT_PATH | PASSWORD_PATH => method == Method::POST && query.is_none(),
-        SESSION_PATH => method == Method::GET && query.is_none(),
+        HEALTH_PATH | SESSION_PATH => method == Method::GET && query.is_none(),
         SYNC_PATH => method == Method::GET || (method == Method::POST && query.is_none()),
         MCP_KEYS_PATH => matches!(*method, Method::GET | Method::POST) && query.is_none(),
         _ => {
@@ -393,8 +395,10 @@ pub async fn server_request(
 
     let is_login = url.path() == LOGIN_PATH;
     let is_logout = url.path() == LOGOUT_PATH;
+    // The version check needs no session and never carries the cookie.
+    let is_public = url.path() == HEALTH_PATH;
     let mut state = sessions.state.lock().await;
-    let cookie = if is_login {
+    let cookie = if is_login || is_public {
         None
     } else {
         sessions.cookie(&mut state, &origin).await?
@@ -409,7 +413,7 @@ pub async fn server_request(
                 body: None,
             });
         }
-    } else if !is_login && cookie.is_none() {
+    } else if !is_login && !is_public && cookie.is_none() {
         return Ok(unauthenticated());
     }
 
@@ -458,7 +462,7 @@ pub async fn server_request(
         sessions
             .update_cookie(&mut state, origin, Some(cookie))
             .await?;
-    } else if !is_logout && !is_login && status == StatusCode::UNAUTHORIZED {
+    } else if !is_logout && !is_login && !is_public && status == StatusCode::UNAUTHORIZED {
         let _ = sessions.update_cookie(&mut state, origin, None).await;
     }
     Ok(result)
@@ -980,7 +984,16 @@ mod tests {
         );
         assert!(request_url(origin.clone(), &Method::POST, SYNC_PATH).is_ok());
         assert!(request_url(origin.clone(), &Method::POST, LOGIN_PATH).is_ok());
+        assert_eq!(
+            request_url(origin.clone(), &Method::GET, HEALTH_PATH)
+                .unwrap()
+                .as_str(),
+            "https://feito.example.com/api/health/live"
+        );
         for (method, path) in [
+            (Method::POST, HEALTH_PATH),
+            (Method::GET, "/api/health/live?check=1"),
+            (Method::GET, "/api/health"),
             (Method::POST, SESSION_PATH),
             (Method::GET, LOGIN_PATH),
             (Method::DELETE, SYNC_PATH),

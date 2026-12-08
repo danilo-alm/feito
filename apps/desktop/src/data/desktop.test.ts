@@ -6,6 +6,7 @@ import { memoryFiles } from "./attachments";
 import { createDesktop, openFailure, recoveryFailure, type Bridge } from "./desktop";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
 import { memoryDesktopBridge } from "./memory-bridge";
+import { version as appVersion } from "../../package.json";
 
 const origin = "https://feito.example";
 const owner = { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "feito@example.test" };
@@ -16,6 +17,7 @@ function testBridge(serverOrigin = origin) {
   let cursor = 0;
   let connectedUser: typeof owner | undefined;
   let online = true;
+  let reportedVersion = appVersion;
   let loseNextResponse = false;
   const loginEmails: string[] = [];
   let blockedWrites = false;
@@ -36,6 +38,9 @@ function testBridge(serverOrigin = origin) {
   const memory = memoryDesktopBridge(async (remoteOrigin, method, path, body) => {
     expect(remoteOrigin).toBe(serverOrigin);
     if (!online) throw new Error("Sem internet");
+    if (method === "GET" && path === "/api/health/live") {
+      return { status: 200, body: { status: "ok", version: reportedVersion } };
+    }
     if (method === "POST" && path === "/api/v1/auth/login") {
       const { email } = body as { email: string };
       loginEmails.push(email);
@@ -88,6 +93,7 @@ function testBridge(serverOrigin = origin) {
     bridge: memory.bridge, getMeta: memory.getMeta, getLayer: memory.getLayer, files: memory.files,
     changeServer, attempts, receipts, loginEmails,
     setOnline: (value: boolean) => { online = value; },
+    setVersion: (value: string) => { reportedVersion = value; },
     rejectTask: (title: string) => { rejectedTaskTitle = title; },
     setBlockedWrites: (value: boolean) => { blockedWrites = value; },
     incrementally: (changes: unknown) => { incremental = { from: cursor, changes }; },
@@ -107,6 +113,35 @@ function createTask(client: ReturnType<typeof createDesktop>, title: string) {
 function readTask(client: ReturnType<typeof createDesktop>, id: string) {
   return client.fetch(`/api/v1/tasks/${id}`, { method: "GET" });
 }
+
+describe("compatibilidade com o servidor", () => {
+  it("bloqueia o login antes de enviar as credenciais a um servidor de outra série", async () => {
+    const server = testBridge();
+    server.setVersion("999.0.0");
+    const client = createDesktop(server.bridge, vi.fn());
+    await expect(client.connect(origin, owner.email, "senha de teste")).rejects.toThrow("Atualize este app");
+    expect(server.loginEmails).toEqual([]);
+  });
+
+  it("preserva a fila após uma atualização incompatível e sincroniza na próxima tentativa compatível", async () => {
+    const server = testBridge();
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    server.setVersion("999.0.0");
+    await createTask(client, "Tarefa na fila");
+    await client.sync();
+    expect(client.getStatus()).toMatchObject({
+      sync: "error", server: { pending: 1 },
+      version: { compatibility: { status: "incompatible", update: "app" } },
+    });
+    expect(server.attempts).toEqual([]);
+    server.setVersion(appVersion);
+    await client.sync();
+    expect(client.getStatus()).toMatchObject({ sync: "current", server: { pending: 0 } });
+    expect(server.attempts).toHaveLength(1);
+  });
+});
 
 describe("idioma do primeiro espaço local", () => {
   it("usa o idioma conhecido", async () => {
@@ -634,7 +669,9 @@ describe("sincronização do desktop", () => {
     const transport = vi.spyOn(server.bridge, "request");
 
     await client.updateConnection(origin, origin, owner.email, "senha de teste");
-    expect(transport.mock.calls.map(([, method, path]) => [method, path])).toEqual([["POST", "/api/v1/auth/login"]]);
+    expect(transport.mock.calls.map(([, method, path]) => [method, path])).toEqual([
+      ["GET", "/api/health/live"], ["POST", "/api/v1/auth/login"],
+    ]);
     expect(client.getStatus().server).toMatchObject({ syncPaused: true, pending: 1 });
 
     await client.setSyncPaused(origin, false);

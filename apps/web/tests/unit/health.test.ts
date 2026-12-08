@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as live } from "@/app/api/health/live/route";
 import { GET as health } from "@/app/api/health/route";
 import { getRuntime } from "@/server/runtime";
+import packageJson from "../../package.json";
 
 vi.mock("@/server/runtime", () => ({ getRuntime: vi.fn() }));
 
@@ -15,7 +16,7 @@ describe("health checks", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(await response.json()).toEqual({ status: "ok" });
+    expect(await response.json()).toEqual({ status: "ok", version: packageJson.version });
     expect(getRuntime).not.toHaveBeenCalled();
   });
 

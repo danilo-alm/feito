@@ -26,6 +26,8 @@ import {
   type AttachmentFiles, type StoredAttachment,
 } from "./attachments";
 import { queueEntries } from "@feito/core/product/queue-entries";
+import { versionCompatibility, type VersionCompatibility } from "@feito/core/domain/version";
+import { version as appVersion } from "../../package.json";
 import {
   amendedRecord, canSync, claimOperation, downloadReplica, planQueueUpdate, ReplicaSyncError, synchronizeReplica,
   type Operation, type ReplicaUpdate, type SyncReply,
@@ -112,6 +114,9 @@ function serverStatus(server: RemoteSpaceMeta): ServerStatus {
   };
 }
 
+/** Versões do app e do servidor aberto. `server` é nulo quando o servidor não informa a dele. */
+export type ServerVersion = { app: string; server: string | null; compatibility: VersionCompatibility };
+
 export type DesktopStatus = {
   ready: boolean;
   active: Space | "none";
@@ -119,6 +124,8 @@ export type DesktopStatus = {
   server?: ServerStatus;
   servers: ServerStatus[];
   sync: SyncState;
+  /** Última verificação de versão do servidor aberto. */
+  version?: ServerVersion;
   error?: string;
   blocked?: string;
   /** Operações enviadas nesta rodada e ainda não confirmadas. */
@@ -207,6 +214,7 @@ const errorOf = async (reply: Response) => (await reply.clone().json().catch(() 
 const defaultMaxBytes = 50 * 1024 * 1024;
 const remoteSpaceId = (origin: string, userId: string) => `remote:${origin}:${userId}`;
 
+const healthPath = "/api/health/live";
 const apiPrefix = "/api/v1";
 const loginPath = apiPrefix + "/auth/login";
 const logoutPath = apiPrefix + "/auth/logout";
@@ -237,6 +245,14 @@ function response(reply: ServerReply) {
 function errorMessage(reply: SyncReply, fallback: string) {
   const error = (reply.body as { error?: { message?: unknown } } | null)?.error?.message;
   return typeof error === "string" ? error : fallback;
+}
+
+/** Motivo para não sincronizar com esta versão do servidor. */
+function versionBlock({ compatibility }: ServerVersion) {
+  if (compatibility.status !== "incompatible") return undefined;
+  return compatibility.update === "server"
+    ? "O servidor usa uma versão do Feito incompatível com este app. Atualize o Feito no servidor para sincronizar."
+    : "O servidor usa uma versão do Feito incompatível com este app. Atualize este app para sincronizar.";
 }
 
 function activeKind(meta: SpaceMeta | undefined): Space | "none" {
@@ -270,6 +286,7 @@ export function createDesktop(
   // Uma lista de anexos foi mostrada sem o servidor e precisa ser lida de novo quando ele voltar.
   let offlineShown = false;
   const serverLimits = new Map<string, number>();
+  let serverVersion: (ServerVersion & { origin: string }) | undefined;
   const remoteRequests = new Set<Promise<Response>>();
   // Prévias e recibos da importação local valem enquanto o app está aberto, como a tela que os usa.
   let localImports: { space?: string; previews: Map<string, Preview>; receipts: ImportReceipts } = { previews: new Map(), receipts: {} };
@@ -290,6 +307,7 @@ export function createDesktop(
       server,
       servers: server ? [server, ...others] : others,
       sync: active === "server" ? sync : "local",
+      version: active === "server" && serverVersion?.origin === current?.origin ? serverVersion : undefined,
       error,
       blocked,
       sending,
@@ -504,6 +522,16 @@ export function createDesktop(
     });
   }
 
+  async function checkVersion(origin: string) {
+    const reply = await bridge.request(origin, "GET", healthPath);
+    if (reply.status !== 200 && reply.status !== 404) {
+      throw new Error(errorMessage(reply, "Não foi possível alcançar o servidor."));
+    }
+    const reported = (reply.body as { version?: unknown } | null)?.version;
+    const server = reply.status === 200 && typeof reported === "string" ? reported : null;
+    return { origin, app: appVersion, server, compatibility: versionCompatibility(appVersion, server) };
+  }
+
   async function runSync() {
     const meta = await locked(init);
     const server = currentServer(meta);
@@ -511,6 +539,14 @@ export function createDesktop(
 
     publish("syncing");
     try {
+      const checked = await checkVersion(server.origin).catch((error: unknown) => {
+        if (isOpen(server) && !signingIn) serverVersion = undefined;
+        throw new ReplicaSyncError("offline", error instanceof Error ? error.message : "Não foi possível alcançar o servidor.");
+      });
+      if (!isOpen(server) || currentServer(saved)?.syncPaused || signingIn) return;
+      serverVersion = checked;
+      const incompatible = versionBlock(checked);
+      if (incompatible) throw new ReplicaSyncError("error", incompatible);
       await synchronizeReplica(server, {
         request: (method, path, body) => bridge.request(server.origin, method, path, body),
         reconcile: async (update) => {
@@ -522,6 +558,7 @@ export function createDesktop(
       publish("current");
     } catch (error) {
       if (!(error instanceof ReplicaSyncError)) throw error;
+      if (!isOpen(server)) return;
       if (error.state === "login") authentication = "required";
       if (error.identityChanged) await bridge.request(server.origin, "POST", logoutPath).catch(() => undefined);
       publish(error.state, error.message, error.blocked);
@@ -594,6 +631,15 @@ export function createDesktop(
         }
       }
       const wasCurrentOrigin = currentServer(meta)?.origin === origin;
+      const checked = await checkVersion(origin);
+      const incompatible = versionBlock(checked);
+      if (incompatible) {
+        if (wasCurrentOrigin) {
+          serverVersion = checked;
+          publish("error", incompatible);
+        }
+        throw new Error(incompatible);
+      }
       const login = await bridge.request(origin, "POST", loginPath, { email: email.trim(), password });
       if (login.status !== 200) throw new Error(errorMessage(login, "Não foi possível entrar no servidor."));
 
@@ -645,6 +691,7 @@ export function createDesktop(
           workspaceSwitched = activeKind(latest) !== "server" || currentServer(latest)?.origin !== origin || !!accountChanged;
           if (workspaceSwitched) onWorkspaceSwitch();
           authentication = "valid";
+          serverVersion = checked;
           publish("syncing");
         });
       } catch (error) {
@@ -964,13 +1011,14 @@ export function createDesktop(
     const { copies } = bridge;
     if (!copies || !server || !isOpen(server)) return;
     const spaceId = server.id;
-    const ready = () => isOpen(server) && !currentServer(saved)?.syncPaused && !signingIn && !needsAuthentication();
+    const ready = () => isOpen(server) && !currentServer(saved)?.syncPaused && !signingIn && !needsAuthentication()
+      && serverVersion?.origin === server.origin && serverVersion.compatibility.status !== "incompatible";
     let changed = false;
     for (const { attachment, error } of await copies.run("pending", { spaceId })) {
       if (!ready()) break;
       if (error !== null || !(await hasRecord(spaceId, "confirmed", "tasks", attachment.taskId))) continue;
       const bytes = await copies.read(spaceId, attachment.id);
-      if (!bytes) continue;
+      if (!bytes || !ready()) continue;
       const reply = await uploadToServer(server, attachment, new Blob([bytes], { type: attachment.contentType }));
       if (reply.status === 401 || reply.status === 408 || reply.status === 429 || reply.status >= 500 || !isOpen(server)) break;
       const failure = reply.ok ? undefined : await errorOf(reply);

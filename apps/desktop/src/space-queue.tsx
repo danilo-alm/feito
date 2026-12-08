@@ -20,7 +20,12 @@ export function openSpaceState(status: DesktopStatus): keyof typeof syncLabels {
   return status.sync === "syncing" ? "syncing" : "disconnected";
 }
 
-export const openSpaceLabel = (status: DesktopStatus) => translate(syncLabels[openSpaceState(status)]);
+export function openSpaceLabel(status: DesktopStatus) {
+  const compatibility = status.version?.compatibility.status;
+  if (compatibility === "incompatible" && !status.server?.syncPaused) return translate("Versão incompatível");
+  const label = translate(syncLabels[openSpaceState(status)]);
+  return compatibility === "server-behind" ? `${label} · ${translate("Servidor desatualizado")}` : label;
+}
 
 const retry = () => { void desktop.sync(); };
 

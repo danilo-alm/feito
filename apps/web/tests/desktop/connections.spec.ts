@@ -2,6 +2,20 @@ import { expect } from "@playwright/test";
 import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
 import { syncIndicator } from "../e2e/sync-indicator";
 
+test("orienta a atualizar o app quando a versão do servidor é incompatível", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const workspace = newPortugueseWorkspace();
+  await mockDesktop(page, { generation: 1, serverVersion: "999.0.0", value: { version: 1, active: "server", server: {
+    origin: "https://feito.example", user: { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" },
+    confirmed: workspace, working: workspace, pending: [], cursor: 0,
+  } } }, true);
+  await page.goto("/#/today");
+  await openSettingsSection(page, "Espaços de trabalho");
+  await page.getByRole("button", { name: /^feito\.example/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Versão incompatível" })).toBeVisible();
+  await expect(page.getByText(/Atualize este app para sincronizar/)).toBeVisible();
+});
+
 for (const narrow of [false, true]) {
   test(`pausa a sincronização e edita a conexão na página do servidor em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
     if (narrow) await page.setViewportSize({ width: 390, height: 844 });

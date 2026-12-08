@@ -8,6 +8,7 @@ import type { LocalChanges } from "@feito/core/product/changeset";
 import type { MutationScope } from "@feito/core/product/port";
 import type { Operation, Replica, SnapshotChanges } from "@feito/core/product/replica";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
+import { version as appVersion } from "../../../desktop/package.json";
 
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -20,6 +21,7 @@ export const test = base.extend({
 
 export type MockProfile = {
   generation: number;
+  serverVersion?: string;
   value: {
     version: 1;
     active: "local" | "server" | "none";
@@ -40,7 +42,7 @@ export async function mockDesktop(
   /** Quando verdadeiro, guarda o estado em sessionStorage para sobreviver a reloads. */
   persist = false,
 ) {
-  await page.addInitScript(({ initial, simulateServer, lostKey, persist }) => {
+  await page.addInitScript(({ initial, simulateServer, lostKey, persist, appVersion }) => {
     const STORAGE_KEY = "test:native-desktop-state";
     let locked = !!lostKey;
     let recoveryCode = lostKey?.code;
@@ -591,6 +593,7 @@ export async function mockDesktop(
             }
             case "server_request": {
               if (!simulateServer) throw new Error("Servidor indisponível na prévia");
+              if (args?.path === "/api/health/live") return { status: 200, body: { status: "ok", version: initial?.serverVersion ?? appVersion } };
               const remote = meta?.remotes.find((r) => r.id === meta!.currentServerId) ?? meta?.remotes[0];
               if (!remote) throw new Error("Servidor não configurado");
               if (args?.path === "/api/v1/auth/logout") return { status: 204, body: null };
@@ -690,7 +693,7 @@ export async function mockDesktop(
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
     });
-  }, { initial, simulateServer, lostKey, persist });
+  }, { initial, simulateServer, lostKey, persist, appVersion });
 }
 
 /** Existing interaction scenarios explicitly exercise the Portuguese interface. */

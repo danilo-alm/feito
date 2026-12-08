@@ -3,6 +3,7 @@ import type { ImportPreview, Navigation, SourceImportPreview } from "@feito/core
 import { createDesktop, type Bridge, type ImportUpload } from "./desktop";
 import { handleLocal, newWorkspace } from "./local";
 import { memoryDesktopBridge } from "./memory-bridge";
+import { version as appVersion } from "../../package.json";
 
 const origin = "https://feito.example";
 const user = { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "feito@example.test" };
@@ -81,6 +82,7 @@ describe("importação e exportação numa conta conectada", () => {
     const uploads: { path: string; body: unknown; upload?: ImportUpload }[] = [];
     const bridge = memoryBridge(async (_origin, method, path, body, sent) => {
       if (offline) throw new Error("Sem internet");
+      if (path === "/api/health/live") return { status: 200, body: { status: "ok", version: appVersion } };
       if (path.startsWith("/api/v1/auth/")) return { status: 200, body: { user, mustChangePassword: false } };
       if (path.startsWith("/api/v1/import/")) {
         if (method === "GET") return { status: 200, body: { status: "completed" } };
