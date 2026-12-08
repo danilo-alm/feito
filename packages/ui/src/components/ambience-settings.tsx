@@ -11,6 +11,7 @@ import { TodayGreeting } from "./greeting";
 import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, IconList, IconMoon, IconPlay, IconSofa, IconSun } from "./icons";
 import { useT } from "./language";
 import { MascotFigure } from "./mascot";
+import { SelectMenu } from "./select-menu";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
 import { WallpaperPattern } from "./wallpaper";
 
@@ -134,10 +135,9 @@ export function AmbienceSettings() {
             )} />
           <SettingsRow icon={<IconList />} label={t("Fonte")} labelFor="amb-title-font" hint={t("Aconchegante e Clássica mudam só os títulos. A OpenDyslexic vale para todo o texto.")}
             control={(
-              <select id="amb-title-font" className="select" value={ambience.titleFont}
-                onChange={(event) => set({ titleFont: event.currentTarget.value as TitleFont })}>
-                {TITLE_FONTS.map((font) => <option key={font} value={font}>{fonts[font]}</option>)}
-              </select>
+              <SelectMenu id="amb-title-font" label={t("Fonte")} value={ambience.titleFont}
+                options={TITLE_FONTS.map((font) => ({ value: font, label: fonts[font] }))}
+                onChange={(titleFont) => set({ titleFont })} />
             )} />
           <FontSizeSetting />
           <SettingsRow icon={<IconMoon />} label={t("Saudação no Hoje")} labelFor="amb-greeting"

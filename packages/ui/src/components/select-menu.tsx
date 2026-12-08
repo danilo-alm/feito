@@ -1,0 +1,66 @@
+"use client";
+import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { IconCheck, IconChevronDown } from "./icons";
+import { Dialog, Popover, useIsMobile } from "./ui";
+
+export type SelectOption<T extends string> = { value: T; label: ReactNode; lang?: string };
+
+function OptionList<T extends string>({ label, value, options, onSelect }: {
+  label: string; value: T; options: readonly SelectOption<T>[]; onSelect: (value: T) => void;
+}) {
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+      : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items[next]?.focus();
+  };
+  return <div className="menu" role="listbox" aria-label={label} onKeyDown={onKey}>
+    {options.map((option) => <button key={option.value} type="button" role="option"
+      aria-selected={value === option.value} data-autofocus={value === option.value || undefined}
+      className="mi" lang={option.lang} onClick={() => onSelect(option.value)}>
+      <span style={{ flex: 1 }}>{option.label}</span>{value === option.value && <IconCheck />}
+    </button>)}
+  </div>;
+}
+
+/**
+ * Campo de escolha com a lista do app no lugar do `<select>` do navegador: popover no desktop e folha no celular.
+ * Com `fill`, o campo ocupa a largura toda e a lista abre logo abaixo dele, com a mesma largura.
+ */
+export function SelectMenu<T extends string>({ id, label, value, options, onChange, onReselect, fill = false, disabled = false }: {
+  id: string; label: string; value: T; options: readonly SelectOption<T>[];
+  onChange: (value: T) => void | Promise<void>; onReselect?: () => void; fill?: boolean; disabled?: boolean;
+}) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const mobile = useIsMobile();
+  const close = useCallback(() => setOpen(false), []);
+  const busy = saving || disabled;
+  const select = async (next: T) => {
+    close();
+    anchor.current?.focus();
+    if (next === value) {
+      onReselect?.();
+      return;
+    }
+    setSaving(true);
+    try { await onChange(next); } finally { setSaving(false); }
+  };
+  const current = options.find((option) => option.value === value);
+  const choices = <OptionList label={label} value={value} options={options} onSelect={(next) => void select(next)} />;
+  return <>
+    <button id={id} ref={anchor} type="button" className="select" aria-disabled={busy} aria-busy={saving}
+      aria-haspopup={mobile ? "dialog" : "listbox"} aria-expanded={open}
+      onClick={() => { if (!busy) setOpen((state) => !state); }}>
+      <span lang={current?.lang}>{current?.label}</span><IconChevronDown />
+    </button>
+    {mobile ? <Dialog open={open} onClose={close} title={label}>{choices}</Dialog>
+      : <Popover anchor={anchor.current} open={open} onClose={close} label={label} align={fill ? "start" : "end"} width={fill ? anchor.current?.offsetWidth : 240}>
+        {choices}
+      </Popover>}
+  </>;
+}

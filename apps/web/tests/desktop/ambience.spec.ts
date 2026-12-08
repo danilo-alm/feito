@@ -15,19 +15,23 @@ for (const width of [1180, 390]) {
     const greeting = page.getByRole("switch", { name: "Saudação no Hoje" });
     const sounds = page.getByRole("switch", { name: "Sons suaves" });
     const intensity = page.getByRole("slider", { name: "Intensidade" });
-    const font = page.getByRole("combobox", { name: "Fonte" });
+    const font = page.getByRole("button", { name: "Fonte" });
+    const pickFont = async (name: string) => {
+      await font.click();
+      await page.getByRole("option", { name }).click();
+    };
 
     await wallpapers.getByRole("button", { name: "Tux" }).click();
     await pets.getByRole("button", { name: "Pipoca" }).click();
     await intensity.press("End");
     await greeting.click();
     await sounds.click();
-    await font.selectOption({ label: "OpenDyslexic" });
+    await pickFont("OpenDyslexic");
     await expect(page.locator("html")).toHaveAttribute("data-title-font", "dyslexic");
     await expect(page.locator("h1.title").first()).toHaveCSS("font-family", /^OpenDyslexic/);
     await expect(page.locator("body")).toHaveCSS("font-family", /^OpenDyslexic/);
     await expect(font).toHaveCSS("font-family", /^OpenDyslexic/);
-    await font.selectOption({ label: "Clássica" });
+    await pickFont("Clássica");
     await cozy.click();
     await expect(greeting).not.toBeChecked();
     await expect(page.locator("html")).not.toHaveAttribute("data-title-font");

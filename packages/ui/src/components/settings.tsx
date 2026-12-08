@@ -5,6 +5,7 @@ import { useT } from "./language";
 import { loadLocale } from "../client/locale";
 
 import { LanguagePicker } from "./language-picker";
+import { SelectMenu } from "./select-menu";
 import { Link, useRouter } from "../navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { api } from "../client/api";
@@ -534,7 +535,6 @@ function DateTimeSettings() {
   const t = useT();
   const app = useApp();
   const save = useSavePreferences();
-  const [savingFormat, setSavingFormat] = useState(false);
   return (
     <SettingsGroup id="agenda" title={t("Data e hora")}>
       <div className="set-card">
@@ -542,19 +542,10 @@ function DateTimeSettings() {
           hint={t("Define o que é “Hoje” e quando uma tarefa fica atrasada.")}
           control={<TimezonePicker id="tz" value={app.timezone} onChange={(timezone) => void save({ timezone })} />} />
         <SettingsRow icon={<IconClock />} label={t("Formato de hora")} labelFor="time-format"
-          control={<select id="time-format" className="select" value={app.timeFormat} disabled={savingFormat}
-            onChange={async (event) => {
-              const timeFormat = event.currentTarget.value === "12h" ? "12h" : "24h";
-              setSavingFormat(true);
-              try {
-                await save({ timeFormat });
-              } finally {
-                setSavingFormat(false);
-              }
-            }}>
-            <option value="24h">{t("24 horas")} (14:30)</option>
-            <option value="12h">{t("12 horas")} (2:30 PM)</option>
-          </select>} />
+          control={<SelectMenu id="time-format" label={t("Formato de hora")} value={app.timeFormat} options={[
+            { value: "24h", label: `${t("24 horas")} (14:30)` },
+            { value: "12h", label: `${t("12 horas")} (2:30 PM)` },
+          ]} onChange={async (timeFormat) => { await save({ timeFormat }); }} />} />
       </div>
     </SettingsGroup>
   );

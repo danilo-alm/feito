@@ -38,10 +38,11 @@ for (const width of [320, 390]) {
     await page.getByRole("link", { name: /^Data e hora/ }).click();
     await expect(title("Data e hora")).toBeFocused();
     const format = page.getByLabel("Formato de hora", { exact: true });
-    await expect(format).toHaveValue("24h");
-    await format.selectOption("12h");
-    await expect(format).toHaveValue("12h");
-    await expect(format).toBeEnabled();
+    await expect(format).toHaveText(/24 horas/);
+    await format.click();
+    await page.getByRole("option", { name: /12 horas/ }).click();
+    await expect(format).toHaveText(/12 horas/);
+    await expect(format).not.toHaveAttribute("aria-busy", "true");
     expect(await fits()).toBe(true);
     await page.goBack();
     await expect(page.getByRole("link", { name: /^Data e hora/ })).toBeFocused();
