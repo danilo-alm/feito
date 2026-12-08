@@ -22,6 +22,18 @@ export default defineConfig({
   },
   build: {
     rolldownOptions: {
+      output: {
+        // Dependências grandes e estáveis ficam em chunks próprios: o pacote do app muda a cada versão,
+        // elas não, e nenhum chunk passa do limite de 500 kB.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: "zod", test: /node_modules[\\/]zod[\\/]/, priority: 20 },
+            { name: "temporal", test: /node_modules[\\/](?:@js-temporal[\\/]polyfill|jsbi)[\\/]/, priority: 20 },
+            { name: "tauri", test: /node_modules[\\/]@tauri-apps[\\/]/, priority: 20 },
+          ],
+        },
+      },
       onLog(level, log, defaultHandler) {
         // O desktop é todo cliente; a diretiva continua necessária no Next.js do web.
         if (level === "warn" && log.code === "MODULE_LEVEL_DIRECTIVE" && log.message.includes('"use client"')) return;
