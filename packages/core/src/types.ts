@@ -167,7 +167,7 @@ export type Label = { id: string; revision: number; name: string; activeCount: n
 export type Locale = "pt-BR" | "pt-PT" | "en" | "es" | "fr" | "it" | "de";
 export type TimeFormat = "12h" | "24h";
 /** Avatares pré-feitos do perfil: os mascotes e os ícones. */
-export const AVATARS = ["broto", "novelo", "castanha", "pipoca", "livros", "codigo", "computador", "terminal", "tux", "cafe", "planta", "musica", "camera", "lua"] as const;
+export const AVATARS = ["broto", "novelo", "castanha", "pipoca", "picole", "livros", "codigo", "computador", "terminal", "tux", "cafe", "planta", "musica", "camera", "lua"] as const;
 export type Avatar = (typeof AVATARS)[number];
 // Ausente nos documentos anteriores à internacionalização: usar o idioma padrão.
 export type Preferences = {

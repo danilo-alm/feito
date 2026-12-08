@@ -3069,7 +3069,7 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 .mascot svg *{transform-box:fill-box}.mascot svg{overflow:visible;transition:transform .25s ease-out}.mascot.mc-left svg{transform:scaleX(-1)}
 /* Os centros de rotação dos brilhos no SVG usam as coordenadas do viewBox. */
 .mascot svg ellipse[transform]{transform-box:view-box}
-.mc-only-broto,.mc-only-novelo,.mc-only-castanha,.mc-only-pipoca{display:none}.mascot.mc-broto .mc-only-broto,.mascot.mc-novelo .mc-only-novelo,.mascot.mc-castanha .mc-only-castanha,.mascot.mc-pipoca .mc-only-pipoca{display:inline}
+.mc-only-broto,.mc-only-novelo,.mc-only-castanha,.mc-only-pipoca,.mc-only-picole{display:none}.mascot.mc-broto .mc-only-broto,.mascot.mc-novelo .mc-only-novelo,.mascot.mc-castanha .mc-only-castanha,.mascot.mc-pipoca .mc-only-pipoca,.mascot.mc-picole .mc-only-picole{display:inline}
 .mascot .mc-body{transform-origin:50% 100%;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}.mascot .mc-face{transition:transform .3s ease-out}.mascot .mc-eyes{transform-origin:center;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .mascot .mc-sprout,.mascot .mc-ears{transform-origin:50% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}.mascot .mc-tail{transform-origin:0% 85%;transition:transform .35s ease-out}.mascot .mc-armL{transform-origin:100% 20%;transition:transform .3s ease-out}.mascot .mc-armR{transform-origin:0% 20%;transition:transform .3s ease-out}
 .mascot .mc-legL,.mascot .mc-legR{transform-origin:50% 0%}.mascot .mc-blink{transform-origin:center;animation:mc-blink 5.2s infinite}
@@ -3210,11 +3210,11 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .onb-field .select{width:100%;height:44px;font-size:.9375rem}
 .onb-field .input.err{border-color:var(--late);box-shadow:0 0 0 1px var(--late)}
 .onb-field .field-error{font-size:.75rem}
-.onb-avatars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;justify-items:center}
+.onb-avatars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;justify-items:center}
 .onb-avatars .avatar-opt{width:56px;height:56px}
 .onb-seg{display:grid;width:100%}
 .onb-seg .seg-o{min-height:40px;justify-content:center}
-.onb-pets{grid-template-columns:repeat(5,minmax(0,1fr))}
+.onb-pets{grid-template-columns:repeat(6,minmax(0,1fr))}
 .onb-walls{grid-template-columns:repeat(6,minmax(0,1fr))}
 .onb-walls .opt{padding:5px}
 .onb-walls .opt-thumb{height:46px}
@@ -3256,8 +3256,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .onb-brand{top:16px;left:18px}
   .onb-card{width:100%;padding:24px 18px 18px;border-radius:24px}
   .onb-h h1{font-size:1.5rem}
-  .onb-avatars{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .onb-walls{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .onb-pets,.onb-walls{grid-template-columns:repeat(3,minmax(0,1fr))}
   .onb-sum-k{width:84px}
   /* Sem largura para três colunas: os pontos sobem para uma linha própria, e os botões dividem a de baixo. */
   .onb-nav{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:14px}

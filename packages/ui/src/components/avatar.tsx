@@ -7,8 +7,8 @@ import { MascotFigure, type MascotMood } from "./mascot";
 type IconPath = { d: string; fill?: string; stroke?: string; width?: number };
 type IconAvatar = Exclude<Avatar, Mascot>;
 
-export const MASCOT_NAMES: Record<Mascot, string> = { broto: "Broto", novelo: "Novelo", castanha: "Castanha", pipoca: "Pipoca" };
-const MASCOT_BACKGROUNDS: Record<Mascot, string> = { broto: "#CFE3D3", novelo: "#E3DDF2", castanha: "#E2EAD5", pipoca: "#D6E6F5" };
+export const MASCOT_NAMES: Record<Mascot, string> = { broto: "Broto", novelo: "Novelo", castanha: "Castanha", pipoca: "Pipoca", picole: "Picolé" };
+const MASCOT_BACKGROUNDS: Record<Mascot, string> = { broto: "#CFE3D3", novelo: "#E3DDF2", castanha: "#E2EAD5", pipoca: "#D6E6F5", picole: "#F6E2CF" };
 
 // Ícones de duas cores num quadro de 48 px. Tux por Larry Ewing, feito com o GIMP.
 const ICONS: Record<IconAvatar, { label: string; bg: string; transform?: string; paths: IconPath[] }> = {

@@ -163,7 +163,7 @@ type Preferences = {
   timezone: string; theme: "light" | "dark" | "system"; locale?: "pt-BR" | "en";
   timeFormat?: "12h" | "24h"; // padrão "24h"
   displayName?: string; nickname?: string; // perfil: nome (até 80) e como prefere ser chamado (até 40)
-  avatar?: Avatar; // "broto" | "novelo" | "castanha" | "pipoca" | "livros" | "codigo" | "computador" | "terminal" | "tux" | "cafe" | "planta" | "musica" | "camera" | "lua"
+  avatar?: Avatar; // "broto" | "novelo" | "castanha" | "pipoca" | "picole" | "livros" | "codigo" | "computador" | "terminal" | "tux" | "cafe" | "planta" | "musica" | "camera" | "lua"
   todayLayout?: Layout; upcomingLayout?: Layout; // layout de Hoje e Em breve; ausente, vale "list"
   lightTheme?: LightTheme; darkTheme?: DarkTheme; accent?: Accent; // temas usados pelo modo; ausentes, Feito Claro, Feito Escuro e verde
 };

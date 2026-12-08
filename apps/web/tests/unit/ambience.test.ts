@@ -11,7 +11,7 @@ describe("ambiente do aparelho", () => {
   });
 
   it("mantém as escolhas já gravadas no estilo ativo e inicia o outro com seus padrões", () => {
-    const saved = { ...COZY_AMBIENCE, face: "classic", wallpaper: "tux", mascot: "pipoca", sounds: false };
+    const saved = { ...COZY_AMBIENCE, face: "classic", wallpaper: "tux", mascot: "picole", sounds: false };
     expect(parseAmbience(JSON.stringify(saved))).toEqual({ active: saved, alternate: COZY_AMBIENCE });
     expect(parseAmbience(JSON.stringify(COZY_AMBIENCE)).alternate)
       .toMatchObject({ face: "classic", titleFont: "classic", greeting: false, wallpaper: "none", mascot: "none" });
