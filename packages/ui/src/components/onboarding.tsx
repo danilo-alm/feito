@@ -78,6 +78,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
     return () => setOnboardingShowing(false);
   }, []);
 
+  const screen = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   // A cada passo, o cartão anima até a altura nova, como o painel da tarefa.
   const body = useRef<HTMLDivElement>(null);
@@ -86,7 +87,11 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
   useEffect(() => {
     // O foco vai para o título de cada passo, menos na abertura: lá ele fica no primeiro campo.
     if (first.current) first.current = false;
-    else title.current?.focus({ preventScroll: true });
+    else {
+      title.current?.focus({ preventScroll: true });
+      // O passo novo começa do topo, com o título à vista.
+      screen.current?.scrollTo({ top: 0 });
+    }
   }, [step]);
 
   const named = name.trim();
@@ -187,7 +192,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
   );
 
   return (
-    <main id="conteudo" className={`onb-screen${cozy ? "" : " sober"}`}>
+    <main id="conteudo" ref={screen} className={`onb-screen${cozy ? "" : " sober"}`}>
       {cozy && ambience.wallpaper !== "none" && <WallpaperLayer pattern={ambience.wallpaper} intensity={ambience.wallpaperIntensity} />}
       <div className="onb-brand"><Logo size={22} />Feito</div>
       <form className="onb-card" onSubmit={submit} noValidate aria-labelledby="onb-h">
@@ -337,6 +342,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
         </div>
 
         {/* Voltar, pontos e Continuar ficam nas mesmas colunas em todos os passos e descem junto com a borda do cartão. */}
+        <div className="onb-actions">
         <div className="onb-nav">
           {index > 0 && <button type="button" className="btn ghost onb-big onb-back" disabled={finishing} onClick={() => { setTried(false); setCurrent(steps[index - 1]); }}>{t("Voltar")}</button>}
           {cozy && <div className="onb-dots" aria-hidden="true">{steps.map((item) => <i key={item} className={item === step ? "on" : undefined} />)}</div>}
@@ -347,6 +353,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
         <Collapse open={step === "pronto" && askName} className="onb-foot-wrap">
           <p className="onb-foot">{t("Vindo de outro app?")} <button type="button" className="onb-link" disabled={finishing} onClick={() => void finish("/settings#dados")}>{t("Importar tarefas")}</button></p>
         </Collapse>
+        </div>
       </form>
     </main>
   );

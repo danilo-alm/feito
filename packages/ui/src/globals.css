@@ -3191,7 +3191,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .account-menu.large .mi svg{width:18px;height:18px}
 
 /* Primeiro acesso: um cartão no meio da tela; na aconchegante, com o mascote em cima e o papel de parede atrás. */
-.onb-screen{position:fixed;inset:0;isolation:isolate;overflow:auto;display:grid;place-items:center;padding:104px 24px 40px;background:var(--bg);color:var(--text)}
+.onb-screen{position:fixed;top:0;right:0;left:0;height:100vh;height:100dvh;isolation:isolate;overflow:auto;overscroll-behavior:contain;display:grid;place-items:center;padding:104px 24px calc(40px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--text)}
 .onb-brand{position:absolute;top:22px;left:28px;display:flex;align-items:center;gap:8px;font-family:var(--font-brand),var(--font-inter),Inter,sans-serif;font-weight:600;font-size:.9375rem}
 .onb-brand .logo{color:var(--accent-text)}
 .onb-card{position:relative;width:540px;max-width:100%;display:flex;flex-direction:column;gap:16px;padding:30px 32px 22px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--pop-shadow)}
@@ -3235,12 +3235,15 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .onb-preview .greet{margin:0;font-size:1.0625rem}
 .onb-screen.sober .onb-preview .greet{font-family:var(--font-brand),var(--font-inter),Inter,sans-serif}
 .onb-screen:not(.sober) .onb-preview .greet{font-family:var(--font-display),Fraunces,Georgia,serif}
+/* Os botões acompanham a borda de baixo da tela quando o passo é mais alto que ela: o conteúdo rola por cima, e o rodapé não some atrás da barra do navegador. */
+.onb-actions{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:16px;margin-bottom:-12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface)}
+.onb-actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:16px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
 .onb-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding-top:4px}
 .onb-back{grid-column:1;justify-self:start}
 .onb-dots{grid-column:2}
 .onb-next{grid-column:3;justify-self:end}
 /* O rodapé entra pela altura: o espaço entre ele e os botões faz parte da animação. */
-.onb-card>.onb-foot-wrap{margin-top:-16px}
+.onb-actions>.onb-foot-wrap{margin-top:-16px}
 .onb-foot-wrap .onb-foot{padding-top:16px}
 .btn.onb-big{height:44px;justify-content:center;padding:0 22px;font-size:.9375rem;border-radius:999px}
 .sober .btn.onb-big{border-radius:10px}
@@ -3256,7 +3259,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   @keyframes onb-in{from{opacity:0;transform:translateY(4px)}}
 }
 @media (max-width:599px){
-  .onb-screen{padding:96px 12px 16px;align-items:end}
+  .onb-screen{padding:96px 12px calc(16px + env(safe-area-inset-bottom,0px));align-items:end}
   .onb-brand{top:16px;left:18px}
   .onb-card{width:100%;padding:24px 18px 18px;border-radius:24px}
   .onb-h h1{font-size:1.5rem}
