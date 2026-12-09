@@ -94,6 +94,61 @@ test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", 
   await expect.poll(() => savedPreferences(page)).toMatchObject({ todayLayout: "list", todayTimeline: true });
 });
 
+test("Hoje em Lista mantém o projeto no canto inferior direito ao revelar as ações", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openAgenda(page, "/#/today", { todayLayout: "list", todayTimeline: false });
+  const title = "Reunião de obra";
+  const task = page.locator(".task").filter({ has: page.getByRole("button", { name: title, exact: true }) });
+  const titleText = task.getByText(title, { exact: true });
+  const project = task.getByRole("button", { name: "Mover para… (atual: Casa)" });
+  const actions = task.locator(".t-acts");
+  await expect(actions).toHaveCSS("opacity", "0");
+  await expect(actions).toHaveCSS("transition-duration", "0s");
+  const titleBox = (await titleText.boundingBox())!;
+  const projectBox = (await project.boundingBox())!;
+  const actionsBox = (await actions.boundingBox())!;
+  expect(projectBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+  expect(projectBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  expect(projectBox.x + projectBox.width).toBeCloseTo(actionsBox.x + actionsBox.width);
+  expect(actionsBox.y).toBeLessThan(projectBox.y);
+
+  await titleText.hover();
+  await expect(actions).toHaveCSS("opacity", "1");
+  expect(await project.boundingBox()).toEqual(projectBox);
+  expect(await actions.boundingBox()).toEqual(actionsBox);
+  expect(await titleText.boundingBox()).toEqual(titleBox);
+
+  await page.mouse.move(0, 0);
+  const menu = task.getByRole("button", { name: `Ações de “${title}”` });
+  await menu.focus();
+  await expect(actions).toHaveCSS("opacity", "1");
+  await menu.press("Enter");
+  await expect(page.getByRole("menu", { name: title })).toBeVisible();
+});
+
+test("Agenda e Painel mostram o projeto ao lado dos outros metadados", async ({ page }) => {
+  await openAgenda(page, "/#/today");
+  const overdue = page.getByRole("region", { name: "Atrasadas" }).locator(".task");
+  const expectInlineProject = async (task: ReturnType<Page["locator"]>) => {
+    const date = task.locator(".t-meta > .m-date");
+    const project = task.locator(".t-meta > .t-origin");
+    await expect(project).toHaveText("Casa");
+    const dateBox = (await date.boundingBox())!;
+    const projectBox = (await project.boundingBox())!;
+    expect(projectBox.y + projectBox.height / 2).toBeCloseTo(dateBox.y + dateBox.height / 2);
+    expect(projectBox.x).toBeGreaterThan(dateBox.x + dateBox.width);
+  };
+  await expectInlineProject(overdue);
+
+  await page.goto("/#/upcoming");
+  await pickLayout(page, "Lista", "Painel");
+  const card = page.locator(".card").filter({ hasText: "Pintar a sala" });
+  await expectInlineProject(card);
+  await expect(card.locator(".t-acts")).toHaveCSS("opacity", "0");
+  await card.hover();
+  await expect(card.locator(".t-acts")).toHaveCSS("opacity", "1");
+});
+
 test("Hoje vazio mostra Tudo em dia em todos os layouts", async ({ page }) => {
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
   await page.goto("/#/today");
@@ -307,6 +362,23 @@ test.describe("rótulos dos botões da barra de título", () => {
 
 test.describe("agendas no celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Hoje em Lista mostra o projeto no canto inferior direito e abre a tarefa pelo toque", async ({ page }) => {
+    await openAgenda(page, "/#/today", { todayLayout: "list", todayTimeline: false });
+    const title = "Reunião de obra";
+    const titleText = page.getByText(title, { exact: true });
+    const task = page.locator(".task").filter({ has: titleText });
+    const project = task.locator(".t-origin");
+    await expect(project).toBeVisible();
+    const taskBox = (await task.boundingBox())!;
+    const padding = await task.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight));
+    const titleBox = (await titleText.boundingBox())!;
+    const projectBox = (await project.boundingBox())!;
+    expect(projectBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+    expect(projectBox.x + projectBox.width).toBeCloseTo(taskBox.x + taskBox.width - padding);
+    await project.tap();
+    await expect(page.getByRole("dialog", { name: title, exact: true })).toBeVisible();
+  });
 
   test("abre pelo toque a tarefa com horário na lista da Agenda", async ({ page }) => {
     await openAgenda(page, "/#/today");

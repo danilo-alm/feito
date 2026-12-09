@@ -83,6 +83,22 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
     );
   };
 
+  const originContent = destination && origin && <>
+    {origin.isInbox ? <IconInbox className="ic-inbox" /> : <ProjectGlyph id={task.projectId} />}
+    {origin.isInbox || !origin.projectName ? <span className="t-origin-name">{destination}</span> : <>
+      <span className="t-origin-name">{origin.projectName}</span>
+      {origin.sectionName && <span className="t-origin-sec">/ {origin.sectionName}</span>}
+    </>}
+  </>;
+  const originLabel = (originContent || undefined) && (editable
+    ? <button type="button" className="t-origin" data-tooltip={destination ?? undefined}
+      aria-label={t("Mover para… (atual: {0})", [destination])}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => { event.stopPropagation(); actions.openMove(task); }}>
+      {originContent}
+    </button>
+    : <span className="t-origin" data-tooltip={destination ?? undefined}>{originContent}</span>);
+
   const tone = task.dueDate ? dueTone(task.dueDate, app.reference, task.overdue) : "later";
   const dateClass = `m-date tone-${tone}`;
   const onlyTime = timeOnly && !task.overdue;
@@ -119,46 +135,19 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
       {task.labels.map((label) => item(`label:${label.id}`, <><IconTag style={{ color: tagColor(label.id) }} /><span style={{ color: tagColor(label.id) }}>{label.name}</span></>, {
         field: editable ? "labels" : undefined, label: editable ? t("Etiqueta: {0}", [label.name]) : undefined,
       }))}
+      {originLabel}
     </span>
   );
 
-  // A origem fica na linha do título para que tarefas sem outros metadados ocupem uma linha só.
-  const originContent = destination && origin && <>
-    {origin.isInbox ? <IconInbox className="ic-inbox" /> : <ProjectGlyph id={task.projectId} />}
-    {origin.isInbox || !origin.projectName ? <span className="t-origin-name">{destination}</span> : <>
-      <span className="t-origin-name">{origin.projectName}</span>
-      {origin.sectionName && <span className="t-origin-sec">/ {origin.sectionName}</span>}
-    </>}
-  </>;
-  const originLabel = (originContent || undefined) && (editable
-    ? <button type="button" className="t-origin" data-tooltip={destination ?? undefined}
-      aria-label={t("Mover para… (atual: {0})", [destination])}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => { event.stopPropagation(); actions.openMove(task); }}>
-      {originContent}
-    </button>
-    : <span className="t-origin" data-tooltip={destination ?? undefined}>{originContent}</span>);
-
   const excerpt = showDescription ? task.descriptionExcerpt : null;
   const attachments = showAttachments && <TaskAttachmentCount count={task.attachmentCount} />;
-  const title = <span className="t-title">{task.title}{attachments}</span>;
   return (
     <div className="t-body">
-      {desktop ? (
-        <div className="t-line">
-          <button type="button" className="t-click" disabled={temporary} onClick={() => (onOpen ?? app.openTask)(task.id)}>
-            {title}
-            {excerpt && <TaskDescriptionExcerpt>{excerpt}</TaskDescriptionExcerpt>}
-          </button>
-          {originLabel}
-        </div>
-      ) : (
-        <button type="button" className="t-click" disabled={temporary} onClick={() => (onOpen ?? app.openTask)(task.id)}>
-          {originLabel ? <span className="t-line">{title}{originLabel}</span> : title}
-          {excerpt && <TaskDescriptionExcerpt>{excerpt}</TaskDescriptionExcerpt>}
-          {meta}
-        </button>
-      )}
+      <button type="button" className="t-click" disabled={temporary} onClick={() => (onOpen ?? app.openTask)(task.id)}>
+        <span className="t-title">{task.title}{attachments}</span>
+        {excerpt && <TaskDescriptionExcerpt>{excerpt}</TaskDescriptionExcerpt>}
+        {!desktop && meta}
+      </button>
       {desktop && meta}
       <Popover anchor={openField?.anchor ?? null} open={desktop && !!openField} onClose={close}
         label={openField ? t(FIELD_LABELS[openField.field]) : ""}>
