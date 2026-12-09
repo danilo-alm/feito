@@ -14,7 +14,7 @@ import { useQuery } from "@feito/ui/client/store";
 import { maxOverviewDepth, taskBranch, unnamedColumnTitle } from "@feito/ui/client/tree";
 import type { Layout, PublicProjectPage, PublicTask, TaskItem } from "@feito/core/types";
 import { TaskViewProvider, type TaskView } from "@feito/ui/components/app";
-import { PageHeader, PageTaskCount, useTitleAboveView } from "@feito/ui/components/chrome";
+import { PageHeader, useTitleAboveView } from "@feito/ui/components/chrome";
 import { DueIcon, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "@feito/ui/components/icons";
 import { TaskDescriptionExcerpt, TaskMarkdown } from "@feito/ui/components/task-markdown";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
@@ -94,10 +94,7 @@ export function PublicProjectView({ token }: { token: string }) {
             <div className={layout === "list" ? "col" : ""}>
               <div className="page-h">
                 <h1 className="title" ref={heading}>{page.project.name}</h1>
-                <div className="page-meta">
-                  <PageTaskCount count={page.project.activeCount} />
-                  <span className="pub-badge"><IconEye />{t("Projeto compartilhado · só leitura")}</span>
-                </div>
+                <span className="pub-badge"><IconEye />{t("Projeto compartilhado · só leitura")}</span>
               </div>
             </div>
           </div>

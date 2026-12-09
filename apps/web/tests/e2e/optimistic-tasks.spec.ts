@@ -162,10 +162,6 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
   await page.goto("/today");
   const firstRow = row(page, first.title);
   await expect(firstRow).toBeVisible();
-  const todayCount = page.locator(".page-count");
-  const countText = (count: number) => count === 1 ? "Falta uma tarefa pra hoje." : `Faltam ${count} tarefas pra hoje.`;
-  await expect(todayCount).toHaveText(/^Falta(?: uma tarefa|m \d+ tarefas) pra hoje\.$/);
-  const initialCount = Number((await todayCount.innerText()).match(/\d+/)?.[0] ?? 1);
   if (isMobile) await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).click();
   else await page.keyboard.press("q");
   const title = "Buscar ferramentas";
@@ -175,7 +171,6 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
   await quickTitle.fill(title);
   await quickTitle.press("Enter");
   await expect(secondRow).toHaveAttribute("data-task-id", savedId);
-  await expect(todayCount).toHaveText(countText(initialCount + 1));
   const secondId = (await secondRow.getAttribute("data-task-id"))!;
   await expect.poll(async () => (await page.request.get(`/api/v1/tasks/${secondId}`)).status()).toBe(200);
   expect(await api("GET", `/tasks/${secondId}`)).toMatchObject({ dueDate: referenceDate });
@@ -194,7 +189,6 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
     await write.release();
     await expect(firstRow).toBeVisible();
     await expect(secondRow).toBeHidden();
-    await expect(todayCount).toHaveText(countText(initialCount));
     expect(await api("GET", `/tasks/${first.id}`)).toMatchObject({ status: "active" });
     await expect.poll(() => api<TaskDetail>("GET", `/tasks/${secondId}`).then(({ status }) => status)).toBe("completed");
   } finally {

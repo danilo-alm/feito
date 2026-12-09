@@ -32,15 +32,6 @@ import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
 import { AccountCard, AccountMenuButton } from "./account-menu";
 import { SyncStatusTop } from "./sync-status";
 
-export function PageTaskCount({ count, more = false }: { count: number; more?: boolean }) {
-  const t = useT();
-  return (
-    <span className="sub page-count">
-      <IconCheckCircle />{count}{more ? "+" : ""} {count === 1 && !more ? t("tarefa") : t("tarefas")}
-    </span>
-  );
-}
-
 const refreshOrder = (key: string) => key === "nav" || key === "labels";
 
 /**

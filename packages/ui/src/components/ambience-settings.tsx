@@ -151,7 +151,7 @@ export function AmbienceSettings() {
               </div>
             )} />
           <SettingsRow icon={<IconMoon />} label={t("Saudação no Hoje")} labelFor="amb-greeting"
-            hint={t("Cumprimenta pelo nome e diz quantas tarefas faltam.")}
+            hint={t("Cumprimenta pelo nome.")}
             control={<Switch id="amb-greeting" on={ambience.greeting} label={t("Saudação no Hoje")} onFlip={() => set({ greeting: !ambience.greeting })} />} />
         </div>
       </SettingsGroup>

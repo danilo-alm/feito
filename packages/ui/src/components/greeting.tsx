@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import { greetingName, greetingPeriod, hourIn } from "../client/greeting";
 import { useApp } from "./app";
-import { IconCheckCircle } from "./icons";
 import { useT } from "./language";
 
 const PERIODS = {
@@ -25,15 +24,4 @@ export function TodayGreeting() {
   const name = greetingName(app.me.preferences);
   const [plain, named] = PERIODS[greetingPeriod(hour)];
   return <p className="greet">{name ? t(named, [name]) : t(plain)}</p>;
-}
-
-/** Quantas tarefas faltam hoje, no tom da saudação. */
-export function TodayRemaining({ count }: { count: number }) {
-  const t = useT();
-  return (
-    <span className="sub page-count">
-      <IconCheckCircle />
-      {count === 0 ? t("Tudo feito por hoje. Agora é descansar.") : count === 1 ? t("Falta uma tarefa pra hoje.") : t("Faltam {0} tarefas pra hoje.", [count])}
-    </span>
-  );
 }

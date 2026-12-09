@@ -9,7 +9,7 @@ import { api } from "../client/api";
 import { shortDate } from "../client/dates";
 import { useQuery } from "../client/store";
 import type { TodayView } from "@feito/core/types";
-import { PageHeader, PageTaskCount } from "../components/chrome";
+import { PageHeader } from "../components/chrome";
 import { FlatGroup } from "../components/flat-list";
 import { IconCheck, IconPlus, IconToday } from "../components/icons";
 import { usePageFilter } from "../components/page-filter";
@@ -22,7 +22,7 @@ import { useApp } from "../components/app";
 import { DayTimeline } from "../components/day-timeline";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { EmptyState } from "../components/empty-state";
-import { TodayGreeting, TodayRemaining } from "../components/greeting";
+import { TodayGreeting } from "../components/greeting";
 import { useAmbience } from "../client/ambience";
 
 export default function TodayPage() {
@@ -72,7 +72,6 @@ export default function TodayPage() {
           <div className="page-h">
             {greeting && <TodayGreeting />}
             <h1 className="title nav-title"><IconToday />{t("Hoje")}</h1>
-            {data && (greeting && !filter.active ? <TodayRemaining count={total} /> : <PageTaskCount count={total} />)}
           </div>
           {!wide && <div className="agenda-read">
             {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout === "timeline" ? layout : "list"} />} />}

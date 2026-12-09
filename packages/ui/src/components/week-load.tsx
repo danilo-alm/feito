@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { weekdayPace } from "@feito/core/domain/history";
 import type { Activity, TaskItem, UpcomingView } from "@feito/core/types";
 import { api } from "../client/api";
-import { rangeLabel, shortDate, weekday } from "../client/dates";
+import { shortDate, weekday } from "../client/dates";
 import { useQuery } from "../client/store";
 import { useT } from "./language";
 
@@ -20,7 +20,7 @@ export type WeekLoadData = {
   days: DayLoad[];
   /** Há tarefas diárias na semana, que ficam fora da conta como ficam fora do ritmo. */
   hasDaily: boolean;
-  total: number; usual: number; scale: number;
+  usual: number; scale: number;
 };
 
 const isDaily = ({ recurrence }: TaskItem) => recurrence?.frequency === "daily";
@@ -37,28 +37,18 @@ export function useWeekLoad(days: UpcomingView["days"] | undefined): { load: Wee
     return { date, count, usual, over: over < MIN_OVER ? 0 : over };
   });
   return {
-    pending: false, load: { days: loads, hasDaily: days.some(({ tasks }) => tasks.some(isDaily)), usual: pace.week, total: loads.reduce((sum, { count }) => sum + count, 0),
+    pending: false, load: { days: loads, hasDaily: days.some(({ tasks }) => tasks.some(isDaily)), usual: pace.week,
     scale: Math.max(MIN_SCALE, ...loads.flatMap(({ count, usual }) => [count, usual])) },
   };
 }
 
-export function WeekLoadSummary({ load, upcoming }: {
-  load: WeekLoadData;
-  /** A semana mostrada começa amanhã. */
-  upcoming: boolean;
-}) {
+export function WeekLoadSummary({ load }: { load: WeekLoadData }) {
   const t = useT();
-  const { days, total, usual, hasDaily } = load;
+  const { days, usual, hasDaily } = load;
   const worst = days.reduce((max, day) => day.over > max.over ? day : max);
-  const range = rangeLabel(days[0].date, days[days.length - 1].date);
   return (
     <div className="week-load">
-      <p>
-        <strong>{upcoming
-          ? total === 1 ? t("1 tarefa para os próximos 7 dias.") : t("{0} tarefas para os próximos 7 dias.", [total])
-          : total === 1 ? t("{0}: 1 tarefa.", [range]) : t("{0}: {1} tarefas.", [range, total])}</strong>
-        {" "}<span>{t("Você costuma concluir {0} por semana.", [usual])}{hasDaily && ` ${t("As tarefas diárias ficam fora da conta.")}`}</span>
-      </p>
+      <p>{t("Você costuma concluir {0} por semana.", [usual])}{hasDaily && ` ${t("As tarefas diárias ficam fora da conta.")}`}</p>
       <p>{!worst.over ? t("Nenhum dia passa do seu ritmo.") : worst.count === 1
         ? t("O dia mais acima do ritmo é {0}: 1 tarefa, e você costuma concluir {1}.", [shortDate(worst.date), worst.usual])
         : t("O dia mais acima do ritmo é {0}: {1} tarefas, e você costuma concluir {2}.", [shortDate(worst.date), worst.count, worst.usual])}</p>

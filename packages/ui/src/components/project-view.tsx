@@ -27,7 +27,7 @@ import type { NamedDetails, ProjectDetails, ProjectPage, ProjectStyle, Section, 
 import { filterProjectPage } from "../client/page-filter";
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
-import { PageHeader, PageTaskCount, useTitleAboveView } from "./chrome";
+import { PageHeader, useTitleAboveView } from "./chrome";
 import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
 import { isColumnBody, markColumnScroll, revealInColumn, useColumnAutoScroll } from "./column-scroll";
 import { BoardFrame } from "./board-frame";
@@ -285,7 +285,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   // A escolha do projeto vale sobre o padrão deste dispositivo, definido em Ajustes.
   const canDrag = manual || board;
   const tasks = taskMap(page);
-  const activeTasks = page.tasks.filter((task) => task.status === "active").length;
   const archived = project.status === "archived";
   const dragActive = drag ? tasks.get(drag.activeId) : undefined;
   const collapsedDuringDrag = table ? noCollapsedTasks : collapsed;
@@ -551,10 +550,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           <div className={wide ? "" : "col"}>
             <div className="page-h" onContextMenu={contextMenu.onContextMenu}>
               <ProjectHeading key={project.id} project={project} titleRef={projectTitle} />
-              <div className="page-meta">
-                <PageTaskCount count={activeTasks} />
-                {!project.isInbox && !archived && !sharing?.unavailable && <PublicBadge projectId={project.id} origin={sharing?.origin} />}
-              </div>
+              {!project.isInbox && !archived && !sharing?.unavailable && <PublicBadge projectId={project.id} origin={sharing?.origin} />}
             </div>
             <Collapse open={archived} appear={false}>
               <div className="banner warn">

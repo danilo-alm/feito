@@ -39,7 +39,7 @@ const day = (page: Page, name: string) => page.getByRole("list", { name: "Dias d
 
 test("compara a semana com o ritmo e marca o dia acima dele", async ({ page }) => {
   await openUpcoming(page);
-  await expect(summary(page)).toContainText("5 tarefas para os próximos 7 dias. Você costuma concluir 3 por semana.");
+  await expect(summary(page).locator("p").first()).toHaveText("Você costuma concluir 3 por semana.");
   await expect(summary(page)).toContainText("O dia mais acima do ritmo é Seg 7 dez: 4 tarefas, e você costuma concluir 2.");
   await expect(day(page, "Seg 7 dez")).toHaveAccessibleName("Seg 7 dez, 4 tarefas, ritmo de 2");
   await expect(page.locator(".day-load.over")).toHaveCount(1);
@@ -50,7 +50,7 @@ test("compara a semana com o ritmo e marca o dia acima dele", async ({ page }) =
 test("deixa as tarefas diárias fora da conta e avisa", async ({ page }) => {
   await openUpcoming(page, { daily: true });
   await expect(page.locator("#day-2026-12-07")).toContainText("Alongar");
-  await expect(summary(page)).toContainText("5 tarefas para os próximos 7 dias. Você costuma concluir 3 por semana. As tarefas diárias ficam fora da conta.");
+  await expect(summary(page)).toContainText("Você costuma concluir 3 por semana. As tarefas diárias ficam fora da conta.");
 });
 
 test("acompanha a mudança de data, a conclusão e a semana mostrada", async ({ page }) => {
@@ -59,14 +59,13 @@ test("acompanha a mudança de data, a conclusão e a semana mostrada", async ({ 
   await page.getByRole("button", { name: "Agendar “Pagar a internet”" }).click();
   await page.getByRole("button", { name: "Terça, 8 de dezembro" }).click();
   await expect(day(page, "Ter 8 dez")).toHaveAccessibleName("Ter 8 dez, 1 tarefa, ritmo de 0");
-  await expect(summary(page)).toContainText("5 tarefas para os próximos 7 dias.");
+  await expect(day(page, "Seg 7 dez")).toHaveAccessibleName("Seg 7 dez, 3 tarefas, ritmo de 2");
   // Uma tarefa a mais que a média não chega a ser um aviso.
   await expect(page.locator("#day-2026-12-07")).not.toContainText("acima do seu ritmo");
   await page.getByRole("button", { name: /^Concluir “Comprar ração”/ }).click();
-  await expect(summary(page)).toContainText("4 tarefas para os próximos 7 dias.");
+  await expect(day(page, "Seg 7 dez")).toHaveAccessibleName("Seg 7 dez, 2 tarefas, ritmo de 2");
   await expect(page.locator("#day-2026-12-07")).not.toContainText("acima do seu ritmo");
   await page.getByRole("button", { name: "Próxima semana" }).click();
-  await expect(summary(page)).toContainText("12 – 18 dez: 1 tarefa. Você costuma concluir 3 por semana.");
   await expect(summary(page)).toContainText("Nenhum dia passa do seu ritmo.");
   await expect(day(page, "Seg 14 dez")).toHaveAccessibleName("Seg 14 dez, 1 tarefa, ritmo de 2");
 });
@@ -76,7 +75,7 @@ test("o filtro da tela não muda a carga", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+f");
   await page.keyboard.type("dentista");
   await expect(page.getByText("Planejar a semana")).toBeHidden();
-  await expect(summary(page)).toContainText("5 tarefas para os próximos 7 dias.");
+  await expect(day(page, "Seg 7 dez")).toHaveAccessibleName("Seg 7 dez, 4 tarefas, ritmo de 2");
 });
 
 test("sem três semanas de histórico, a tela fica como antes", async ({ page }) => {
@@ -88,7 +87,7 @@ test("sem três semanas de histórico, a tela fica como antes", async ({ page })
 for (const layout of ["board", "calendar"] as const) {
   test(`mostra só o resumo em ${layout === "board" ? "Painel" : "Calendário"}`, async ({ page }) => {
     await openUpcoming(page, { layout });
-    await expect(summary(page)).toContainText("5 tarefas para os próximos 7 dias.");
+    await expect(summary(page).locator("p").first()).toHaveText("Você costuma concluir 3 por semana.");
     await expect(page.locator(".day-load, .week-load-legend")).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`${layout}.png`) });
   });

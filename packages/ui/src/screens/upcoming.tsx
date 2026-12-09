@@ -10,7 +10,7 @@ import { addDays, dateLabel, dayParts, rangeLabel, shortDate } from "../client/d
 import { useQuery } from "../client/store";
 import type { UpcomingView } from "@feito/core/types";
 import { useApp } from "../components/app";
-import { PageHeader, PageTaskCount } from "../components/chrome";
+import { PageHeader } from "../components/chrome";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
 import { FlatGroup } from "../components/flat-list";
 import { CreateSlot, useStartCreate } from "../components/task-editor";
@@ -86,7 +86,7 @@ export default function UpcomingPage() {
     const planned = loadOf(date);
     return load && planned && <DayLoadBar day={planned} scale={load.scale} />;
   };
-  const summary = load ? <WeekLoadSummary load={load} upcoming={first === tomorrow} />
+  const summary = load ? <WeekLoadSummary load={load} />
     : loadPending ? <Skeleton><div className="sk-week-load"><SkeletonBlock width={180} height={14} /></div></Skeleton> : null;
   // Rola sem mudar o endereço: no desktop, a âncora é a rota, e um `#day-…` levaria para outra tela.
   const showDay = (date: string) => document.getElementById(`day-${date}`)?.scrollIntoView();
@@ -114,7 +114,7 @@ export default function UpcomingPage() {
             {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel} extra={dayBar}
               onPick={(date) => { setPicked(date); showDay(date); }} />}
           </> : <>
-            <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1>{data && !load && <PageTaskCount count={data.days.reduce((sum, day) => sum + day.tasks.length, 0)} />}</div>
+            <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1></div>
             {summary}
             {!wide && <div className={`week${load ? " with-load" : ""}`} role="list" aria-label={t("Dias da semana")}>
               {dates.map((date) => {

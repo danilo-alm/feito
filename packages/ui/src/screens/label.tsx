@@ -9,7 +9,7 @@ import { useQuery } from "../client/store";
 import { useTaskPagination } from "../client/task-pagination";
 import type { LabelTasks } from "@feito/core/types";
 import { useApp } from "../components/app";
-import { PageHeader, PageTaskCount } from "../components/chrome";
+import { PageHeader } from "../components/chrome";
 import { FlatGroup } from "../components/flat-list";
 import { IconMore } from "../components/icons";
 import { useLabelMenu } from "../components/label-actions";
@@ -48,8 +48,9 @@ export default function LabelPage({ params }: { params: Promise<{ id: string }> 
       {filter.field(query.data && tasks.length)}
       <div className="content">
         <div className="col">
-          <div className="page-h" onContextMenu={contextMenu.onContextMenu}><h1 className="title">{label?.name ?? t("Etiqueta")}</h1>
-            {query.data && <PageTaskCount count={tasks.length} more={Boolean(cursor)} />}</div>
+          <div className="page-h" onContextMenu={contextMenu.onContextMenu}>
+            <h1 className="title">{label?.name ?? t("Etiqueta")}</h1>
+          </div>
           <div ref={reveal}>
             {!query.data ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} /> : (
               <FlatGroup tasks={tasks} actions={actions}
