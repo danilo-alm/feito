@@ -116,6 +116,47 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("as setas das bordas mostram e percorrem as colunas fora da tela", async ({ page }) => {
+  await openProject(page);
+  const board = page.locator(".board");
+  const previous = page.getByRole("button", { name: "Colunas anteriores" });
+  const next = page.getByRole("button", { name: "Próximas colunas" });
+  const shown = (arrow: Locator) => arrow.evaluate((element) => element.hasAttribute("data-show") && !element.hasAttribute("inert")
+    && getComputedStyle(element).opacity === "1");
+  const scrollLeft = () => board.evaluate((element) => Math.round(element.scrollLeft));
+  const left = async (name: string) => Math.round((await column(page, name).boundingBox())!.x - (await board.boundingBox())!.x);
+  await expect(card(page, "Comprar 01")).toBeVisible();
+
+  // No começo, só a seta do fim: a do começo nem recebe foco.
+  await expect.poll(() => shown(next)).toBe(true);
+  expect(await shown(previous)).toBe(false);
+  await expect(previous).toHaveAttribute("inert", "");
+  await expect(board).toHaveAttribute("data-more-end", "true");
+  await expect(board).not.toHaveAttribute("data-more-start", /.*/);
+  await page.screenshot({ path: test.info().outputPath("setas-inicio.png") });
+
+  // Cada clique alinha a próxima coluna com a margem do painel.
+  const margin = await left("Comprar");
+  await next.click();
+  await expect.poll(() => left("Resolver")).toBe(margin);
+  await expect.poll(() => shown(previous)).toBe(true);
+  await expect(board).toHaveAttribute("data-more-start", "true");
+  await page.screenshot({ path: test.info().outputPath("setas-meio.png") });
+
+  // Pelo teclado, a seta que some no fim passa o foco para a outra.
+  await next.focus();
+  for (let index = 0; index < 6 && await shown(next); index++) await page.keyboard.press("Enter");
+  expect(await shown(next)).toBe(false);
+  await expect(previous).toBeFocused();
+  await expect(board).not.toHaveAttribute("data-more-end", /.*/);
+
+  await previous.click();
+  await expect.poll(() => shown(next)).toBe(true);
+  await board.evaluate((element) => { element.scrollLeft = 0; });
+  await expect.poll(() => shown(previous)).toBe(false);
+  expect(await scrollLeft()).toBe(0);
+});
+
 test("a posição da coluna se mantém ao abrir o detalhe, concluir e usar o menu", async ({ page }) => {
   await openProject(page);
   const area = body(column(page, "Comprar"));
@@ -481,6 +522,9 @@ test.describe("no celular", () => {
     await expect(card(page, "Comprar 01")).toBeVisible();
     await expect.poll(() => left("Comprar")).toBe(16);
     await page.screenshot({ path: test.info().outputPath("celular-respiro.png") });
+    // No toque, o arrasto lateral basta: as setas das bordas não aparecem.
+    await expect(page.locator(".board-arrow")).toHaveCount(2);
+    for (const arrow of await page.locator(".board-arrow").all()) await expect(arrow).toBeHidden();
     await page.getByRole("tab", { name: /^Resolver/ }).tap();
     await expect.poll(() => left("Resolver")).toBe(16);
     await page.getByRole("tab", { name: /^Comprar/ }).tap();

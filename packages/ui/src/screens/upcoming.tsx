@@ -51,7 +51,7 @@ export default function UpcomingPage() {
   const data = query.data?.start === first
     ? { ...query.data, days: query.data.days.map((day) => ({ ...day, tasks: filter.filter(day.tasks) })) } : undefined;
   const reveal = useReadReveal<HTMLDivElement>(data ? true : query.error ? undefined : false, {
-    selector: ":scope > :is(.board, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
+    selector: ":scope > :is(.board, .board-frame, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
     key: first,
   });
   // O filtro esconde tarefas da tela, mas elas continuam planejadas.

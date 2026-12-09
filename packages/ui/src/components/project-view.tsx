@@ -31,6 +31,7 @@ import { refreshProjects, useApp } from "./app";
 import { PageHeader, PageTaskCount, useTitleAboveView } from "./chrome";
 import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
 import { isColumnBody, markColumnScroll, revealInColumn, useColumnAutoScroll } from "./column-scroll";
+import { BoardFrame } from "./board-frame";
 import { Collapse, flipFrom, motionMs, refreshFlip, useReadReveal } from "./motion";
 import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
@@ -1092,7 +1093,7 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
           })}
         </div>
       )}
-      <div className="board">
+      <BoardFrame>
         {page.groups.map((group) => {
           const { active, done } = rowsOf(page, tasks, group.sectionId);
           const name = columnName(group.sectionId);
@@ -1140,7 +1141,7 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
           <button type="button" className="col-new" onClick={() => setAdding(true)}>
             <IconPlus style={{ color: "var(--accent-text)" }} />{t("Adicionar seção")}</button>
         ))}
-      </div>
+      </BoardFrame>
     </>
   );
 }

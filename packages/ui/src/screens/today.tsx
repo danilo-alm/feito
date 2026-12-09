@@ -40,7 +40,7 @@ export default function TodayPage() {
     completedToday: source.completedToday && filter.filter(source.completedToday),
   };
   const reveal = useReadReveal<HTMLDivElement>(data ? true : query.error ? undefined : false, {
-    selector: ":scope > :is(.board, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
+    selector: ":scope > :is(.board, .board-frame, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
   });
   const total = data ? data.overdue.length + data.today.length : 0;
   // Dia sem tarefas nem atrasadas: a mesma ilustração em todos os layouts.

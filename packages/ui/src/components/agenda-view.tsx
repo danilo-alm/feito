@@ -7,6 +7,7 @@ import { AgendaCalendar } from "./project-calendar";
 import { TaskTable } from "./project-table";
 import { IconInbox, IconPlus } from "./icons";
 import { ProjectGlyph } from "./project-style";
+import { BoardFrame } from "./board-frame";
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
@@ -77,7 +78,7 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
     );
   }
   return (
-    <div className="board agenda-board">
+    <BoardFrame className="agenda-board">
       {groups.map((group) => {
         const active = group.tasks.filter((task) => task.status === "active");
         return (
@@ -102,7 +103,7 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
           </section>
         );
       })}
-    </div>
+    </BoardFrame>
   );
 }
 
