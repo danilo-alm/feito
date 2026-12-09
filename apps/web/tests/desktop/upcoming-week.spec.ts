@@ -5,10 +5,10 @@ import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 /** Segunda-feira ao meio-dia em Maceió: "Em breve" começa na terça, 27/10, e a semana vira o mês no dia 1º. */
 const NOW = new Date("2026-10-26T15:00:00Z");
 
-async function openUpcoming(page: Page) {
+async function openUpcoming(page: Page, extra: [string, string][] = []) {
   await page.clock.setFixedTime(NOW);
   let workspace = newPortugueseWorkspace();
-  for (const [title, dueDate] of [["Comprar tinta", "2026-10-27"], ["Pintar a sala", "2026-11-01"], ["Renovar o seguro", "2026-12-10"]]) {
+  for (const [title, dueDate] of [["Comprar tinta", "2026-10-27"], ["Pintar a sala", "2026-11-01"], ["Renovar o seguro", "2026-12-10"], ...extra]) {
     const result = await handleLocal(workspace, { method: "POST", path: "/tasks", body: { title, dueDate } });
     expect(result.status).toBeLessThan(400);
     workspace = result.workspace;
@@ -45,7 +45,8 @@ test.describe("faixa de dias no celular", () => {
   });
 
   test("tocar num dia marca o círculo, leva até o dia sem sair da tela e atualiza o mês", async ({ page }) => {
-    await openUpcoming(page);
+    // Os dias livres viram um bloco curto: a terça cheia deixa domingo fora da primeira tela.
+    await openUpcoming(page, Array.from({ length: 12 }, (_, index): [string, string] => [`Tarefa ${index + 1}`, "2026-10-27"]));
     await expect(day(page, "Ter 27 out")).toHaveAttribute("aria-pressed", "true");
     const target = day(page, "Dom 1 nov");
     await target.tap();
@@ -142,4 +143,30 @@ test("na tela larga a faixa continua igual e o dia não troca de tela", async ({
   await expect(page).toHaveURL(/#\/upcoming$/);
   await expect(page.getByRole("heading", { name: "Em breve", level: 1 })).toBeVisible();
   await expect(page.locator("#day-2026-11-01")).toBeInViewport();
+});
+
+test("dias livres seguidos viram um bloco, e a semana toda livre vira um cartão", async ({ page }) => {
+  await openUpcoming(page);
+  const blocks = page.getByRole("region", { name: "Dias livres" });
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.first()).toContainText("4 dias livres.");
+  await expect(blocks.last()).toContainText("Dia livre.");
+  await expect(page.getByText("Nada planejado.")).toHaveCount(0);
+
+  // O botão do dia leva o id do dia: a faixa continua rolando até ele, e o editor abre com a data.
+  const friday = blocks.first().getByRole("button", { name: "Adicionar tarefa em Sex 30 out" });
+  await expect(friday).toHaveAttribute("id", "day-2026-10-30");
+  await friday.click();
+  await page.keyboard.type("Lavar o carro");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#day-2026-10-30")).toContainText("Lavar o carro");
+  await page.keyboard.press("Escape");
+  await expect(blocks).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Próxima semana" }).click();
+  const week = page.getByRole("region", { name: "Semana livre por enquanto" });
+  await expect(week).toBeVisible();
+  await expect(week.getByRole("button", { name: /^Adicionar tarefa em/ })).toHaveCount(7);
+  await week.getByRole("button", { name: "Planejar uma tarefa" }).click();
+  await expect(week.getByRole("button", { name: "Ter 3 nov" })).toBeVisible();
 });

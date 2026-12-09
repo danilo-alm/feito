@@ -1669,7 +1669,10 @@ body:has(.drag-overlay) {user-select:none;-webkit-user-select:none}
 .b-head h2{font-size:1.1875rem;font-weight:700}
 .b-head .icon-btn{width:44px;height:44px}
 .m-top.no-back{padding-left:16px}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin:10px 0 4px;border-bottom:1px solid var(--line)}
+/* A faixa dos dias fica num cartão: sobre o papel de parede, nada da tela flutua solto. */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:10px 0 4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.week .day-btn{border-radius:10px}
+@media (hover:hover){.week .day-btn:hover{background:var(--hover)}}
 .day-btn{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;padding:8px 0;min-width:0;border:0;background:none;color:var(--text-2);font-size:.8125rem;white-space:nowrap}
 .day-btn:hover{color:var(--text)}
 .day-btn .w{text-transform:capitalize;color:inherit}
@@ -1685,7 +1688,7 @@ h1.compact-title{font-size:inherit}
 .week-month svg{width:16px;height:16px}
 .week-bar .icon-btn{width:44px;height:44px}
 .week-bar .icon-btn:disabled{opacity:.35;background:transparent}
-.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -16px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -16px;padding:0 0 12px;border-bottom:1px solid var(--line);background:var(--surface)}
 .week-strip .day-btn{flex-direction:column;gap:6px;min-height:72px;padding:6px 0 0;outline:none}
 .week-strip .day-btn .w{font-size:.75rem;font-weight:600;color:var(--text-3)}
 .week-strip .day-btn .n{flex-direction:column;width:42px;height:42px;border:1px solid transparent;border-radius:50%;color:var(--text);font-size:1.0625rem;line-height:1.1875rem;font-weight:500;font-variant-numeric:tabular-nums;transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
@@ -2765,6 +2768,32 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .week-load-legend span{display:inline-flex;align-items:center;gap:6px}
 .week-load-legend .pace{flex:none;width:16px;height:2px;background:var(--text)}
 .week-load-legend .over{flex:none;width:11px;height:11px;border-radius:3px;background:var(--warn)}
+
+/* Em breve: dias seguidos sem tarefas formam um bloco com um botão por dia; a semana toda livre vira um cartão. */
+.free-days{margin-top:22px;padding:14px;border:1px dashed var(--line-strong);border-radius:14px;background:color-mix(in srgb,var(--surface) 72%,transparent)}
+.free-days-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:12px}
+.free-days-h h2{margin:0;font-size:.875rem;font-weight:700}
+.free-days-h span{font-size:.8125rem;color:var(--text-2)}
+.free-days-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.free-day{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text-2);font:inherit;font-size:.8125rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
+.free-day svg{flex:none;color:var(--accent-text)}
+.free-day .w{text-transform:capitalize}
+@media (hover:hover){.free-day:hover{background:var(--hover);color:var(--text)}}
+.free-day:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.free-days-editor{margin-top:10px;text-align:left}
+.free-week{margin-top:20px;padding:32px 20px 20px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;text-align:center;text-wrap:balance}
+.free-week-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text)}
+.free-week-icon svg{width:26px;height:26px}
+.free-week h2{margin:14px 0 4px;font-size:1.25rem;line-height:1.75rem;font-weight:700}
+:root[data-title-font=cozy] .free-week h2{font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600}
+.free-week p{margin:0;max-width:420px;color:var(--text-2);font-size:.875rem;line-height:1.25rem}
+.free-week-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:20px 0 24px}
+.free-week .free-days-grid{align-self:stretch;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding-top:20px;border-top:1px solid var(--line)}
+.free-week .free-day{flex-direction:column;gap:0;min-height:56px;padding:0;border-style:dashed;border-color:var(--line-strong);background:none;font-weight:500}
+.free-week .free-day svg{display:none}
+.free-week .free-day .w{font-size:.6875rem;color:var(--text-3)}
+.free-week .free-days-editor{align-self:stretch}
+@media (prefers-reduced-motion:reduce){.free-day{transition:none}}
 @media (prefers-reduced-motion:reduce){.day-load .fill{transition:none}}
 @media (forced-colors:active){.day-load .fill,.day-load .pace,.week-load-legend i{forced-color-adjust:none}}
 

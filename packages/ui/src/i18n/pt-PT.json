@@ -1611,5 +1611,12 @@
   "opcional": "opcional",
   "Não foi possível criar as tarefas de exemplo.": "Não foi possível criar as tarefas de exemplo.",
   "Acessórios sazonais": "Acessórios sazonais",
-  "Acessórios aparecem automaticamente nas épocas do ano correspondentes.": "Os acessórios aparecem automaticamente nas épocas do ano correspondentes."
+  "Acessórios aparecem automaticamente nas épocas do ano correspondentes.": "Os acessórios aparecem automaticamente nas épocas do ano correspondentes.",
+  "Dias livres": "Dias livres",
+  "Dia livre.": "Dia livre.",
+  "{0} dias livres.": "{0} dias livres.",
+  "Semana livre por enquanto": "Semana livre, por agora",
+  "Nada planejado para estes sete dias. Planeje algo ou aproveite o respiro.": "Nada planeado para estes sete dias. Planeie algo ou aproveite a pausa.",
+  "Planejar uma tarefa": "Planear uma tarefa",
+  "Ver a Entrada · {0}": "Ver a Entrada · {0}"
 }

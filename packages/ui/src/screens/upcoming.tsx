@@ -22,6 +22,21 @@ import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences"
 import { AgendaLayout, AgendaViewMenu } from "../components/agenda-view";
 import { DayLoadBar, useWeekLoad, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
+import { FreeDays, FreeWeek } from "../components/free-days";
+
+type UpcomingDay = UpcomingView["days"][number];
+
+/** Separa os dias com tarefas e junta os dias seguidos sem nada planejado num só bloco. */
+function dayBlocks(days: UpcomingDay[]) {
+  const blocks: ({ day: UpcomingDay; free?: undefined } | { free: string[] })[] = [];
+  for (const day of days) {
+    const last = blocks[blocks.length - 1];
+    if (day.tasks.length) blocks.push({ day });
+    else if (last?.free) last.free.push(day.date);
+    else blocks.push({ free: [day.date] });
+  }
+  return blocks;
+}
 
 export default function UpcomingPage() {
   const t = useT();
@@ -49,6 +64,7 @@ export default function UpcomingPage() {
   const mobile = useIsMobile();
   const [layout, setLayout] = useAgendaLayout("upcomingLayout");
   const phone = useIsPhone();
+  const scrollMargin = phone ? 16 : 80;
   const wide = isWideAgenda(layout, phone);
   const viewMenu = <AgendaViewMenu layout={layout} onChange={setLayout} />;
   const viewTools = useViewToolsSlot(!mobile);
@@ -116,11 +132,19 @@ export default function UpcomingPage() {
           {load && !wide && <WeekLoadLegend />}
           {!wide && <div className="agenda-read">
             {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout="list" days={7} />} />}
-            {data && !wide && data.days.map((day) => {
+            {data && !wide && !filter.active && data.days.every((day) => !day.tasks.length) &&
+              <FreeWeek dates={data.days.map((day) => day.date)} inbox={app.nav?.inbox.activeCount} scrollMargin={scrollMargin} />}
+            {data && !wide && (filter.active || data.days.some((day) => day.tasks.length > 0)) && dayBlocks(data.days).map((block) => {
+              if (block.free) {
+                const dates = block.free;
+                const title = dates.length === 1 ? dayTitle(dates[0]) : rangeLabel(dates[0], dates[dates.length - 1]);
+                return filter.active ? null : <FreeDays key={dates[0]} title={title} dates={dates} scrollMargin={scrollMargin} />;
+              }
+              const day = block.day;
               const title = dayTitle(day.date);
               const over = loadOf(day.date)?.over;
               return (
-                <div key={day.date} id={`day-${day.date}`} hidden={filter.active && !day.tasks.length} style={{ scrollMarginTop: phone ? 16 : 80 }}>
+                <div key={day.date} id={`day-${day.date}`} style={{ scrollMarginTop: scrollMargin }}>
                   <FlatGroup title={title} count={day.tasks.length || undefined} tasks={day.tasks} actions={actions} timeOnly
                     aside={<>
                       {!!over && <span className="day-over">{t("{0} acima do seu ritmo", [over])}</span>}
@@ -129,7 +153,6 @@ export default function UpcomingPage() {
                         <IconPlus className="sm" />
                       </button>
                     </>}
-                    empty={<div className="sub" style={{ padding: "12px 4px" }}>{t("Nada planejado.")}</div>}
                     footer={<CreateSlot slot={`add:day:${day.date}`} defaults={{ dueDate: day.date }} />} />
                 </div>
               );

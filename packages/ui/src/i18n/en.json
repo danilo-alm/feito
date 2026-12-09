@@ -1611,5 +1611,12 @@
   "opcional": "optional",
   "Não foi possível criar as tarefas de exemplo.": "Couldn't create the sample tasks.",
   "Acessórios sazonais": "Seasonal accessories",
-  "Acessórios aparecem automaticamente nas épocas do ano correspondentes.": "Accessories appear automatically during their corresponding seasons."
+  "Acessórios aparecem automaticamente nas épocas do ano correspondentes.": "Accessories appear automatically during their corresponding seasons.",
+  "Dias livres": "Free days",
+  "Dia livre.": "Free day.",
+  "{0} dias livres.": "{0} free days.",
+  "Semana livre por enquanto": "A free week, for now",
+  "Nada planejado para estes sete dias. Planeje algo ou aproveite o respiro.": "Nothing planned for these seven days. Plan something or enjoy the breather.",
+  "Planejar uma tarefa": "Plan a task",
+  "Ver a Entrada · {0}": "Open the Inbox · {0}"
 }

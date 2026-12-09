@@ -1611,5 +1611,12 @@
   "opcional": "optional",
   "Não foi possível criar as tarefas de exemplo.": "Die Beispielaufgaben konnten nicht erstellt werden.",
   "Acessórios sazonais": "Saisonale Accessoires",
-  "Acessórios aparecem automaticamente nas épocas do ano correspondentes.": "Accessoires erscheinen automatisch zu den passenden Jahreszeiten."
+  "Acessórios aparecem automaticamente nas épocas do ano correspondentes.": "Accessoires erscheinen automatisch zu den passenden Jahreszeiten.",
+  "Dias livres": "Freie Tage",
+  "Dia livre.": "Freier Tag.",
+  "{0} dias livres.": "{0} freie Tage.",
+  "Semana livre por enquanto": "Eine freie Woche, vorerst",
+  "Nada planejado para estes sete dias. Planeje algo ou aproveite o respiro.": "Für diese sieben Tage ist nichts geplant. Plane etwas oder genieß die Pause.",
+  "Planejar uma tarefa": "Aufgabe planen",
+  "Ver a Entrada · {0}": "Eingang öffnen · {0}"
 }
