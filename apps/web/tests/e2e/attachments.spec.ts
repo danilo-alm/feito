@@ -153,6 +153,52 @@ test("anexa arquivos e fotos, abre as fotos, baixa e exclui", async ({ page, api
   await expect.poll(async () => (await list()).attachments.length).toBe(2);
 });
 
+/** Arraste sintético com um arquivo, vindo de outro app ou de uma foto do próprio app. */
+async function drag(source: Locator | null, target: Locator, image: Awaited<ReturnType<typeof photo>>) {
+  const transfer = await target.page().evaluateHandle(({ name, type, data }) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0))], name, { type }));
+    return transfer;
+  }, { name: image.name, type: image.mimeType, data: image.buffer.toString("base64") });
+  await source?.dispatchEvent("dragstart", { dataTransfer: transfer });
+  await target.dispatchEvent("dragover", { dataTransfer: transfer });
+  await target.dispatchEvent("drop", { dataTransfer: transfer });
+  await source?.dispatchEvent("dragend", { dataTransfer: transfer });
+}
+
+test("arrasta a foto aberta para fora sem anexá-la de novo", async ({ page, api, isMobile }) => {
+  test.skip(isMobile, "Arrastar para outro app é coisa de mouse");
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Arrastar foto ${crypto.randomUUID()}` });
+  const list = () => api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`);
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  const tile = detail.getByRole("button", { name: "Abrir quintal.png" });
+  const target = detail.getByRole("textbox", { name: "Título", exact: true });
+
+  // Um arquivo vindo de fora anexa; a miniatura arrastada da própria tarefa, não.
+  await drag(null, target, await photo(page, "quintal.png", "#54705f"));
+  await loaded(tile.locator("img"), THUMBNAIL);
+  await drag(tile.locator("img"), target, await photo(page, "quintal.png", "#54705f"));
+  await expect.poll(async () => (await list()).attachments.length).toBe(1);
+  await expect(detail.getByRole("button", { name: /^Abrir / })).toHaveCount(1);
+
+  // A foto ampliada entrega o original, com o nome, a quem receber o arraste.
+  await tile.click();
+  const viewer = page.getByRole("dialog", { name: "quintal.png", exact: true });
+  const image = viewer.getByRole("img", { name: "quintal.png" });
+  await loaded(image, ORIGINAL);
+  await expect(image).toHaveAttribute("draggable", "true");
+  const download = await image.evaluate((node) => {
+    const dataTransfer = new DataTransfer();
+    node.dispatchEvent(new DragEvent("dragstart", { dataTransfer, bubbles: true, cancelable: true }));
+    node.dispatchEvent(new DragEvent("dragend", { dataTransfer, bubbles: true }));
+    return dataTransfer.getData("DownloadURL");
+  });
+  expect(download).toMatch(/^image\/png:quintal\.png:blob:/);
+  await viewer.getByRole("button", { name: "Aumentar zoom" }).click();
+  await expect(image).toHaveAttribute("draggable", "false");
+});
+
 test("cria a miniatura que falta quando a foto é aberta", async ({ page, api, isMobile }) => {
   const task = await api<TaskDetail>("POST", "/tasks", { title: `Miniatura ${crypto.randomUUID()}` });
   await page.goto(`/inbox?task=${task.id}`);

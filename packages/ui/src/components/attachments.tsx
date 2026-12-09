@@ -96,11 +96,18 @@ export function AttachButton({ onFiles, className, label, children }: {
   );
 }
 
-/** Soltar e colar arquivos na área. Diálogos abertos por cima dela não contam. */
+/** Arrastar uma foto do próprio app também leva "Files", mas ela já está anexada. */
+let draggingFromApp = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("dragstart", () => { draggingFromApp = true; }, true);
+  window.addEventListener("dragend", () => { draggingFromApp = false; }, true);
+}
+
+/** Soltar e colar arquivos na área. Diálogos abertos por cima dela e arrastes que começam no app não contam. */
 export function useFileDrop(enabled: boolean, onFiles: (files: PendingFile[]) => void) {
   const [dragging, setDragging] = useState(0);
   const inside = (event: { currentTarget: Element; target: EventTarget }) => event.currentTarget.contains(event.target as Node);
-  const accepts = (event: DragEvent) => enabled && inside(event) && event.dataTransfer.types.includes("Files");
+  const accepts = (event: DragEvent) => enabled && !draggingFromApp && inside(event) && event.dataTransfer.types.includes("Files");
   return {
     dragging: enabled && dragging > 0,
     onPaste: (event: ClipboardEvent) => {
@@ -398,7 +405,13 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
       <div className="pv-stage">
         <div ref={canvas} className="pv-canvas" tabIndex={-1} data-zoomed={zoom.zoomed || undefined} data-dragging={zoom.dragging || undefined}
           {...zoom.canvasProps}>
-          {shown && <img ref={image} src={content.url} alt={photo.name} draggable={false} data-animate={zoom.animate || undefined}
+          {/* Sem zoom, a foto original pode ser arrastada para outro app; com zoom, arrastar move a foto. */}
+          {shown && <img ref={image} src={content.url} alt={photo.name} draggable={!zoom.zoomed} data-animate={zoom.animate || undefined}
+            onDragStart={(event) => {
+              if (zoom.zoomed) return event.preventDefault();
+              // O Chromium entrega o arquivo com o nome original a quem aceita downloads, como o Finder.
+              event.dataTransfer.setData("DownloadURL", `${content.blob.type || "application/octet-stream"}:${photo.name}:${content.url}`);
+            }}
             style={{ transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})` }} onLoad={zoom.onImageLoad} onError={() => setBroken(photo.id)} />}
         </div>
         {error ? (

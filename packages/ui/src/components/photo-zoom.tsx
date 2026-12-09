@@ -188,6 +188,8 @@ export function usePhotoZoom(canvas: RefObject<HTMLDivElement | null>, image: Re
     canvasProps: {
       onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
         if (event.pointerType === "mouse" && event.button !== 0) return;
+        // Sem zoom, o mouse não move a foto: o arraste fica com o navegador, que leva a foto para outro app.
+        if (event.pointerType === "mouse" && view.current.scale <= 1) return;
         if (!measure()) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         pointers.current.set(event.pointerId, fromCenter(event.clientX, event.clientY));
