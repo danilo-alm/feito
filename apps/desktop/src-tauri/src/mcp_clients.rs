@@ -171,7 +171,10 @@ fn codex_connection(config: &DocumentMut, command: &str) -> Option<Connection> {
         .then_some(Connection::App)
 }
 
-fn codex_state(path: &Path, command: &str) -> ClientState {
+fn codex_state(available: bool, path: &Path, command: &str) -> ClientState {
+    if !available {
+        return ClientState::Missing;
+    }
     match read_codex_config(path)
         .ok()
         .and_then(|config| codex_connection(&config, command))
@@ -299,11 +302,11 @@ fn edit_desktop_config(
 }
 
 /// Apps opened from the desktop do not get the terminal's PATH, so the usual places are checked too.
-fn code_executable(home: &Path) -> Option<PathBuf> {
-    let names: &[&str] = if cfg!(windows) {
-        &["claude.exe", "claude.cmd"]
+fn executable(home: &Path, name: &str) -> Option<PathBuf> {
+    let names = if cfg!(windows) {
+        vec![format!("{name}.exe"), format!("{name}.cmd")]
     } else {
-        &["claude"]
+        vec![name.to_owned()]
     };
     let mut directories = vec![home.join(".local/bin"), home.join(".claude/local")];
     if cfg!(windows) {
@@ -316,6 +319,15 @@ fn code_executable(home: &Path) -> Option<PathBuf> {
         .iter()
         .flat_map(|directory| names.iter().map(|name| directory.join(name)))
         .find(|path| path.is_file())
+}
+
+fn code_executable(home: &Path) -> Option<PathBuf> {
+    executable(home, "claude")
+}
+
+/// The Codex app and CLI create their settings folder; the CLI may also be installed without it.
+fn codex_available(home: &Path, config: &Path) -> bool {
+    config.parent().is_some_and(Path::is_dir) || executable(home, "codex").is_some()
 }
 
 async fn run_code(executable: &Path, home: &Path, arguments: &[&str]) -> bool {
@@ -409,7 +421,10 @@ pub async fn mcp_clients() -> Result<Clients, String> {
             &home.join(".claude.json"),
             &command,
         ),
-        codex: codex_state(&codex_config(&home), &command),
+        codex: {
+            let config = codex_config(&home);
+            codex_state(codex_available(&home, &config), &config, &command)
+        },
     })
 }
 
@@ -519,19 +534,22 @@ mod tests {
     fn connects_codex_in_both_modes_and_removes_only_feito() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join(".codex/config.toml");
-        assert_eq!(codex_state(&path, COMMAND), ClientState::Disconnected);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        assert!(codex_available(directory.path(), &path));
+        assert_eq!(codex_state(false, &path, COMMAND), ClientState::Missing);
+        assert_eq!(codex_state(true, &path, COMMAND), ClientState::Disconnected);
         assert_eq!(
             edit_codex_config(&path, COMMAND, Some(&Connection::App)),
             Ok(None)
         );
-        assert_eq!(codex_state(&path, COMMAND), ClientState::App);
+        assert_eq!(codex_state(true, &path, COMMAND), ClientState::App);
 
         let original =
             "# Preferências\nmodel = \"example\"\n\n[mcp_servers.other]\ncommand = \"other\"\n";
         fs::write(&path, original).unwrap();
         assert_eq!(edit_codex_config(&path, COMMAND, Some(&server())), Ok(None));
         assert_eq!(
-            codex_state(&path, COMMAND),
+            codex_state(true, &path, COMMAND),
             ClientState::Server {
                 origin: ORIGIN.into()
             }

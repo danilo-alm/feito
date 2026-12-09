@@ -104,6 +104,7 @@ export const IconDuplicate = make(<><rect x="8" y="8" width="12" height="12" rx=
 export const IconCoffee = make(<><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" /><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16" /><path d="M8 3.5c0 1 1 1.5 1 2.5M12 3.5c0 1 1 1.5 1 2.5" /></>);
 export const IconExternal = make(<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />);
 export const IconEye = make(<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>);
+export const IconRefresh = make(<path d="M19.5 11A7.5 7.5 0 0 0 6 6.6L4 8.5M4 4v4.5h4.5M4.5 13A7.5 7.5 0 0 0 18 17.4l2-1.9M20 20v-4.5h-4.5" />);
 export const IconLink = make(<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />);
 export const IconHeading = make(<path d="M5 5v14M17 5v14M5 12h12" />);
 export const IconBold = make(<path d="M6 4h7a4 4 0 0 1 0 8H6V4zm0 8h8a4 4 0 0 1 0 8H6v-8z" />);
