@@ -43,6 +43,9 @@ export default function TodayPage() {
     selector: ":scope > :is(.board, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
   });
   const total = data ? data.overdue.length + data.today.length : 0;
+  // Dia sem tarefas nem atrasadas: a mesma ilustração em todos os layouts.
+  const clear = data && !filter.active && !total
+    ? <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState> : undefined;
   const mobile = useIsMobile();
   const [layout, setLayout] = useAgendaLayout("todayLayout");
   const phone = useIsPhone();
@@ -74,7 +77,7 @@ export default function TodayPage() {
           {!wide && <div className="agenda-read">
             {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout === "timeline" ? layout : "list"} />} />}
             {data && layout === "timeline" && (
-              <DayTimeline reference={data.referenceDate} actions={actions} mobile={mobile} overdue={data.overdue}
+              <DayTimeline reference={data.referenceDate} actions={actions} mobile={mobile} overdue={data.overdue} empty={clear}
                 timed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => task.dueTime)}
                 untimed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => !task.dueTime)}
                 addTask={(
@@ -90,9 +93,7 @@ export default function TodayPage() {
               <>
                 {data.overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={data.overdue.length} tasks={data.overdue} actions={actions} rescheduleAll collapsible />}
                 <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
-                  empty={filter.active ? !total && !data.completedToday?.length && filter.empty : !data.overdue.length ? (
-                    <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
-                  ) : undefined}
+                  empty={filter.active ? !total && !data.completedToday?.length && filter.empty : clear}
                   footer={(
                     <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
                       {(start) => (
@@ -114,10 +115,11 @@ export default function TodayPage() {
         {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={[data.referenceDate]}
           groups={layout === "board"
             ? groupByProject([...data.overdue, ...data.today, ...showDone ? data.completedToday ?? [] : []], app.nav, data.referenceDate, t("Entrada"))
+              .map((group) => ({ ...group, empty: clear }))
             : [
               ...data.overdue.length ? [{ key: "overdue", title: t("Atrasadas"), tasks: data.overdue, late: true }] : [],
               { key: data.referenceDate, title: t("Hoje · {0}", [shortDate(data.referenceDate)]), date: data.referenceDate,
-                tasks: [...data.today, ...showDone ? data.completedToday ?? [] : []] },
+                tasks: [...data.today, ...showDone ? data.completedToday ?? [] : []], empty: clear },
             ] satisfies AgendaGroup[]} />}
       </div>
       </ViewToolsProvider>

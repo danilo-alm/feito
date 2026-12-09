@@ -238,9 +238,11 @@ function TimelineBlock({ task, actions, style, compact }: { task: TaskItem; acti
  * Agenda: as tarefas com horário de hoje numa régua de horas, com a hora atual marcada.
  * Atrasadas e sem horário ficam ao lado (abaixo, no celular).
  */
-export function DayTimeline({ reference, timed, untimed, overdue, actions, mobile, addTask }: {
+export function DayTimeline({ reference, timed, untimed, overdue, actions, mobile, addTask, empty }: {
   reference: string; timed: TaskItem[]; untimed: TaskItem[]; overdue: TaskItem[];
   actions: TaskActions; mobile: boolean; addTask: ReactNode;
+  /** Estado vazio do dia, no grupo Sem horário quando ele está vazio. */
+  empty?: ReactNode;
 }) {
   const t = useT();
   const app = useApp();
@@ -275,7 +277,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
       )}
       <div ref={untimedZone} className={`tl-untimed${overUntimed ? " drag-over" : ""}`} onPointerDown={onPointerDown}>
         <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible
-          empty={<p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} footer={addTask} />
+          empty={empty ?? <p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} footer={addTask} />
       </div>
     </>
   );
@@ -297,7 +299,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
           ))}
           {isToday && nowIndex < 0 && sorted.length > 0 && nowLine}
         </section>
-        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible footer={addTask} />
+        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible empty={empty} footer={addTask} />
       </div>
     );
   }

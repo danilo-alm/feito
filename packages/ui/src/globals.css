@@ -764,6 +764,10 @@ button.t-origin:hover{background:var(--hover)}
 /* Painel das agendas: colunas fixas (Atrasadas e os dias), só para ver e concluir. */
 .col-h.late{color:var(--late)}
 .agenda-empty{padding:4px 6px 8px}
+/* Hoje vazio no Painel: a ilustração no lugar da coluna solitária, com o botão de adicionar. */
+.board.agenda-clear{flex-direction:column;align-items:center;justify-content:center;padding-bottom:72px}
+.agenda-clear-add{border-radius:999px;color:var(--accent-text)}
+.agenda-clear-add svg{width:16px;height:16px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 10px;display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;position:relative;transition:border-color var(--dur-base) var(--ease-out)}
 .card.sub{margin-inline-start:calc(var(--task-depth,1) * var(--task-indent-step,18px))}
 .card:hover,.card.hover-demo{border-color:var(--line-strong)}
@@ -2565,6 +2569,7 @@ svg.ic-repeat{color:var(--accent-text)}
 .ptable-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .ptable-grid{width:100%;min-width:860px;border-collapse:separate;border-spacing:0;font-size:.8125rem}
 .ptable-grid th,.ptable-grid td{text-align:left;padding:0 12px;height:42px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+.ptable-grid .ptable-empty-row td{height:auto;white-space:normal}
 .ptable-grid thead th{height:40px;font-size:.75rem;font-weight:600;color:var(--text-2);background:var(--surface-sunken);border-bottom-color:var(--line-strong);position:sticky;top:0;z-index:1}
 .ptable-grid thead th:first-child{width:44%}
 /* Divisórias só no cabeçalho, onde ficam as alças de largura. Com mouse, a largura é fixa e o texto corta. */

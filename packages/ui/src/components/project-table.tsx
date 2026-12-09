@@ -126,6 +126,8 @@ type Editing = { taskId: string; field: "date" | "priority"; anchor: HTMLElement
 export type TableGroup = {
   key: string; title?: string; roots: TaskItem[];
   sectionId?: string | null;
+  /** Mostrado no corpo do grupo quando ele não tem tarefas. */
+  empty?: ReactNode;
   add?: { slot: string; defaults: InsertDefaults };
 };
 
@@ -328,6 +330,9 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
                   </tr>
                 )}
                 {gap(sectionId, null)}
+                {!group.roots.length && group.empty && (
+                  <tr className="ptable-empty-row"><td colSpan={span}>{group.empty}</td></tr>
+                )}
                 {rowsOf(active).map((entry) => (
                   <Fragment key={entry.task.id}>
                     {row(entry, manual, sectionCollapsed)}

@@ -94,6 +94,31 @@ test("Hoje abre na Agenda, troca entre os layouts e guarda a escolha na conta", 
   await expect.poll(() => savedPreferences(page)).toMatchObject({ todayLayout: "list", todayTimeline: true });
 });
 
+test("Hoje vazio mostra Tudo em dia em todos os layouts", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  const clear = page.getByText("Tudo em dia", { exact: true });
+  // Na Agenda, a ilustração fica em Sem horário, no lugar da dica.
+  await expect(page.getByRole("region", { name: "Sem horário" }).getByText("Tudo em dia", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nada sem horário hoje.")).toHaveCount(0);
+
+  await pickLayout(page, "Agenda", "Tabela");
+  await expect(page.getByRole("table", { name: "Tarefas" }).getByText("Tudo em dia", { exact: true })).toBeVisible();
+
+  await pickLayout(page, "Tabela", "Lista");
+  await expect(clear).toBeVisible();
+
+  // No Painel, a coluna solitária da Entrada dá lugar à ilustração, com o botão de adicionar.
+  await pickLayout(page, "Lista", "Painel");
+  await expect(clear).toBeVisible();
+  await expect(page.locator(".agenda-board .column")).toHaveCount(0);
+  await page.locator(".agenda-clear").getByRole("button", { name: "Adicionar tarefa" }).click();
+  await page.keyboard.type("Regar as plantas");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".agenda-board .column .col-h")).toHaveText(["Entrada1"]);
+  await expect(clear).toHaveCount(0);
+});
+
 test("a Entrada não oferece o Painel", async ({ page }) => {
   await openAgenda(page, "/#/inbox");
   await page.getByRole("button", { name: "Mostrar: Lista" }).click();
@@ -289,6 +314,12 @@ test.describe("agendas no celular", () => {
     const title = "Reunião de obra";
     await agenda.getByRole("button", { name: title, exact: true }).tap();
     await expect(page.getByRole("dialog", { name: title, exact: true })).toBeVisible();
+  });
+
+  test("Hoje vazio mostra Tudo em dia na Agenda", async ({ page }) => {
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+    await page.goto("/#/today");
+    await expect(page.getByRole("region", { name: "Sem horário" }).getByText("Tudo em dia", { exact: true })).toBeVisible();
   });
 
   test("Em breve troca para Painel e Calendário pela folha Mostrar", async ({ page }) => {
