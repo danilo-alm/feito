@@ -1,5 +1,7 @@
 import type { Navigation, ProjectPage, ProjectStyle, ProjectSummary } from "@feito/core/types";
-import { beginProjection, setQueryData, type QueryData } from "./store";
+import { api } from "./api";
+import { inOrder } from "./manual-order";
+import { beginProjection, getQueryData, setQueryData, type QueryData } from "./store";
 
 function patchNavigation(nav: Navigation | undefined, id: string, patch: (project: ProjectSummary) => ProjectSummary) {
   return nav && { ...nav, projects: nav.projects.map((project) => project.id === id ? patch(project) : project) };
@@ -30,6 +32,41 @@ export async function restyleProject<T>(id: string, style: Partial<ProjectStyle>
   const projection = beginProjection((data) => applyStyle(data, id, style));
   try {
     return await send();
+  } finally {
+    projection.finish();
+  }
+}
+
+type SectionAnchor = { beforeSectionId: string } | { afterSectionId: string };
+
+function orderSections(page: ProjectPage | undefined, sectionIds: string[]) {
+  if (!page) return page;
+  const groups = page.groups.flatMap((group) => group.sectionId === null ? [] : [{ id: group.sectionId, group }]);
+  return {
+    ...page,
+    sections: inOrder(page.sections, sectionIds),
+    groups: [...page.groups.filter((group) => group.sectionId === null), ...inOrder(groups, sectionIds).map(({ group }) => group)],
+  };
+}
+
+export async function moveProjectSection(projectId: string, id: string, anchor: SectionAnchor) {
+  const key = `project:${projectId}`;
+  const apply = (page: ProjectPage | undefined) => {
+    if (!page?.sections.some((section) => section.id === id)) return page;
+    const sectionIds = page.sections.map((section) => section.id).filter((sectionId) => sectionId !== id);
+    const before = "beforeSectionId" in anchor;
+    const index = sectionIds.indexOf(before ? anchor.beforeSectionId : anchor.afterSectionId);
+    if (index < 0) return page;
+    sectionIds.splice(before ? index : index + 1, 0, id);
+    return orderSections(page, sectionIds);
+  };
+  const section = getQueryData<ProjectPage>(key)?.sections.find((item) => item.id === id);
+  if (!section) return;
+  const projection = beginProjection((data) => data.set(key, apply(data.get(key) as ProjectPage | undefined)));
+  try {
+    const saved = await api.sections.move(id, section.revision, anchor);
+    if (projection.active()) setQueryData<ProjectPage>(key, (page) => orderSections(page, saved.sectionIds));
+    return saved;
   } finally {
     projection.finish();
   }

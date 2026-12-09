@@ -116,6 +116,8 @@ function Painel({ open, children }: { open: boolean; children: ReactNode }) {
 - Pausa durante um arraste (`.drag-overlay` presente), porque o `@dnd-kit` mede posições. Ao soltar, `flipFrom(id, rect)` faz o item partir de onde a prévia estava.
 - Não anima quando a lista é trocada inteira (outra rota, outro projeto, outra semana) e limita a 8 fantasmas por mudança.
 
+Ao arrastar uma seção pelo puxador, suas tarefas se recolhem e o espaço no destino acompanha o tamanho da prévia do título. O arraste é vertical na Lista e na Tabela e horizontal no Painel. Ao soltar, a seção se expande na posição escolhida. O puxador também abre o menu de movimento por clique ou teclado.
+
 ## 5. Acessibilidade e robustez
 
 - **Movimento reduzido:** com `prefers-reduced-motion: reduce`, nenhuma animação roda. O CSS desliga transições e animações; `motionMs` devolve 0, então a presença desmonta na hora e o `useFlip` não anima. Nada depende de `transitionend`.

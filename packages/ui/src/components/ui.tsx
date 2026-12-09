@@ -4,7 +4,7 @@ import { useT } from "./language";
 
 import {
   createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore,
-  type ComponentPropsWithoutRef, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject,
+  type ComponentPropsWithoutRef, type CSSProperties, type MouseEventHandler, type ReactNode, type RefObject, type TouchEventHandler,
 } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage } from "../client/api";
@@ -648,7 +648,7 @@ export function useContextMenu(enabled = true) {
 
 /** Botão que abre um menu de ações (popover no desktop, folha no celular). */
 export function MenuButton({
-  label, items, children, className = "icon-btn", title, tooltip, contextMenu, note,
+  label, items, children, className = "icon-btn", title, tooltip, contextMenu, note, dragHandle,
 }: {
   label: string;
   /** Observação abaixo das opções. */
@@ -660,8 +660,18 @@ export function MenuButton({
   className?: string;
   title?: string;
   contextMenu?: ReturnType<typeof useContextMenu>;
+  dragHandle?: {
+    ref: (node: HTMLButtonElement | null) => void;
+    onMouseDown?: MouseEventHandler<HTMLButtonElement>;
+    onTouchStart?: TouchEventHandler<HTMLButtonElement>;
+  };
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const dragRef = dragHandle?.ref;
+  const setButtonRef = useCallback((node: HTMLButtonElement | null) => {
+    setAnchor(node);
+    dragRef?.(node);
+  }, [dragRef]);
   const [buttonOpen, setButtonOpen] = useState(false);
   const mobile = useIsMobile();
   const closeContextMenu = contextMenu?.close;
@@ -677,7 +687,7 @@ export function MenuButton({
   return (
     <>
       <button
-        ref={setAnchor}
+        ref={setButtonRef}
         type="button"
         className={className}
         aria-label={label}
@@ -691,6 +701,8 @@ export function MenuButton({
         }}
         onContextMenu={contextMenu?.onContextMenu}
         onPointerDown={(event) => event.stopPropagation()}
+        onMouseDown={dragHandle?.onMouseDown}
+        onTouchStart={dragHandle?.onTouchStart}
       >
         {children}
       </button>

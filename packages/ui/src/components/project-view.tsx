@@ -6,7 +6,7 @@ import { inSentence } from "../client/locale";
 
 import {
   DndContext, DragOverlay, MeasuringStrategy, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable,
-  useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
+  useSensor, useSensors, type CollisionDetection, type DragCancelEvent, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import { flushSync } from "react-dom";
 import { useRouter } from "../navigation";
@@ -32,13 +32,14 @@ import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, star
 import { isColumnBody, markColumnScroll, revealInColumn, useColumnAutoScroll } from "./column-scroll";
 import { BoardFrame } from "./board-frame";
 import { Collapse, flipFrom, motionMs, refreshFlip, useReadReveal } from "./motion";
-import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
+import { IconArchive, IconBan, IconEdit, IconGlobe, IconGrip, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
 import { usePageFilter } from "./page-filter";
 import { ProjectEmptyState } from "./project-empty-state";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
+import { SectionDropGap, SectionGrip, SectionOrderProvider, useDraggedSection, useSectionOrder } from "./section-order";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot, CreateSlot, useStartCreate } from "./task-editor";
 import { TaskRow, type ArrangeItem, type InsertSide, type SubtaskToggle } from "./task-row";
@@ -59,6 +60,7 @@ const MOUSE_NEST_THRESHOLD = 40;
 const TOUCH_NEST_THRESHOLD = 60;
 
 const collision: CollisionDetection = (args) => {
+  if (args.active.data.current?.sectionId) return [];
   const hits = pointerWithin(args);
   return hits.length ? hits : rectIntersection(args);
 };
@@ -112,6 +114,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     enabled: showCompactTitle, mobile, resetKey: `${projectId}:${page?.project.status}`,
   });
   const [drag, setDrag] = useState<DragState | null>(null);
+  const board = page?.project.view.layout === "board" && !page.project.isInbox;
+  const sectionOrder = useSectionOrder(page, projectContent, board, filter.active);
   const [collapsedSections, setCollapsedSections] = useState<ReadonlySet<string>>(() => new Set());
   const collapsedTasks = useCollapsedTasks();
   // Filtrando, uma subtarefa encontrada aparece mesmo sob uma tarefa recolhida.
@@ -152,7 +156,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
 
   useTouchScrollGuard();
   useColumnAutoScroll(drag?.startY ?? null);
-  const dragging = !!drag;
+  const dragging = !!drag || !!sectionOrder.context.drag;
   const gapMotion = useRef({ timer: 0, changedAt: 0 });
   // Quando as linhas passam mais rápido que a animação, o espaço troca de lugar na hora.
   const skipGapMotion = useCallback(() => {
@@ -276,7 +280,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
 
   const { project } = page;
   const view = project.view;
-  const board = view.layout === "board" && !project.isInbox;
   const calendar = view.layout === "calendar";
   // No celular a Tabela vira Lista, como no Todoist: as colunas não cabem na largura.
   const table = view.layout === "table" && !phone;
@@ -299,6 +302,10 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const onDragStart = (event: DragStartEvent) => {
     listenPointer(true);
     lastMove.current = null;
+    if (event.active.data.current?.sectionId) {
+      sectionOrder.start(event);
+      return;
+    }
     const id = String(event.active.id);
     const task = tasks.get(id);
     const origin = originSlot(page, id, tasks, collapsedDuringDrag);
@@ -316,6 +323,10 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   };
   const onDragMove = (event: DragMoveEvent) => {
     lastMove.current = event;
+    if (event.active.data.current?.sectionId) {
+      sectionOrder.update(event);
+      return;
+    }
     if (!drag) return;
     const x = pointerX(event);
     const y = pointerY(event);
@@ -369,6 +380,11 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     if (drag) flipFrom(drag.activeId, document.querySelector<HTMLElement>(".drag-overlay"));
   };
   const onDragEnd = (event: DragEndEvent) => {
+    if (event.active.data.current?.sectionId) {
+      sectionOrder.finish(event);
+      listenPointer(false);
+      return;
+    }
     settle();
     const state = drag;
     setDrag(null);
@@ -390,7 +406,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     }
     void execute(state.activeId, state.plan);
   };
-  const onDragCancel = () => {
+  const onDragCancel = (event: DragCancelEvent) => {
+    if (event.active.data.current?.sectionId) {
+      sectionOrder.finish();
+      listenPointer(false);
+      return;
+    }
     settle();
     setDrag(null);
     toast(t("Arraste cancelado — a tarefa voltou ao lugar"));
@@ -429,15 +450,9 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   };
   const sectionMenu = (sectionId: string): MenuItem[] => {
     const section = page.sections.find((item) => item.id === sectionId)!;
-    const index = page.sections.indexOf(section);
-    const move = (anchor: { afterSectionId?: string; beforeSectionId?: string }) =>
-      app.run(() => api.sections.move(section.id, section.revision, anchor), { success: t("Seção reordenada"), revalidate: (cached) => cached === key });
     return [
       { label: t("Editar seção"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: () => setSectionToEdit(section) },
-      { label: board ? t("Mover para a esquerda") : t("Mover para cima"), icon: <IconArrowUp />, disabled: index === 0,
-        onSelect: () => void move({ beforeSectionId: page.sections[index - 1]?.id }) },
-      { label: board ? t("Mover para a direita") : t("Mover para baixo"), icon: <IconArrowDown />, disabled: index === page.sections.length - 1,
-        onSelect: () => void move({ afterSectionId: page.sections[index + 1]?.id }) },
+      ...sectionOrder.context.items(sectionId),
       "separator",
       { label: t("Excluir seção…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
         const ok = await app.confirm({
@@ -545,7 +560,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         </div>}
       </Dialog>
       <ViewToolsProvider value={viewTools.slot}>
-      <div className="project-content" ref={projectContent}>
+      <div className="project-content" ref={projectContent} data-section-drag={sectionOrder.context.drag || sectionOrder.context.settling ? "" : undefined}>
         <div style={{ padding: "4px 32px 0" }} className="project-head">
           <div className={wide ? "" : "col"}>
             <div className="page-h" onContextMenu={contextMenu.onContextMenu}>
@@ -562,7 +577,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
               <div className="banner warn">
                 <IconBan style={{ width: 16, height: 16, color: "var(--p2)" }} />
                 <span style={{ flex: 1 }}>
-                  {t("Ordenação por")}{" "}{inSentence(t(SORT_LABEL[view.sortMode]))}{t(": reordenar por posição está desativado.")}{board ? t(" Ainda dá para arrastar entre colunas e criar subtarefas.") : t(" Use o menu ⋯ para mudar de seção.")}
+                  {t("Ordenação por")}{" "}{inSentence(t(SORT_LABEL[view.sortMode]))}{t(": reordenar por posição está desativado para tarefas.")}{board ? t(" Ainda dá para arrastar entre colunas e criar subtarefas.") : t(" Use o menu ⋯ para mudar de seção.")}
                 </span>
                 <button type="button" className="btn ghost" style={{ height: 30, color: "var(--accent-text)" }} onClick={() => void changeView({ sortMode: "manual" })}>
                   {t("Voltar a Manual")}</button>
@@ -571,7 +586,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           </div>
         </div>
         {calendar && <ProjectCalendar page={page} actions={actions} archived={archived} mobile={mobile} />}
-        {!calendar && <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragMove={onDragMove}
+        {!calendar && <SectionOrderProvider value={sectionOrder.context}>
+        <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragMove={onDragMove}
           onDragOver={(event) => { if (lastMove.current) onDragMove(event); }}
           autoScroll={{ threshold: { x: 0.1, y: 0.1 }, acceleration: 8, layoutShiftCompensation: false,
             canScroll: (element) => !isColumnBody(element) }}
@@ -592,13 +608,16 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
               filtering={filter.active} filterEmpty={filter.active && filter.empty} tasks={tasks} renderTask={renderTask} indicator={indicator} targetSection={targetSection}
               dropGap={dropGap} dragging={drag?.live ?? false} sectionMenu={sectionMenu} renameSection={renameSection} archived={archived} />}
           <DragOverlay dropAnimation={null} style={{ pointerEvents: "none" }}>
-            {dragActive && (
+            {sectionOrder.preview ? (
+              <div className="drag-overlay section-preview" aria-hidden="true"><IconGrip /><span>{sectionOrder.preview.name}</span></div>
+            ) : dragActive && (
               <div className="drag-overlay" style={{ width: board ? 280 : table ? 320 : undefined }}>
                 <TaskRow task={dragActive} actions={actions} variant={board ? "card" : "row"} noMenu extraClass="is-dragging" style={{ paddingLeft: 10 }} />
               </div>
             )}
           </DragOverlay>
-        </DndContext>}
+        </DndContext>
+        </SectionOrderProvider>}
       </div>
       </ViewToolsProvider>
       {actions.moveDialog}
@@ -704,12 +723,17 @@ function DropGap({ open, height, depth, message }: { open: boolean; height: numb
   );
 }
 
-function GroupDrop({ sectionId, className, children, label, as = "section", id, hidden }: {
-  sectionId: string | null; className: string; children: ReactNode; label: string; as?: "section" | "div"; id?: string; hidden?: boolean;
+function GroupDrop({ sectionId, className, children, label, board = false, id, hidden }: {
+  sectionId: string | null; className: string; children: ReactNode; label: string; board?: boolean; id?: string; hidden?: boolean;
 }) {
   const drop = useTaskGroupDrop(sectionId);
-  const Tag = as;
-  return <Tag {...drop} id={id} hidden={hidden} className={className} aria-label={label}>{children}</Tag>;
+  const source = useDraggedSection() === sectionId;
+  return (
+    <section {...drop} id={id} hidden={hidden} className={className} data-section-source={source || undefined}
+      aria-label={label} inert={source} aria-hidden={source || undefined}>
+      {!board && sectionId !== null ? <SectionContents collapsed={source}>{children}</SectionContents> : children}
+    </section>
+  );
 }
 
 type LayoutProps = {
@@ -923,8 +947,9 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
   const contextMenu = useContextMenu(showMenu);
   const title = name ?? t(unnamedColumnTitle);
   return (
-    <div className={board ? "col-h" : "sec-h"} data-flip={board ? undefined : `sec:${sectionId ?? "none"}`}
+    <div className={board ? "col-h" : "sec-h"} data-flip={`sec:${sectionId ?? "none"}`}
       style={name === null ? { color: "var(--text-2)" } : undefined} onContextMenu={contextMenu.onContextMenu}>
+      <SectionGrip id={sectionId} title={title} />
       {onToggle && <SectionCollapseButton collapsed={collapsed} onToggle={onToggle} />}
       <SectionTitle sectionId={sectionId} name={name} archived={archived} renameSection={renameSection} />
       <span className="count">{count}</span>
@@ -1010,18 +1035,22 @@ function ListLayout({ page, collapsed, collapsedSections, onToggleSection, filte
             </>
           );
           return (
-            <GroupDrop key={group.sectionId ?? "none"} sectionId={group.sectionId} label={title ?? (project.isInbox ? t("Entrada") : t("Tarefas do projeto"))}
-              className={`list-group${over ? " over" : ""}`} hidden={filtering && !active.length && !done.length}>
-              {hasHeader ? (
-                <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
-                  archived={archived} renameSection={renameSection} sectionMenu={sectionMenu}
-                  collapsed={sectionCollapsed} onToggle={onToggleSection && (() => onToggleSection(group.sectionId))} />
-              ) : <div style={{ height: 10 }} />}
-              {sectionCollapsed && dropGap(group.sectionId, null)}
-              {hasHeader ? <SectionContents collapsed={sectionCollapsed}>{content}</SectionContents> : content}
-            </GroupDrop>
+            <Fragment key={group.sectionId ?? "none"}>
+              {group.sectionId !== null && (!filtering || active.length > 0 || done.length > 0) && <SectionDropGap before={group.sectionId} />}
+              <GroupDrop sectionId={group.sectionId} label={title ?? (project.isInbox ? t("Entrada") : t("Tarefas do projeto"))}
+                className={`list-group${over ? " over" : ""}`} hidden={filtering && !active.length && !done.length}>
+                {hasHeader ? (
+                  <SectionHeader sectionId={group.sectionId} name={title} count={activeCounts.get(group.sectionId) ?? 0}
+                    archived={archived} renameSection={renameSection} sectionMenu={sectionMenu}
+                    collapsed={sectionCollapsed} onToggle={onToggleSection && (() => onToggleSection(group.sectionId))} />
+                ) : <div style={{ height: 10 }} />}
+                {sectionCollapsed && dropGap(group.sectionId, null)}
+                {hasHeader ? <SectionContents collapsed={sectionCollapsed}>{content}</SectionContents> : content}
+              </GroupDrop>
+            </Fragment>
           );
         })}
+        <SectionDropGap before={null} />
         {!project.isInbox && !archived && (
           <div className="mobile-only" style={{ paddingTop: 12 }}>
             {adding === "end"
@@ -1093,7 +1122,8 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
           const columnDrop = target && indicator?.type === "group";
           return (
             <Fragment key={group.sectionId ?? "none"}>
-              <GroupDrop sectionId={group.sectionId} as="section" label={t("Coluna {0}", [title])} id={`col-${group.sectionId ?? "none"}`}
+              {group.sectionId !== null && shown.has(group.sectionId) && <SectionDropGap before={group.sectionId} horizontal />}
+              <GroupDrop sectionId={group.sectionId} board label={t("Coluna {0}", [title])} id={`col-${group.sectionId ?? "none"}`}
                 className={`column${target ? " target" : ""}`} hidden={!shown.has(group.sectionId)}>
                 <SectionHeader board sectionId={group.sectionId} name={name} count={active.length}
                   archived={archived} renameSection={renameSection} sectionMenu={sectionMenu} />
@@ -1121,6 +1151,7 @@ function BoardLayout({ page, collapsed, tasks, renderTask, indicator, targetSect
             </Fragment>
           );
         })}
+        <SectionDropGap before={null} horizontal />
         {filterEmpty && !shown.size && <div className="board-empty">{filterEmpty}</div>}
         {!archived && !filtering && (adding ? (
           <div className="col-new-editor">

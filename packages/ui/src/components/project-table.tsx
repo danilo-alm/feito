@@ -15,6 +15,7 @@ import { IconArrowUp, IconCalendar, IconCheck, IconFlag, IconMore, IconPlus, Ico
 import { useT } from "./language";
 import { DatePicker, PriorityMenu } from "./pickers";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
+import { SectionDropGap, SectionGrip, useDraggedSection } from "./section-order";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, TaskRing, type ArrangeItem } from "./task-row";
@@ -185,6 +186,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
 }) {
   const t = useT();
   const app = useTaskView();
+  const draggedSection = useDraggedSection();
   const [columns, setColumnsState] = useState<TableColumn[]>(DEFAULT_COLUMNS);
   const [sort, setSort] = useState<TableSort>(null);
   const [editing, setEditing] = useState<Editing>(null);
@@ -319,14 +321,18 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
             const sectionId = group.sectionId ?? null;
             const canCollapse = group.title !== undefined && group.sectionId !== undefined && !!collapsedSections;
             const sectionCollapsed = canCollapse ? collapsedSections.has(group.key) : undefined;
+            const source = draggedSection === sectionId;
+            const bodyCollapsed = source || sectionCollapsed;
             const content = (
               <>
                 {group.title !== undefined && (
                   <tr className="ptable-group">
-                    <th scope="colgroup" colSpan={span}>
+                    <TableCell header colSpan={span} collapsed={canCollapse && sectionId !== null ? source : undefined}
+                      flip={sectionId === null ? undefined : `sec:${sectionId}`}>
+                      <SectionGrip id={sectionId} title={group.title} />
                       {canCollapse && onToggleSection && <SectionCollapseButton collapsed={sectionCollapsed ?? false} onToggle={() => onToggleSection(sectionId)} />}
                       {group.title}<span className="count">{active.length}</span>
-                    </th>
+                    </TableCell>
                   </tr>
                 )}
                 {gap(sectionId, null)}
@@ -335,13 +341,13 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
                 )}
                 {rowsOf(active).map((entry) => (
                   <Fragment key={entry.task.id}>
-                    {row(entry, manual, sectionCollapsed)}
-                    {!sectionCollapsed && !manual?.moving.has(entry.task.id) && gap(sectionId, entry.task.id)}
+                    {row(entry, manual, bodyCollapsed)}
+                    {!bodyCollapsed && !manual?.moving.has(entry.task.id) && gap(sectionId, entry.task.id)}
                   </Fragment>
                 ))}
                 {!archived && group.add && (
-                  <tr className="ptable-add" inert={sectionCollapsed} aria-hidden={sectionCollapsed || undefined}>
-                    <TableCell colSpan={span} collapsed={sectionCollapsed}>
+                  <tr className="ptable-add" inert={bodyCollapsed} aria-hidden={bodyCollapsed || undefined}>
+                    <TableCell colSpan={span} collapsed={bodyCollapsed}>
                       <AddTaskSlot slot={group.add.slot} defaults={group.add.defaults}>
                         {(start) => (
                           <button type="button" className="add-task" onClick={start}><span className="plus"><IconPlus /></span>{t("Adicionar tarefa")}</button>
@@ -352,20 +358,24 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
                 )}
                 {done.length > 0 && (
                   <Fragment>
-                    <tr className="ptable-group ptable-done-h" inert={sectionCollapsed} aria-hidden={sectionCollapsed || undefined}>
-                      <TableCell header colSpan={span} collapsed={sectionCollapsed}>{t("Concluídas")}<span className="count">{done.length}</span></TableCell>
+                    <tr className="ptable-group ptable-done-h" inert={bodyCollapsed} aria-hidden={bodyCollapsed || undefined}>
+                      <TableCell header colSpan={span} collapsed={bodyCollapsed}>{t("Concluídas")}<span className="count">{done.length}</span></TableCell>
                     </tr>
-                    {rowsOf(done).map((entry) => row(entry, undefined, sectionCollapsed))}
+                    {rowsOf(done).map((entry) => row(entry, undefined, bodyCollapsed))}
                   </Fragment>
                 )}
               </>
             );
             return group.sectionId !== undefined ? (
-              <TableSection key={group.key} sectionId={sectionId} title={group.title} disabled={!manual}>{content}</TableSection>
+              <Fragment key={group.key}>
+                {sectionId !== null && <SectionDropGap before={sectionId} columns={span} />}
+                <TableSection sectionId={sectionId} title={group.title} disabled={!manual} source={source}>{content}</TableSection>
+              </Fragment>
             ) : (
               <tbody key={group.key} aria-label={group.title}>{content}</tbody>
             );
           })}
+          <SectionDropGap before={null} columns={span} />
         </table>
       </div>
       {empty}
@@ -383,19 +393,19 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
   );
 }
 
-function TableSection({ sectionId, title, disabled, children }: {
-  sectionId: string | null; title?: string; disabled: boolean; children: ReactNode;
+function TableSection({ sectionId, title, disabled, source, children }: {
+  sectionId: string | null; title?: string; disabled: boolean; source: boolean; children: ReactNode;
 }) {
   const drop = useTaskGroupDrop(sectionId, disabled);
-  return <tbody {...drop} aria-label={title}>{children}</tbody>;
+  return <tbody {...drop} data-section-source={source || undefined} inert={source} aria-hidden={source || undefined} aria-label={title}>{children}</tbody>;
 }
 
-function TableCell({ children, collapsed, header, colSpan }: {
-  children: ReactNode; collapsed?: boolean; header?: boolean; colSpan?: number;
+function TableCell({ children, collapsed, header, colSpan, flip }: {
+  children: ReactNode; collapsed?: boolean; header?: boolean; colSpan?: number; flip?: string;
 }) {
   const Cell = header ? "th" : "td";
   return (
-    <Cell colSpan={colSpan} scope={header ? "colgroup" : undefined} className={collapsed !== undefined ? "ptable-section-cell" : undefined}>
+    <Cell colSpan={colSpan} scope={header ? "colgroup" : undefined} data-flip={flip} className={collapsed !== undefined ? "ptable-section-cell" : undefined}>
       {collapsed !== undefined ? (
         <SectionContents collapsed={collapsed}><div className="ptable-section-cell-content">{children}</div></SectionContents>
       ) : children}

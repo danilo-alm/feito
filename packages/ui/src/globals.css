@@ -753,8 +753,8 @@ button.t-origin:hover{background:var(--hover)}
 .add-sec-m .plus{color:var(--accent-text)}
 
 /* Painel */
-.board{--task-indent-step:18px;flex:1;display:flex;gap:16px;overflow:hidden;padding:12px 32px 32px;align-items:flex-start}
-.column{flex:0 0 288px;display:flex;flex-direction:column;border-radius:12px;padding:4px 6px 8px;min-height:120px}
+.board{--task-indent-step:18px;--board-gap:16px;flex:1;display:flex;gap:var(--board-gap);overflow:hidden;padding:12px 32px 32px;align-items:flex-start}
+.column{flex:0 0 var(--column-width,288px);display:flex;flex-direction:column;border-radius:12px;padding:4px 6px 8px;min-height:120px}
 .column.target{background:var(--accent-soft);outline:2px dashed var(--accent);outline-offset:-2px}
 .col-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.875rem;padding:8px 6px 10px}
 .col-h .count{font-weight:500;color:var(--text-2);font-size:.8125rem}
@@ -805,6 +805,19 @@ button.t-origin:hover{background:var(--hover)}
 .drop-gap>.ins.bad{background:var(--late)}
 .drop-gap>.ins.bad::before{border-color:var(--late)}
 .drop-gap>.bad-tag{position:absolute;inset-inline-end:0;top:0;transform:translateY(-50%);z-index:3}
+.section-grip{display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:24px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--text-2);cursor:grab;touch-action:manipulation;-webkit-touch-callout:none}
+.section-grip:hover,.section-grip[aria-expanded=true]{background:var(--hover);color:var(--text)}
+.section-grip svg,.section-preview svg{width:16px;height:16px;flex:none}
+.section-preview{display:flex;align-items:center;gap:8px;width:max-content;max-width:min(200px,70vw);padding:9px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);box-shadow:var(--lift);color:var(--text);font-size:.875rem;font-weight:700}
+.section-preview>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.section-preview svg{color:var(--accent-text)}
+.board>.section-column-gap{flex:none;width:0;height:var(--section-preview-height);margin-inline-start:calc(-1 * var(--board-gap));transition-property:width}
+.board>.section-column-gap[data-open]{width:var(--drop-gap);height:var(--section-preview-height)}
+.section-column-gap>.ins{inset:0 auto 0 var(--board-gap);width:2px;height:auto;margin:0}
+.section-column-gap>.ins::before{top:0;left:-4px}
+[data-section-drag]{overflow-anchor:none}
+[data-section-drag] .board{scroll-snap-type:none}
+@media (pointer:coarse){.section-grip{width:36px;height:40px}}
 .bad-tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;background:var(--late);color:var(--bg);font-size:.75rem;font-weight:600}
 .bad-tag svg{width:13px;height:13px}
 .landed{animation:none;box-shadow:0 0 0 2px var(--accent-soft),inset 0 0 0 1px var(--accent);border-radius:10px}
@@ -1770,15 +1783,15 @@ h1.compact-title{font-size:inherit}
 .week-picker .cal-day:disabled{opacity:.4;background:transparent;cursor:default}
 .list-group .add-sec-zone{padding:2px 0 0}
 .list-group .add-sec{height:26px}
-.list-group+.list-group .sec-h{padding-top:14px}
+.list-group~.list-group .sec-h{padding-top:14px}
 .section-collapse{flex:none;width:24px;height:24px;margin-inline-start:-4px;color:var(--text-2)}
 .section-collapse svg{width:15px;height:15px;transition:transform var(--dur-base) var(--ease-out)}
 .section-collapse[aria-expanded=false] svg{transform:rotate(-90deg)}
 .sec-h>.section-collapse{margin-inline-start:-4px;margin-inline-end:0}
 .ptable-group .section-collapse{vertical-align:middle;margin-inline-end:4px}
+.ptable-group .section-grip{margin-inline-end:4px}
 .qa-title:focus-visible,.qa-desc:focus-visible,.title-input:focus-visible,.desc-input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--focus);border-radius:6px 6px 0 0}
 .board{align-items:stretch}
-.column{flex:0 0 288px}
 .project-content{flex:1;overflow-y:auto}
 .project-content>.content{overflow:visible}
 /* Painel: a tela fica parada e cada coluna rola o próprio conteúdo, com o cabeçalho à vista.
@@ -1788,6 +1801,9 @@ h1.compact-title{font-size:inherit}
 .project-content>.board-frame{flex:1 0 var(--board-min);min-height:0}
 .project-content>.board-frame>.board{padding-bottom:0}
 .project-content>.board-frame>.board>.column{min-height:0;max-height:none;overflow:hidden;padding-inline:0;padding-bottom:0}
+.project-content .board>.column{transition:flex-basis var(--dur-base) var(--ease-out),margin-inline-end var(--dur-base) var(--ease-out)}
+.project-content .board>.column[data-section-source]{flex-basis:0;margin-inline-end:calc(-1 * var(--board-gap))}
+.project-content .board>.column>:is(.col-h,.col-body){min-inline-size:var(--column-width,288px)}
 .project-content>.board-frame>.board>.column>.col-h{min-height:40px;padding:8px 12px 4px}
 /* As colunas descem até a borda da janela; a folga do fim fica dentro da rolagem. */
 .col-body{display:flex;flex:1;flex-direction:column;min-height:0;position:relative;overflow:hidden auto;scrollbar-width:thin;padding:6px 6px calc(24px + env(safe-area-inset-bottom,0px))}
@@ -1795,6 +1811,8 @@ h1.compact-title{font-size:inherit}
 /* Longe do topo, as tarefas esmaecem ao passar sob o cabeçalho da coluna, em vez de sumirem num corte seco. */
 @property --col-fade{syntax:"<length>";inherits:false;initial-value:0px}
 .col-body{--col-fade:0px;mask-image:linear-gradient(transparent,#000 var(--col-fade));transition:--col-fade var(--dur-fast) var(--ease-out)}
+.project-content .column>.col-body{clip-path:inset(0);transition:--col-fade var(--dur-fast) var(--ease-out),clip-path var(--dur-base) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
+.project-content .column[data-section-source]>.col-body{clip-path:inset(0 0 100%);opacity:0}
 .col-body[data-scrolled]{--col-fade:28px}
 @media (prefers-reduced-transparency:reduce){.col-body{mask-image:none}}
 .column[hidden]{display:none}
@@ -1943,7 +1961,7 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .t-acts{opacity:1}
   /* O encaixe para na mesma margem do título, e não na borda da tela. */
   .board{padding:8px 16px 140px;scroll-padding-inline:16px;scroll-snap-type:x mandatory;height:calc(100dvh - 200px)}
-  .column{flex:0 0 min(300px,82vw);scroll-snap-align:start;background:var(--surface-sunken);padding:6px 8px 8px}
+  .column{--column-width:min(300px,82vw);scroll-snap-align:start;background:var(--surface-sunken);padding:6px 8px 8px}
   /* Painel no celular: a altura fica presa à janela, e as colunas terminam acima da barra de abas. */
   .main:has(>.project-content>.board-frame){height:100dvh;min-height:0;overflow:hidden}
   .project-content:has(>.board-frame){--board-min:min(360px,calc(100dvh - var(--mobile-header-height)));overflow:hidden auto}
@@ -2757,7 +2775,8 @@ html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!impo
 .ptable-grid .ptable-section-cell{height:0;padding:0;border-bottom:0}
 .ptable-section-cell-content{display:grid;align-content:center;justify-items:start;min-height:42px;padding-inline:12px;border-bottom:1px solid var(--line)}
 .ptable-section-cell-content>.ptable-task,.ptable-section-cell-content>.ptable-desc,.ptable-add .ptable-section-cell-content>*{justify-self:stretch}
-.ptable-done-h .ptable-section-cell-content{display:block;min-height:36px;padding-block:8px}
+.ptable-group .ptable-section-cell-content{display:block;min-height:36px;align-content:center}
+.ptable-done-h .ptable-section-cell-content{padding-block:8px}
 .ptable-add .ptable-section-cell-content{min-height:0;padding-inline:8px}
 /* Toque ou janela estreita: sem largura mínima, título em até duas linhas e células mais justas, para caber em tablets. */
 @media (pointer:coarse),(max-width:599px){

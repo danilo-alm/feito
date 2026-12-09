@@ -1,9 +1,11 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
-import { applySavedProject, restyleProject } from "@feito/ui/client/project-mutations";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@feito/ui/client/api";
+import { applySavedProject, moveProjectSection, restyleProject } from "@feito/ui/client/project-mutations";
 import { clearCache, getQueryData, setQueryData, useQuery } from "@feito/ui/client/store";
-import type { Navigation, ProjectPage, ProjectSummary } from "@feito/core/types";
+import type { Navigation, ProjectPage, ProjectSummary, Section } from "@feito/core/types";
+import { defaultsForView } from "@feito/core/validation/product";
 
 // Dados sintéticos: as respostas do servidor são controladas pelo teste.
 const summary = {
@@ -40,7 +42,10 @@ function delayedWrite(saved: Partial<ProjectSummary>) {
   };
 }
 
-afterEach(() => clearCache());
+afterEach(() => {
+  clearCache();
+  vi.restoreAllMocks();
+});
 
 describe("ícone e cor do projeto", () => {
   it("mostra a escolha no título e na navegação antes da resposta e mantém a cópia do servidor", async () => {
@@ -79,4 +84,25 @@ describe("ícone e cor do projeto", () => {
     expect(state.title()).toEqual(["flag", null]);
     expect(state.sidebar()).toEqual(["flag", null]);
   });
+});
+
+it("antecipa a ordem das seções e desfaz apenas esse movimento se a gravação falhar", async () => {
+  const sections: Section[] = ["a", "b", "c"].map((id) => ({ id, name: id, description: "", revision: 1, taskCount: 1 }));
+  const groups = [null, ...sections.map(({ id }) => id)].map((sectionId) => ({ sectionId, rootIds: [`task:${sectionId}`] }));
+  const read = query<ProjectPage>("project:project", {
+    project: { ...summary, view: defaultsForView }, sections, groups, referenceDate: "2026-12-09", tasks: [],
+  });
+  let reject!: (error: Error) => void;
+  const response = new Promise<{ sectionIds: string[] }>((_, fail) => { reject = fail; });
+  const send = vi.spyOn(api.sections, "move").mockReturnValue(response);
+
+  const moved = moveProjectSection("project", "c", { beforeSectionId: "a" });
+  expect(send).toHaveBeenCalledWith("c", 1, { beforeSectionId: "a" });
+  expect(read().sections.map(({ id }) => id)).toEqual(["c", "a", "b"]);
+  expect(read().groups).toEqual([groups[0], groups[3], groups[1], groups[2]]);
+
+  applySavedProject({ ...summary, revision: 2, name: "Renomeado" });
+  reject(new Error("falha"));
+  await expect(moved).rejects.toThrow("falha");
+  expect(read()).toMatchObject({ project: { name: "Renomeado" }, sections, groups });
 });
