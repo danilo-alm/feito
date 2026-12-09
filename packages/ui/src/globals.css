@@ -2557,96 +2557,139 @@ svg.ic-repeat{color:var(--accent-text)}
   }
 }
 
-/* ---------- Calendário do projeto ---------- */
-.pcal{display:flex;flex-direction:column;gap:12px}
-.pcal-bar,.ptable-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px}
+/* ---------- Calendário ---------- */
+.pcal{--pcal-all-day-min:88px;display:flex;flex-direction:column;gap:12px}
+/* No computador, o calendário ocupa a altura que sobra até o fim da janela e rola por dentro. */
+.project-content:has(>.pcal){display:flex;flex-direction:column;min-height:0}
+.project-content:has(>.pcal)>:not(.pcal){flex:none}
+.project-content>.pcal{flex:1 1 auto;min-height:420px;padding-bottom:24px}
+.pcal>.pcal-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.pcal-bar,.ptable-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px}
 .pcal-bar .btn.on,.ptable-bar .btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
 .pcal-bar .btn svg,.ptable-bar .btn svg{width:16px;height:16px}
-.pcal-bar .btn.on .badge{background:var(--surface);border-color:transparent;color:var(--accent-text)}
-.pcal-nav{display:flex;align-items:center;gap:2px}
-.pcal-nav .btn{margin-inline-end:6px}
-.pcal-title{margin:0 auto 0 8px;font-size:1.25rem;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
-.pcal-body{display:flex;align-items:flex-start;gap:16px}
-.pcal-scroll{flex:1;min-width:0;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.pcal-month{min-width:720px}
-.pcal-dows,.pcal-cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.pcal-dows span{padding:8px 10px;font-size:.75rem;font-weight:600;color:var(--text-2);border-bottom:1px solid var(--line);background:var(--bg)}
-.pcal-cell{min-width:0;min-height:128px;padding:6px 6px 8px;display:flex;flex-direction:column;gap:3px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.pcal-cell:nth-child(7n){border-right:0}
-.pcal-cells>.pcal-cell:nth-last-child(-n+7){border-bottom:0}
-.pcal-cell.weekend{background:color-mix(in srgb,var(--surface) 65%,var(--surface-sunken))}
-.pcal-cell.out{background:var(--surface-sunken)}
-.pcal-cell.out .pcal-dnum{color:var(--text-3)}
-.pcal-nodate.target{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft)}
-.pcal-dhead{display:flex;align-items:center;justify-content:space-between;min-height:26px;padding:0 2px 2px}
-.pcal-dnum{display:grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border-radius:13px;font-size:.75rem;font-weight:600;color:var(--text-2)}
-.today>.pcal-dhead .pcal-dnum,.pcal-wday.today .pcal-dnum{background:var(--accent);color:var(--on-accent)}
+.pcal-bar .btn.on .badge:not(.late){background:var(--surface);border-color:transparent;color:var(--accent-text)}
+.pcal-nav{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.pcal-nav>button{height:34px;border:0}
+.pcal-nav .icon-btn{width:34px}
+.pcal-nav .icon-btn svg{width:16px;height:16px}
+.pcal-nav .btn{padding-inline:10px}
+.pcal-nav .btn:hover{background:var(--hover)}
+.pcal-nav>button:focus-visible{outline-offset:-2px}
+.pcal-nav .icon-btn:disabled{opacity:.4;background:transparent;color:var(--text-2)}
+@media (pointer:coarse){
+  .pcal-nav>button{height:44px}
+  .pcal-nav .icon-btn{width:44px}
+}
+.pcal-title{margin:0 auto 0 0;font-size:1.25rem;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.pcal-year{font-weight:500;color:var(--text-2)}
+.badge.late{background:color-mix(in srgb,var(--late) 12%,var(--surface));border-color:transparent;color:var(--late);font-weight:700}
+.pcal-late{padding:0 10px 0 12px}
+.pcal-late .pcal-late-icon{color:var(--late)}
+.pcal-late .pcal-late-panel{color:var(--text-2)}
+.pcal-scroll{min-width:0;overflow-x:auto;isolation:isolate;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pcal-view{min-height:100%;display:flex;flex-direction:column}
+.pcal-dnum{display:grid;place-items:center;min-width:26px;height:26px;padding:0 4px;box-sizing:border-box;border-radius:13px;font-size:.75rem;font-weight:600;color:var(--text-2)}
+.pcal-wday.today .pcal-dnum{background:var(--accent);color:var(--on-accent)}
 .pcal-add{width:26px;height:26px;border:0;border-radius:6px;background:none;color:var(--text-2);display:grid;place-items:center;opacity:0;padding:0;transition:opacity var(--dur-fast) var(--ease-out)}
 .pcal-add svg{width:14px;height:14px}
 .pcal-add:hover{background:var(--hover);color:var(--accent-text)}
-.pcal-cell:hover .pcal-add,.pcal-wday:hover .pcal-add,.pcal-add:focus-visible{opacity:1}
+.pcal-wday:hover .pcal-add,.pcal-add:focus-visible{opacity:1}
 .pcal-chip{display:flex;align-items:center;gap:6px;width:100%;min-height:26px;padding:2px 6px;border:1px solid transparent;border-radius:6px;background:var(--pcs);color:var(--text);font-size:.75rem;line-height:1.125rem;text-align:left;touch-action:manipulation}
-.pcal-chip.p4{background:var(--surface-sunken)}
-.pcal-chip:hover{border-color:var(--pc)}
-.pcal-chip[aria-describedby]{cursor:grab}
-.pcal-ring{width:12px;height:12px;flex:none;border-radius:50%;border:1.6px solid var(--pc)}
+.pcal-chip.p4,.pcal-block.p4{background:var(--surface-sunken)}
+.pcal-chip:hover,.pcal-block:hover{border-color:var(--pc)}
+.pcal-chip[aria-describedby],.pcal-block[aria-describedby]{cursor:grab}
+.pcal-ring{width:12px;height:12px;flex:none;box-sizing:border-box;border-radius:50%;border:1.6px solid var(--pc)}
 .pcal-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcal-time{flex:none;font-size:.6875rem;color:var(--text-2);font-variant-numeric:tabular-nums}
 .pcal-rep{color:var(--text-2)}
-.pcal-chip.done{background:transparent}
-.pcal-chip.done .pcal-name{color:var(--text-2);text-decoration:line-through}
-.pcal-chip.done .pcal-ring{background:var(--pc)}
-.pcal-chip.late .pcal-name,.pcal-chip.late .pcal-time{color:var(--late)}
-.pcal-more{align-self:flex-start;border:0;background:none;padding:2px 6px;border-radius:6px;font-size:.75rem;font-weight:600;color:var(--text-2)}
+.pcal-chip.done,.pcal-block.done{background:var(--surface);border-color:var(--line)}
+.pcal-chip.done .pcal-name,.pcal-block.done .pcal-name{color:var(--text-2);text-decoration:line-through}
+.pcal-chip.done .pcal-ring,.pcal-block.done .pcal-ring{background:var(--pc)}
+.pcal-chip.late .pcal-name,.pcal-chip.late .pcal-time,.pcal-block.late .pcal-name{color:var(--late)}
+.pcal-chip.drag-src,.pcal-block.drag-src{opacity:.4}
+.pcal-more{align-self:flex-start;border:0;background:none;padding:1px 6px;border-radius:6px;font-size:.75rem;font-weight:600;color:var(--text-2)}
 .pcal-more:hover{background:var(--hover);color:var(--text)}
 .pcal-drag{display:flex;align-items:center;gap:6px;width:220px;min-height:28px;padding:2px 8px;border:1px solid var(--accent);border-radius:7px;background:var(--surface);box-shadow:var(--lift);transform:rotate(-1.5deg);font-size:.75rem;pointer-events:none}
-.pcal-nodate{flex:0 0 272px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);position:sticky;top:0}
-/* Alça na borda esquerda do painel, no mesmo padrão do menu lateral. */
-.pcal-resize{position:absolute;z-index:2;top:8px;bottom:8px;left:-13px;width:10px;cursor:col-resize;touch-action:none;border-radius:5px}
-.pcal-resize::after{content:"";position:absolute;inset:0 4px;border-radius:1px;background:var(--line-strong);opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
-.pcal-resize:hover::after,.pcal-resize:focus-visible::after,.panel-resizing .pcal-resize::after{opacity:1}
-.pcal-resize:focus-visible{outline:1px solid var(--line-strong);outline-offset:1px}
-.pcal-nodate-h{display:flex;align-items:center;justify-content:space-between}
-.pcal-nodate-h h3{font-size:.9375rem;font-weight:700}
-.pcal-nodate-h .icon-btn{width:30px;height:30px}
-.pcal-nodate-list{display:flex;flex-direction:column;gap:4px;max-height:560px;overflow-y:auto}
-.pcal-nodate-list .pcal-chip{min-height:32px;font-size:.8125rem}
-.pcal-week{position:relative;min-width:860px}
-.pcal-week[data-days="1"]{min-width:0}
-.pcal-bar-end{justify-content:flex-end}
-.pcal-scroll:has(.pcal-week){max-height:max(460px,calc(100dvh - 300px));overflow:auto}
-.pcal-wtop{position:sticky;top:0;z-index:3;background:var(--surface)}
-.pcal-wrow{display:grid;grid-template-columns:60px repeat(var(--pcal-days,7),minmax(0,1fr))}
+/* Semana: dias em colunas, a faixa All day fixa no topo e as horas rolando por baixo. */
+.pcal-week{position:relative;min-width:760px}
+.pcal-wtop{position:sticky;top:0;z-index:4;background:var(--surface)}
+.pcal-wrow,.pcal-wbody{display:grid;grid-template-columns:56px repeat(var(--pcal-days,7),minmax(0,1fr))}
 .pcal-whead{background:var(--bg);border-bottom:1px solid var(--line)}
-.pcal-wday{display:flex;align-items:center;gap:6px;padding:8px;border-left:1px solid var(--line);min-width:0}
+.pcal-wday{display:flex;align-items:center;gap:6px;padding:9px 8px;border-left:1px solid var(--line);min-width:0}
 .pcal-wday .pcal-add{margin-left:auto}
 .pcal-wd{font-size:.75rem;font-weight:600;color:var(--text-2)}
 .pcal-wday.today .pcal-wd{color:var(--accent-text)}
-.pcal-allday{border-bottom:1px solid var(--line-strong)}
-.pcal-hour{padding:6px 8px 0 0;font-size:.6875rem;line-height:1.2;color:var(--text-2);text-align:right;font-variant-numeric:tabular-nums}
+.pcal-allday{min-height:var(--pcal-all-day-min);box-sizing:border-box;border-bottom:1px solid var(--line-strong)}
+.pcal-hour{padding:4px 8px 0 0;font-size:.6875rem;line-height:1.2;color:var(--text-2);text-align:right;font-variant-numeric:tabular-nums}
+.pcal-allday>.pcal-hour{padding-top:8px}
 /* A coluna das horas fica visível quando a semana rola na horizontal. */
-.pcal-wrow>:first-child{position:sticky;left:0;z-index:2;background:var(--surface)}
+.pcal-wrow>:first-child,.pcal-wbody>.pcal-hours{position:sticky;left:0;z-index:3;background:var(--surface)}
 .pcal-whead>:first-child{background:var(--bg)}
-.pcal-hours .pcal-wrow+.pcal-wrow .pcal-wcell{border-top:1px solid var(--line)}
-.pcal-wcell{position:relative;min-width:0;min-height:44px;padding:3px 4px;display:flex;flex-direction:column;gap:3px;border-left:1px solid var(--line)}
-.pcal-allday .pcal-wcell{min-height:40px}
-.pcal-now{position:absolute;left:-1px;right:0;height:0;border-top:2px solid var(--late);z-index:1;pointer-events:none}
-.pcal-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--late)}
+.pcal-wcell{position:relative;min-width:0;padding:4px;display:flex;flex-direction:column;gap:3px;border-left:1px solid var(--line)}
+.pcal-wcell.weekend,.pcal-col.weekend{background-color:color-mix(in srgb,var(--surface) 65%,var(--surface-sunken))}
+.pcal-wbody{position:relative;height:calc(24 * var(--pcal-hour))}
+.pcal-hours{position:relative;display:flex;flex-direction:column}
+.pcal-hours>.pcal-hour{height:var(--pcal-hour);flex:none;box-sizing:border-box}
+.pcal-col{position:relative;min-width:0;border-left:1px solid var(--line);
+  background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--pcal-hour) - 1px),var(--line) calc(var(--pcal-hour) - 1px) var(--pcal-hour))}
+.pcal-block{position:absolute;z-index:1;box-sizing:border-box;padding:1px 7px;border:1px solid transparent;border-radius:7px;background:var(--pcs);color:var(--text);
+  font-size:.75rem;line-height:.8125rem;text-align:left;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation}
+.pcal-block-head{display:flex;align-items:center;gap:6px;min-width:0}
+.pcal-block-meta{display:flex;align-items:center;gap:4px;min-width:0;padding-left:18px;font-size:.6875rem;line-height:.6875rem;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pcal-block-meta svg{width:11px;height:11px;flex:none}
+.pcal-drop{position:absolute;z-index:2;left:3px;right:3px;box-sizing:border-box;padding:1px 8px;border:1.5px dashed var(--accent);border-radius:7px;
+  background:color-mix(in srgb,var(--accent-soft) 75%,var(--surface));display:flex;align-items:center;gap:6px;font-size:.75rem;pointer-events:none}
+.pcal-drop .pcal-time{color:var(--accent-text);font-weight:700}
+.pcal-wbody.can-add>.pcal-col{cursor:crosshair}
+.pcal-create-track{position:absolute;grid-column:2/-1;inset:0;z-index:2;pointer-events:none}
+.pcal-create-line{position:absolute;top:0;left:0;width:calc(100% / var(--pcal-days));border-top:2px solid var(--accent);transition:transform var(--dur-fast) var(--ease-out)}
+.pcal-create-line .pcal-time{position:absolute;inset-inline-end:4px;bottom:2px;padding:1px 5px;border-radius:4px;background:var(--accent);color:var(--on-accent);font-weight:600}
+.pcal-now{position:absolute;inset-inline:0;height:0;border-top:2px solid var(--accent);z-index:2;pointer-events:none}
+.pcal-now.across{grid-column:2/-1}
+.pcal-now::before{content:"";position:absolute;inset-inline-start:0;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.pcal-now-label{position:absolute;inset-inline-end:4px;z-index:1;transform:translateY(-50%);padding:1px 3px;border-radius:4px;
+  background:var(--surface);color:var(--accent-text);font-size:.6875rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+/* Atrasadas: painel à direita da área principal, com a altura da janela. */
+.app:has(>.pcal-overdue){flex-wrap:nowrap}
+/* No app desktop, a faixa de título fica por cima: o painel começa abaixo dela. */
+.pcal-overdue{--overdue-width:340px;flex:0 0 var(--overdue-width);height:100%;min-width:0;overflow:hidden}
+.pcal-overdue-body{width:var(--overdue-width);height:100%;box-sizing:border-box;padding-top:var(--desktop-titlebar-height,0px);
+  display:flex;flex-direction:column;background:var(--surface);border-inline-start:1px solid var(--line)}
+.pcal-overdue-h{display:flex;align-items:center;gap:8px;min-height:56px;padding:12px 12px 4px 20px;box-sizing:border-box}
+.pcal-overdue-h h2{margin:0;font-size:1rem;font-weight:700}
+.pcal-overdue-h .late-reschedule,.pcal-overdue-sub .late-reschedule{color:var(--accent-text);font-size:.8125rem}
+.pcal-overdue-h .icon-btn{width:32px;height:32px}
+.pcal-overdue-list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 16px}
+.pcal-overdue-row{cursor:grab}
+.pcal-overdue-list .hint{padding:12px}
+.pcal-overdue-sheet{padding:4px 8px 16px}
+.pcal-overdue-sub{display:flex;align-items:center;gap:8px;padding:0 8px 8px}
+/* Celular: semana ou mês no topo e o dia escolhido como régua de horas. */
 .pcal-mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-bottom:8px;border-bottom:1px solid var(--line)}
 .pcal-mdow{font-size:.6875rem;font-weight:600;color:var(--text-2);text-align:center;padding:4px 0}
 .pcal-mday{height:48px;border:0;background:none;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
 .pcal-mday .n{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:.875rem;font-weight:500}
-.pcal-mday.out .n{color:var(--text-3)}
 .pcal-mday.today .n{color:var(--accent-text);font-weight:700}
 .pcal-mday.sel .n{background:var(--accent);color:var(--on-accent);font-weight:700}
 .pcal-dots{display:flex;gap:3px;height:5px}
 .pcal-dots span{width:5px;height:5px;border-radius:50%;background:var(--pc)}
-.pcal-agenda .sec-h{padding-top:12px}
-.pcal-empty{padding:12px 0}
-.pcal-undated{margin-top:8px;justify-content:space-between;padding:0 14px;color:var(--text)}
-.pcal-undated .count{color:var(--text-2);font-weight:500}
+.pcal-agenda{display:flex;flex-direction:column;background:var(--surface);border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.pcal-mallday{display:flex;align-items:flex-start;gap:8px;min-height:var(--pcal-all-day-min);padding:8px 12px 8px 0;box-sizing:border-box;border-bottom:1px solid var(--line-strong)}
+.pcal-mallday>.pcal-hour{width:48px;flex:none;box-sizing:border-box;padding:6px 6px 0 0;font-size:.625rem}
+.pcal-mallday-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pcal-mallday .pcal-chip{min-height:32px;font-size:.8125rem;gap:8px;padding:0 10px}
+.pcal-mallday .pcal-ring{width:14px;height:14px}
+.pcal-mday-tl{display:grid;grid-template-columns:48px minmax(0,1fr);padding-right:12px}
+.pcal-mday-tl .pcal-hour{padding-right:6px}
+.pcal-mday-tl .pcal-now-label{font-size:.625rem}
+.pcal-mday-tl .pcal-block{font-size:.8125rem;padding-inline:10px}
+.pcal-mday-tl .pcal-block-head{gap:8px}
+.pcal-mday-tl .pcal-block-meta{padding-left:20px}
+.pcal-empty{padding:12px 16px;margin:0}
+.pcal-agenda .add-task{margin:4px 8px 8px}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
   .pcal{padding-top:4px}
+  .project-content>.pcal{flex:none;min-height:0}
   .pcal-title{order:-1;flex-basis:100%;margin:0;font-size:1.0625rem}
   .pcal-nav{margin-right:auto}
 }
@@ -2739,6 +2782,7 @@ html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!impo
 }
 /* Mês/Semana: a pílula desliza entre as duas opções. */
 /* Chips: sobem 1 px no hover e cedem ao toque. */
+.pcal-block{transition:transform var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out)}
 .pcal-chip{position:relative;transition:transform var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out)}
 @media (hover:hover){.pcal-chip:not(.done):not(.drag-src):hover{transform:translateY(-1px)}}
 .pcal-chip:active{transform:scale(.98)}
@@ -2746,14 +2790,13 @@ html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!impo
 .pcal-drag{transition:transform var(--dur-base) var(--ease-out)}
 @starting-style{.pcal-drag{transform:rotate(0) scale(.96)}}
 /* Destino do arraste: a moldura tracejada aparece em fade, sem trocar o fundo de uma vez. */
-.pcal-cell,.pcal-dhead{position:relative}
-.pcal-cell::before,.pcal-wcell::before{content:"";position:absolute;inset:2px;border:2px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent-soft) 75%,transparent);opacity:0;pointer-events:none;transition:opacity var(--dur-fast) var(--ease-out)}
-.pcal-cell.target::before,.pcal-wcell.target::before{opacity:1}
-/* Painel Sem data: entra da direita e sai pelo mesmo lado. */
-.pcal-nodate{transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
-@starting-style{.pcal-nodate[data-state=entering]{opacity:0;transform:translateX(16px)}}
-.pcal-nodate[data-state=exiting]{opacity:0;transform:translateX(16px);pointer-events:none;transition-duration:var(--dur-fast);transition-timing-function:var(--ease-in)}
-/* A contagem do botão Sem data muda com um pequeno salto. */
+.pcal-wcell::before{content:"";position:absolute;inset:2px;border:2px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent-soft) 75%,transparent);opacity:0;pointer-events:none;transition:opacity var(--dur-fast) var(--ease-out)}
+.pcal-wcell.target::before{opacity:1}
+/* O painel desliza pela borda enquanto sua largura no layout empurra o calendário. */
+.pcal-overdue{transition:flex-basis var(--dur-slow) var(--ease-out)}
+@starting-style{.pcal-overdue[data-state=entering]{flex-basis:0}}
+.pcal-overdue[data-state=exiting]{flex-basis:0;pointer-events:none}
+/* A contagem do botão Atrasadas muda com um pequeno salto. */
 .pcal-count{transition:transform var(--dur-base) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
 @starting-style{.pcal-count{opacity:0;transform:scale(.7)}}
 /* Celular: o dia escolhido cede ao toque e a agenda do dia entra em fade. */

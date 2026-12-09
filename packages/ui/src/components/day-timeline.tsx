@@ -43,7 +43,7 @@ function useNow(timezone: string) {
 type Placed = { task: TaskItem; start: number; lane: number; lanes: number };
 
 /** Distribui as tarefas em faixas: as que se sobrepõem no tempo ficam lado a lado. */
-function place(tasks: TaskItem[]): Placed[] {
+export function placeByTime(tasks: TaskItem[], span = SPAN): Placed[] {
   const sorted = tasks.map((task) => ({ task, start: minutesOf(task.dueTime!) })).sort((a, b) => a.start - b.start);
   const placed: Placed[] = [];
   let cluster: Placed[] = [];
@@ -59,11 +59,11 @@ function place(tasks: TaskItem[]): Placed[] {
     if (start >= clusterEnd) close();
     let lane = laneEnds.findIndex((end) => end <= start);
     if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = start + SPAN;
+    laneEnds[lane] = start + span;
     const item = { task, start, lane, lanes: 1 };
     cluster.push(item);
     placed.push(item);
-    clusterEnd = Math.max(clusterEnd, start + SPAN);
+    clusterEnd = Math.max(clusterEnd, start + span);
   }
   close();
   return placed;
@@ -319,7 +319,7 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
               <span>{nowLabel}</span><b /><i />
             </div>
           )}
-          {place(timed).map(({ task, start, lane, lanes }) => (
+          {placeByTime(timed).map(({ task, start, lane, lanes }) => (
             <TimelineBlock key={task.id} task={task} actions={actions} compact={lanes > 1}
               style={{ top: top(start) + 2, left: `calc(var(--tl-gutter) + (100% - var(--tl-gutter)) * ${lane} / ${lanes})`, width: `calc((100% - var(--tl-gutter)) / ${lanes} - 4px)`, position: "absolute" }} />
           ))}

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { api } from "../client/api";
 import { addDays, dateLabel, dayParts, rangeLabel, shortDate } from "../client/dates";
 import { useQuery } from "../client/store";
-import type { UpcomingView } from "@feito/core/types";
+import type { TodayView, UpcomingView } from "@feito/core/types";
 import { useApp } from "../components/app";
 import { PageHeader } from "../components/chrome";
 import { useViewToolsSlot, ViewToolsProvider } from "../components/view-tools";
@@ -19,6 +19,7 @@ import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences";
+import { CalendarView } from "../components/calendar";
 import { AgendaLayout, AgendaViewMenu } from "../components/agenda-view";
 import { DayLoadBar, useWeekLoad, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
@@ -66,6 +67,10 @@ export default function UpcomingPage() {
   const phone = useIsPhone();
   const scrollMargin = phone ? 16 : 80;
   const wide = isWideAgenda(layout, phone);
+  const calendar = wide && layout === "calendar";
+  // O calendário mostra as atrasadas num painel; elas vêm da leitura de Hoje, que já fica em cache.
+  const todayQuery = useQuery<TodayView>(calendar ? "today:false" : null, () => api.views.today(false));
+  const overdue = calendar && todayQuery.data ? filter.filter(todayQuery.data.overdue) : [];
   const viewMenu = <AgendaViewMenu layout={layout} onChange={setLayout} />;
   const viewTools = useViewToolsSlot(!mobile);
   const dayTitle = (date: string) =>
@@ -100,16 +105,16 @@ export default function UpcomingPage() {
   );
   return (
     <>
-      <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{nav}{viewMenu}</>}
-        mobileTools={phone ? viewMenu : <>{nav}{viewMenu}</>}
+      <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{!calendar && nav}{viewMenu}</>}
+        mobileTools={phone || calendar ? viewMenu : <>{nav}{viewMenu}</>}
         compactTitle={phone ? <h1 className="compact-title"><span>{t("Em breve")}</span></h1> : undefined} />
       {filter.field(data?.days.reduce((sum, day) => sum + day.tasks.length, 0))}
       <ViewToolsProvider value={viewTools.slot}>
       <div ref={reveal} className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
           {phone ? <>
-            <WeekMonthBar date={wide ? first : selected} min={tomorrow} reference={app.reference} onPick={goTo}
-              onPrevious={first > tomorrow ? previousWeek : undefined} onNext={nextWeek} />
+            {!calendar && <WeekMonthBar date={wide ? first : selected} min={tomorrow} reference={app.reference} onPick={goTo}
+              onPrevious={first > tomorrow ? previousWeek : undefined} onNext={nextWeek} />}
             {summary}
             {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel} extra={dayBar}
               onPick={(date) => { setPicked(date); showDay(date); }} />}
@@ -160,8 +165,16 @@ export default function UpcomingPage() {
             {data && !wide && filter.active && data.days.every((day) => !day.tasks.length) && filter.empty}
           </div>}
         </div>
-        {!data && wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout} days={7} />} />}
-        {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={data.days.map((day) => day.date)}
+        {!data && wide && !calendar && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout} days={7} />} />}
+        {calendar && <CalendarView dates={dates} tasks={data?.days.flatMap((day) => day.tasks) ?? []}
+          fallback={data ? undefined : <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout="calendar" />} />}
+          overdue={overdue} actions={actions} mobile={mobile}
+          datePicker={phone ? { min: tomorrow, onPick: goTo } : undefined}
+          nav={{
+            onToday: () => goTo(tomorrow), onPrevious: first > tomorrow ? previousWeek : undefined, onNext: nextWeek,
+          }}
+          onAdd={(date, time) => app.openQuickAdd({ dueDate: date, dueTime: time })} />}
+        {data && wide && !calendar && <AgendaLayout layout={layout} actions={actions}
           groups={data.days.map((day) => ({ key: day.date, title: dayTitle(day.date), date: day.date, tasks: day.tasks }))} />}
       </div>
       </ViewToolsProvider>

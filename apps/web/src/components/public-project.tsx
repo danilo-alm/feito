@@ -23,7 +23,7 @@ import { Dialog, useIsMobile } from "@feito/ui/components/ui";
 import { ViewMenu } from "@feito/ui/components/view-menu";
 import { useViewToolsSlot, ViewToolsProvider } from "@feito/ui/components/view-tools";
 
-const CalendarLayout = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-calendar")).CalendarLayout }), () => <ScheduleSkeleton layout="calendar" />);
+const ProjectCalendar = lazyScreen(async () => ({ default: (await import("@feito/ui/components/calendar")).ProjectCalendar }), () => <ScheduleSkeleton layout="calendar" />);
 const TaskTable = lazyScreen(async () => ({ default: (await import("@feito/ui/components/project-table")).TaskTable }), () => <ScheduleSkeleton layout="table" />);
 
 /** Página de leitura de um projeto compartilhado por link: sem sessão e sem controles de edição. */
@@ -209,12 +209,9 @@ function readOnlyTasks(page: PublicProjectPage): TaskItem[] {
   return page.tasks.map((task) => ({ ...task, revision: 0, occurrenceId: null, projectId: page.project.id, attachmentCount: 0 }));
 }
 
-function PublicCalendar({ page, tasks, onOpen, mobile }: LayoutProps & { mobile: boolean }) {
+function PublicCalendar({ page, mobile }: LayoutProps & { mobile: boolean }) {
   const items = useMemo(() => readOnlyTasks(page), [page]);
-  return (
-    <CalendarLayout page={{ project: page.project, tasks: items }} archived mobile={mobile}
-      renderRow={({ id }) => <PublicTaskRow key={id} task={tasks.get(id)!} depth={0} reference={page.referenceDate} onOpen={onOpen} />} />
-  );
+  return <ProjectCalendar page={{ project: page.project, tasks: items }} archived mobile={mobile} />;
 }
 
 function PublicTable({ page }: LayoutProps) {

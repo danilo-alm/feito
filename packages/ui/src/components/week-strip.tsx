@@ -6,29 +6,37 @@ import { useT } from "./language";
 import { MonthScroller } from "./pickers";
 import { Dialog } from "./ui";
 
-/**
- * Cabeçalho de "Em breve" no celular: o mês, que abre o calendário para escolher onde a semana começa,
- * e as setas de semana. Os dias anteriores a `min` não podem ser escolhidos.
- */
-export function WeekMonthBar({ date, min, reference, onPick, onPrevious, onNext }: {
-  date: string; min: string; reference: string;
-  onPick: (date: string) => void; onPrevious?: () => void; onNext: () => void;
+/** Abre o seletor da data que inicia a semana de Em breve. */
+export function WeekDatePicker({ date, min, reference, onPick }: {
+  date: string; min: string; reference: string; onPick: (date: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
-    <div className="week-bar">
+    <>
       <button type="button" className="week-month" aria-haspopup="dialog" aria-expanded={open}
         aria-label={t("{0}, escolher data", [monthShort(date)])} onClick={() => setOpen(true)}>
         {monthShort(date)}<IconChevronRight />
       </button>
-      <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={!onPrevious} onClick={onPrevious}><IconChevronLeft /></button>
-      <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={onNext}><IconChevronRight /></button>
       <Dialog open={open} onClose={() => setOpen(false)} title={t("Escolher data")}>
         <div className="week-picker">
           <MonthScroller value={date} reference={reference} min={min} onPick={(next) => { onPick(next); setOpen(false); }} />
         </div>
       </Dialog>
+    </>
+  );
+}
+
+export function WeekMonthBar({ date, min, reference, onPick, onPrevious, onNext }: {
+  date: string; min: string; reference: string;
+  onPick: (date: string) => void; onPrevious?: () => void; onNext: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="week-bar">
+      <WeekDatePicker date={date} min={min} reference={reference} onPick={onPick} />
+      <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={!onPrevious} onClick={onPrevious}><IconChevronLeft /></button>
+      <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={onNext}><IconChevronRight /></button>
     </div>
   );
 }

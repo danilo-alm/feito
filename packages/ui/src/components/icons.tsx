@@ -40,6 +40,7 @@ export const IconPlay = make(<path d="m8 5 12 7-12 7z" />);
 export const IconSub = make(<><path d="M5 4v7a4 4 0 0 0 4 4h10" /><path d="M15 11l4 4-4 4" /></>);
 export const IconFocus = make(<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".8" /></>);
 export const IconClock = make(<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>);
+export const IconPanelRight = make(<><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M14.5 4.5v15" /></>);
 export const IconChevronDown = make(<path d="M6 9l6 6 6-6" />);
 export const IconChevronUp = make(<path d="M6 15l6-6 6 6" />);
 export const IconChevronLeft = make(<path d="M15 6l-6 6 6 6" />);

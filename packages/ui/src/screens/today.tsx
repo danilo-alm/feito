@@ -111,7 +111,7 @@ export default function TodayPage() {
         </div>
         {!data && wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout} />} />}
         {data && wide && showDone && !query.data && <ReadFallback {...query} onRetry={query.reload} skeleton={<ListSkeleton rows={2} heading />} />}
-        {data && wide && <AgendaLayout layout={layout} mobile={mobile} actions={actions} dates={[data.referenceDate]}
+        {data && wide && <AgendaLayout layout={layout} actions={actions}
           groups={layout === "board"
             ? groupByProject([...data.overdue, ...data.today, ...showDone ? data.completedToday ?? [] : []], app.nav, data.referenceDate, t("Entrada"))
               .map((group) => ({ ...group, empty: clear }))

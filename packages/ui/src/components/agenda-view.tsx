@@ -2,8 +2,6 @@
 import type { ReactNode } from "react";
 import type { Layout, Navigation, ProjectView, TaskItem } from "@feito/core/types";
 import type { AgendaView } from "./agenda-preferences";
-import { useApp } from "./app";
-import { AgendaCalendar } from "./project-calendar";
 import { TaskTable } from "./project-table";
 import { IconInbox, IconPlus } from "./icons";
 import { ProjectGlyph } from "./project-style";
@@ -107,21 +105,12 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
   );
 }
 
-/** Hoje e Em breve em Painel, Calendário ou Tabela, com os mesmos grupos da Lista. Só é usado quando `isWideAgenda`. */
-export function AgendaLayout({ layout, groups, dates, actions, mobile }: {
-  layout: Layout; groups: AgendaGroup[]; dates: string[]; actions: Actions; mobile: boolean;
+/** Hoje e Em breve em Painel ou Tabela, com os mesmos grupos da Lista. */
+export function AgendaLayout({ layout, groups, actions }: {
+  layout: Layout; groups: AgendaGroup[]; actions: Actions;
 }) {
   const t = useT();
-  const app = useApp();
   if (layout === "board") return <AgendaBoard groups={groups} actions={actions} />;
-  if (layout === "calendar") {
-    const late = groups.find((group) => group.late);
-    return (
-      <AgendaCalendar dates={dates} tasks={groups.filter((group) => !group.late).flatMap((group) => group.tasks)}
-        side={late && { title: late.title, tasks: late.tasks }} actions={actions} mobile={mobile}
-        onAdd={(date) => app.openQuickAdd({ dueDate: date })} />
-    );
-  }
   if (layout === "table") {
     return (
       <TaskTable flat label={t("Tarefas")} actions={actions} archived={false} tasks={groups.flatMap((group) => group.tasks)}

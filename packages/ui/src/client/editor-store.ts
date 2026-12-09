@@ -8,6 +8,7 @@ export type InsertDefaults = {
   sectionId?: string | null;
   parentId?: string | null;
   dueDate?: string | null;
+  dueTime?: string | null;
   labelIds?: string[];
   /** Posição da tarefa criada: antes ou depois de uma irmã (só com ordenação manual). */
   beforeId?: string;

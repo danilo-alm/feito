@@ -10,7 +10,7 @@ Consequências práticas:
 
 - Um componente que aparece e some **não** faz `if (!open) return null`. Ele usa o mecanismo de presença (seção 4), que mantém o nó montado durante a saída.
 - Durações e curvas vêm só dos tokens (seção 2). Número mágico em CSS ou TypeScript é defeito de revisão.
-- Anime `opacity` e `transform`. A altura pode ser animada em blocos recolhíveis, via `grid-template-rows`, e na troca de conteúdo do detalhe da tarefa para manter o diálogo estável.
+- Anime `opacity` e `transform`. A altura pode ser animada em blocos recolhíveis, via `grid-template-rows`, e na troca de conteúdo do detalhe da tarefa para manter o diálogo estável. As barras laterais animam `flex-basis` para ajustar junto a largura da área principal.
 
 ## 2. Tokens
 
@@ -36,6 +36,7 @@ A saída é mais curta que a entrada em elementos que o usuário fecha. O títul
 | Diálogo no desktop | Fade + escala de 0,96 para 1 + 8 px de subida (`base`, `ease-out`). | Fade + escala 0,98 + 4 px (`fast`, `ease-in`). | `Dialog` |
 | Troca entre tarefas no detalhe | O diálogo permanece aberto e interpola a altura visível (`slow`, `ease-in-out`) quando a próxima tarefa carrega. | — | `TaskDetailDialog`, `useContentResize` |
 | Folha inferior (celular) | Desliza de baixo (`slow`). | Desce (`base`). | `Dialog` no layout de celular (abaixo de 600 px ou celular deitado), incluindo `MenuButton` |
+| Barras laterais no desktop | Deslizam da borda e empurram a área principal pela largura que ocupam (`slow`, `ease-out`). | Recolhem pela mesma borda (`slow`, `ease-out`). | Barra de navegação e painel Atrasadas do calendário |
 | Popover e menu | Fade + escala 0,96 com `transform-origin` no lado da âncora, inclusive quando vira para cima (`base`). | Fade + escala 0,98 (`fast`). | `Popover`, `MenuButton` no desktop |
 | Tooltip | Fade (`base`) após 320 ms com o ponteiro sobre o controle ou imediatamente ao receber foco pelo teclado. | Fade (`fast`). | `TooltipLayer`, em controles marcados com `data-tooltip` |
 | Aviso (toast) | Sobe 12 px com fade (`slow`). | Fade + escala 0,98 (`base`); no celular, arrastado para baixo, cai para fora da tela (`fast` a `slow`, conforme a velocidade). Os demais deslizam para o lugar (`useFlip`). | `ToastProvider` |

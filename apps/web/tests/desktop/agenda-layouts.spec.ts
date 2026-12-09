@@ -30,6 +30,7 @@ async function openAgenda(page: Page, path: string, preferences: { todayLayout?:
   for (const task of extraTasks) await write("/tasks", task);
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
   await page.goto(path);
+  return project.id;
 }
 
 async function savedWorkspace(page: Page) {
@@ -344,9 +345,320 @@ test("Em breve mostra um dia por coluna no Painel e a semana no Calendário", as
 
   await pickLayout(page, "Painel", "Calendário");
   await expect(page.locator(".pcal-week[data-days='7']")).toBeVisible();
-  await expect(page.locator(".pcal-hours .pcal-chip")).toContainText("Pintar a sala");
+  const navigation = page.locator(".pcal").getByRole("group", { name: "Calendário", exact: true });
+  const buttons = navigation.getByRole("button");
+  await expect(buttons).toHaveCount(3);
+  await expect(buttons.nth(0)).toHaveAccessibleName("Semana anterior");
+  await expect(buttons.nth(0)).toBeDisabled();
+  await expect(buttons.nth(1)).toHaveAccessibleName("Hoje");
+  await expect(buttons.nth(2)).toHaveAccessibleName("Próxima semana");
+  const allDay = page.locator(".pcal-allday");
+  await expect(allDay.getByText("All day", { exact: true })).toBeVisible();
+  expect((await allDay.boundingBox())!.height).toBeGreaterThanOrEqual(88);
+  await expect(page.locator(".pcal-col .pcal-block")).toContainText("Pintar a sala");
   await page.screenshot({ path: test.info().outputPath("em-breve-calendario.png") });
   await expect.poll(() => savedPreferences(page)).toMatchObject({ upcomingLayout: "calendar" });
+});
+
+test.describe("calendário de Em breve", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("Atrasadas desliza e redimensiona o calendário ao abrir e fechar", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+
+    const app = page.locator(".app");
+    const main = app.locator("main");
+    const trigger = main.getByRole("button", { name: /^Atrasadas/ });
+    const panel = app.locator("#pcal-overdue");
+    const mainWidth = (await main.boundingBox())!.width;
+    await app.evaluate((shell) => {
+      shell.addEventListener("transitionrun", (event) => {
+        if (!(event instanceof TransitionEvent) || event.propertyName !== "flex-basis") return;
+        const panel = event.target as HTMLElement;
+        if (panel.id !== "pcal-overdue") return;
+        const slide = panel.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === "flex-basis");
+        if (!slide?.effect) return;
+        slide.currentTime = Number(slide.effect.getTiming().duration) / 2;
+        shell.setAttribute(`data-slide-${panel.dataset.state}`, JSON.stringify({
+          width: panel.getBoundingClientRect().width,
+          main: shell.querySelector("main")!.getBoundingClientRect().width,
+          content: panel.firstElementChild!.getBoundingClientRect().width,
+          opacity: getComputedStyle(panel).opacity,
+        }));
+      });
+    });
+
+    const expectSlide = async (state: "entering" | "exiting") => {
+      const attribute = `data-slide-${state}`;
+      await expect(app).toHaveAttribute(attribute, /"width"/);
+      const frame = JSON.parse((await app.getAttribute(attribute))!);
+      expect(frame.width).toBeGreaterThan(0);
+      expect(frame.width).toBeLessThan(frame.content);
+      expect(frame.main + frame.width).toBeCloseTo(mainWidth);
+      expect(frame.opacity).toBe("1");
+    };
+
+    await trigger.click();
+    await expectSlide("entering");
+    await expect(panel).toHaveAttribute("data-state", "entered");
+    await panel.getByRole("button", { name: "Fechar painel Atrasadas" }).click();
+    await expectSlide("exiting");
+    await expect(panel).toHaveCount(0);
+    expect((await main.boundingBox())!.width).toBe(mainWidth);
+    await expect(trigger).toBeFocused();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await trigger.click();
+    await expect(panel).toHaveCSS("transition-property", "none");
+    await trigger.click();
+    await expect(panel).toHaveCount(0);
+  });
+
+  test("arrasta entre a faixa sem horário e a grade depois de rolar", async ({ page }) => {
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+    const date = civil(1);
+    const cell = page.locator(".pcal-wcell").first();
+    const column = page.locator(`[data-pcal-col="${date}"]`);
+    const grid = page.locator(".pcal-scroll");
+    const title = "Comprar tinta";
+
+    const chip = (await cell.getByRole("button", { name: title }).boundingBox())!;
+    const bounds = (await column.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + 10 * 56 + 8;
+    await page.mouse.move(chip.x + 20, chip.y + chip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 10 });
+    await expect(column.locator(".pcal-drop .pcal-time")).toHaveText("10:00");
+    await grid.evaluate((element) => { element.scrollTop += 56; });
+    await expect(column.locator(".pcal-drop .pcal-time")).toHaveText("11:00");
+    const untimed = (await cell.boundingBox())!;
+    await page.mouse.move(x, untimed.y + untimed.height / 2, { steps: 10 });
+    await expect(cell).toHaveClass(/\btarget\b/);
+    await expect(column.locator(".pcal-drop")).toHaveCount(0);
+    await page.mouse.move(x, y, { steps: 10 });
+    await page.mouse.up();
+    const block = column.getByRole("button", { name: /Comprar tinta/ });
+    await expect(block).toContainText("11:00");
+    await expect.poll(async () => (await savedWorkspace(page)).tasks.find(({ data }) => data.title === title)?.data)
+      .toMatchObject({ dueDate: date, dueTime: "11:00" });
+
+    const timed = (await block.boundingBox())!;
+    await page.mouse.move(timed.x + 20, timed.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(x, untimed.y + untimed.height / 2, { steps: 10 });
+    await expect(cell).toHaveClass(/\btarget\b/);
+    await page.mouse.up();
+    await expect(cell.getByRole("button", { name: title })).toBeVisible();
+    await expect.poll(async () => (await savedWorkspace(page)).tasks.find(({ data }) => data.title === title)?.data)
+      .toMatchObject({ dueDate: date, dueTime: null });
+  });
+
+  test("mantém os cartões sem horário no cabeçalho durante a rolagem com animações", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+    const chip = page.getByRole("button", { name: "Comprar tinta", exact: true });
+    const grid = page.locator(".pcal-scroll");
+    const column = (await page.locator(`[data-pcal-col="${civil(1)}"]`).boundingBox())!;
+    const x = column.x + column.width / 2;
+    await page.mouse.move(x, column.y + 10 * 56);
+    await expect(page.locator(".pcal-create-line")).toHaveText("10:00");
+    await chip.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+    await chip.evaluate((element) => {
+      const animate = element.animate.bind(element);
+      element.animate = (...args) => {
+        element.setAttribute("data-rolagem-animou-cartao", "true");
+        return animate(...args);
+      };
+    });
+    const before = (await chip.boundingBox())!.y;
+    await grid.evaluate((element) => { element.scrollTop += 56; });
+    await expect(page.locator(".pcal-create-line")).toHaveText("11:00");
+    await expect(chip).not.toHaveAttribute("data-rolagem-animou-cartao", "true");
+    expect((await chip.boundingBox())!.y).toBeCloseTo(before);
+  });
+
+  test("marca a hora atual na régua mesmo quando a semana começa amanhã", async ({ page }) => {
+    const date = civil(0);
+    await page.clock.install({ time: new Date(`${date}T13:15:00Z`) });
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+    const marker = page.getByRole("img", { name: "Agora, 10:15" });
+    await expect(marker).toBeInViewport();
+    const line = (await page.locator(".pcal-wbody .pcal-now").boundingBox())!;
+    const first = (await page.locator(".pcal-wbody .pcal-col").first().boundingBox())!;
+    const last = (await page.locator(".pcal-wbody .pcal-col").last().boundingBox())!;
+    expect(line.y).toBeCloseTo(first.y + 10.25 * 56);
+    expect(line.x).toBeCloseTo(first.x);
+    expect(line.x + line.width).toBeCloseTo(last.x + last.width);
+    await page.clock.fastForward(60_000);
+    await expect(page.getByRole("img", { name: "Agora, 10:16" })).toBeInViewport();
+  });
+
+  test("mantém o mascote acima da faixa sem horário", async ({ page }) => {
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+    const cell = (await page.locator(".pcal-wcell").first().boundingBox())!;
+    const mascot = page.locator(".mascot-grab");
+    await mascot.evaluate((button, { x, y }) => {
+      const position = button.parentElement!;
+      Object.assign(position.style, { position: "fixed", inset: "auto", left: `${x}px`, top: `${y}px`, transform: "none" });
+    }, { x: cell.x + 12, y: cell.y + 8 });
+    const bounds = (await mascot.boundingBox())!;
+    expect(bounds.x + bounds.width / 2).toBeLessThan(cell.x + cell.width);
+    expect(await mascot.evaluate((button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+      { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 })).toBe(true);
+  });
+
+  test("a linha acompanha o mouse e cria uma tarefa no horário marcado", async ({ page }) => {
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+    const date = civil(2);
+    const column = page.locator(`[data-pcal-col="${date}"]`);
+    const grid = page.locator(".pcal-scroll");
+    const hour = (await page.locator(".pcal-hours .pcal-hour").nth(9).boundingBox())!;
+    const bounds = (await column.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = hour.y + hour.height / 4;
+    const line = grid.locator(".pcal-create-line");
+
+    await page.mouse.move(x, y);
+    await expect(line).toHaveText("09:15");
+    await page.mouse.move(x, y + hour.height / 4);
+    await expect(line).toHaveText("09:30");
+    await grid.evaluate((element, step) => { element.scrollTop += step; }, hour.height / 4);
+    await expect(line).toHaveText("09:45");
+    await page.mouse.move(0, 0);
+    await expect(line).toHaveCount(0);
+    await page.mouse.move(x, y + hour.height / 4);
+    await expect(line).toHaveText("09:45");
+
+    await page.mouse.click(x, y + hour.height / 4);
+    const editor = page.getByRole("dialog", { name: "Adicionar tarefa" });
+    await expect(editor.getByRole("button", { name: "Horário", exact: true })).toContainText("09:45");
+    const title = "Conferir o orçamento";
+    await editor.getByRole("textbox", { name: "Título da tarefa" }).fill(title);
+    await editor.getByRole("button", { name: "Adicionar tarefa", exact: true }).click();
+    await expect.poll(async () => (await savedWorkspace(page)).tasks.find(({ data }) => data.title === title)?.data)
+      .toMatchObject({ dueDate: date, dueTime: "09:45" });
+    const block = column.getByRole("button", { name: /Conferir o orçamento/ });
+    await expect(block).toContainText("09:45");
+    expect((await block.boundingBox())!.height).toBeCloseTo(hour.height / 2);
+  });
+
+  test("anima o deslocamento da linha de criação entre dias e horários", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openAgenda(page, "/#/upcoming");
+    await pickLayout(page, "Lista", "Calendário");
+    const from = (await page.locator(`[data-pcal-col="${civil(2)}"]`).boundingBox())!;
+    const to = (await page.locator(`[data-pcal-col="${civil(3)}"]`).boundingBox())!;
+    const line = page.locator(".pcal-create-line");
+    await page.mouse.move(from.x + from.width / 2, from.y + 9 * 56);
+    await expect(line).toHaveText("09:00");
+    await line.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await line.evaluate((element) => element.addEventListener("transitionrun", (event) => {
+      if (event instanceof TransitionEvent && event.propertyName === "transform") element.setAttribute("data-sliding", "true");
+    }));
+    await page.mouse.move(to.x + to.width / 2, to.y + 9.5 * 56);
+    await expect(line).toHaveText("09:30");
+    await expect(line).toHaveAttribute("data-sliding", "true");
+    await expect.poll(async () => {
+      const bounds = (await line.boundingBox())!;
+      return Math.hypot(bounds.x - to.x, bounds.y - (to.y + 9.5 * 56));
+    }).toBeLessThan(0.25);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(line).toHaveCSS("transition-property", "none");
+  });
+
+  test("o calendário do projeto abre na grade horária mesmo com o mês salvo", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("feito:calendar-period", "month"));
+    const projectId = await openAgenda(page, "/#/today");
+    await page.goto(`/#/projects/${projectId}`);
+    await page.getByRole("button", { name: "Mostrar: Lista" }).click();
+    await page.getByRole("radiogroup", { name: "Layout do projeto" }).getByRole("radio", { name: "Calendário" }).click();
+    await page.keyboard.press("Escape");
+    const calendar = page.locator(".pcal");
+    await expect(calendar.locator(".pcal-week")).toBeVisible();
+    await expect(calendar.locator(".pcal-col")).toHaveCount(7);
+    await expect(calendar.getByRole("radio", { name: "Mês" })).toHaveCount(0);
+    await expect(calendar.locator(".pcal-allday")).not.toContainText("Regar as plantas");
+
+    const date = civil(0);
+    const column = calendar.locator(`[data-pcal-col="${date}"]`);
+    await calendar.getByRole("button", { name: "Próxima semana" }).click();
+    await expect(column).toHaveCount(0);
+    await expect(calendar.locator(`[data-pcal-col="${civil(7)}"]`)).toBeVisible();
+    await calendar.getByRole("button", { name: "Hoje", exact: true }).click();
+    const task = column.getByRole("button", { name: /Reunião de obra/ });
+    await task.hover();
+    await expect(page.locator(".pcal-create-line")).toHaveCount(0);
+    const bounds = (await task.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height * 1.5;
+    await page.mouse.move(x, y);
+    await expect(page.locator(".pcal-create-line")).toHaveText("09:45");
+    await page.mouse.click(x, y);
+    const editor = page.getByRole("dialog", { name: "Adicionar tarefa" });
+    await expect(editor.getByRole("button", { name: "Projeto", exact: true })).toContainText("Casa");
+    await expect(editor.getByRole("button", { name: "Horário", exact: true })).toContainText("09:45");
+  });
+
+  test("arrasta uma tarefa para o horário de outro dia e traz uma atrasada do painel", async ({ page }) => {
+    await openAgenda(page, "/#/upcoming", {}, [
+      { title: "Ligar para o contador", dueDate: civil(2), dueTime: "08:00" },
+      { title: "Escrever notas da versão", dueDate: civil(2), dueTime: "10:00" },
+      { title: "Pagar condomínio", dueDate: civil(2), dueTime: "10:00" },
+      { title: "Enviar relatório mensal", dueDate: civil(3) },
+      { title: "Comprar ração", dueDate: civil(3) },
+      { title: "Renovar domínio", dueDate: civil(3) },
+    ]);
+    await pickLayout(page, "Lista", "Calendário");
+    const block = page.locator(".pcal-block").filter({ hasText: "Pintar a sala" });
+    await expect(block).toContainText("14:00");
+    await expect(page.locator(".pcal-wcell").nth(2)).toContainText("+1 mais");
+    // A grade vai até o fim da janela.
+    const scroll = (await page.locator(".pcal-scroll").boundingBox())!;
+    expect(scroll.y + scroll.height).toBeGreaterThan(900 - 40);
+
+    const late = page.getByRole("button", { name: /Atrasadas/ });
+    await expect(late).toContainText("1");
+    await late.click();
+    const panel = page.getByRole("complementary", { name: "Atrasadas" });
+    await expect(panel).toContainText("Pagar a conta de luz");
+    await page.screenshot({ path: test.info().outputPath("em-breve-calendario-atrasadas.png") });
+
+    // O topo do bloco marca o horário novo, em passos de 15 minutos.
+    const target = civil(4);
+    const from = (await block.boundingBox())!;
+    const column = (await page.locator(`[data-pcal-col="${target}"]`).boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(column.x + 30, column.y + 10.5 * 56 + 10, { steps: 10 });
+    await expect(page.locator(".pcal-drop .pcal-time")).toHaveText("10:30");
+    await page.mouse.up();
+    await expect(page.locator(`[data-pcal-col="${target}"] .pcal-block`)).toContainText("10:30");
+    await expect.poll(async () =>
+      (await savedWorkspace(page)).tasks.find(({ data }) => data.title === "Pintar a sala")?.data
+    ).toMatchObject({ dueDate: target, dueTime: "10:30" });
+
+    const row = panel.getByText("Pagar a conta de luz");
+    const source = (await row.boundingBox())!;
+    const day = civil(1);
+    const box = (await page.locator(`[data-pcal-col="${day}"]`).boundingBox())!;
+    await page.mouse.move(source.x + 10, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 30, box.y + 9 * 56 + 8, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(async () =>
+      (await savedWorkspace(page)).tasks.find(({ data }) => data.title === "Pagar a conta de luz")?.data
+    ).toMatchObject({ dueDate: day, dueTime: "09:00" });
+    await expect(page.getByRole("button", { name: /Atrasadas/ })).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("em-breve-calendario-arrastado.png") });
+  });
 });
 
 test.describe("rótulos dos botões da barra de título", () => {
@@ -395,6 +707,7 @@ test.describe("agendas no celular", () => {
   });
 
   test("Em breve troca para Painel e Calendário pela folha Mostrar", async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${civil(0)}T13:15:00Z`));
     await openAgenda(page, "/#/upcoming");
     await page.getByRole("button", { name: "Mostrar: Lista" }).click();
     const sheet = page.getByRole("dialog", { name: "Visualização" });
@@ -408,7 +721,48 @@ test.describe("agendas no celular", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".pcal-mgrid .pcal-mday")).toHaveCount(7);
     await expect(page.locator(".pcal-agenda")).toContainText("Comprar tinta");
+    const allDay = page.locator(".pcal-mallday");
+    await expect(allDay.getByText("All day", { exact: true })).toBeVisible();
+    expect((await allDay.boundingBox())!.height).toBeGreaterThanOrEqual(88);
+    await expect(page.getByRole("img", { name: "Agora, 10:15" })).toBeVisible();
+    await expect(page.locator(".pcal-mday-tl .pcal-now")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("celular-calendario.png") });
+    const calendar = page.locator(".pcal");
+    const picker = calendar.getByRole("button", { name: /escolher data/ });
+    await picker.click();
+    await expect(page.getByRole("dialog", { name: "Escolher data" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeFocused();
+    await calendar.getByRole("button", { name: "Próxima semana" }).click();
+    await expect(calendar.locator(".pcal-agenda")).not.toContainText("Comprar tinta");
+    await expect(calendar.getByRole("button", { name: "Próxima semana" })).toBeFocused();
+    await calendar.getByRole("button", { name: "Hoje", exact: true }).click();
+    await expect(calendar.locator(".pcal-agenda")).toContainText("Comprar tinta");
+    // No celular, as atrasadas abrem numa folha.
+    await page.getByRole("button", { name: /Atrasadas/ }).click();
+    await expect(page.getByRole("dialog", { name: "Atrasadas" })).toContainText("Pagar a conta de luz");
+    await page.screenshot({ path: test.info().outputPath("celular-calendario-atrasadas.png") });
+  });
+
+  test("o calendário do projeto usa a agenda semanal e o painel de atrasadas no celular", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("feito:calendar-period", "month"));
+    await page.emulateMedia({ colorScheme: "dark" });
+    const projectId = await openAgenda(page, "/#/today");
+    await page.goto(`/#/projects/${projectId}`);
+    await page.getByRole("button", { name: "Mostrar: Lista" }).tap();
+    await page.getByRole("dialog", { name: "Visualização" }).getByRole("radio", { name: "Calendário" }).tap();
+    await page.keyboard.press("Escape");
+
+    const calendar = page.locator(".pcal");
+    await expect(calendar.locator(".pcal-mgrid .pcal-mday")).toHaveCount(7);
+    const agenda = calendar.locator(".pcal-agenda");
+    await expect(agenda.getByText("All day", { exact: true })).toBeVisible();
+    await expect(agenda.locator(".pcal-mday-tl").getByRole("button", { name: /Reunião de obra/ })).toContainText("09:00");
+    await expect(agenda).not.toContainText("Regar as plantas");
+    await page.screenshot({ path: test.info().outputPath("celular-calendario-projeto.png") });
+
+    await calendar.getByRole("button", { name: /Atrasadas/ }).tap();
+    await expect(page.getByRole("dialog", { name: "Atrasadas" })).toContainText("Pagar a conta de luz");
   });
 
   test("uma visão salva em Tabela vira Lista, sem a opção no menu nem mudar o que está salvo", async ({ page }) => {

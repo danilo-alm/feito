@@ -42,9 +42,9 @@ test("o visitante troca o layout sem mudar o projeto", async ({ api, browser, ba
     await expect(page.getByRole("region", { name: "Coluna Planejar" })).toContainText("Definir orçamento da reforma");
 
     await pick("Calendário");
-    // Navegação e período ficam na faixa do próprio calendário, fora da barra superior.
-    await expect(page.getByRole("radiogroup", { name: "Período do calendário" })).toBeVisible();
-    await expect(page.locator(".topbar, .m-top").getByRole("radiogroup", { name: "Período do calendário" })).toHaveCount(0);
+    const calendar = page.locator(".pcal");
+    await expect(calendar.getByRole("button", { name: "Próxima semana" })).toBeVisible();
+    await expect(calendar.locator(isMobile ? ".pcal-mday" : ".pcal-col")).toHaveCount(7);
     const dated = page.getByRole("button", { name: /Receber o pintor/ });
     await expect(dated).toBeVisible();
     await expect(page.getByRole("button", { name: /^Adicionar/ })).toHaveCount(0);

@@ -46,7 +46,7 @@ import { Dialog, MenuButton, ReadFallback, useAutoGrow, useContextMenu, useIsMob
 import { MENU_KEYS } from "../client/menu-keys";
 import { ShareMenu, useProjectShare, type ProjectSharing } from "./share-menu";
 import { SORT_LABEL, ViewMenu } from "./view-menu";
-import { CalendarLayout } from "./project-calendar";
+import { ProjectCalendar } from "./calendar";
 import { TableLayout } from "./project-table";
 import { useViewToolsSlot, ViewToolsProvider } from "./view-tools";
 
@@ -570,7 +570,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
             </Collapse>
           </div>
         </div>
-        {calendar && <CalendarLayout page={page} actions={actions} archived={archived} mobile={mobile} />}
+        {calendar && <ProjectCalendar page={page} actions={actions} archived={archived} mobile={mobile} />}
         {!calendar && <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragMove={onDragMove}
           onDragOver={(event) => { if (lastMove.current) onDragMove(event); }}
           autoScroll={{ threshold: { x: 0.1, y: 0.1 }, acceleration: 8, layoutShiftCompensation: false,

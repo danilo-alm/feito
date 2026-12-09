@@ -203,7 +203,8 @@ function layoutOffset(node: HTMLElement) {
   let y = 0;
   for (let current: HTMLElement | null = node; current; current = current.offsetParent as HTMLElement | null) {
     x += current.offsetLeft;
-    y += current.offsetTop;
+    // Uma faixa sticky que começa no topo do offsetParent só muda de offset ao rolar.
+    if (!current.hasAttribute("data-flip-sticky-start")) y += current.offsetTop;
   }
   return { x, y };
 }

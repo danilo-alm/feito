@@ -47,7 +47,7 @@ type Pop = "more" | "date" | "time" | "repeat" | "priority" | "labels" | "dest" 
 
 export function draftFromDefaults(defaults: InsertDefaults, inboxId: string): TaskDraft {
   return {
-    title: "", description: "", dueDate: defaults.dueDate ?? null, dueTime: null, frequency: null, priority: 4,
+    title: "", description: "", dueDate: defaults.dueDate ?? null, dueTime: defaults.dueTime ?? null, frequency: null, priority: 4,
     labelIds: defaults.labelIds ?? [], projectId: defaults.projectId ?? inboxId, sectionId: defaults.sectionId ?? null,
   };
 }

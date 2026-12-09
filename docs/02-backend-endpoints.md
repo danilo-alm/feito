@@ -225,7 +225,7 @@ type ProjectPage = {
 
 - A coleção `GET /projects` lista projetos comuns. A Caixa de entrada é identificada por `/me` ou `/navigation` e consultada pelo mesmo endpoint individual.
 - `ProjectSummary` e `Section` incluem `description: string`. A descrição aceita até 10 000 caracteres. Ao criar, omitir o campo equivale a `""`. Ao editar, omitir preserva o valor e enviar `""` remove a descrição.
-- Lista, Painel, Calendário e Tabela usam a mesma resposta: cada grupo é uma seção na Lista e na Tabela e uma coluna no Painel; o Calendário distribui as tarefas pela data planejada. O layout não altera dados.
+- Lista, Painel, Calendário e Tabela usam a mesma resposta: cada grupo é uma seção na Lista e na Tabela e uma coluna no Painel; o Calendário distribui as tarefas pela data e pelo horário planejados na grade de sete dias. O layout não altera dados.
 - A visão geral mostra até cinco níveis de subtarefas abaixo da raiz. O detalhe mostra os filhos diretos e permite navegar para o próximo nível ou voltar ao pai.
 - `sortMode` `date` ordena as raízes de cada grupo por data e hora, sem data por último. `priority` ordena de P1 a P4. Empate: posição manual e depois `id`. Filhos ficam sempre na ordem manual. A ordem manual persistida não muda; voltar a `manual` a recupera.
 - Com `includeCompleted`, as concluídas aparecem na seção e posição originais, com `status: "completed"`.
