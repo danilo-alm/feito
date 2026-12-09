@@ -2882,7 +2882,7 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 /* ---------- Concluídas ---------- */
 .done-entry{display:flex;align-items:flex-start;gap:10px;width:100%;padding:9px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left}
 .done-entry:focus-visible{outline-offset:-2px}
-@media (hover:hover){.done-entry:hover .done-entry-title,.postponed-title:hover{text-decoration:underline;text-underline-offset:3px}}
+@media (hover:hover){.postponed-title:hover{text-decoration:underline;text-underline-offset:3px}}
 .done-entry-mark{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--p4);color:var(--bg)}
 .done-entry-mark svg{width:12px;height:12px;stroke-width:3}
 .done-entry-body{flex:1;min-width:0}
