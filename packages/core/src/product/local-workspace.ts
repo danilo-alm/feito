@@ -14,7 +14,7 @@ import type {
   ProductCalendar, ProductProjection, ProductSummary, TaskView, TaskViewScope,
 } from "./port";
 import { notFound } from "./errors";
-import { defaultsForView } from "../validation/product";
+import { defaultsForView, storedProjectView } from "../validation/product";
 
 export type Workspace = {
   preferences: Preferences;
@@ -53,10 +53,19 @@ function records<T extends { id: string }>(items: T[]) {
   return new Map(items.map((item) => [item.id, item]));
 }
 
+function projectRecords(projects: Project[]) {
+  return records(projects.map((project) => {
+    const { view } = project.data;
+    return "showActivity" in view
+      ? { ...project, data: { ...project.data, view: storedProjectView.parse(view) } }
+      : project;
+  }));
+}
+
 export function asProduct(workspace: Workspace, now = Temporal.Now.instant()): Product {
   const { timezone } = workspace.preferences;
   return {
-    projects: records(workspace.projects), sections: records(workspace.sections),
+    projects: projectRecords(workspace.projects), sections: records(workspace.sections),
     tasks: records(workspace.tasks), labels: records(workspace.labels), taskLabels: new Map(workspace.taskLabels),
     commentCounts: countComments(workspace.comments), attachmentCounts: new Map(workspace.attachmentCounts), ...fullScope, now, timezone, referenceDate: referenceDate(timezone, now),
   };
@@ -95,7 +104,7 @@ export function buildScopedProduct(
   payload: SqliteScopePayload, scope: MutationScope, now = Temporal.Now.instant(),
 ): { product: Product; previousCompletion?: CompletedOccurrence } {
   const { timezone } = payload.preferences;
-  const projects = records(payload.projects);
+  const projects = projectRecords(payload.projects);
   const sections = records(payload.sections);
   const tasks = records(payload.tasks);
   const labels = records(payload.labels);
@@ -202,7 +211,7 @@ export function buildScopedProduct(
 export function loadScopedProduct(workspace: Workspace, scope: MutationScope, now = Temporal.Now.instant()): Product {
   if (scope.all) return asProduct(workspace, now);
   const { timezone } = workspace.preferences;
-  const allProjects = records(workspace.projects);
+  const allProjects = projectRecords(workspace.projects);
   const allLabels = records(workspace.labels);
   const allSections = records(workspace.sections);
   const allTasks = records(workspace.tasks);
@@ -529,7 +538,7 @@ export function buildSqliteSummary(
   const todayCount = ref <= dates[0] ? base : ref === dates[1] ? base + today : base + today + tomorrow;
   return {
     summary: {
-      projects: new Map(payload.projects.map((p) => [p.id, p])),
+      projects: projectRecords(payload.projects),
       labels: new Map(payload.labels.map((l) => [l.id, l])),
       projectCounts: new Map(payload.projectCounts),
       labelCounts: new Map(payload.labelCounts),
@@ -634,7 +643,7 @@ export function buildSqliteTaskView(
     referenceDate: ref,
     timezone: payload.timezone,
     now,
-    projects: records(payload.projects),
+    projects: projectRecords(payload.projects),
     sections: records(payload.sections),
     tasks: allTasks,
     labels: records(payload.labels),
@@ -687,7 +696,7 @@ export function buildSqliteHistory(
   return {
     timezone: payload.timezone,
     referenceDate: referenceDate(payload.timezone, now),
-    projects: records(payload.projects),
+    projects: projectRecords(payload.projects),
     tasks: records(payload.tasks),
     occurrences: payload.occurrences,
   };

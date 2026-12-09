@@ -20,7 +20,7 @@ import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, TaskRing, type ArrangeItem } from "./task-row";
 import { MenuButton, Popover, useContextMenu, useMediaQuery } from "./ui";
 import { ViewTools } from "./view-tools";
-import { ProjectEmptyState } from "./project-activity";
+import { ProjectEmptyState } from "./project-empty-state";
 
 type Actions = ReturnType<typeof useTaskActions>;
 export type TableColumn = "date" | "priority" | "labels" | "subtasks" | "description";

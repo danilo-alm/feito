@@ -17,7 +17,6 @@ import { applySavedProject, restyleProject } from "../client/project-mutations";
 import { editKey, insertKey, useEditorOpen } from "../client/editor-store";
 import { sidewaysScroll } from "../client/sideways-scroll";
 import { getQueryData, invalidate, setQueryData, useQuery } from "../client/store";
-import { useProjectActivityHidden } from "../client/device-preferences";
 import {
   boardColumns, keyboardPlan, maxOverviewDepth, menuActions, originSlot, resolveSlot, sectionName, slotRows, taskBranch, taskMap,
   unnamedColumnTitle, type KeyAction, type Plan, type Slot,
@@ -37,7 +36,7 @@ import { IconArchive, IconArrowDown, IconArrowUp, IconBan, IconEdit, IconGlobe, 
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
 import { usePageFilter } from "./page-filter";
-import { ProjectActivity, ProjectEmptyState } from "./project-activity";
+import { ProjectEmptyState } from "./project-empty-state";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
 import { useTaskActions } from "./task-actions";
@@ -248,7 +247,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     arrange(task.id, action);
   }, [page, arrange]);
 
-  const activityHiddenByDefault = useProjectActivityHidden();
   const changeView = async (patch: Parameters<typeof api.projects.setView>[1]) => {
     if (!page) return;
     query.mutate((current) => current && { ...current, project: { ...current.project, view: { ...current.project.view, ...patch } } });
@@ -285,7 +283,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const wide = board || calendar || table;
   const manual = view.sortMode === "manual";
   // A escolha do projeto vale sobre o padrão deste dispositivo, definido em Ajustes.
-  const showActivity = view.showActivity ?? !activityHiddenByDefault;
   const canDrag = manual || board;
   const tasks = taskMap(page);
   const activeTasks = page.tasks.filter((task) => task.status === "active").length;
@@ -522,8 +519,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     <>
       {visible && viewTools.target}
       {!project.isInbox && <ShareMenu projectId={project.id} archived={archived} sharing={sharing} />}
-      {!archived && <ViewMenu view={view} scope={project.isInbox ? "inbox" : "project"} onChange={(patch) => void changeView(patch)}
-        showActivity={project.isInbox ? undefined : showActivity} />}
+      {!archived && <ViewMenu view={view} scope={project.isInbox ? "inbox" : "project"} onChange={(patch) => void changeView(patch)} />}
       {!project.isInbox && (
         <MenuButton label={t("Mais ações")} tooltip={t("Mais ações")} title={project.isInbox ? t("Entrada") : project.name} items={projectMenu} contextMenu={visible ? contextMenu : undefined}><IconMore /></MenuButton>
       )}
@@ -576,9 +572,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
                   {t("Voltar a Manual")}</button>
               </div>
             </Collapse>
-            {!project.isInbox && <ProjectActivity key={project.id} projectId={project.id}
-              color={project.color ? colorValue(project.color) : tagColor(project.id)}
-              shown={showActivity} onShownChange={archived ? undefined : (next) => void changeView({ showActivity: next })} />}
           </div>
         </div>
         {calendar && <CalendarLayout page={page} actions={actions} archived={archived} mobile={mobile} />}

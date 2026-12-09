@@ -129,13 +129,9 @@ describe("executor local: projetos e seções", () => {
     expect(code(await call("PATCH", `/projects/${project.id}/view`, { layout: "timeline" }))).toBe("VALIDATION_FAILED");
   });
 
-  it("guarda se o projeto mostra o gráfico de atividade, ausente até a escolha", async () => {
-    const project = await create("/projects", { name: "Gráfico" });
-    expect((await call("GET", `/projects/${project.id}`)).body).toMatchObject({ project: { view: { layout: "list" } } });
-    expect(((await call("GET", `/projects/${project.id}`)).body as { project: { view: object } }).project.view).not.toHaveProperty("showActivity");
-    expect((await call("PATCH", `/projects/${project.id}/view`, { showActivity: false })).body).toMatchObject({ showActivity: false, layout: "list" });
-    expect((await call("GET", `/projects/${project.id}`)).body).toMatchObject({ project: { view: { showActivity: false } } });
-    expect(code(await call("PATCH", `/projects/${project.id}/view`, { showActivity: "não" }))).toBe("VALIDATION_FAILED");
+  it("rejeita a preferência removida do gráfico de atividade", async () => {
+    const project = await create("/projects", { name: "Casa" });
+    expect(code(await call("PATCH", `/projects/${project.id}/view`, { showActivity: false }))).toBe("VALIDATION_FAILED");
   });
 
   it("valida os corpos de projeto e seção", async () => {

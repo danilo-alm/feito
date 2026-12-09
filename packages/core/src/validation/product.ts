@@ -61,9 +61,10 @@ export const projectView = z.strictObject({
   layout: z.enum(["list", "board", "calendar", "table"]),
   sortMode: z.enum(["manual", "date", "priority"]),
   showCompleted: z.boolean(),
-  /** Activity chart above the tasks. Absent, it follows the default chosen in Settings. */
-  showActivity: z.boolean().optional(),
 });
+/** Drop the retired chart preference from stored projects and backups. */
+export const storedProjectView = projectView.extend({ showActivity: z.boolean().optional() })
+  .transform(({ layout, sortMode, showCompleted }) => ({ layout, sortMode, showCompleted }));
 export const defaultsForView: z.infer<typeof projectView> = {
   layout: "list", sortMode: "manual", showCompleted: false,
 };
@@ -76,7 +77,7 @@ export const projectPayload = z.strictObject({
   color: projectColor.nullable().default(null),
   icon: projectIcon.default("hash"),
   archived: z.boolean(),
-  view: projectView,
+  view: storedProjectView,
   createdAt: instant.default("1970-01-01T00:00:00Z"),
   position: position.optional(),
   parentId: entityId.optional(),

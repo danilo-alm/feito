@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { addDays, dayOfMonth, monthShort, rangeLabel, shortDate } from "../client/dates";
+import { addDays, dayOfMonth, monthShort, shortDate } from "../client/dates";
 import { useT } from "./language";
 
 const GAP = 3;
@@ -9,7 +9,6 @@ export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
 
 /** Um mapa não tem dado fora do período, então os limites são contagens fixas e não quantis do que está na tela. */
 export const DAY_LEVELS = [1, 3, 5, 7] as const;
-export const WEEK_LEVELS = [1, 4, 8, 12] as const;
 
 export function activityLevel(count: number, levels: readonly [number, number, number, number]): ActivityLevel {
   if (count >= levels[3]) return 4;
@@ -29,18 +28,17 @@ export function ActivityLegend({ items }: { items: readonly { level: ActivityLev
 }
 
 /**
- * Mapa de conclusões: colunas de semanas, com um quadrado por dia ou por semana. Mostra as semanas mais
+ * Mapa de conclusões: colunas de semanas, com um quadrado por dia. Mostra as semanas mais
  * recentes que cabem na largura. O detalhe do quadrado apontado ou focado aparece na linha abaixo.
  */
-export function ActivityMap({ start, end, unit = "day", label, count, describe, levels = unit === "day" ? DAY_LEVELS : WEEK_LEVELS,
+export function ActivityMap({ start, end, label, count, describe, levels = DAY_LEVELS,
   color, selected, onPick, from, open, hint, legend, minCell = 11 }: {
   /** Segunda-feira da primeira semana disponível. */
   start: string;
   /** Último dia, inclusive. */
   end: string;
-  unit?: "day" | "week";
   label: string;
-  /** Contagem do dia ou da semana que começa na data. */
+  /** Contagem do dia. */
   count: (date: string) => number;
   describe: (count: number, date: string) => string;
   levels?: readonly [number, number, number, number];
@@ -75,16 +73,13 @@ export function ActivityMap({ start, end, unit = "day", label, count, describe, 
   const weeks: string[] = [];
   for (let date = start; date <= end; date = addDays(date, 7)) weeks.push(date);
   const shown = weeks.slice(-fitting || weeks.length);
-  const dates = unit === "week" ? shown
-    : shown.flatMap((week) => Array.from({ length: 7 }, (_, day) => addDays(week, day)).filter((date) => date <= end));
-  const available = (date: string) => !from || (unit === "week" ? addDays(date, 6) : date) >= from;
+  const dates = shown.flatMap((week) => Array.from({ length: 7 }, (_, day) => addDays(week, day)).filter((date) => date <= end));
+  const available = (date: string) => !from || date >= from;
   const tabStop = [focused, selected, dates.at(-1)].find((date) => date && dates.includes(date) && available(date));
-  const name = (date: string) => unit === "week" ? rangeLabel(date, addDays(date, 6)) : shortDate(date);
-  const text = (date: string) => `${name(date)} · ${describe(count(date), date)}`;
+  const text = (date: string) => `${shortDate(date)} · ${describe(count(date), date)}`;
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, date: string) => {
-    const steps: Record<string, number> = unit === "week"
-      ? { ArrowLeft: -7, ArrowRight: 7 } : { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+    const steps: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
     const step = steps[event.key];
     if (!step) return;
     event.preventDefault();
@@ -100,7 +95,7 @@ export function ActivityMap({ start, end, unit = "day", label, count, describe, 
           return starts && <span key={week} style={{ gridColumn: index + 1 }}>{monthShort(week, false)}</span>;
         })}
       </div>
-      <div className={`amap-grid by-${unit}`} role="group" aria-label={label}>
+      <div className="amap-grid" role="group" aria-label={label}>
         {dates.map((date) => (
           <button key={date} type="button" className="amap-cell" data-date={date} data-level={activityLevel(count(date), levels)}
             data-state={date === open ? "pending" : undefined}

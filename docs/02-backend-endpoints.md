@@ -140,7 +140,6 @@ type ProjectView = {
   layout: "list" | "board" | "calendar" | "table"; // Caixa de entrada não aceita "board"
   sortMode: "manual" | "date" | "priority";
   showCompleted: boolean;
-  showActivity?: boolean; // gráfico de atividade; ausente, segue o padrão do dispositivo em Ajustes
 };
 
 type ProjectSummary = {
@@ -205,7 +204,7 @@ A coluna Fase segue o [plano de implementação](01-architecture-and-stack.md#10
 | `POST /api/v1/projects` | 2 | `{ name, description?, color?, icon?, parentId? }`. `color` é uma das cores de `packages/core/src/validation/project-style.ts` ou `null` (automática, padrão); `icon` é um dos ícones de `packages/core/src/validation/project-icons.ts`, padrão `hash`. `parentId` é outro projeto ativo, que passa a ser o projeto principal; o novo projeto vai para o fim dos subprojetos dele. | `201 ProjectSummary`. View inicial: `list`, `manual`, `showCompleted: false`. Principal ausente, arquivado ou a Caixa de entrada: `422 INVALID_PARENT`. |
 | `GET /api/v1/projects/{id}` | 2 | `?includeCompleted=true\|false`. Padrão: o `showCompleted` salvo. | `200 ProjectPage` (abaixo). Funciona também para a Caixa de entrada e para projetos arquivados, em modo leitura. |
 | `PATCH /api/v1/projects/{id}` | 2 | `{ revision, name?, defaultSectionName?, description?, color?, icon?, parentId? }`, com pelo menos um campo editável. Envie `defaultSectionName: null` para limpar o nome da primeira seção e `parentId: null` para levar o projeto ao topo. Ao trocar de principal, o projeto vai para o fim dos novos irmãos, com os subprojetos. | `200 ProjectSummary`. Caixa de entrada: `422 INBOX_PROTECTED`. O próprio projeto, um subprojeto dele, um projeto arquivado ou ausente como principal: `422 INVALID_PARENT`. |
-| `PATCH /api/v1/projects/{id}/view` | 2 | `{ layout?, sortMode?, showCompleted?, showActivity? }` | `200 ProjectView`. Sem `revision`: vale a última escrita. Caixa de entrada com `board`: `422 VALIDATION_FAILED`. |
+| `PATCH /api/v1/projects/{id}/view` | 2 | `{ layout?, sortMode?, showCompleted? }` | `200 ProjectView`. Sem `revision`: vale a última escrita. Caixa de entrada com `board`: `422 VALIDATION_FAILED`. |
 | `POST /api/v1/projects/{id}/move` | 2 | `{ beforeId? \| afterId?, parentId? }`. A âncora é outro projeto com o mesmo principal; sem âncora, vai para o fim dos irmãos. `parentId` troca o projeto principal (`null` leva ao topo); ausente, mantém o atual. Os subprojetos acompanham o projeto. | `200 { projectIds }` com a nova ordem em árvore dos projetos ativos. Sem `revision`: vale a última escrita. Caixa de entrada: `422 INBOX_PROTECTED`; arquivado: `409 PROJECT_ARCHIVED`; âncora fora dos irmãos: `422 INVALID_ANCHOR`; principal inválido, como em `PATCH`: `422 INVALID_PARENT`. |
 | `POST /api/v1/projects/{id}/archive` | 2 | `{ revision }` | `200 ProjectSummary`. Caixa de entrada: `422 INBOX_PROTECTED`. |
 | `POST /api/v1/projects/{id}/unarchive` | 2 | `{ revision }` | `200 ProjectSummary`. Tarefas voltam com os mesmos estados, datas e posições. |

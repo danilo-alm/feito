@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { preferences } from "../validation/preferences";
 import {
-  civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, postponements, priority, projectColor, projectIcon, projectView, recurrenceRule, title,
+  civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, postponements, priority, projectColor, projectIcon, recurrenceRule, storedProjectView, title,
 } from "../validation/product";
 import { focusNote, focusSegment, focusSettings, maxFocusPlanTasks, maxFocusSegments } from "../validation/focus";
 
@@ -18,7 +18,7 @@ export const portableDocument = z.strictObject({
   projects: z.array(z.strictObject({
     id: ref, isInbox: z.boolean(), name, description,
     defaultSectionName,
-    color: projectColor.nullable(), icon: projectIcon, archived: z.boolean(), view: projectView, createdAt: instant,
+    color: projectColor.nullable(), icon: projectIcon, archived: z.boolean(), view: storedProjectView, createdAt: instant,
     position: position.optional(),
     parentId: ref.optional(),
   })),

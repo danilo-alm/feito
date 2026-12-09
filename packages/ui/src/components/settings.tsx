@@ -10,7 +10,7 @@ import { Link, useRouter } from "../navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
-import { setProjectActivityHidden, setShowScrollbars, setSpellcheckDisabled, useProjectActivityHidden, useShowScrollbars, useSpellcheck } from "../client/device-preferences";
+import { setShowScrollbars, setSpellcheckDisabled, useShowScrollbars, useSpellcheck } from "../client/device-preferences";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
 import { computedRgbToHex } from "../client/accent-colors";
@@ -21,7 +21,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconEdit, IconEye, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconEdit, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { AmbienceSettings, TextSettings } from "./ambience-settings";
@@ -518,7 +518,6 @@ export function AppearanceSettings() {
   const t = useT();
   const mobile = useIsMobile();
   const showScrollbars = useShowScrollbars();
-  const projectActivityHidden = useProjectActivityHidden();
   return (
     <>
       <SettingsGroup id="tema" title={t("Tema")}><div className="set-card"><ThemeSettings /></div></SettingsGroup>
@@ -531,13 +530,6 @@ export function AppearanceSettings() {
               <button id="show-scrollbars" type="button" role="switch" aria-checked={showScrollbars}
                 className={`switch${showScrollbars ? " on" : ""}`}
                 onClick={() => setShowScrollbars(!showScrollbars)} />
-            } />
-          <SettingsRow icon={<IconEye />} label={t("Mostrar gráfico nos projetos")} labelFor="project-activity"
-            hint={t("Padrão para os projetos; cada projeto pode mudar no menu de visualização.")}
-            control={
-              <button id="project-activity" type="button" role="switch" aria-checked={!projectActivityHidden}
-                aria-label={t("Mostrar gráfico nos projetos")} className={`switch${projectActivityHidden ? "" : " on"}`}
-                onClick={() => setProjectActivityHidden(!projectActivityHidden)} />
             } />
         </div>
       </SettingsGroup>

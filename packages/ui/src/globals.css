@@ -2798,9 +2798,8 @@ html:has(.ptable-resize.on),html:has(.ptable-resize.on) *{cursor:col-resize!impo
 .amap-months,.amap-grid{display:grid;grid-template-columns:repeat(var(--amap-weeks),minmax(0,1fr));column-gap:3px}
 .amap-months{height:18px;font-size:.6875rem;line-height:1rem;color:var(--text-2)}
 .amap-months span{grid-row:1;white-space:nowrap}
-.amap-grid.by-day{grid-template-rows:repeat(7,auto);grid-auto-flow:column;row-gap:3px}
+.amap-grid{grid-template-rows:repeat(7,auto);grid-auto-flow:column;row-gap:3px}
 .amap-cell{display:block;width:100%;min-width:0;min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:2px;background:var(--amap-fill);--amap-fill:var(--hover)}
-.amap-grid.by-week .amap-cell{height:20px;aspect-ratio:auto;border-radius:3px}
 .amap-cell[data-level="1"]{--amap-fill:color-mix(in srgb,var(--amap-base,var(--accent)) 28%,var(--amap-mix,var(--bg)))}
 .amap-cell[data-level="2"]{--amap-fill:color-mix(in srgb,var(--amap-base,var(--accent)) 50%,var(--amap-mix,var(--bg)))}
 .amap-cell[data-level="3"]{--amap-fill:color-mix(in srgb,var(--amap-base,var(--accent)) 74%,var(--amap-mix,var(--bg)))}
@@ -2816,27 +2815,6 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .amap-legend>span{display:inline-flex;align-items:center;gap:5px}
 .amap-legend .amap-cell{width:11px;flex:none}
 @media (forced-colors:active){.amap-cell{forced-color-adjust:none}}
-
-/* ---------- Atividade do projeto ---------- */
-/* Cartão sólido, como o das tarefas: o papel de parede não passa por trás do gráfico nem do texto.
-   Aberto, o bloco recolhível deixa a sombra aparecer; a troca espera a abertura terminar. */
-.proj-activity-block:not([data-state=exiting])>.collapse-in{overflow:visible;transition:overflow 0s var(--dur-base);transition-behavior:allow-discrete}
-.proj-activity{--amap-mix:var(--surface);margin-top:8px;padding:6px 14px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(20,20,15,.04),0 6px 18px rgba(20,20,15,.05)}
-.dark .proj-activity{box-shadow:none}
-.proj-activity-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 4px;min-height:36px;color:var(--text-2)}
-.proj-activity-h strong{font-weight:600;color:var(--text)}
-.proj-activity-h .btn{margin:0 -3px 0 auto;padding:0 3px;color:var(--accent-text)}
-.proj-activity-h .proj-activity-toggle{margin-inline-end:2px}
-/* Recolhido, o gráfico sai com .collapse e a troca dia/semana some junto, sem sair do lugar. */
-.proj-activity-unit{transition:opacity var(--dur-base) var(--ease-out),visibility 0s}
-.proj-activity[data-collapsed] .proj-activity-unit{opacity:0;visibility:hidden;transition:opacity var(--dur-fast) var(--ease-in),visibility 0s var(--dur-fast)}
-.proj-activity-picked{margin-top:12px;padding:6px 16px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-sunken)}
-.proj-activity-picked ul{margin:0;padding:0;list-style:none}
-.proj-activity-picked div:last-child>ul>li:last-child>.done-entry{border-bottom:0}
-.proj-activity-picked h3{margin:8px 0 0;font-size:.75rem;font-weight:600;color:var(--text-2)}
-.proj-activity-picked p{margin:0;padding:4px 0 6px;color:var(--text-2)}
-.proj-activity-error{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:4px 0;font-size:.8125rem;color:var(--text-2)}
-@media (pointer:coarse){.proj-activity-h .btn{min-height:44px}.proj-activity-h .proj-activity-toggle{width:44px;height:44px;margin-inline-start:-14px;margin-inline-end:-8px}}
 
 /* ---------- Carga da semana em "Em breve" ---------- */
 .week-load{margin:4px 0 12px;font-size:.875rem;line-height:1.25rem;color:var(--text-2)}

@@ -93,7 +93,5 @@ export const useSpellcheck = () => !useSpellcheckDisabled();
 export const { set: setShowScrollbars, useValue: useShowScrollbars } = deviceToggle("feito:show-scrollbars");
 export const { set: setLocalNoticeSeen, useValue: useLocalNoticeSeen } = deviceToggle("feito:local-notice-seen");
 export const { set: setFocusTrayAlwaysVisible, useValue: useFocusTrayAlwaysVisible } = deviceToggle("feito:focus-tray-always-visible");
-/** Padrão do gráfico de atividade nos projetos que não escolheram no menu de visualização. */
-export const { set: setProjectActivityHidden, useValue: useProjectActivityHidden } = deviceToggle("feito:hide-project-activity");
 /** Altura das páginas fixas no menu lateral, acima de "Meus projetos". */
 export const { set: setSidebarPagesHeight, useValue: useSidebarPagesHeight } = deviceNumber("feito:sidebar-pages-height");

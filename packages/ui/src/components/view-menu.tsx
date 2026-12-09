@@ -55,12 +55,10 @@ export function LayoutPicker({ value, onPick, label, timeline, hideBoard = false
   );
 }
 
-export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false, showActivity }: {
+export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false }: {
   view: ProjectView;
   scope: ViewScope;
   onChange: (patch: Partial<ProjectView>) => void;
-  /** Projetos: se o gráfico de atividade aparece, já resolvido com o padrão dos Ajustes. Ausente, a opção não aparece. */
-  showActivity?: boolean;
   /** Hoje: a Agenda aparece como primeira opção de layout. */
   timeline?: { on: boolean; onPick: () => void };
   hideCalendar?: boolean;
@@ -100,11 +98,6 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
         <span id="show-completed-label">{t("Mostrar concluídas")}</span>
         <button type="button" className={`switch${view.showCompleted ? " on" : ""}`} role="switch" aria-checked={view.showCompleted}
           aria-labelledby="show-completed-label" onClick={() => onChange({ showCompleted: !view.showCompleted })} />
-      </div>}
-      {showActivity !== undefined && <div className="row">
-        <span id="show-activity-label">{t("Mostrar gráfico")}</span>
-        <button type="button" className={`switch${showActivity ? " on" : ""}`} role="switch" aria-checked={showActivity}
-          aria-labelledby="show-activity-label" onClick={() => onChange({ showActivity: !showActivity })} />
       </div>}
       {!shared && <>
       <div className="msep" style={{ margin: mobile ? "0 -16px" : "0 -18px" }} />
