@@ -22,8 +22,12 @@ for (const narrow of [false, true]) {
     await expect(page.locator("html")).toHaveClass(/dark/);
     if (narrow) {
       // Na faixa de título da janela estreita, a bolinha fecha as ferramentas, no canto direito.
+      // A faixa monta as ferramentas por portal depois da tela: espera as duas antes de medir.
+      const toolsBar = page.locator(".tb-tools-compact");
+      await expect(toolsBar).toBeVisible();
+      await expect(sync.button).toBeVisible();
       const box = (await sync.button.boundingBox())!;
-      const tools = (await page.locator(".tb-tools-compact").boundingBox())!;
+      const tools = (await toolsBar.boundingBox())!;
       expect(box.x + box.width).toBe(tools.x + tools.width);
       expect(box.y).toBeLessThan(48);
     } else {
