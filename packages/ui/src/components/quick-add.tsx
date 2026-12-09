@@ -50,7 +50,7 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults | n
   };
 
   return (
-    <Dialog open={open} onClose={() => void dismiss()} title={t("Adicionar tarefa")} hideHeader initialFocus={titleRef} width={640}>
+    <Dialog open={open} onClose={() => void dismiss()} title={t("Adicionar tarefa")} className="quick-add-dialog" hideHeader initialFocus={titleRef} width={640}>
       {session && (
         <TaskEditor
           key={session.key}

@@ -1477,6 +1477,8 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .dialog-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .dialog-wrap .scrim{position:fixed;touch-action:none}
 .dialog{position:relative;z-index:51;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.dialog-wrap:where(:has(>.quick-add-dialog)){--quick-add-top:max(16px,25dvh);align-items:flex-start;padding-top:var(--quick-add-top)}
+.dialog:where(.quick-add-dialog){max-height:calc(100dvh - var(--quick-add-top) - 16px)}
 .dialog.wide{width:min(840px,100%)}
 .dialog:focus{outline:none}
 .dialog.search-dialog{height:min(570px,calc(100dvh - 32px));overflow:hidden}
@@ -1957,7 +1959,7 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .col-new,.col-new-editor{flex-basis:min(300px,82vw);scroll-snap-align:start}
   .col-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 16px 0}
   .col-tabs .pill{height:36px}
-  .dialog-wrap{align-items:flex-end;padding:44px 0 0}
+  .dialog-wrap{--quick-add-top:initial;align-items:flex-end;padding:44px 0 0}
   .dialog{width:100%!important;max-height:calc(100dvh - 44px);border-radius:18px 18px 0 0}
   .dialog-wrap .dialog.photo-viewer{height:calc(100dvh - 44px);padding-bottom:env(safe-area-inset-bottom)}
   .pv-controls:not(:empty){display:flex;align-items:center;justify-content:center;gap:4px;flex:none;padding:4px 8px 8px;background:color-mix(in srgb,var(--surface) 85%,transparent)}

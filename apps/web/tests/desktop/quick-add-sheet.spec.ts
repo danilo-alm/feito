@@ -4,6 +4,26 @@ import { mockDesktop, newPortugueseWorkspace, test } from "./fixtures";
 
 const PROJECT = "Reforma completa da sala de estar e do corredor";
 
+test("abre o diálogo de adicionar tarefa a um quarto da altura da janela", async ({ page }) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/inbox");
+  const add = page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Adicionar tarefa" });
+  await add.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Adicionar tarefa" });
+  await expect(dialog.getByLabel("Título da tarefa")).toBeFocused();
+
+  for (const height of [800, 400]) {
+    await page.setViewportSize({ width: 1180, height });
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.y).toBeCloseTo(height / 4);
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(1180 / 2);
+    await expect(dialog.getByRole("button", { name: "Adicionar tarefa", exact: true })).toBeInViewport();
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+});
+
 for (const width of [375, 402]) {
   test.describe(`celular de ${width} px`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
