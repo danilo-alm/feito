@@ -20,7 +20,7 @@ import { AmbienceLayer } from "./ambience-layer";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
 import type { Me, Navigation, TimeFormat } from "@feito/core/types";
-import { motionMs, useFlip, useReadReveal } from "./motion";
+import { motionEasing, motionMs, useFlip, useReadReveal } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
@@ -156,12 +156,13 @@ export function AppProviders({ children, contextMenus = false }: { children: Rea
 }
 
 export function AppShell({
-  children, renderOverlays, renderChrome, account, browserTools = true, manageAuthentication = true,
+  children, renderOverlays, renderChrome, account, browserTools = true, manageAuthentication = true, pageEntrance,
 }: {
   children: ReactNode;
   account: AccountMenu;
   browserTools?: boolean;
   manageAuthentication?: boolean;
+  pageEntrance?: () => Keyframe[] | undefined;
   renderOverlays: (state: Overlay, close: (key: keyof Overlay) => void) => ReactNode;
   renderChrome: (nav: Navigation | undefined) => ReactNode;
 }) {
@@ -408,7 +409,7 @@ export function AppShell({
       <div ref={revealShell} className="app">
         <AmbienceLayer />
         {renderChrome(nav.data)}
-        <Main>{children}</Main>
+        <Main pageEntrance={pageEntrance}>{children}</Main>
       </div>
       {renderOverlays(overlay, close)}
       <SyncStatus />
@@ -425,8 +426,8 @@ export function AppShell({
   );
 }
 
-/** Área principal: a rota nova entra em fade e os itens de lista animam (docs/04-motion-and-interaction.md). */
-function Main({ children }: { children: ReactNode }) {
+/** Área principal: a rota nova entra com a animação de navegação e os itens de lista animam. */
+function Main({ children, pageEntrance }: { children: ReactNode; pageEntrance?: () => Keyframe[] | undefined }) {
   const pathname = usePathname();
   const main = useRef<HTMLElement>(null);
   const firstRoute = useRef(true);
@@ -435,9 +436,14 @@ function Main({ children }: { children: ReactNode }) {
       firstRoute.current = false;
       return;
     }
+    const keyframes = pageEntrance?.();
     const duration = motionMs("base");
-    if (duration) main.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: "ease-out" });
-  }, [pathname]);
+    if (!duration) return;
+    const animation = main.current?.animate(keyframes ?? [{ opacity: 0 }, { opacity: 1 }], {
+      duration, easing: keyframes ? motionEasing("out") : "ease-out",
+    });
+    return () => animation?.cancel();
+  }, [pathname, pageEntrance]);
   // Pausa durante o arraste: o @dnd-kit mede posições e o FLIP as distorceria.
   useFlip(main, { paused: isDragging });
   useScrollMemory(main, pathname);

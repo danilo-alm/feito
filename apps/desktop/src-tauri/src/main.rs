@@ -44,7 +44,7 @@ fn main() {
             focus_tray::setup(app.handle());
 
             let window = &app.config().app.windows[0];
-            WebviewWindowBuilder::from_config(app, window)?
+            let builder = WebviewWindowBuilder::from_config(app, window)?
                 .on_navigation(|url| {
                     matches!(
                         (url.scheme(), url.host_str(), url.port()),
@@ -60,8 +60,14 @@ fn main() {
                 .on_permission_request(|_, kind| match kind {
                     PermissionKind::Microphone => PermissionResponse::Allow,
                     _ => PermissionResponse::Default,
-                })
-                .build()?;
+                });
+            #[cfg(target_os = "macos")]
+            let builder = if objc2_app_kit::NSEvent::isSwipeTrackingFromScrollEventsEnabled() {
+                builder.initialization_script("window.__FEITO_HISTORY_SWIPE__ = true;")
+            } else {
+                builder
+            };
+            builder.build()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

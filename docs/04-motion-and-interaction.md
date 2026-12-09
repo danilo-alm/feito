@@ -52,6 +52,8 @@ A saída é mais curta que a entrada em elementos que o usuário fecha. O títul
 
 ### Gestos
 
+No app do macOS, deslizar com dois dedos para os lados segue a preferência de navegação do Trackpad. Só o conteúdo principal acompanha o gesto e desliza na entrada da página de destino. O menu lateral e a faixa de título ficam fixos. Regiões com rolagem horizontal, como o Painel, mantêm a rolagem. Com movimento reduzido, o gesto muda de página sem deslizar.
+
 A folha expansível (`Dialog` com `expandable`, usada no detalhe da tarefa no celular) abre pela metade. Arrastar a alça para cima ou rolar o conteúdo ocupa a tela; a alça continua visível. Deslizar a alça para baixo ou puxar o conteúdo para baixo a partir do topo fecha a folha em um gesto. Se o conteúdo já estiver rolado, o gesto nele apenas rola. Tocar na alça alterna os tamanhos da folha. Com toque, o detalhe abre com o foco no diálogo e os campos só entram em edição após interação. Coberto por `tests/desktop/task-sheet.spec.ts`.
 
 Na largura de celular, inclusive numa janela estreita do app desktop, os seletores de data, horário, prioridade, repetição e etiquetas da tarefa abrem como folha presa à base da tela (`Popover` com `sheet`), com título e fundo escurecido; em telas maiores continuam como popover ancorado. A folha acompanha a área visível e sobe junto com o teclado na tela. Dentro dela, `useSheet()` devolve a função que a fecha: o seletor de data leva "Sem vencimento" para o pé, a repetição mostra quando a tarefa volta, e as etiquetas, que aceitam várias escolhas, ganham o botão "Concluir" com a contagem. Com toque, os campos de busca só recebem foco ao serem tocados, para o teclado não abrir sozinho; a roleta da hora também é só para toque. Coberto por `tests/desktop/task-sheet.spec.ts`.

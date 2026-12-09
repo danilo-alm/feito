@@ -19,6 +19,7 @@ import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
 import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
+import { historySwipeEntrance, listenForHistorySwipe } from "./platform/history-swipe";
 import Link from "./platform/link";
 import { restoreMcp } from "./mcp/native";
 import { pendingLabel } from "@feito/ui/components/sync-queue";
@@ -108,6 +109,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
   }
 
   const open = status.ready && status.active !== "none";
+  useEffect(() => open ? listenForHistorySwipe() : undefined, [open]);
   // Antes da primeira pintura, para a página padrão não piscar na abertura.
   useLayoutEffect(() => {
     if (!open || !opening) return;
@@ -156,7 +158,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
   );
 
   return (
-    <AppShell key={status.active === "server" ? status.server?.origin : "local"} browserTools={false}
+    <AppShell key={status.active === "server" ? status.server?.origin : "local"} browserTools={false} pageEntrance={historySwipeEntrance}
       account={{
         href: "/spaces", label: t("Espaços de trabalho"), kind: "spaces",
         hint: status.active === "server" && status.server ? serverName(status.server.origin) : t("Espaço local"),
