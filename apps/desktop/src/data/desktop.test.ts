@@ -119,6 +119,7 @@ describe("compatibilidade com o servidor", () => {
     const server = testBridge();
     server.setVersion("999.0.0");
     const client = createDesktop(server.bridge, vi.fn());
+    await expect(client.connect(origin, owner.email, "senha de teste")).rejects.toThrow("O servidor usa o Feito 999.0.0, incompatível com a versão");
     await expect(client.connect(origin, owner.email, "senha de teste")).rejects.toThrow("Atualize este app");
     expect(server.loginEmails).toEqual([]);
   });

@@ -73,13 +73,14 @@ test.describe("organizar um projeto", () => {
     const samples = row(page, "Pedir amostras na loja");
     const sample = (await samples.boundingBox())!;
     const start = { x: kit.x + 200, y: kit.y + kit.height / 2 };
-    await mouseDrag(page, start, { x: start.x, y: sample.y + sample.height / 2 });
+    await mouseDrag(page, start, { x: start.x, y: sample.y + sample.height / 2 }, { locator: samples, zone: "center" });
     await expect(samples).not.toHaveClass(/nest-target/);
     await expect(gap).toHaveCount(1);
     // Logo abaixo de “Pedir amostras”, dois níveis à direita: subtarefa dela.
-    const below = (await samples.boundingBox())!;
-    await page.mouse.move(start.x + 90, below.y + below.height + 4, { steps: 6 });
-    await expect(page.getByRole("region", { name: "Planejar" }).locator(".drop-gap[data-open] .ins"))
+    const planejar = page.getByRole("region", { name: "Planejar" });
+    const below = (await planejar.getByRole("button", { name: "Adicionar tarefa" }).boundingBox())!;
+    await page.mouse.move(start.x + 90, below.y + below.height / 2, { steps: 6 });
+    await expect(planejar.locator(".drop-gap[data-open] .ins"))
       .toHaveAttribute("style", /--task-depth: ?2/);
     await page.mouse.up();
     await expect.poll(async () => (await projectState(api, seed.id)).byTitle["Kit de ferramentas"].parentId)

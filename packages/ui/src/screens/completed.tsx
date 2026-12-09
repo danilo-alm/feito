@@ -18,7 +18,7 @@ import { CompletedEntryRow, historyProjectColor, HistoryProjectGlyph } from "../
 import { IconBrowse, IconCheckCircle, IconChevronDown, IconChevronLeft, IconChevronRight } from "../components/icons";
 import { useT } from "../components/language";
 import { Collapse } from "../components/motion";
-import { MenuButton, ReadFallback, SegmentedControl } from "../components/ui";
+import { MenuButton, ReadFallback, SegmentedControl, useIsMobile } from "../components/ui";
 import { EmptyState } from "../components/empty-state";
 
 type Mode = "week" | "month";
@@ -68,13 +68,15 @@ export default function CompletedScreen() {
     <>
       <PageHeader title={t("Concluídas")} mobileTitle={t("Concluídas")} back="/browse" />
       <div className="content">
-        <div className="col">
-          <div className="page-h"><h1 className="title nav-title"><IconCheckCircle />{t("Concluídas")}</h1></div>
-          <div ref={tabs} className="done-tabs" role="tablist" aria-label={t("Concluídas")} onKeyDown={onKeyDown}>
+        <div className="col col-wide">
+          <div className="page-h done-head">
+            <h1 className="title nav-title"><IconCheckCircle />{t("Concluídas")}</h1>
+            <div ref={tabs} className="done-tabs" role="tablist" aria-label={t("Concluídas")} onKeyDown={onKeyDown}>
             {TABS.map(({ id, label }) => (
-              <button key={id} type="button" role="tab" id={`done-tab-${id}`} aria-selected={tab === id} aria-controls="done-panel"
-                tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>{t(label)}</button>
-            ))}
+                <button key={id} type="button" role="tab" id={`done-tab-${id}`} aria-selected={tab === id} aria-controls="done-panel"
+                  tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>{t(label)}</button>
+              ))}
+            </div>
           </div>
           <div ref={reveal} id="done-panel" role="tabpanel" aria-labelledby={`done-tab-${tab}`}>
             {!activity.data ? <ReadFallback error={activity.error} loading={activity.loading} onRetry={activity.reload} skeleton={<HistorySkeleton />} />
@@ -114,7 +116,8 @@ function Done({ activity, project, projectFilter }: {
   /** Um dia qualquer do período mostrado; sem escolha, o período é o atual. */
   const [anchor, setAnchor] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
-  const [recurring, setRecurring] = useState(true);
+  const [details, setDetails] = useState(false);
+  const mobile = useIsMobile();
   const list = useRef<HTMLElement>(null);
   const today = app.reference;
 
@@ -125,16 +128,15 @@ function Done({ activity, project, projectFilter }: {
   const hasBefore = before.from >= activity.start;
   const page = useQuery<CompletedPage>(`history:completed:${from}:${last}`, () => api.views.completed(from, last));
   useReadReveal(page.data ? true : page.error ? undefined : false, { ref: list, key: `${from}:${last}`, selector: ":scope > :not(.done-all)" });
-  const entries = page.data?.entries.filter((entry) => (!project || entry.projectId === project.id) && (recurring || !entry.occurrenceId));
+  const entries = page.data?.entries.filter((entry) => !project || entry.projectId === project.id);
 
   const byDay = new Map<string, number>();
   const byProject = new Map<string, number>();
   for (const item of activity.days) {
     if (project && item.projectId !== project.id) continue;
-    const count = item.count - (recurring ? 0 : item.recurring);
-    if (!count) continue;
-    byDay.set(item.date, (byDay.get(item.date) ?? 0) + count);
-    if (item.date >= from && item.date <= last) byProject.set(item.projectId, (byProject.get(item.projectId) ?? 0) + count);
+    if (!item.count) continue;
+    byDay.set(item.date, (byDay.get(item.date) ?? 0) + item.count);
+    if (item.date >= from && item.date <= last) byProject.set(item.projectId, (byProject.get(item.projectId) ?? 0) + item.count);
   }
   const count = (date: string) => byDay.get(date) ?? 0;
   const sum = (start: string, end: string) => datesBetween(start, end).reduce((total, date) => total + count(date), 0);
@@ -156,68 +158,83 @@ function Done({ activity, project, projectFilter }: {
   const ranking = activity.projects.filter(({ id }) => byProject.has(id)).sort((a, b) => byProject.get(b.id)! - byProject.get(a.id)!);
   const largest = Math.max(1, ...byProject.values());
 
+  const period = (
+    <div className="done-period">
+      <button type="button" className="icon-btn" aria-label={t("Período anterior")} disabled={!hasBefore}
+        onClick={() => go(before.from)}><IconChevronLeft /></button>
+      <h2 aria-live="polite">{mode === "week" ? rangeLabel(from, to) : monthTitle(from)}</h2>
+      <button type="button" className="icon-btn" aria-label={t("Próximo período")} disabled={current}
+        onClick={() => go(addDays(to, 1))}><IconChevronRight /></button>
+    </div>
+  );
+  const projectsCard = ranking.length > 0 && (
+    <>
+      <h2 className="done-h">{t("Por projeto")}</h2>
+      <div className="done-card done-projects">
+        <ul>
+          {ranking.map((item) => (
+            <li key={item.id}>
+              <span className="done-project-name">{item.isInbox ? t("Entrada") : item.name}</span>
+              <span className="done-project-count">{byProject.get(item.id)}</span>
+              <i aria-hidden="true" style={{ width: `${byProject.get(item.id)! / largest * 100}%`, background: historyProjectColor(item) }} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+  const mapCard = (
+    <>
+      <h2 className="done-h">{t("Últimos meses")}</h2>
+      <div className="done-card done-map">
+        <ActivityMap start={activity.start} end={today} label={t("Conclusões por dia")} count={count} describe={describe}
+          selected={day} onPick={pickDay} hint={t("Escolha um dia para ver as tarefas dele.")} />
+      </div>
+    </>
+  );
+  const rail = (
+    <section className="done-rail" aria-label={t("Resumo do período")}>
+      <div className="done-card done-total">
+        {period}
+        <p className="done-number"><strong>{total}</strong> {total === 1 ? t("tarefa concluída") : t("tarefas concluídas")}</p>
+        <p>{!hasBefore ? t("Sem período anterior para comparar.")
+          : difference === 0 ? t("O mesmo que {0}.", [previousName])
+            : difference > 0 ? t("{0} a mais que {1}.", [difference, previousName])
+              : t("{0} a menos que {1}.", [-difference, previousName])}</p>
+        {postponed > 0 && <p>{postponed === 1 ? t("1 delas tinha sido adiada.") : t("{0} delas tinham sido adiadas.", [postponed])}</p>}
+        <DayBars mode={mode} dates={datesBetween(from, to)} today={today} count={count} describe={describe} selected={day} onPick={pickDay} />
+        {mobile && (
+          <button type="button" className="done-more" aria-expanded={details} onClick={() => setDetails((value) => !value)}>
+            {t("Projetos e últimos meses")}<IconChevronDown />
+          </button>
+        )}
+      </div>
+      {mobile ? <Collapse open={details}>{projectsCard}{mapCard}</Collapse> : <>{projectsCard}{mapCard}</>}
+    </section>
+  );
+
   return (
     <>
       <div className="done-controls">
-        <SegmentedControl count={2} activeIndex={mode === "week" ? 0 : 1} className="compact" role="radiogroup" aria-label={t("Período")}>
+        <SegmentedControl count={2} activeIndex={mode === "week" ? 0 : 1} className="compact done-seg" role="radiogroup" aria-label={t("Período")}>
           {(["week", "month"] as const).map((value) => (
             <button key={value} type="button" role="radio" aria-checked={mode === value} className={`seg-o${mode === value ? " on" : ""}`}
               onClick={() => { setMode(value); setDay(null); }}>{value === "week" ? t("Semana") : t("Mês")}</button>
           ))}
         </SegmentedControl>
-        <div className="done-period">
-          <button type="button" className="icon-btn" aria-label={t("Período anterior")} disabled={!hasBefore}
-            onClick={() => go(before.from)}><IconChevronLeft /></button>
-          <span aria-live="polite">{mode === "week" ? rangeLabel(from, to) : monthTitle(from)}</span>
-          <button type="button" className="icon-btn" aria-label={t("Próximo período")} disabled={current}
-            onClick={() => go(addDays(to, 1))}><IconChevronRight /></button>
-        </div>
         {projectFilter}
-        <span className="done-recurring">
-          <span id="done-recurring">{t("Contar recorrentes")}</span>
-          <button type="button" className={`switch${recurring ? " on" : ""}`} role="switch" aria-checked={recurring}
-            aria-labelledby="done-recurring" onClick={() => setRecurring((value) => !value)} />
-        </span>
       </div>
 
-      <section className="done-summary" aria-label={t("Resumo do período")}>
-        <div className="done-total">
-          <p className="done-number"><strong>{total}</strong> {total === 1 ? t("tarefa concluída") : t("tarefas concluídas")}</p>
-          <p>{!hasBefore ? t("Sem período anterior para comparar.")
-            : difference === 0 ? t("O mesmo que {0}.", [previousName])
-              : difference > 0 ? t("{0} a mais que {1}.", [difference, previousName])
-                : t("{0} a menos que {1}.", [-difference, previousName])}</p>
-          {postponed > 0 && <p>{postponed === 1 ? t("1 delas tinha sido adiada.") : t("{0} delas tinham sido adiadas.", [postponed])}</p>}
-          <DayBars mode={mode} dates={datesBetween(from, to)} today={today} count={count} describe={describe} selected={day} onPick={pickDay} />
-        </div>
-        {ranking.length > 0 && (
-          <div className="done-projects">
-            <h2>{t("Por projeto")}</h2>
-            <ul>
-              {ranking.map((item) => (
-                <li key={item.id}>
-                  <span className="done-project-name">{item.isInbox ? t("Entrada") : item.name}</span>
-                  <span className="done-project-count">{byProject.get(item.id)}</span>
-                  <i aria-hidden="true" style={{ width: `${byProject.get(item.id)! / largest * 100}%`, background: historyProjectColor(item) }} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      <section className="done-map" aria-labelledby="done-map-title">
-        <h2 id="done-map-title">{t("Últimos meses")}</h2>
-        <ActivityMap start={activity.start} end={today} label={t("Conclusões por dia")} count={count} describe={describe}
-          selected={day} onPick={pickDay} hint={t("Escolha um dia para ver as tarefas dele.")} />
-      </section>
-
-      <section ref={list} tabIndex={-1} className="done-days" aria-label={t("Tarefas concluídas")}>
-        {/* O botão some com o clique, então o foco passa para a lista. */}
-        {day && <button type="button" className="btn done-all" onClick={() => { setDay(null); list.current?.focus({ preventScroll: true }); }}>{t("Mostrar o período inteiro")}</button>}
-        {!entries || !page.data ? <ReadFallback error={page.error} loading={page.loading} onRetry={page.reload} skeleton={<ListSkeleton kind="detail" heading />} />
-          : <EntryDays entries={day ? entries.filter(({ date }) => date === day) : entries} activity={activity} timezone={page.data.timezone} today={today} />}
-      </section>
+      <div className="done-grid">
+        {mobile && rail}
+        <section ref={list} tabIndex={-1} className="done-days" aria-label={t("Tarefas concluídas")}>
+          {/* O botão some com o clique, então o foco passa para a lista. */}
+          {day && <button type="button" className="btn done-all" onClick={() => { setDay(null); list.current?.focus({ preventScroll: true }); }}>{t("Mostrar o período inteiro")}</button>}
+          {!entries || !page.data ? <ReadFallback error={page.error} loading={page.loading} onRetry={page.reload} skeleton={<ListSkeleton kind="detail" heading />} />
+            : <EntryDays entries={day ? entries.filter(({ date }) => date === day) : entries} activity={activity} timezone={page.data.timezone} today={today} />}
+        </section>
+        {!mobile && rail}
+      </div>
     </>
   );
 }
@@ -263,7 +280,7 @@ function EntryDays({ entries, activity, timezone, today }: {
 }) {
   const t = useT();
   // O resumo acima já mostra o zero: sem ilustração, a tela cabe na altura de notebooks.
-  if (!entries.length) return <p className="empty">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</p>;
+  if (!entries.length) return <p className="empty done-empty">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</p>;
   const days = new Map<string, CompletedEntry[]>();
   for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry]);
   const projects = new Map(activity.projects.map((project) => [project.id, project]));
@@ -271,9 +288,9 @@ function EntryDays({ entries, activity, timezone, today }: {
     const name = dateLabel(date, today);
     return (
       <div key={date}>
-        <h2 className="sec-h">{name === shortDate(date) || !recent(date, today) ? shortDate(date) : `${name} · ${shortDate(date)}`}
+        <h2 className="done-h">{name === shortDate(date) || !recent(date, today) ? shortDate(date) : `${name} · ${shortDate(date)}`}
           <span className="count">{items.length}</span></h2>
-        <ul className="done-list">
+        <ul className="done-list done-card">
           {items.map((entry) => (
             <li key={`${entry.taskId}:${entry.occurrenceId}`}>
               <CompletedEntryRow entry={entry} project={projects.get(entry.projectId)} timezone={timezone} />
@@ -318,7 +335,7 @@ function Postponed({ project, projectFilter }: { project: HistoryProject | undef
       <p className="done-intro">{t("Tarefas abertas que mudaram para uma data posterior duas vezes ou mais.")}</p>
       {!tasks ? <ReadFallback error={query.error} loading={query.loading} onRetry={query.reload} skeleton={<ListSkeleton kind="detail" />} />
         : !tasks.length ? <EmptyState image="completed">{project ? t("Nada sendo adiado neste projeto.") : t("Nada sendo adiado.")}</EmptyState>
-          : <ul className="done-list">
+          : <ul className="done-list done-card">
             {tasks.map((item) => (
               <PostponedRow key={item.task.id} item={item} cleared={cleared.has(item.task.id)} busy={busy !== null}
                 onToggleDate={() => void toggleDate(item.task)} />

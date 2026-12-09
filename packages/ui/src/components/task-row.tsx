@@ -17,7 +17,7 @@ import {
 import { DatePicker, PRIORITY_NAMES } from "./pickers";
 import { isDragActive, LONG_PRESS_MS, LONG_PRESS_TOLERANCE, swallowReleaseClick } from "./drag-pointer";
 import type { useTaskActions } from "./task-actions";
-import { TaskContent } from "./task-content";
+import { TaskAttachmentCount, TaskContent } from "./task-content";
 import { InlineEdit } from "./task-editor";
 import { MenuButton, Popover, useContextMenu, useIsMobile, type MenuItem } from "./ui";
 import { MENU_KEYS } from "../client/menu-keys";
@@ -250,7 +250,8 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
   const active = task.status === "active";
   const showShortcuts = active && variant === "row";
   const sub = depth > 0;
-  const classes = [variant === "card" ? "card" : "task", sub ? "sub" : "", subtasks ? "has-sub" : "", subtasks?.collapsed ? "sub-collapsed" : "",
+  const card = variant === "card";
+  const classes = [card ? "card" : "task", sub ? "sub" : "", subtasks ? "has-sub" : "", subtasks?.collapsed ? "sub-collapsed" : "",
     task.status === "completed" ? "done-t" : "", extraClass]
     .filter(Boolean).join(" ");
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
@@ -263,47 +264,49 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
     clearTaskSelection(event.currentTarget);
     (onContextMenu ?? contextMenu.onContextMenu)?.(event);
   };
+  const menu = !noMenu && !temporary && (
+    <div ref={setActs} className="t-acts" style={card ? { margin: "-4px -6px 0 0" } : undefined}>
+      {showShortcuts && (
+        <>
+          <button type="button" className="icon-btn desktop-only" aria-label={t("Editar “{0}”", [task.title])} data-tooltip={t("Editar")}
+            onPointerDown={stop} onClick={(event) => { stop(event); edit(); }}>
+            <IconEdit />
+          </button>
+          <button type="button" className="icon-btn desktop-only" aria-label={t("Agendar “{0}”", [task.title])} data-tooltip={t("Data")}
+            aria-haspopup="dialog" aria-expanded={dateOpen}
+            onPointerDown={stop} onClick={(event) => { stop(event); setDateOpen((value) => !value); }}>
+            <IconCalendar />
+          </button>
+        </>
+      )}
+      <MenuButton className="icon-btn t-menu" label={t("Ações de “{0}”", [task.title])} title={task.title} contextMenu={contextMenu}
+        items={() => taskMenu({
+          task, actions, reference: app.reference, edit, insert, arrange, onArrange,
+          datePicker: (close) => (
+            <DatePicker value={task.dueDate} reference={app.reference} onClose={close}
+              allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
+          ),
+        })}>
+        <IconMore />
+      </MenuButton>
+      {showShortcuts && (
+        <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Agendar")} align="end" sheet>
+          <DatePicker value={task.dueDate} reference={app.reference} onClose={() => setDateOpen(false)}
+            allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
+        </Popover>
+      )}
+    </div>
+  );
   return (
     <div ref={ref} className={classes} data-task-id={noMenu ? undefined : task.id} onKeyDown={onKeyArrange} style={{ ...indent, ...style }}
       onContextMenu={handleContextMenu} {...longPress} {...rest}>
       {grip && !temporary && variant === "row" && <span className="grip" aria-hidden="true"><IconGrip /></span>}
       {subtasks && <SubtaskToggleButton task={task} subtasks={subtasks} />}
       <Checkbox task={task} disabled={temporary} onToggle={() => actions.toggle(task)} />
-      <TaskContent task={task} actions={actions} showOrigin={showOrigin} timeOnly={timeOnly} preview={noMenu} showMoreSubtasks={showMoreSubtasks} />
+      <TaskContent task={task} actions={actions} showOrigin={showOrigin} timeOnly={timeOnly} preview={noMenu} showMoreSubtasks={showMoreSubtasks}
+        showAttachments={!card} />
       {tag}
-      {!noMenu && !temporary && (
-        <div ref={setActs} className="t-acts" style={variant === "card" ? { margin: "-4px -6px 0 0" } : undefined}>
-          {showShortcuts && (
-            <>
-              <button type="button" className="icon-btn desktop-only" aria-label={t("Editar “{0}”", [task.title])} data-tooltip={t("Editar")}
-                onPointerDown={stop} onClick={(event) => { stop(event); edit(); }}>
-                <IconEdit />
-              </button>
-              <button type="button" className="icon-btn desktop-only" aria-label={t("Agendar “{0}”", [task.title])} data-tooltip={t("Data")}
-                aria-haspopup="dialog" aria-expanded={dateOpen}
-                onPointerDown={stop} onClick={(event) => { stop(event); setDateOpen((value) => !value); }}>
-                <IconCalendar />
-              </button>
-            </>
-          )}
-          <MenuButton className="icon-btn t-menu" label={t("Ações de “{0}”", [task.title])} title={task.title} contextMenu={contextMenu}
-            items={() => taskMenu({
-              task, actions, reference: app.reference, edit, insert, arrange, onArrange,
-              datePicker: (close) => (
-                <DatePicker value={task.dueDate} reference={app.reference} onClose={close}
-                  allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
-              ),
-            })}>
-            <IconMore />
-          </MenuButton>
-          {showShortcuts && (
-            <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Agendar")} align="end" sheet>
-              <DatePicker value={task.dueDate} reference={app.reference} onClose={() => setDateOpen(false)}
-                allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
-            </Popover>
-          )}
-        </div>
-      )}
+      {card ? <div className="card-side">{menu}<TaskAttachmentCount count={task.attachmentCount} /></div> : menu}
     </div>
   );
 });

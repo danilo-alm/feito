@@ -27,8 +27,21 @@ const FIELD_LABELS = {
 type Field = keyof typeof FIELD_LABELS;
 type OpenField = { key: string; field: Field; anchor: HTMLButtonElement };
 
-export function TaskContent({ task, actions, showOrigin, timeOnly, preview, showDescription = true, showParent = true, showMoreSubtasks, onOpen }: {
+/** Contagem de anexos da tarefa, com o clipe. */
+export function TaskAttachmentCount({ count }: { count: number }) {
+  const t = useT();
+  if (count <= 0) return null;
+  return (
+    <span className="t-attach" aria-label={t(count === 1 ? "1 anexo" : "{0} anexos", [count])}>
+      <IconPaperclip aria-hidden="true" />{count}
+    </span>
+  );
+}
+
+export function TaskContent({ task, actions, showOrigin, timeOnly, preview, showDescription = true, showParent = true, showAttachments = true, showMoreSubtasks, onOpen }: {
   task: TaskItem; actions: Actions; showOrigin?: boolean; timeOnly?: boolean; preview?: boolean; showDescription?: boolean;
+  /** No cartão do painel o clipe fica sob o menu, fora do título. */
+  showAttachments?: boolean;
   /** Na lista de subtarefas do detalhe a tarefa-pai é a própria tarefa aberta. */
   showParent?: boolean;
   showMoreSubtasks?: boolean; onOpen?: (id: string) => void;
@@ -127,11 +140,7 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
     : <span className="t-origin" data-tooltip={destination ?? undefined}>{originContent}</span>);
 
   const excerpt = showDescription ? task.descriptionExcerpt : null;
-  const attachments = task.attachmentCount > 0 && (
-    <span className="t-attach" aria-label={t(task.attachmentCount === 1 ? "1 anexo" : "{0} anexos", [task.attachmentCount])}>
-      <IconPaperclip aria-hidden="true" />{task.attachmentCount}
-    </span>
-  );
+  const attachments = showAttachments && <TaskAttachmentCount count={task.attachmentCount} />;
   const title = <span className="t-title">{task.title}{attachments}</span>;
   return (
     <div className="t-body">

@@ -13,7 +13,7 @@ test("orienta a atualizar o app quando a versão do servidor é incompatível", 
   await openSettingsSection(page, "Espaços de trabalho");
   await page.getByRole("button", { name: /^feito\.example/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Versão incompatível" })).toBeVisible();
-  await expect(page.getByText(/Atualize este app para sincronizar/)).toBeVisible();
+  await expect(page.getByText(/O servidor usa o Feito 999\.0\.0, incompatível com a versão .* deste app\. Atualize este app para sincronizar/)).toBeVisible();
 });
 
 for (const narrow of [false, true]) {

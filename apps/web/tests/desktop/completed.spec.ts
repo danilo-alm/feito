@@ -76,9 +76,10 @@ test("resume a semana, compara com o mesmo ponto da anterior e lista por dia", a
 
 test("os filtros valem para o resumo e para a lista", async ({ page }) => {
   await openCompleted(page);
-  await page.getByRole("switch", { name: "Contar recorrentes" }).click();
-  await expect(summary(page)).toContainText("3 tarefas concluídas");
-  await expect(entry(page, "Alongar")).toHaveCount(0);
+  // As recorrentes sempre contam: não há como tirá-las do resumo.
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(summary(page)).toContainText("5 tarefas concluídas");
+  await expect(entry(page, "Alongar")).toHaveCount(2);
   await page.getByRole("button", { name: "Projeto: Todos os projetos" }).click();
   await page.getByRole("menuitem", { name: "Casa" }).click();
   await expect(summary(page)).toContainText("1 tarefa concluída");
@@ -152,6 +153,10 @@ test.describe("no celular", () => {
     await page.getByRole("link", { name: "Concluídas" }).tap();
     await expect(summary(page)).toContainText("5 tarefas concluídas");
     await expect(page.getByRole("link", { name: "Navegar" })).toHaveAttribute("aria-current", "page");
+    // O resumo vem antes da lista, e os projetos e o mapa abrem por um botão.
+    await expect(summary(page).getByRole("listitem")).toHaveCount(0);
+    await summary(page).getByRole("button", { name: "Projetos e últimos meses" }).tap();
+    await expect(summary(page).getByRole("listitem")).toHaveText(["Entrada2", "Trabalho2", "Casa1"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole("radio", { name: "Mês" }).tap();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

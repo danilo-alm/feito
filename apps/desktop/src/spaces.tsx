@@ -128,7 +128,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
           {status.error && status.sync !== "login" && <span>{translateMessage(status.error)}</span>}
           {version?.compatibility.status === "server-behind" && <span role="status">
             {t("O servidor usa uma versão anterior à deste app. Alguns recursos podem não funcionar até você atualizar o Feito no servidor.")}</span>}
-          {version && <span>{t("Servidor {0} · este app {1}", [version.server ?? t("versão desconhecida"), version.app])}</span>}
+          {version && !(version.compatibility.status === "incompatible" && version.server && status.error) && <span>{t("Servidor {0} · este app {1}", [version.server ?? t("versão desconhecida"), version.app])}</span>}
           {server.notice && <span role="status">{translateMessage(server.notice)}</span>}
           {status.blocked && <span>{t("As próximas mudanças esperam por ela. Descartar restaura o valor do servidor.")}</span>}
         </div>

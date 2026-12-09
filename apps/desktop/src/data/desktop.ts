@@ -248,11 +248,17 @@ function errorMessage(reply: SyncReply, fallback: string) {
 }
 
 /** Motivo para não sincronizar com esta versão do servidor. */
-function versionBlock({ compatibility }: ServerVersion) {
+function versionBlock({ app, server, compatibility }: ServerVersion) {
   if (compatibility.status !== "incompatible") return undefined;
-  return compatibility.update === "server"
-    ? "O servidor usa uma versão do Feito incompatível com este app. Atualize o Feito no servidor para sincronizar."
-    : "O servidor usa uma versão do Feito incompatível com este app. Atualize este app para sincronizar.";
+  const updateServer = compatibility.update === "server";
+  if (server === null) {
+    return updateServer
+      ? "O servidor usa uma versão do Feito incompatível com este app. Atualize o Feito no servidor para sincronizar."
+      : "O servidor usa uma versão do Feito incompatível com este app. Atualize este app para sincronizar.";
+  }
+  return updateServer
+    ? `O servidor usa o Feito ${server}, incompatível com a versão ${app} deste app. Atualize o Feito no servidor para sincronizar.`
+    : `O servidor usa o Feito ${server}, incompatível com a versão ${app} deste app. Atualize este app para sincronizar.`;
 }
 
 function activeKind(meta: SpaceMeta | undefined): Space | "none" {
