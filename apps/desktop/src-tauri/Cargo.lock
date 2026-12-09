@@ -1112,6 +1112,7 @@ dependencies = [
 name = "feito-desktop"
 version = "0.10.0-beta"
 dependencies = [
+ "block2",
  "chacha20poly1305",
  "cookie",
  "dirs",

@@ -22,6 +22,11 @@
   --tb-lead: 80px;
 }
 
+/* Evita o efeito elástico horizontal do WebKit enquanto o gesto ainda é classificado. */
+.desktop-overlay[data-titlebar="macos"] {
+  overscroll-behavior-x: none;
+}
+
 .tb {
   --tb-glass-height: calc(var(--tb-content-top) + 12px);
   --tb-glass-mask: linear-gradient(to bottom,

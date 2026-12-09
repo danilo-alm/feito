@@ -16,6 +16,40 @@ function wheel(target: Locator, deltaX: number, deltaY = 0) {
   return target.dispatchEvent("wheel", { deltaX, deltaY, bubbles: true, cancelable: true });
 }
 
+test("distingue a inércia de novos gestos sem mover o ponteiro", { tag: "@platform" }, async ({ page }) => {
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1_000));
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-x", "none");
+  const main = page.getByRole("main");
+  const swipe = (deltaX: number) => main.evaluate((element, deltaX) => {
+    const event = new WheelEvent("wheel", { deltaX, bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, deltaX);
+  const begin = () => page.evaluate(() => window.dispatchEvent(new Event("feito:history-swipe-start")));
+
+  expect(await swipe(-120)).toBe(true);
+  await expect(page).toHaveURL(/\/inbox$/);
+  expect(await swipe(-120)).toBe(true);
+  await expect(page).toHaveURL(/\/inbox$/);
+
+  await begin();
+  expect(await swipe(120)).toBe(true);
+  await expect(page).toHaveURL(/\/upcoming$/);
+
+  await begin();
+  expect(await swipe(-120)).toBe(true);
+  await expect(page).toHaveURL(/\/inbox$/);
+  await begin();
+  expect(await swipe(-120)).toBe(true);
+  await expect(page).toHaveURL(/\/today$/);
+
+  await begin();
+  expect(await swipe(-120)).toBe(true);
+  await expect(page).toHaveURL(/\/today$/);
+});
+
 for (const { width, colorScheme } of [{ width: 1180, colorScheme: "light" }, { width: 390, colorScheme: "dark" }] as const) {
   test(`só o conteúdo acompanha o gesto em ${width}px`, { tag: "@platform" }, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

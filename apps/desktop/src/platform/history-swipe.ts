@@ -35,29 +35,30 @@ function hasHorizontalScroll(target: Element) {
   return false;
 }
 
-function startSwipe(event: WheelEvent, deltaX: number, deltaY: number): Swipe | undefined {
+function startSwipe(event: WheelEvent, deltaX: number, deltaY: number): Swipe | "consumed" | undefined {
   if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.5 || event.buttons || isDragging()) return;
   const { target } = event;
   if (!(target instanceof Element) || target.closest("input, textarea, select, [contenteditable], [role=menu]")) return;
   if (document.querySelector(".dialog-wrap:not([data-state=exiting])") || hasHorizontalScroll(target)) return;
   const page = document.querySelector<HTMLElement>(".app > main#conteudo");
   const step = deltaX < 0 ? -1 : 1;
-  if (!page || !canTraverseHistory(step)) return;
+  if (!page) return;
+  if (!canTraverseHistory(step)) return "consumed";
   return { page, step, href: location.href, distance: 0 };
 }
 
 /** The scroll updates move the page, while the browser store owns the history traversal. */
 export function listenForHistorySwipe() {
   if (!window.__FEITO_HISTORY_SWIPE__) return;
-  // null holds off a vertical scroll or the momentum after a completed swipe until the sequence ends.
-  let swipe: Swipe | null | undefined;
+  // Keep the same owner until the sequence ends. null leaves scrolling to the WebView.
+  let swipe: Swipe | "consumed" | null | undefined;
   let timer: number | undefined;
   let initialX = 0;
   let initialY = 0;
 
   const finish = (settle: boolean) => {
     clearTimeout(timer);
-    if (swipe?.preview) {
+    if (swipe && swipe !== "consumed" && swipe.preview) {
       swipe.preview.cancel();
       const duration = motionMs("base");
       if (settle && duration && swipe.href === location.href && swipe.distance < swipeDistance) {
@@ -82,8 +83,9 @@ export function listenForHistorySwipe() {
       swipe = event.defaultPrevented ? null : startSwipe(event, initialX, initialY) ?? null;
       deltaX = initialX;
     }
-    if (!swipe || event.defaultPrevented || swipe.href !== location.href) return;
+    if (!swipe || event.defaultPrevented) return;
     event.preventDefault();
+    if (swipe === "consumed" || swipe.href !== location.href) return;
     if (swipe.distance >= swipeDistance) return;
     swipe.distance = Math.max(0, swipe.distance + deltaX * swipe.step);
     if (swipe.distance >= swipeDistance) {
@@ -98,17 +100,20 @@ export function listenForHistorySwipe() {
   };
 
   const unsubscribe = subscribeNavigation(() => {
-    if (!swipe) return;
+    if (!swipe || swipe === "consumed") return;
     swipe.preview?.cancel();
-    swipe = null;
+    swipe = "consumed";
   });
   const onBlur = () => finish(false);
+  const onSwipeStart = () => finish(true);
   window.addEventListener("wheel", onWheel, { passive: false });
+  window.addEventListener("feito:history-swipe-start", onSwipeStart);
   window.addEventListener("blur", onBlur);
   return () => {
     finish(false);
     unsubscribe();
     window.removeEventListener("wheel", onWheel);
+    window.removeEventListener("feito:history-swipe-start", onSwipeStart);
     window.removeEventListener("blur", onBlur);
   };
 }

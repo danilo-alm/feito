@@ -2,6 +2,8 @@
 
 mod download;
 mod focus_tray;
+#[cfg(target_os = "macos")]
+mod history_swipe;
 mod mcp;
 mod mcp_clients;
 mod server;
@@ -62,12 +64,19 @@ fn main() {
                     _ => PermissionResponse::Default,
                 });
             #[cfg(target_os = "macos")]
-            let builder = if objc2_app_kit::NSEvent::isSwipeTrackingFromScrollEventsEnabled() {
+            let history_swipe_enabled =
+                objc2_app_kit::NSEvent::isSwipeTrackingFromScrollEventsEnabled();
+            #[cfg(target_os = "macos")]
+            let builder = if history_swipe_enabled {
                 builder.initialization_script("window.__FEITO_HISTORY_SWIPE__ = true;")
             } else {
                 builder
             };
-            builder.build()?;
+            let _window = builder.build()?;
+            #[cfg(target_os = "macos")]
+            if history_swipe_enabled {
+                history_swipe::listen(&_window)?;
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
