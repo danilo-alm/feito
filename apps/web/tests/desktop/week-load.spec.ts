@@ -31,7 +31,7 @@ async function openUpcoming(page: Page, { weeks = 8, layout = "list" as Layout, 
   if (daily) await write("/tasks", { title: "Alongar", dueDate: "2026-12-07", recurrence: { frequency: "daily" } });
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
   await page.goto("/#/upcoming");
-  await expect(page.getByText("Planejar a semana")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Regar as plantas/ })).toBeVisible();
 }
 
 const summary = (page: Page) => page.locator(".week-load");
