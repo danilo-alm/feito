@@ -3305,10 +3305,10 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 /* Rotina: bocejar antes de dormir e ficar entediado depois de muito tempo sem uso. */
 .mascot.mc-yawn .mc-body{animation:mc-yawn 1.6s ease-in-out both}.mascot.mc-yawn .mc-armL{transform:rotate(150deg)}.mascot.mc-yawn .mc-armR{transform:rotate(-150deg)}.mascot.mc-yawn .mc-sprout,.mascot.mc-yawn .mc-ears{animation:mc-perk .8s ease-out .2s}
 .mascot.mc-yawn .mc-e-open,.mascot.mc-yawn .mc-mo-smile{display:none}.mascot.mc-yawn .mc-e-closed,.mascot.mc-yawn .mc-mo-o{display:inline}.mascot.mc-yawn .mc-mo-o{transform-origin:50% 30%;animation:mc-yawn-mouth 1.6s ease-in-out both}
-/* Com bico, o bocejo abre a mandíbula de baixo e mostra a boca, em vez de esticar o bico inteiro. O cachecol do picolé limita a abertura. */
-.mascot.mc-picole{--beak-drop:1.4px;--beak-gape:1.6}.mascot.mc-pipoca{--beak-drop:1px}
+/* Com bico, o bocejo abre a mandíbula de baixo e mostra a boca, em vez de esticar o bico inteiro. O cachecol do picolé limita a abertura; na pipoca, a boca fica atrás do bico e aparece só no vão. */
+.mascot.mc-picole{--beak-drop:1.4px;--beak-gape:1.6}.mascot.mc-pipoca{--beak-drop:2px;--beak-gape:1}
 .mascot.mc-yawn:is(.mc-pipoca,.mc-picole,.mc-tux) .mc-mo-o{display:none}.mascot.mc-yawn:is(.mc-pipoca,.mc-picole,.mc-tux) .mc-mo-open{display:inline}
-.mascot.mc-yawn .mc-mo-open>:first-child{animation:mc-beak-low 1.6s ease-in-out both}.mascot.mc-yawn .mc-mo-open>:last-child{animation:mc-beak-up 1.6s ease-in-out both}.mascot.mc-yawn .mc-mo-open>:not(:first-child):not(:last-child){transform-origin:50% 0;animation:mc-beak-gape 1.6s ease-in-out both}
+.mascot.mc-yawn .mc-beak-low{animation:mc-beak-low 1.6s ease-in-out both}.mascot.mc-yawn .mc-beak-up{animation:mc-beak-up 1.6s ease-in-out both}.mascot.mc-yawn .mc-mo-open>:not(.mc-beak-low):not(.mc-beak-up){transform-origin:50% 0;animation:mc-beak-gape 1.6s ease-in-out both}
 .mascot.mc-bored .mc-body{animation:mc-sigh 3.2s ease-in-out both}.mascot.mc-bored .mc-eyes{transform:scale(1,.55)}.mascot.mc-bored .mc-mo-smile{display:none}.mascot.mc-bored .mc-mo-sleep{display:inline}
 .mascot.mc-bored .mc-sprout{transform:rotate(34deg)}.mascot.mc-bored .mc-ears{transform:scale(1,.86)}.mascot.mc-bored .mc-tail{transform:rotate(18deg)}.mascot.mc-bored .mc-legR{animation:mc-tap .55s ease-in-out .9s 4}
 @keyframes mc-yawn{0%{transform:scale(1)}35%,65%{transform:scale(.95,1.1)}100%{transform:scale(1.04,.95)}}
