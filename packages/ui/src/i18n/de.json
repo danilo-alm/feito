@@ -1705,5 +1705,20 @@
   "Prazo removido": "Frist entfernt",
   "Adicionar prazo": "Frist hinzufügen",
   "(vencido)": "(verpasst)",
-  " (vencido)": " (verpasst)"
+  " (vencido)": " (verpasst)",
+  "Resumo do dia": "Tagesübersicht",
+  "Horário do resumo": "Uhrzeit der Übersicht",
+  "Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.": "Eine Benachrichtigung pro Tag mit Fristen, überfälligen und heutigen Aufgaben, solange Feito geöffnet ist.",
+  "Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.": "Ist Feito zu dieser Zeit geschlossen, kommt die Übersicht beim nächsten Öffnen.",
+  "O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo.": "Das System hat Benachrichtigungen von Feito nicht erlaubt. Erlaube sie in den Systemeinstellungen und versuche es erneut.",
+  "O prazo já passou": "Die Frist ist abgelaufen",
+  "O prazo termina hoje": "Die Frist endet heute",
+  "Atrasada": "Überfällig",
+  "Hoje às {0}": "Heute um {0}",
+  "Para hoje": "Für heute",
+  "{0} com prazo vencido": "{0} mit abgelaufener Frist",
+  "{0} com prazo hoje": "{0} mit Frist heute",
+  "1 atrasada": "1 überfällig",
+  "{0} atrasadas": "{0} überfällig",
+  "{0} para hoje": "{0} für heute"
 }

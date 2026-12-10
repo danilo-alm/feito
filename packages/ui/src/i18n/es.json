@@ -1705,5 +1705,20 @@
   "Prazo removido": "Fecha límite eliminada",
   "Adicionar prazo": "Añadir fecha límite",
   "(vencido)": "(vencida)",
-  " (vencido)": " (vencida)"
+  " (vencido)": " (vencida)",
+  "Resumo do dia": "Resumen del día",
+  "Horário do resumo": "Hora del resumen",
+  "Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.": "Una notificación al día con fechas límite, tareas atrasadas y las de hoy, mientras Feito esté abierto.",
+  "Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.": "Si Feito está cerrado a esa hora, el resumen llega cuando se abra.",
+  "O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo.": "El sistema no permitió notificaciones de Feito. Actívalas en los ajustes del sistema e inténtalo de nuevo.",
+  "O prazo já passou": "La fecha límite ya pasó",
+  "O prazo termina hoje": "La fecha límite es hoy",
+  "Atrasada": "Atrasada",
+  "Hoje às {0}": "Hoy a las {0}",
+  "Para hoje": "Para hoy",
+  "{0} com prazo vencido": "{0} con fecha límite vencida",
+  "{0} com prazo hoje": "{0} con fecha límite hoy",
+  "1 atrasada": "1 atrasada",
+  "{0} atrasadas": "{0} atrasadas",
+  "{0} para hoje": "{0} para hoy"
 }

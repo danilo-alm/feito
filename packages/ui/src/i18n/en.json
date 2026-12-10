@@ -1705,5 +1705,20 @@
   "Prazo removido": "Deadline removed",
   "Adicionar prazo": "Add deadline",
   "(vencido)": "(missed)",
-  " (vencido)": " (missed)"
+  " (vencido)": " (missed)",
+  "Resumo do dia": "Daily summary",
+  "Horário do resumo": "Summary time",
+  "Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.": "One notification a day with deadlines, overdue tasks and today’s tasks, while Feito is open.",
+  "Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.": "If Feito is closed at that time, the summary arrives when it opens.",
+  "O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo.": "The system didn’t allow notifications from Feito. Allow them in the system settings and try again.",
+  "O prazo já passou": "The deadline has passed",
+  "O prazo termina hoje": "The deadline is today",
+  "Atrasada": "Overdue",
+  "Hoje às {0}": "Today at {0}",
+  "Para hoje": "For today",
+  "{0} com prazo vencido": "{0} past deadline",
+  "{0} com prazo hoje": "{0} due by today",
+  "1 atrasada": "1 overdue",
+  "{0} atrasadas": "{0} overdue",
+  "{0} para hoje": "{0} for today"
 }

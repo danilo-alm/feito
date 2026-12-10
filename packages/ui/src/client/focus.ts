@@ -5,6 +5,7 @@ import type { FocusSession, FocusSessionView } from "@feito/core/types";
 import { defaultFocusSettings, focusSettings, type EditFocusInput, type FocusSettings, type StartFocusInput } from "@feito/core/validation/focus";
 import { api, ApiFailure } from "./api";
 import { beginProjection, invalidate, setQueryData } from "./store";
+import { notifySystem, requestNotifications } from "./notifications";
 
 const SETTINGS_KEY = "feito.focus-settings";
 const settingsListeners = new Set<() => void>();
@@ -45,33 +46,9 @@ export const currentFocusKey = "focus:current";
 export const isFocusKey = (key: string) => key.startsWith("focus:");
 
 export type FocusAlert = { title: string; body: string };
-type AlertConfig = {
-  /** Shows a system notification. Returns false when the system does not allow one. */
-  notify: (alert: FocusAlert) => Promise<boolean>;
-  /** Asks to show notifications, on a click of the person. */
-  requestPermission: () => Promise<void>;
-};
 
-const webAlerts: AlertConfig = {
-  notify: async ({ title, body }) => {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
-    new Notification(title, { body, tag: "feito-focus" });
-    return true;
-  },
-  requestPermission: async () => {
-    if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
-  },
-};
-
-let alerts: AlertConfig = webAlerts;
-
-/** The desktop app sends notifications through the system instead of the web API. */
-export function configureFocusAlerts(next: AlertConfig) {
-  alerts = next;
-}
-
-export const notifyFocus = (alert: FocusAlert) => alerts.notify(alert).catch(() => false);
-export const requestFocusAlerts = () => alerts.requestPermission().catch(() => undefined);
+export const notifyFocus = (alert: FocusAlert) => notifySystem({ ...alert, tag: "feito-focus" });
+export const requestFocusAlerts = requestNotifications;
 
 /** A short two-note chime, made on the spot so the app ships no audio file. */
 export function playFocusChime() {

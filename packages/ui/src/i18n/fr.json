@@ -1705,5 +1705,20 @@
   "Prazo removido": "Échéance supprimée",
   "Adicionar prazo": "Ajouter une échéance",
   "(vencido)": "(dépassée)",
-  " (vencido)": " (dépassée)"
+  " (vencido)": " (dépassée)",
+  "Resumo do dia": "Résumé du jour",
+  "Horário do resumo": "Heure du résumé",
+  "Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.": "Une notification par jour avec les échéances, les tâches en retard et celles d’aujourd’hui, tant que Feito est ouvert.",
+  "Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.": "Si Feito est fermé à cette heure-là, le résumé arrive à son ouverture.",
+  "O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo.": "Le système n’a pas autorisé les notifications de Feito. Autorisez-les dans les réglages du système et réessayez.",
+  "O prazo já passou": "L’échéance est dépassée",
+  "O prazo termina hoje": "L’échéance est aujourd’hui",
+  "Atrasada": "En retard",
+  "Hoje às {0}": "Aujourd’hui à {0}",
+  "Para hoje": "Pour aujourd’hui",
+  "{0} com prazo vencido": "{0} à échéance dépassée",
+  "{0} com prazo hoje": "{0} à échéance aujourd’hui",
+  "1 atrasada": "1 en retard",
+  "{0} atrasadas": "{0} en retard",
+  "{0} para hoje": "{0} pour aujourd’hui"
 }

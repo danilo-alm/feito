@@ -95,3 +95,12 @@ export const { set: setLocalNoticeSeen, useValue: useLocalNoticeSeen } = deviceT
 export const { set: setFocusTrayAlwaysVisible, useValue: useFocusTrayAlwaysVisible } = deviceToggle("feito:focus-tray-always-visible");
 /** Altura das páginas fixas no menu lateral, acima de "Meus projetos". */
 export const { set: setSidebarPagesHeight, useValue: useSidebarPagesHeight } = deviceNumber("feito:sidebar-pages-height");
+/** Resumo do dia em uma notificação do sistema, desligado até a pessoa ligar e permitir. */
+export const { set: setDailySummaryEnabled, useValue: useDailySummaryEnabled } = deviceToggle("feito:daily-summary");
+/** Hora cheia do resumo do dia, no relógio do aparelho; `null` volta ao padrão. */
+export const { set: setDailySummaryHour, useValue: useDailySummaryHourSetting } = deviceNumber("feito:daily-summary-hour");
+export const DAILY_SUMMARY_DEFAULT_HOUR = 9;
+export const useDailySummaryHour = () => {
+  const hour = useDailySummaryHourSetting();
+  return hour !== null && Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : DAILY_SUMMARY_DEFAULT_HOUR;
+};

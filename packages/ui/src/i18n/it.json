@@ -1705,5 +1705,20 @@
   "Prazo removido": "Scadenza rimossa",
   "Adicionar prazo": "Aggiungi scadenza",
   "(vencido)": "(superata)",
-  " (vencido)": " (superata)"
+  " (vencido)": " (superata)",
+  "Resumo do dia": "Riepilogo del giorno",
+  "Horário do resumo": "Orario del riepilogo",
+  "Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.": "Una notifica al giorno con scadenze, attività in ritardo e quelle di oggi, finché Feito è aperto.",
+  "Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.": "Se Feito è chiuso a quell’ora, il riepilogo arriva quando si apre.",
+  "O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo.": "Il sistema non ha consentito le notifiche di Feito. Consentile nelle impostazioni di sistema e riprova.",
+  "O prazo já passou": "La scadenza è passata",
+  "O prazo termina hoje": "La scadenza è oggi",
+  "Atrasada": "In ritardo",
+  "Hoje às {0}": "Oggi alle {0}",
+  "Para hoje": "Per oggi",
+  "{0} com prazo vencido": "{0} con scadenza passata",
+  "{0} com prazo hoje": "{0} in scadenza oggi",
+  "1 atrasada": "1 in ritardo",
+  "{0} atrasadas": "{0} in ritardo",
+  "{0} para hoje": "{0} per oggi"
 }

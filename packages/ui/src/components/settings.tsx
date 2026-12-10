@@ -10,7 +10,9 @@ import { Link, useRouter } from "../navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
-import { setShowScrollbars, setSpellcheckDisabled, useShowScrollbars, useSpellcheck } from "../client/device-preferences";
+import { setDailySummaryEnabled, setDailySummaryHour, setShowScrollbars, setSpellcheckDisabled, useDailySummaryEnabled, useDailySummaryHour, useShowScrollbars, useSpellcheck } from "../client/device-preferences";
+import { notificationsAllowed, requestNotifications } from "../client/notifications";
+import { formatTime } from "../client/dates";
 import { projectShortcutKeys, projectShortcutLabel, setProjectShortcutKey, type ProjectShortcutKey } from "../client/project-shortcuts";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
@@ -22,7 +24,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconEdit, IconGlobe, IconHash, IconKeyboard, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconEdit, IconGlobe, IconHash, IconKeyboard, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun, IconToday,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { AmbienceSettings, TextSettings } from "./ambience-settings";
@@ -505,9 +507,39 @@ function GeneralSettings({ extra }: { extra?: ReactNode }) {
                 onClick={() => setSpellcheckDisabled(spellcheck)} />
             } />
           {!mobile && <ProjectShortcutSetting />}
+          <DailySummarySetting />
         </div>
       </SettingsGroup>
       {extra}
+    </>
+  );
+}
+
+/** Resumo do dia por notificação do sistema, só neste aparelho e com o app aberto. */
+function DailySummarySetting() {
+  const t = useT();
+  const toast = useToast();
+  const { timeFormat } = useApp();
+  const enabled = useDailySummaryEnabled();
+  const hour = useDailySummaryHour();
+  const toggle = async () => {
+    if (enabled) return setDailySummaryEnabled(false);
+    await requestNotifications();
+    if (await notificationsAllowed()) return setDailySummaryEnabled(true);
+    toast(t("O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo."), { bad: true });
+  };
+  const time = (value: number) => formatTime(`${String(value).padStart(2, "0")}:00`, timeFormat);
+  return (
+    <>
+      <SettingsRow icon={<IconToday />} label={t("Resumo do dia")} labelFor="daily-summary"
+        hint={t("Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.")}
+        control={<button id="daily-summary" type="button" role="switch" aria-checked={enabled}
+          aria-label={t("Resumo do dia")} className={`switch${enabled ? " on" : ""}`} onClick={() => void toggle()} />} />
+      {enabled && <SettingsRow icon={<IconClock />} label={t("Horário do resumo")} labelFor="daily-summary-hour"
+        hint={t("Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.")}
+        control={<SelectMenu id="daily-summary-hour" label={t("Horário do resumo")} value={String(hour)}
+          options={Array.from({ length: 24 }, (_, value) => ({ value: String(value), label: time(value) }))}
+          onChange={(value) => setDailySummaryHour(Number(value))} />} />}
     </>
   );
 }

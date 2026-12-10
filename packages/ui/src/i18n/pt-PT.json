@@ -1705,5 +1705,20 @@
   "Prazo removido": "Prazo removido",
   "Adicionar prazo": "Adicionar prazo",
   "(vencido)": "(ultrapassado)",
-  " (vencido)": " (ultrapassado)"
+  " (vencido)": " (ultrapassado)",
+  "Resumo do dia": "Resumo do dia",
+  "Horário do resumo": "Hora do resumo",
+  "Uma notificação por dia com prazos, tarefas atrasadas e as de hoje, enquanto o Feito estiver aberto.": "Uma notificação por dia com prazos, tarefas em atraso e as de hoje, enquanto o Feito estiver aberto.",
+  "Se o Feito estiver fechado nessa hora, o resumo chega quando ele abrir.": "Se o Feito estiver fechado a essa hora, o resumo chega quando ele abrir.",
+  "O sistema não permitiu notificações do Feito. Libere nos ajustes do sistema e tente de novo.": "O sistema não permitiu notificações do Feito. Permita-as nas definições do sistema e tente novamente.",
+  "O prazo já passou": "O prazo já passou",
+  "O prazo termina hoje": "O prazo termina hoje",
+  "Atrasada": "Em atraso",
+  "Hoje às {0}": "Hoje às {0}",
+  "Para hoje": "Para hoje",
+  "{0} com prazo vencido": "{0} com prazo ultrapassado",
+  "{0} com prazo hoje": "{0} com prazo hoje",
+  "1 atrasada": "1 em atraso",
+  "{0} atrasadas": "{0} em atraso",
+  "{0} para hoje": "{0} para hoje"
 }

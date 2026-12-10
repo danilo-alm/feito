@@ -3,9 +3,10 @@ import { Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore, t
 import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
-import { configureFocusAlerts } from "@feito/ui/client/focus";
+import { configureNotifications } from "@feito/ui/client/notifications";
 import { cacheScope } from "@feito/ui/client/store";
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { isPermissionGranted, onAction, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { applyAppearance } from "@feito/ui/client/appearance";
 import { AppProviders, AppShell, useApp, type SyncIndicator } from "@feito/ui/components/app";
 import { MobileChrome, Sidebar } from "@feito/ui/components/chrome";
@@ -197,13 +198,27 @@ if (titlebar) {
 }
 configureApi({ fetch: desktop.fetch, saveFile: saveDownload, saveBackup: saveOpenBackup, localAttachments: true });
 restoreMcp();
-// O WebView não entrega a API Notification da web: os avisos do foco passam pelo sistema.
-configureFocusAlerts({
-  notify: async ({ title, body }) => {
+// O WebView não entrega a API Notification da web: os avisos do foco e o resumo do dia passam pelo sistema.
+// O plugin só informa o clique (`tap`) de notificações mostradas com um ouvinte ativo, então ele nasce aqui.
+const notificationClicks = new Map<number, () => void>();
+let nextNotificationId = 1;
+void onAction(({ actionId, notification }) => {
+  const onClick = notification && notificationClicks.get(notification.id);
+  if (actionId !== "tap" || !onClick) return;
+  notificationClicks.delete(notification.id);
+  const window = getCurrentWindow();
+  void window.unminimize().then(() => window.setFocus()).catch(() => undefined);
+  onClick();
+}).catch(() => undefined);
+configureNotifications({
+  notify: async ({ title, body, onClick }) => {
     if (!await isPermissionGranted()) return false;
-    sendNotification({ title, body });
+    const id = nextNotificationId++;
+    if (onClick) notificationClicks.set(id, onClick);
+    sendNotification({ id, title, body });
     return true;
   },
+  allowed: isPermissionGranted,
   requestPermission: async () => {
     if (!await isPermissionGranted()) await requestPermission();
   },

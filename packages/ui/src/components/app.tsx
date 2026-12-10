@@ -26,6 +26,7 @@ import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
 import { onlyProjectShortcutKey, projectShortcutKeyHeld, useProjectShortcutKey, type ProjectShortcutKey } from "../client/project-shortcuts";
 import { FocusAlerts, FocusStartDialog, type FocusDefaults } from "./focus";
+import { DailySummaryNotifier } from "./daily-summary";
 import { RouteSkeleton, SearchPanelSkeleton, WorkspaceSkeleton } from "../screens/skeletons";
 import { ContextMenusProvider, Dialog, ToastProvider, useToast, type ToastAction } from "./ui";
 
@@ -427,6 +428,7 @@ export function AppShell({
       </Dialog>
       <FocusStartDialog defaults={focusDefaults} onClose={closeFocus} />
       <FocusAlerts />
+      <DailySummaryNotifier />
       <ConfirmDialog state={confirmState} onDone={(result) => { confirmState?.resolve(result); setConfirmState(null); }} />
       <PromptDialog state={promptState} onDone={(result) => { promptState?.resolve(result); setPromptState(null); }} />
       <FailedDraftsDialog />
