@@ -4,7 +4,7 @@
 
 Feito is a personal task app you host on your own computer or server. Capture tasks in Inbox, plan your day with Today and Upcoming, and organize projects in lists or boards. The app supports subtasks, labels, priorities, and recurring tasks, as well as Todoist imports and data exports. Task and project data is stored encrypted. The interface follows your browser or system language, with English as the fallback, and you can change it in Settings.
 
-![Feito desktop in English and dark mode, showing Today with fictional tasks, overdue items, times, and priorities](docs/screenshots/today.png)
+> _Screenshot coming soon._
 
 ## Getting started
 

@@ -2,112 +2,62 @@
 
 **English** | [Português (Brasil)](README.pt-br.md)
 
-Feito web runs with Docker Compose using public images from the GitHub Container Registry. Both setups include PostgreSQL. Choose one:
-
-| Setup | When to use it | What you need |
-| --- | --- | --- |
-| [A. Caddy](#a-caddy) | Try it on your computer or deploy to a server with a public IP | Ports 80 and 443 open for public deployments |
-| [B. Cloudflare Tunnel](#b-cloudflare-tunnel) | A server with no open ports | A domain on Cloudflare |
-
-The commands below work in Bash, Zsh, and Fish and must be run from the repository root.
-
-## Browser usage
-
-The interface opens in the language of your browser when Feito supports it, or in English otherwise. A new local workspace uses that language too, and asks you to choose one if yours isn't available (closing the list picks English). Its time zone comes from your device. A server account opens in the language and time zone set when it was created. Change it in **Settings → Appearance → Language**. Previously selected languages are preserved. The labels below include the Brazilian Portuguese equivalents.
-
-Task descriptions support Markdown: headings, bold, italics, lists, links, blockquotes, code, and tables. Click a description to edit its source; when you leave the field, the formatted text reappears. In the detail view, the description is saved when you leave the field; when creating a task or editing inline, submit the form. Checklists are displayed as part of the text; click the description to change their markers. Formatting also appears in the desktop app and shared project details.
-
-On the **Sign in** (Entrar) screen, choose **Use in this browser without an account** (Usar neste navegador, sem conta) or sign in to your Feito account. The workspace without an account is separate from the account's synced copy. Once **Settings → Offline access** (Ajustes → Acesso offline) indicates that preparation is complete, Feito can be reopened without a connection. Initial preparation requires a network connection and works in the production build.
-
-The browser stores its copy and pending changes in SQLite in OPFS. For accounts, changes sync when the connection returns. An expired session prompts you to sign in again and preserves the queue. **Sign out** (Sair) deletes that account's copy and asks for confirmation if there are pending changes. Use **Settings → Data** (Ajustes → Dados) to export a backup of the open workspace. [Browser workspace implementation](../../docs/06-browser-local-first-implementation.md#implementa%C3%A7%C3%A3o).
+Feito web runs with Docker Compose using public images from the GitHub Container Registry. The setup includes PostgreSQL 18, Garage for attachments, and Caddy for HTTPS. Run the commands below from the repository root.
 
 ## Requirements
 
 - Docker with the Docker Compose plugin, Git, and OpenSSL.
 - A `linux/amd64` host. On ARM hosts, such as Apple Silicon or Raspberry Pi, the images run through emulation and are slower.
+- For a public server: a domain pointing to it and ports 80 and 443 open.
 
-## Download and configure
+## Install
 
 ```sh
 git clone https://github.com/danilo-alm/feito.git
 cd feito
-```
-
-The `new-env.sh` script generates passwords, secrets, and encryption keys in a private file outside the repository. Provide the HTTPS address you will use to open Feito:
-
-- On your computer: `https://localhost:3000`.
-- On a server: your domain, for example `https://feito.example.org`.
-
-The generated file includes `FEITO_PRODUCT_CACHE_MODE=single-process`, which enables the RAM cache for Today, Upcoming, and projects in installations running a single Feito process. If more than one process serves the installation or writes Feito data, use `FEITO_PRODUCT_CACHE_MODE=revision`. To enable the cache in an existing single-process installation, add `FEITO_PRODUCT_CACHE_MODE=single-process` to the environment file and repeat the `up -d --wait` command for your chosen setup. See the [cache guide](../../docs/03-operations.md#cache-interno-de-leituras-do-produto) for operating conditions and the procedure after administrative changes.
-
-> [!IMPORTANT]
-> Keep a secure copy of `~/.config/feito/feito.env`. Without the keys in this file, a database backup cannot be decrypted. Reuse the same file for every update.
-
-## A. Caddy
-
-```sh
 scripts/new-env.sh ~/.config/feito/feito.env --origin https://localhost:3000
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env up -d --wait
 ```
 
-Compose starts PostgreSQL 18, applies migrations, and places Caddy in front of the app to handle HTTPS.
+`new-env.sh` generates passwords, secrets, and encryption keys in a private file outside the repository. In `--origin`, use the HTTPS address you will open Feito at: `https://localhost:3000` on your computer, or your domain on a server, such as `https://feito.example.org`.
 
-- **With a domain**: point DNS to the server and make ports 80 and 443 accessible. Caddy issues the certificate automatically.
-- **On `localhost`**: Caddy uses a local certificate authority. To make your browser and [Feito desktop](../desktop/README.md) trust it, export the root certificate and add it to your system's trusted authorities:
+Compose starts the database, applies migrations, and starts the app behind Caddy:
+
+- **With a domain**, Caddy issues the certificate automatically.
+- **On `localhost`**, Caddy uses a local certificate authority. For your browser and [Feito desktop](../desktop/README.md) to trust it, export the root certificate and add it to your system's trusted authorities:
 
   ```sh
   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env cp caddy:/data/caddy/pki/authorities/local/root.crt ./feito-local-ca.crt
   ```
 
-Continue to [Create the first account](#create-the-first-account).
-
-## B. Cloudflare Tunnel
-
-This setup runs the same services as setup A, including PostgreSQL 18 in Docker, with `cloudflared` in place of Caddy. It carries traffic from Cloudflare to the app, and no container exposes ports.
-
-**Generate the configuration** with your public domain:
-
-```sh
-scripts/new-env.sh ~/.config/feito/feito.env --origin https://feito.example.org
-```
-
-**Tunnel token.** In the Cloudflare Zero Trust dashboard, open **Networks → Tunnels**, select the tunnel, and copy the value after `--token` in the connector installation command.
-
-```sh
-printf 'CLOUDFLARE_TUNNEL_TOKEN=%s\n' 'PASTE_TOKEN_HERE' >> ~/.config/feito/feito.env
-```
-
-Under **Public Hostname**, point the domain to the `HTTP` service with URL `app:3000`. Keep only this connector in the tunnel and enable **Always Use HTTPS** for the zone.
-
-**Start the app.**
-
-```sh
-docker compose -f compose.prod.tunnel.yaml --env-file ~/.config/feito/feito.env up -d --wait --remove-orphans
-```
-
-To confirm public access, `curl -sS https://feito.example.org/api/health` should return `{"status":"ok"}`. See [Operations](../../docs/03-operations.md#produção-com-cloudflare-tunnel) for troubleshooting `502` errors.
+> [!IMPORTANT]
+> Keep a secure copy of `~/.config/feito/feito.env` and reuse it for every update. Without its keys, a database backup cannot be decrypted.
 
 ## Create the first account
 
-Registration is closed: each account is created from the command line. Use the same Compose file as your chosen setup. The command prompts for a temporary password, and Feito requires a password change on first sign-in.
+Registration is closed, so accounts are created from the command line. The command asks for a temporary password, which Feito requires you to change on first sign-in. Language, time zone, and name are chosen in the app.
 
 ```sh
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email you@example.org
 ```
 
-The command asks only for a temporary password. Language, time zone and name are chosen in the app, on the first access.
+Then open the configured address in your browser.
 
-For setup B, replace `compose.prod.yaml` with `compose.prod.tunnel.yaml` in this and the following commands. Then open the configured address in your browser.
+## Using it in the browser
+
+On the **Sign in** screen, sign in to your account or choose **Use in this browser without an account**, a separate workspace stored only in this browser. The browser keeps a copy of your tasks and pending changes, which sync when the connection returns. Once **Settings → Offline access** shows that preparation is complete, Feito opens without a connection. **Sign out** deletes that account's copy from the browser.
+
+The interface follows your browser's language, falling back to English; change it in **Settings → Appearance → Language**. Task descriptions support Markdown. Use **Settings → Data** to export a backup of the open workspace.
 
 ## Attachments
 
-Task attachments are stored, encrypted, in a [Garage](https://garagehq.deuxfleurs.fr/) container that only the internal network can reach. It is required, and `new-env.sh` already writes its credentials. If your environment file does not have them, [add them](../../docs/03-operations.md#anexos-no-garage) before updating. Files can have up to 50 MiB each by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
+Attachments are stored encrypted in a [Garage](https://garagehq.deuxfleurs.fr/) container reachable only from the internal network. `new-env.sh` already writes its credentials. Each file can have up to 50 MiB by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
 
-Attachments are not part of the JSON backup, offline copies, desktop sync, public links, or duplicated tasks. Back up the Garage volumes [together with the database](../../docs/03-operations.md#backup-dos-anexos).
+Attachments are not part of the JSON backup, offline copies, or desktop sync. Back up the Garage volumes [together with the database](../../docs/03-operations.md#backup-dos-anexos).
 
 ## Update and stop
 
-Before updating, create a [backup](../../docs/03-operations.md#backup-e-restauração-isolada). To download new images and restart, update the repository and run `up` again:
+Before updating, create a [backup](../../docs/03-operations.md#backup-e-restauração-isolada). Then:
 
 ```sh
 git pull
@@ -115,4 +65,4 @@ docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env pull
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env up -d --wait --remove-orphans
 ```
 
-To stop without deleting data, use `down` instead of `up -d --wait`. See [Operations and maintenance](../../docs/03-operations.md) for key rotation, other CLI operations, and running without Docker.
+To stop without deleting data, run the same command with `down`. See [Operations and maintenance](../../docs/03-operations.md) for key rotation, the product cache, and other CLI operations.
