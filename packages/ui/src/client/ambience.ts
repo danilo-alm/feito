@@ -154,10 +154,12 @@ export function setAmbienceFace(face: AmbienceFace) {
 
 export const useAmbience = () => useSyncExternalStore(subscribe, getAmbience, () => COZY_AMBIENCE);
 
-/** Aplica no elemento raiz o que o CSS precisa saber antes do React: a fonte dos títulos. */
+/** Aplica no elemento raiz o que o CSS precisa saber antes do React: a cara e a fonte dos títulos. */
 export function applyAmbience() {
   const root = document.documentElement;
-  const { titleFont } = getAmbience();
+  const { face, titleFont } = getAmbience();
+  if (face === "classic") root.dataset.face = "classic";
+  else delete root.dataset.face;
   if (titleFont === "classic") delete root.dataset.titleFont;
   else root.dataset.titleFont = titleFont;
 }

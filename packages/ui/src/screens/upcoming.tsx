@@ -19,7 +19,7 @@ import { usePageFilter } from "../components/page-filter";
 import { useTaskActions } from "../components/task-actions";
 import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences";
-import { CalendarView } from "../components/calendar";
+import { CalendarSkeleton, CalendarView } from "../components/calendar";
 import { AgendaLayout, AgendaViewMenu } from "../components/agenda-view";
 import { DayLoadBar, useWeekLoad, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
@@ -167,7 +167,7 @@ export default function UpcomingPage() {
         </div>
         {!data && wide && !calendar && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout} days={7} />} />}
         {calendar && <CalendarView dates={dates} tasks={data?.days.flatMap((day) => day.tasks) ?? []}
-          fallback={data ? undefined : <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout="calendar" />} />}
+          fallback={data ? undefined : <ReadFallback {...query} onRetry={query.reload} skeleton={<CalendarSkeleton dates={dates} mobile={mobile} />} />}
           overdue={overdue} actions={actions} mobile={mobile}
           datePicker={phone ? { min: tomorrow, onPick: goTo } : undefined}
           nav={{

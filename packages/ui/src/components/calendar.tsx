@@ -20,6 +20,7 @@ import { IconChevronLeft, IconChevronRight, IconClock, IconPanelRight, IconPlus,
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
 import { TaskRow } from "./task-row";
+import { SkeletonBlock } from "./skeleton";
 import { Popover } from "./ui";
 import { WeekDatePicker } from "./week-strip";
 
@@ -320,9 +321,9 @@ function calendarSlotAt(target: EventTarget | null, clientY: number): CalendarSl
   return { date: target.dataset.pcalCol, time: calendarDropTime(clientY - target.getBoundingClientRect().top) };
 }
 
-function WeekGrid({ dates, reference, byDate, chip, block, preview, dragging, onAdd }: {
+function WeekGrid({ dates, reference, byDate, chip, block, preview, dragging, onAdd, loading = false }: {
   dates: string[]; reference: string; byDate: Map<string, TaskItem[]>; chip: Chip; block: Block;
-  preview: CalendarSlot | null; dragging: TaskItem | null; onAdd?: AddOnDate;
+  preview: CalendarSlot | null; dragging: TaskItem | null; onAdd?: AddOnDate; loading?: boolean;
 }) {
   const t = useT();
   const { timeFormat, timezone } = useTaskView();
@@ -387,6 +388,7 @@ function WeekGrid({ dates, reference, byDate, chip, block, preview, dragging, on
             return (
               <DayDrop key={date} id={`allday|${date}`} className={`pcal-wcell${weekday(date) % 6 === 0 ? " weekend" : ""}`}
                 label={t("{0}, sem horário", [longDate(date)])}>
+                {loading && <PlaceholderChips index={dates.indexOf(date)} />}
                 {(expanded ? list : list.slice(0, MAX_UNTIMED)).map(chip)}
                 {list.length > MAX_UNTIMED && (
                   <button type="button" className="pcal-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -418,6 +420,7 @@ function WeekGrid({ dates, reference, byDate, chip, block, preview, dragging, on
         </div>
         {dates.map((date) => (
           <DayColumn key={date} date={date} label={longDate(date)} weekend={weekday(date) % 6 === 0}>
+            {loading && <PlaceholderBlocks index={dates.indexOf(date)} />}
             {blocks(timed(date)).map(({ task, style }) => block(task, style))}
             {preview?.date === date && dragging && (
               <div className="pcal-drop" style={{ top: minutesOf(preview.time) / 60 * CALENDAR_HOUR, height: CALENDAR_TASK_HEIGHT }} aria-hidden="true">
@@ -558,10 +561,56 @@ function OverduePanel({ open, tasks, actions, onClose }: { open: boolean; tasks:
   );
 }
 
+/**
+ * Carregando: a grade já é a de verdade (datas, horas e agora não dependem da leitura); só as tarefas
+ * aparecem como blocos neutros, num desenho fixo por dia da semana.
+ */
+const PLACEHOLDER_UNTIMED = [2, 1, 0, 1, 0, 0, 2];
+const PLACEHOLDER_TIMED = [[510, 600], [600], [], [540], [], [780], []];
+const PLACEHOLDER_WIDTHS = ["72%", "54%", "86%", "62%", "48%", "78%"];
+
+function PlaceholderChips({ index, count = PLACEHOLDER_UNTIMED[index % 7] }: { index: number; count?: number }) {
+  return Array.from({ length: count }, (_, item) => (
+    <span key={item} className="pcal-chip pcal-sk" aria-hidden="true">
+      <span className="pcal-ring" />
+      <span className="pcal-name"><SkeletonBlock width={PLACEHOLDER_WIDTHS[(index + item) % PLACEHOLDER_WIDTHS.length]} height={10} /></span>
+    </span>
+  ));
+}
+
+function PlaceholderBlocks({ index, first = 0 }: { index: number; first?: number }) {
+  return PLACEHOLDER_TIMED[index % 7].map((minutes, item) => (
+    <span key={item} className="pcal-block pcal-sk" aria-hidden="true"
+      style={{ top: hourOffset(minutes - first * 60), height: CALENDAR_TASK_HEIGHT, left: 3, width: "calc(100% - 6px)" }}>
+      <span className="pcal-block-head">
+        <span className="pcal-ring" />
+        <span className="pcal-name"><SkeletonBlock width={PLACEHOLDER_WIDTHS[(index + item + 2) % PLACEHOLDER_WIDTHS.length]} height={10} /></span>
+      </span>
+      <span className="pcal-block-meta"><SkeletonBlock width={34} height={8} /></span>
+    </span>
+  ));
+}
+
+/** Leitura do calendário em andamento: a barra continua ativa, e a grade vazia recebe as tarefas quando chegarem. */
+export function CalendarSkeleton({ dates, mobile }: { dates: string[]; mobile: boolean }) {
+  const t = useT();
+  const { reference } = useTaskView();
+  const none = useMemo(() => new Map<string, TaskItem[]>(), []);
+  const grid = mobile ? <MobileCalendar dates={dates} byDate={none} loading /> : (
+    <WeekGrid dates={dates} reference={reference} byDate={none} chip={() => null} block={() => null}
+      preview={null} dragging={null} loading />
+  );
+  return (
+    <div className={mobile ? "pcal-loading" : "pcal-scroll pcal-loading"} role="status" aria-busy="true" aria-label={t("Carregando")}>
+      <div className="pcal-view" inert aria-hidden="true">{grid}</div>
+    </div>
+  );
+}
+
 /** Celular: a semana no topo, e o dia escolhido com a faixa All day e a régua de horas. */
-function MobileCalendar({ dates, byDate, onAdd }: {
+function MobileCalendar({ dates, byDate, onAdd, loading = false }: {
   dates: string[]; byDate: Map<string, TaskItem[]>;
-  onAdd?: AddOnDate;
+  onAdd?: AddOnDate; loading?: boolean;
 }) {
   const t = useT();
   const app = useTaskView();
@@ -598,6 +647,7 @@ function MobileCalendar({ dates, byDate, onAdd }: {
         <div className="pcal-mallday" role="group" aria-label={t("{0}, sem horário", [longDate(selected)])}>
           <span className="pcal-hour" lang="en">All day</span>
           <div className="pcal-mallday-list">
+            {loading && <PlaceholderChips index={0} count={3} />}
             {untimed.map((task) => <StaticChip key={task.id} task={task} />)}
           </div>
         </div>
@@ -609,11 +659,12 @@ function MobileCalendar({ dates, byDate, onAdd }: {
             {clockMinutes !== null && nowTop !== null && <CalendarClock now={clockMinutes} top={nowTop} />}
           </div>
           <div className="pcal-col" role="group" aria-label={longDate(selected)} style={{ height: (last - first + 1) * CALENDAR_HOUR }}>
+            {loading && <PlaceholderBlocks index={0} first={first} />}
             {blocks(timed, first).map(({ task, style }) => <StaticBlock key={task.id} task={task} style={style} />)}
             {nowTop !== null && <span className="pcal-now" style={{ top: nowTop }} aria-hidden="true" />}
           </div>
         </div>
-        {!tasks.length && <p className="hint pcal-empty">{t("Nenhuma tarefa neste dia.")}</p>}
+        {!tasks.length && !loading && <p className="hint pcal-empty">{t("Nenhuma tarefa neste dia.")}</p>}
         {onAdd && (
           <button type="button" className="add-task" onClick={() => onAdd(selected)}>
             <span className="plus"><IconPlus /></span>{t("Adicionar tarefa em {0}", [longDate(selected)])}</button>

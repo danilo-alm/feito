@@ -3290,6 +3290,87 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 }
 .phone .task-card .task{padding:12px}
 
+/* Cara clássica (Ajustes › Ambiente): sem papel de parede, as listas ficam direto sobre o fundo, sem o cartão.
+   O Painel continua com um cartão por tarefa, e a cara aconchegante não muda. O script de layout.tsx marca data-face antes da primeira pintura. */
+
+/* 1. Listas (projeto, Hoje, Entrada, Em breve): linhas direto sobre --bg, com hairline de --line. */
+:root[data-face=classic] .task-card{background:transparent;border:0;border-radius:0;box-shadow:none}
+:root[data-face=classic] .task-card+.task-card{margin-top:0}
+:root[data-face=classic] .task-card .task{padding:10px 4px 11px;border-bottom:1px solid var(--line);border-radius:0;background:var(--bg)}
+:root[data-face=classic] .task-card>.task:last-child{border-bottom:1px solid var(--line)}
+/* Subtarefas por recuo: a linha fina começa no recuo do nível, como na lista de referência. */
+:root[data-face=classic] .task-card .task.sub{padding-inline-start:4px;margin-inline-start:calc(var(--task-depth,1) * var(--task-indent-step,30px))}
+:root[data-face=classic] .task-card .task>.sub-toggle{margin-inline:-30px 4px}
+:root[data-face=classic] .task-card .task.selected{background:color-mix(in srgb,var(--accent) 10%,var(--bg))}
+:root[data-face=classic] .task-card .add-task{height:40px;padding:0 4px}
+/* Hover: metade de --hover sobre --bg, para o texto de atraso não perder contraste nos temas escuros. */
+@media (hover:hover){:root[data-face=classic] .task-card .task:hover{background:color-mix(in srgb,var(--hover) 50%,var(--bg))}}
+/* No toque, a linha mantém 44 px de altura mínima com uma linha de título e outra de metadados. */
+@media (pointer:coarse){:root[data-face=classic] .task-card .task{padding:12px 4px}}
+/* Cabeçalho do grupo volta a ter o traço que separa da primeira linha. */
+:root[data-face=classic] :is(.task-group>.sec-h,.list-group .sec-h){border-bottom:1px solid var(--line-strong);padding-bottom:8px}
+
+/* 2. Em breve em lista: a faixa de dias deixa de ser cartão e vira régua com traço embaixo. */
+:root[data-face=classic] .week{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:4px 0 8px}
+:root[data-face=classic] .free-days{background:transparent;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:14px 4px}
+
+/* 3. Calendário: grade de ponta a ponta da área principal, sem moldura nem cantos. */
+:root[data-face=classic] .pcal-scroll{border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);margin-inline:-32px}
+:root[data-face=classic] :is(.pcal-wtop,.pcal-wrow>:first-child,.pcal-wbody>.pcal-hours){background:var(--bg)}
+:root[data-face=classic] :is(.pcal-wcell.weekend,.pcal-col.weekend){background-color:color-mix(in srgb,var(--bg) 55%,var(--surface-sunken))}
+:root[data-face=classic] .content:has(.pcal){padding-bottom:0}
+:root[data-face=classic] .project-content>.pcal,:root[data-face=classic] .pcal{padding-bottom:0}
+
+/* 4. Menus compactos no ponteiro fino: itens de 30 px, texto de 13 px. No toque ficam como estão (44 px). */
+@media (pointer:fine){
+  :root[data-face=classic] .pop .menu{padding:4px;min-width:232px}
+  :root[data-face=classic] .pop{border-radius:10px}
+  :root[data-face=classic] .mi{min-height:30px;padding:0 8px;gap:9px;border-radius:6px;font-size:.8125rem}
+  :root[data-face=classic] .mi svg{width:15px;height:15px}
+  :root[data-face=classic] .msep{margin:4px 2px}
+  :root[data-face=classic] .mgroup{padding:2px 2px 0}
+  :root[data-face=classic] .mgroup-h{padding:4px 6px 2px;font-size:.75rem}
+  :root[data-face=classic] .mchoice{width:32px;height:30px;border-radius:6px}
+  :root[data-face=classic] .mchoice svg{width:17px;height:17px}
+  :root[data-face=classic] .mi .kbd{transform:scale(.9);transform-origin:right center}
+}
+
+/* 5. Calendário no celular: a agenda do dia deixa de ser cartão e vai de ponta a ponta. */
+:root[data-face=classic] .pcal-agenda{background:var(--bg);border:0;border-top:1px solid var(--line);border-radius:0;margin-inline:-16px}
+:root[data-face=classic] .pcal-agenda .pcal-mallday{padding-left:0}
+
+/* 6. Controles com fundo discreto: botões e grupos de navegação quase somem no --bg; o traço --line marca o contorno. */
+:root[data-face=classic] :is(.btn:not(.primary,.danger,.on,.ghost),.pcal-nav,.tools .tool-btn.view-btn.view-btn){background:color-mix(in srgb,var(--surface) 35%,var(--bg));border-color:var(--line)}
+:root[data-face=classic] .pcal-nav>.btn{background:transparent}
+:root[data-face=classic] :is(.btn:not(.primary,.danger,.on,.ghost),.tools .tool-btn.view-btn.view-btn,.pcal-nav>button):hover{background:color-mix(in srgb,var(--hover) 60%,var(--bg))}
+
+/* 7. Em breve no celular: mês, navegação e Atrasadas numa linha só. Os controles ficam com 36 px visíveis, e a área de toque continua com 44 px por um ::before. */
+@media (max-width: 599px){
+  :root[data-face=classic] .pcal-bar{flex-wrap:nowrap;gap:6px}
+  :root[data-face=classic] .pcal-title{order:0;flex:1 1 auto;min-width:0}
+  :root[data-face=classic] .pcal-nav{margin-right:0}
+  :root[data-face=classic] :is(.pcal-nav>button,.pcal-late){height:34px;position:relative}
+  :root[data-face=classic] .pcal-nav .icon-btn{width:32px}
+  :root[data-face=classic] .pcal-nav .btn{padding-inline:6px}
+  :root[data-face=classic] :is(.pcal-nav>button,.pcal-late)::before{content:"";position:absolute;inset:-5px -2px}
+  :root[data-face=classic] .pcal-late{padding:0 8px;gap:6px}
+  :root[data-face=classic] .pcal-late .pcal-btn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+
+/* 8. Erro de leitura centralizado no espaço livre abaixo do título (lista e calendário). */
+:root[data-face=classic] .read-error{min-height:calc(100dvh - 220px);justify-content:center;padding-block:0 48px;box-sizing:border-box}
+@media (max-width: 599px){:root[data-face=classic] .read-error{min-height:calc(100dvh - 260px);padding-bottom:24px}}
+
+/* 9. Foco só pelo teclado: clicar com o mouse não deixa ações nem alça acesas. Elas só seguem o foco quando ele vem do Tab (:focus-visible). */
+:root[data-face=classic] :is(.task,.card,.ptable-row):focus-within:not(:hover):not(:has(:focus-visible)) .t-acts:not(:has([aria-expanded=true])){opacity:0}
+:root[data-face=classic] .task:focus-within:not(:hover):not(:has(:focus-visible)) .grip:not(.show){opacity:0}
+
+/* Calendário carregando, nas duas caras: a grade real, com blocos neutros no lugar das tarefas. */
+.pcal-sk{background:color-mix(in srgb,var(--hover) 55%,var(--bg));border-color:transparent;pointer-events:none;animation:sk-reveal var(--skeleton-delay) steps(1,end) both}
+.pcal-sk .pcal-ring{visibility:hidden}
+.pcal-sk .pcal-name{flex:1;min-width:0}
+.pcal-sk .pcal-block-head{padding-top:3px}
+
 /* Cara aconchegante: saudação no Hoje e Fraunces nos títulos das telas (Ajustes › Ambiente).
    O script de layout.tsx marca data-title-font antes da primeira pintura. */
 .greet{margin:0 0 -6px;font-size:.9375rem;line-height:1.25rem;color:var(--text-2)}
