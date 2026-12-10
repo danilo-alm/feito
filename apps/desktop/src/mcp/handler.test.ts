@@ -4,7 +4,7 @@ import type {
   TaskDetail,
   TodayView,
 } from "@feito/core/types";
-import { toolList } from "@feito/core/mcp/tools";
+import { toolList, type ToolPort } from "@feito/core/mcp/tools";
 import { snapshotPayloadForWorkspace } from "@feito/core/product/changeset";
 import { createDesktop, type Bridge } from "../data/desktop";
 import { newWorkspace } from "../data/local";
@@ -25,14 +25,15 @@ async function setup() {
   const desktop = createDesktop(await memoryBridge(), () => undefined);
   await desktop.initialize();
   const onChange = vi.fn();
-  const handle = createToolHandler(desktop, onChange);
+  const reduceImage = vi.fn<ToolPort["reduceImage"]>().mockResolvedValue(null);
+  const handle = createToolHandler(desktop, onChange, reduceImage);
   const call = async <T>(name: string, args?: object) => {
     const { content, isError } = await handle({ name, arguments: args });
     const [first, ...rest] = content;
     if (first.type !== "text") throw new Error("A resposta começa pelo JSON.");
     return { isError, body: JSON.parse(first.text) as T & { workspace: string }, extra: rest };
   };
-  return { desktop, onChange, handle, call };
+  return { desktop, onChange, reduceImage, handle, call };
 }
 
 describe("ferramentas MCP", () => {
@@ -200,7 +201,7 @@ describe("ferramentas MCP", () => {
   });
 
   it("lista anexos e lê imagens e textos", async () => {
-    const { desktop, call } = await setup();
+    const { desktop, call, reduceImage } = await setup();
     const { body: task } = await call<TaskDetail>("create_task", { title: "Com anexos" });
     const attach = async (name: string, type: string, body: BlobPart) => {
       const id = crypto.randomUUID();
@@ -221,12 +222,34 @@ describe("ferramentas MCP", () => {
     const read = await call<{ attachment: { name: string } }>("read_attachment", { taskId: task.id, attachmentId: image });
     expect(read.body.attachment.name).toBe("tela.png");
     expect(read.extra).toEqual([{ type: "image", mimeType: "image/png", data: btoa(String.fromCharCode(...png)) }]);
+    expect(reduceImage).not.toHaveBeenCalled();
     expect((await call<{ text: string }>("read_attachment", { taskId: task.id, attachmentId: notes })).body.text).toBe("# Notas\nção");
     expect(await call("read_attachment", { taskId: task.id, attachmentId: audio }))
       .toMatchObject({ isError: true, body: { error: { code: "ATTACHMENT_NOT_READABLE" } } });
     const { body: other } = await call<TaskDetail>("create_task", { title: "Outra" });
     expect(await call("read_attachment", { taskId: other.id, attachmentId: image }))
       .toMatchObject({ isError: true, body: { error: { code: "NOT_FOUND" } } });
+  });
+
+  it("reduz imagens acima do limite antes de entregá-las", async () => {
+    const { desktop, call, reduceImage } = await setup();
+    const { body: task } = await call<TaskDetail>("create_task", { title: "Foto" });
+    const photo = new Uint8Array(1024 * 1024 + 1).fill(7);
+    const id = crypto.randomUUID();
+    expect((await desktop.fetch(`/api/v1/tasks/${task.id}/attachments`, {
+      method: "POST", body: new Blob([photo]),
+      headers: { "X-Attachment-Id": id, "X-File-Name": "foto.jpg", "Content-Type": "image/jpeg" },
+    })).status).toBe(201);
+
+    expect(await call("read_attachment", { taskId: task.id, attachmentId: id }))
+      .toMatchObject({ isError: true, body: { error: { code: "ATTACHMENT_NOT_READABLE" } } });
+    expect(reduceImage).toHaveBeenCalledWith(photo, { maxEdge: 1568, maxBytes: 1024 * 1024 });
+
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    reduceImage.mockResolvedValueOnce({ data: jpeg, width: 1568, height: 1176, sourceWidth: 4032, sourceHeight: 3024 });
+    const read = await call<{ reduced: object }>("read_attachment", { taskId: task.id, attachmentId: id });
+    expect(read.body.reduced).toEqual({ width: 1568, height: 1176, sourceWidth: 4032, sourceHeight: 3024 });
+    expect(read.extra).toEqual([{ type: "image", mimeType: "image/jpeg", data: btoa(String.fromCharCode(...jpeg)) }]);
   });
 
   it("edita várias tarefas numa chamada e lista as que falharam", async () => {
@@ -310,7 +333,7 @@ describe("ferramentas MCP", () => {
         ...desktop.getStatus(), active: "server",
         server: { origin: "https://feito.example.com", email: "", pending: 0, syncPaused: false },
       },
-    }, onChange);
+    }, onChange, vi.fn());
     expect((await switching({ name: "edit_task", arguments: { taskId: task.id, title: "Outra" } })).isError).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();

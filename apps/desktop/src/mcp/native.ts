@@ -3,9 +3,10 @@ import type { ToolCall } from "@feito/core/mcp/tools";
 import { invalidate } from "@feito/ui/client/store";
 import { desktop } from "../data/native";
 import { createToolHandler } from "./handler";
+import { reduceImage } from "./image";
 
 const STORAGE_KEY = "feito:mcp";
-const handle = createToolHandler(desktop, () => { void invalidate(); });
+const handle = createToolHandler(desktop, () => { void invalidate(); }, reduceImage);
 
 export type McpClient = "claude-desktop" | "claude-code" | "codex";
 export type McpClientState = { state: "missing" | "disconnected" | "app" } | { state: "server"; origin: string };

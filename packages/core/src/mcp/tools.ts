@@ -26,6 +26,8 @@ export type ToolPort = {
   getAttachments(taskId: string): Promise<TaskAttachments>;
   /** Conteúdo inteiro do anexo. A ferramenta confere o tamanho antes de pedir. */
   readAttachment(id: string): Promise<Uint8Array>;
+  /** Imagem em JPEG dentro dos limites, com fundo branco no lugar da transparência. `null` quando não abre ou não cabe. */
+  reduceImage(bytes: Uint8Array, limits: ImageLimits): Promise<ReducedImage | null>;
   createTask(input: CreateTaskInput): Promise<TaskDetail>;
   editTask(id: string, input: EditTaskInput): Promise<TaskDetail>;
   completeTask(id: string, input: CompleteTaskInput): Promise<CompleteResponse>;
@@ -41,6 +43,11 @@ export type ToolPort = {
   createSection(projectId: string, details: NamedDetails, anchor: SectionAnchor): Promise<Section>;
   editSection(id: string, input: { revision: number } & Partial<NamedDetails>): Promise<Section>;
 };
+
+export type ImageLimits = { maxEdge: number; maxBytes: number };
+export type ReducedImage = { data: Uint8Array; width: number; height: number; sourceWidth: number; sourceHeight: number };
+/** Tentativas de quem implementa reduceImage, em ordem: fração de maxEdge e qualidade do JPEG, de 0 a 1. */
+export const imageReductionSteps = [{ scale: 1, quality: 0.82 }, { scale: 1, quality: 0.6 }, { scale: 0.65, quality: 0.6 }] as const;
 
 export type ProjectEdit = z.output<typeof editProjectInput>;
 
@@ -151,6 +158,8 @@ async function editOne(port: ToolPort, { taskId: id, ...changes }: z.output<type
 }
 
 const maxImageBytes = 1024 * 1024;
+/** Lado maior que os modelos costumam ver; acima disso o cliente reduziria a imagem de qualquer forma. */
+const maxImageEdge = 1568;
 const maxTextBytes = 200 * 1024;
 const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const textTypes = /^(text\/|application\/(json|xml|yaml|x-yaml|toml|javascript|x-sh|sql)\b|[^;]+\+(json|xml)\b)/;
@@ -163,7 +172,7 @@ function base64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-/** Devolve imagens e textos pequenos. Áudio, vídeo e outros arquivos ficam só com os dados do anexo. */
+/** Devolve imagens, reduzidas quando grandes, e textos pequenos. Áudio, vídeo e outros arquivos ficam só com os dados do anexo. */
 async function readAttachment(port: ToolPort, taskId: string, attachmentId: string) {
   const { attachments } = await port.getAttachments(taskId);
   const attachment = attachments.find(({ id }) => id === attachmentId);
@@ -171,8 +180,12 @@ async function readAttachment(port: ToolPort, taskId: string, attachmentId: stri
   const { contentType, size } = attachment;
   const unreadable = (reason: string) => new ApiError(422, "ATTACHMENT_NOT_READABLE", reason, { attachment });
   if (imageTypes.has(contentType)) {
-    if (size > maxImageBytes) throw unreadable(`Images up to ${maxImageBytes} bytes can be read; this one has ${size}.`);
-    return new WithImage({ attachment }, { data: base64(await port.readAttachment(attachmentId)), mimeType: contentType });
+    const bytes = await port.readAttachment(attachmentId);
+    if (size <= maxImageBytes) return new WithImage({ attachment }, { data: base64(bytes), mimeType: contentType });
+    const reduced = await port.reduceImage(bytes, { maxEdge: maxImageEdge, maxBytes: maxImageBytes });
+    if (!reduced) throw unreadable("The image could not be reduced to a readable size.");
+    const { data, ...dimensions } = reduced;
+    return new WithImage({ attachment, reduced: dimensions }, { data: base64(data), mimeType: "image/jpeg" });
   }
   if (textTypes.test(contentType)) {
     if (size > maxTextBytes) throw unreadable(`Text files up to ${maxTextBytes} bytes can be read; this one has ${size}.`);
@@ -284,8 +297,9 @@ export const tools: Record<string, Tool> = {
   }),
   read_attachment: tool({
     title: "Read an attachment",
-    description: `Returns the content of an attachment: images (PNG, JPEG, GIF, WebP) up to ${maxImageBytes} bytes as an image, `
-      + `and text files up to ${maxTextBytes} bytes as text. Other files cannot be read.`,
+    description: "Returns the content of an attachment: images (PNG, JPEG, GIF, WebP) as an image, and text files up to "
+      + `${maxTextBytes} bytes as text. Images over ${maxImageBytes} bytes come as a JPEG up to ${maxImageEdge} px on the `
+      + "longest side, with the sizes in reduced. Other files cannot be read.",
     input: z.strictObject({ taskId, attachmentId: entityId.describe("Attachment id from get_attachments.") }),
     readOnly: true,
     run: (port, input) => readAttachment(port, input.taskId, input.attachmentId),

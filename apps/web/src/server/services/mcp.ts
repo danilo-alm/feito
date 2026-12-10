@@ -7,6 +7,7 @@ import { getToday, getUpcoming } from "./agenda";
 import { getRuntime } from "@/server/runtime";
 import { listTaskAttachments, readAttachmentBytes } from "./attachments";
 import { createComment, listComments } from "./comments";
+import { reduceImage } from "./images";
 import { createLabel, renameLabel } from "./labels";
 import { getCompleted } from "./history";
 import {
@@ -43,6 +44,7 @@ function toolPort({ access, secret }: Server): ToolPort {
     getComments: (taskId) => listComments(access, taskId),
     getAttachments: (taskId) => listTaskAttachments(access, getRuntime().attachments, taskId),
     readAttachment: (id) => readAttachmentBytes(access, getRuntime().attachments, id),
+    reduceImage,
     createTask: (input) => createTask(access, input),
     editTask: (id, input) => editTask(access, id, input),
     completeTask: (id, input) => completeTask(access, id, input),

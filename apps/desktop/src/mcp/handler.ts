@@ -17,7 +17,7 @@ const query = (values: Record<string, string | boolean | undefined>) => {
 };
 
 /** Atende as chamadas no espaço aberto, pelas mesmas rotas que a interface usa. */
-export function createToolHandler(desktop: Desktop, onChange: () => void) {
+export function createToolHandler(desktop: Desktop, onChange: () => void, reduceImage: ToolPort["reduceImage"]) {
   return async (call: ToolCall): Promise<ToolResult> => {
     const status = desktop.getStatus();
     if (!status.ready) return toolFailure({ message: "Feito is still opening its data. Try again in a moment." });
@@ -49,6 +49,7 @@ export function createToolHandler(desktop: Desktop, onChange: () => void) {
       getComments: (taskId) => api("GET", `/tasks/${taskId}/comments`),
       getAttachments: (taskId) => api("GET", `/tasks/${taskId}/attachments`),
       readAttachment: async (id) => new Uint8Array(await (await send("GET", `/attachments/${id}/content`)).arrayBuffer()),
+      reduceImage,
       createTask: (input) => api("POST", "/tasks", input),
       editTask: (id, input) => api("PATCH", `/tasks/${id}`, input),
       completeTask: (id, input) => api("POST", `/tasks/${id}/complete`, input),

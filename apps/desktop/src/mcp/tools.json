@@ -354,7 +354,7 @@
   {
     "name": "read_attachment",
     "title": "Read an attachment",
-    "description": "Returns the content of an attachment: images (PNG, JPEG, GIF, WebP) up to 1048576 bytes as an image, and text files up to 204800 bytes as text. Other files cannot be read.",
+    "description": "Returns the content of an attachment: images (PNG, JPEG, GIF, WebP) as an image, and text files up to 204800 bytes as text. Images over 1048576 bytes come as a JPEG up to 1568 px on the longest side, with the sizes in reduced. Other files cannot be read.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
