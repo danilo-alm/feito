@@ -223,6 +223,7 @@ const sessionPath = apiPrefix + "/auth/session";
 const shareRoute = /^\/projects\/([^/]+)\/share$/;
 const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content|thumbnail))?(?:\?download=1)?$/;
 const mcpKeysRoute = /^\/mcp-keys(?:\/([^/?]+))?$/;
+const storageRoute = /^\/storage(?:\/(?:removal|retention))?(?:\?olderThanDays=\d+)?$/;
 const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
 const backupRoute = /^\/import\/(preview|confirm)$/;
 
@@ -1259,6 +1260,19 @@ export function createDesktop(
         if (!server) return apiError(422, "Conecte-se a um servidor para usar esta opção.");
         return await trackRemote(requestRemote(server, "Entre novamente no servidor para usar esta opção.",
           () => bridge.request(server.origin, method, input, body)));
+      }
+      if (storageRoute.test(path)) {
+        const meta = await locked(init);
+        if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
+          return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
+        }
+        const server = activeKind(meta) === "server" ? currentServer(meta) : undefined;
+        if (!server) return apiError(422, "Conecte-se a um servidor para usar esta opção.");
+        const reply = await trackRemote(requestRemote(server, "Entre novamente no servidor para usar esta opção.",
+          () => bridge.request(server.origin, method, input, body)));
+        // The removal changes attachment counts, which arrive with the next pull.
+        if (reply.ok && method === "POST") void sync();
+        return reply;
       }
       if (importRoute.test(path)) {
         const meta = await locked(init);

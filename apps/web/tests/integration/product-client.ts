@@ -50,6 +50,9 @@ import * as completed from "@/app/api/v1/views/completed/route";
 import * as postponed from "@/app/api/v1/views/postponed/route";
 import * as taskHistory from "@/app/api/v1/tasks/[id]/history/route";
 import * as search from "@/app/api/v1/search/route";
+import * as storage from "@/app/api/v1/storage/route";
+import * as storageRemoval from "@/app/api/v1/storage/removal/route";
+import * as storageRetention from "@/app/api/v1/storage/retention/route";
 import * as preferences from "@/app/api/v1/preferences/route";
 import { starterIdCount, type StarterChoice } from "@feito/core/product/starter";
 import type { DesktopWriteResult } from "@/server/db/desktop-sync";
@@ -123,6 +126,9 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/views/postponed": postponed,
   "/tasks/:id/history": taskHistory,
   "/search": search,
+  "/storage": storage,
+  "/storage/removal": storageRemoval,
+  "/storage/retention": storageRetention,
   "/preferences": preferences,
   "/me": me,
   "/export": download,

@@ -133,6 +133,35 @@ export type TaskAttachments = {
   offline?: boolean;
 };
 
+/** Days after completion when the server removes the attachments of a task. */
+export const ATTACHMENT_RETENTION_DAYS = [30, 90, 180, 365] as const;
+export type AttachmentRetentionDays = (typeof ATTACHMENT_RETENTION_DAYS)[number];
+
+/** An attachment in the storage summary, with the task it belongs to. */
+export type StoredAttachment = {
+  id: string; taskId: string; name: string; size: number; taskTitle: string; completedAt: string | null;
+};
+
+/**
+ * Space taken by the attachments of the account, in bytes of the original files. `measuring` counts
+ * attachments whose size the server is still reading from the storage, left out of the sums.
+ */
+export type AttachmentStorage = {
+  bytes: number; count: number; taskCount: number;
+  open: number; completed: number; archived: number; measuring: number;
+  largest: StoredAttachment[];
+  retentionDays: AttachmentRetentionDays | null;
+};
+
+/**
+ * Attachments of tasks completed `olderThanDays` days or more before today, in the account's time
+ * zone. Recurring tasks and archived projects stay out.
+ */
+export type AttachmentRemovalPreview = {
+  olderThanDays: AttachmentRetentionDays; count: number; bytes: number; taskCount: number; largest: StoredAttachment[];
+};
+export type AttachmentRemoval = { count: number; bytes: number };
+
 export type NamedDetails = { name: string; description: string };
 export type Section = NamedDetails & { id: string; revision: number; taskCount: number };
 export type ProjectView = {

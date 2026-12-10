@@ -18,6 +18,12 @@ export type AttachmentCipher = { key: Buffer; tenantId: string; attachmentId: st
 const countBlocks = (size: number) => Math.max(1, Math.ceil(size / BLOCK_SIZE));
 export const sealedSize = (size: number) => size + countBlocks(size) * TAG_SIZE;
 
+/** Size of the original file from the size of its object, or `undefined` when no file seals to it. */
+export function originalSize(sealed: number) {
+  const size = sealed - Math.max(1, Math.ceil(sealed / SEALED_BLOCK_SIZE)) * TAG_SIZE;
+  return size >= 0 && sealedSize(size) === sealed ? size : undefined;
+}
+
 function blockParameters({ tenantId, attachmentId, size }: AttachmentCipher, index: number) {
   const nonce = Buffer.alloc(12);
   nonce.writeUInt32BE(index, 8);

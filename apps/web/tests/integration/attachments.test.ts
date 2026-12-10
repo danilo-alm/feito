@@ -375,7 +375,7 @@ test("com o storage fora do ar, responde 503 e preserva os dados", async () => {
   // O runtime vem de outro bundle na build de produção, com outra cópia das classes de erro.
   vi.resetModules();
   const { createAttachments } = await import("@/server/attachments/runtime");
-  const offline = createAttachments(runtime.db, { ...readAttachmentConfig(), storageUrl: "http://127.0.0.1:9/feito-attachments" });
+  const offline = createAttachments(runtime.db, runtime.keys, { ...readAttachmentConfig(), storageUrl: "http://127.0.0.1:9/feito-attachments" });
   try {
     runtime.attachments = offline;
     await failure(await upload(client, task.id, randomBytes(3 * BLOCK_SIZE) as Buffer<ArrayBuffer>), 503, "ATTACHMENTS_UNAVAILABLE");

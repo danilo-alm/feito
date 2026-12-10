@@ -18,7 +18,7 @@ function startRuntime() {
   const identity = connectDatabase("AUTH_DATABASE_URL", 8);
   const domain = connectDatabase("DOMAIN_DATABASE_URL", 8);
   const productEvents = createProductEvents();
-  const attachments = createAttachments(domain.db, attachmentConfig);
+  const attachments = createAttachments(domain.db, keys, attachmentConfig);
   return {
     productEvents,
     identity: { db: identity.db, config },

@@ -115,7 +115,9 @@ export async function finishUpload({ db, keys, tenantId }: ProductAccess, attach
         .where(and(eq(attachmentObjects.objectKey, objectKey), eq(attachmentObjects.attempts, 0)))
         .returning({ key: attachmentObjects.objectKey });
       if (!reserved.length) throw unavailableObject();
-      await tx.insert(taskAttachments).values({ tenantId, ...productEncoder(tenantId, version, dek.key).attachment(attachment) });
+      await tx.insert(taskAttachments).values({
+        tenantId, sizeBytes: attachment.data.size, ...productEncoder(tenantId, version, dek.key).attachment(attachment),
+      });
       await advanceRevision(tx, tenant, taskId);
       return attachment;
     }, { version, dek }));

@@ -384,6 +384,10 @@ type TaskAttachment = {
 | `PUT /api/v1/attachments/{id}/thumbnail` | `{ thumbnail }` | `200 TaskAttachment`. A primeira miniatura fica; repetir não muda a revisão. |
 | `DELETE /api/v1/attachments/{id}` | Vazio. | `204`. |
 | `GET /api/v1/attachments/{id}/content` | `Range` opcional com um intervalo. `?download=1` força o download. | `200` ou `206` com o arquivo. |
+| `GET /api/v1/storage` | Vazio. | `200 AttachmentStorage`: total, quantidade, bytes em tarefas abertas, concluídas e de projetos arquivados, os 5 maiores anexos, `measuring` e `retentionDays`. |
+| `GET /api/v1/storage/removal?olderThanDays=` | `30`, `90`, `180` ou `365`. | `200 AttachmentRemovalPreview` com quantidade, bytes, tarefas e os maiores anexos que sairiam. |
+| `POST /api/v1/storage/removal` | `{ olderThanDays }` | `200 { count, bytes }`. Remove o que está no prazo quando a requisição roda. Sem nada no prazo, a revisão não muda. |
+| `PUT /api/v1/storage/retention` | `{ days }`, um dos prazos ou `null`. | `200 { retentionDays }`. O app remove sozinho, uma vez por hora, o que passar do prazo. |
 
 Cabeçalhos do envio:
 

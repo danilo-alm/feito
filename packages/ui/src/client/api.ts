@@ -1,7 +1,7 @@
 import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
-  Activity, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks,
+  Activity, AttachmentRemoval, AttachmentRemovalPreview, AttachmentRetentionDays, AttachmentStorage, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks,
   Locale, McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PostponedPage, PublicProjectPage, ReopenResponse, RestoreOptions,
   SearchInput, SearchResult, Section, Session, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
@@ -259,6 +259,16 @@ export const api = {
     setThumbnail: (id: string, thumbnail: string) =>
       request<TaskAttachment>("PUT", `/attachments/${enc(id)}/thumbnail`, { thumbnail }),
     remove: (id: string) => request<void>("DELETE", `/attachments/${enc(id)}`),
+  },
+
+  /** Espaço dos anexos da conta. Só existe no servidor: os espaços locais respondem com erro. */
+  storage: {
+    read: () => request<AttachmentStorage>("GET", "/storage"),
+    previewRemoval: (olderThanDays: AttachmentRetentionDays) =>
+      request<AttachmentRemovalPreview>("GET", `/storage/removal${query({ olderThanDays })}`),
+    remove: (olderThanDays: AttachmentRetentionDays) => request<AttachmentRemoval>("POST", "/storage/removal", { olderThanDays }),
+    setRetention: (days: AttachmentRetentionDays | null) =>
+      request<{ retentionDays: AttachmentRetentionDays | null }>("PUT", "/storage/retention", { days }),
   },
 
   labels: {

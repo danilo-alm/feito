@@ -4,6 +4,7 @@ import { useApp } from "@feito/ui/components/app";
 import { IconClock } from "@feito/ui/components/icons";
 import { AccountPage } from "@feito/ui/components/account-pages";
 import { DataSettings } from "@feito/ui/components/data-settings";
+import { StorageSettings } from "@feito/ui/components/storage-settings";
 import { SettingsGroup, SettingsRow, SettingsScreen } from "@feito/ui/components/settings";
 import { setFocusTrayAlwaysVisible, useFocusTrayAlwaysVisible } from "@feito/ui/client/device-preferences";
 import { version } from "../src-tauri/tauri.conf.json";
@@ -54,6 +55,7 @@ export function DesktopSpaces() {
     <AccountPage title={t("Espaços de trabalho")} hint={t("Cada espaço tem as suas tarefas. Troque quando quiser.")}>
       <SpaceManager status={status} confirm={app.confirm} />
       {status.active !== "none" && <DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} />}
+      {status.active === "server" && <StorageSettings key={status.server?.origin} />}
     </AccountPage>
   );
 }

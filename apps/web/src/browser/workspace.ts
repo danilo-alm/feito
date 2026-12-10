@@ -17,7 +17,7 @@ const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const passwordPath = apiPrefix + "/auth/password";
 const attachmentRoute = /^(?:\/tasks\/([^/]+)\/attachments|\/attachments\/[^/]+(?:\/(?:content|thumbnail))?)$/;
-const remoteProduct = new RegExp(`^(?:/import/|/mcp-keys(?:/|$)|/projects/[^/]+/share$)|${attachmentRoute.source}`);
+const remoteProduct = new RegExp(`^(?:/import/|/mcp-keys(?:/|$)|/storage(?:/|$)|/projects/[^/]+/share$)|${attachmentRoute.source}`);
 // Cobre o prazo do servidor para receber um arquivo.
 const FILE_TIMEOUT = 300_000;
 
@@ -514,7 +514,10 @@ export function createBrowserWorkspace({
             publish({ ...status, sync: "login", error: "Entre novamente para continuar a sincronização." });
           }
         }
-        if (reply.ok && pathname.endsWith("/confirm")) await sync({ force: true });
+        // A removal of attachments changes counts that the replica only learns by syncing.
+        if (reply.ok && (pathname.endsWith("/confirm") || (pathname === "/storage/removal" && method === "POST"))) {
+          await sync({ force: true });
+        }
         return reply;
       }
 

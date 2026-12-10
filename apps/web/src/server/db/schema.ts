@@ -1,8 +1,8 @@
 import "server-only";
 import { sql, type SQLWrapper } from "drizzle-orm";
 import {
-  boolean, check, customType, foreignKey, index, integer, jsonb, pgPolicy, pgSchema,
-  primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, customType, foreignKey, index, integer, jsonb, pgPolicy, pgSchema,
+  primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 import type { ImportCounts } from "@/validation/portability";
@@ -96,7 +96,14 @@ export const tenants = domain.table("tenants", {
   id: uuid("id").primaryKey(),
   activeDekVersion: integer("active_dek_version").notNull().default(1),
   productRevision: integer("product_revision").notNull().default(0),
-}, (row) => [tenantPolicy(row.id)]).enableRLS();
+  /** Days after completion when the attachments of a task leave. Null keeps them. Not content, so in the clear. */
+  attachmentRetentionDays: smallint("attachment_retention_days"),
+}, (row) => [
+  tenantPolicy(row.id),
+  check("tenant_attachment_retention", sql`${row.attachmentRetentionDays} IN (30, 90, 180, 365)`),
+  // The table owner runs the function that lists accounts for the storage jobs.
+  pgPolicy("storage_owner", { for: "select", to: "feito_migrator", using: sql`true` }),
+]).enableRLS();
 
 const cipherColumns = () => ({
   nonce: bytea("nonce").notNull(),
@@ -266,6 +273,11 @@ export const taskAttachments = domain.table("task_attachments", {
   id: uuid("id").notNull(),
   taskId: uuid("task_id").notNull(),
   objectKey: uuid("object_key").notNull(),
+  /**
+   * Size of the original file, in the clear like the size of its object in the storage. Filled
+   * from the storage for attachments sent before the column existed.
+   */
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
   ...payloadColumns(),
 }, (row) => [
   primaryKey({ columns: [row.tenantId, row.id] }),
@@ -275,6 +287,8 @@ export const taskAttachments = domain.table("task_attachments", {
   foreignKey({ name: "task_attachment_dek", columns: [row.tenantId, row.dekVersion],
     foreignColumns: [tenantKeys.tenantId, tenantKeys.version] }),
   tenantPolicy(row.tenantId),
+  // The table owner runs the function that lists accounts for the storage jobs.
+  pgPolicy("storage_owner", { for: "select", to: "feito_migrator", using: sql`true` }),
 ]).enableRLS();
 
 /**

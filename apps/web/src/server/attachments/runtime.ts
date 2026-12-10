@@ -1,16 +1,33 @@
 import "server-only";
-import type { AttachmentConfig } from "@/server/crypto/config";
+import type { AttachmentConfig, KeyConfig } from "@/server/crypto/config";
+import { originalSize } from "@/server/crypto/attachment";
 import type { Database } from "@/server/db/client";
+import { runStorageJobs } from "@/server/db/storage";
 import { errorDiagnostics } from "@/server/error-diagnostics";
 import { logger } from "@/server/logger";
 import { removeDueObjects } from "./cleanup";
 import { createObjectStore } from "./object-store";
 
 const CLEANUP_INTERVAL_MS = 5 * 60_000;
+// The removal rule counts whole days, so once an hour reaches each day soon after it starts.
+const RETENTION_INTERVAL_MS = 60 * 60_000;
 
-export function createAttachments(db: Database, config: AttachmentConfig) {
+export function createAttachments(db: Database, keys: KeyConfig, config: AttachmentConfig) {
   const store = createObjectStore(config);
   let running: Promise<void> | undefined;
+  let retainedAt = 0;
+
+  async function storageJobs() {
+    const operation = "attachment_storage";
+    const retention = Date.now() - retainedAt >= RETENTION_INTERVAL_MS;
+    try {
+      const { measured, removed } = await runStorageJobs(db, keys, { size: store.size, original: originalSize, retention });
+      if (retention) retainedAt = Date.now();
+      if (measured || removed) logger.info({ operation, measured, removed });
+    } catch (error) {
+      logger.error({ operation, code: "ATTACHMENT_STORAGE_FAILED", error: errorDiagnostics(error) });
+    }
+  }
 
   async function cleanUp() {
     const operation = "attachment_cleanup";
@@ -23,7 +40,7 @@ export function createAttachments(db: Database, config: AttachmentConfig) {
   }
 
   const timer = setInterval(() => {
-    running ??= cleanUp().finally(() => { running = undefined; });
+    running ??= storageJobs().then(cleanUp).finally(() => { running = undefined; });
   }, CLEANUP_INTERVAL_MS);
   timer.unref();
 

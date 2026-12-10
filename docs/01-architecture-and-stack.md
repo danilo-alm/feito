@@ -116,7 +116,7 @@ A resposta com as alterações confirmadas atualiza registros e ordem sem exigir
 | Proteção no banco | Campos |
 | --- | --- |
 | Cifrados no aplicativo por tenant | Títulos e notas das tarefas no campo de descrição, nomes de projetos, seções e etiquetas, prioridade, posição manual, situação e horários de conclusão, estado de arquivamento, datas e horas planejadas, recorrência e ocorrências, além de preferências e futuros filtros salvos. Campos relacionados de uma entidade usam um payload versionado. |
-| Estruturais, em colunas | UUIDs opacos de tenant, entidade e relações, inclusive arestas de etiquetas e identidade da Caixa de entrada, identificador técnico de ocorrência para idempotência, revisão para concorrência e cabeçalhos criptográficos. São usados para RLS, FKs, escopo, locking e referências. A estrutura, a contagem de linhas e os vínculos entre identificadores permanecem visíveis ao banco. |
+| Estruturais, em colunas | UUIDs opacos de tenant, entidade e relações, inclusive arestas de etiquetas e identidade da Caixa de entrada, identificador técnico de ocorrência para idempotência, revisão para concorrência, cabeçalhos criptográficos, o tamanho de cada anexo, que o storage já revela, e o prazo escolhido para remover anexos. São usados para RLS, FKs, escopo, locking e referências. A estrutura, a contagem de linhas e os vínculos entre identificadores permanecem visíveis ao banco. |
 | Operacionais | O schema de identidade guarda e-mail canônico consultável para login, ID de usuário, hash da senha e registros de sessão. Esse é o dado pessoal em claro necessário ao lookup do MVP e fica restrito ao adapter de identidade. Recibos de importação, auditoria sem conteúdo e DEKs encapsuladas também são operacionais. O disco do banco e o backup operacional são cifrados em repouso. |
 
 ### Envelope e ciclo de vida
@@ -136,7 +136,9 @@ O banco guarda em `domain.task_attachments` o vínculo com a tarefa e um payload
 - **Rotação.** `dek:rekey` recifra os payloads, com a chave do arquivo dentro, e não toca nos objetos. Um vazamento da chave de um arquivo só se resolve enviando o arquivo de novo.
 - **Consistência.** Antes do envio, o app registra o UUID do objeto em `domain.attachment_objects` com prazo de uma hora. Depois de gravar o objeto, cria o anexo e retira esse registro na mesma transação. Nenhuma transação fica aberta durante a transferência. Ao excluir um anexo, direto ou pela cascata da tarefa, um trigger põe o objeto nessa tabela na mesma transação.
 - **Limpeza.** A cada 5 minutos, o app remove do storage os objetos vencidos dessa tabela, com novas tentativas espaçadas de 1 minuto a 6 horas. Um envio cujo registro a limpeza já tomou não vira mais anexo.
-- **Visível sem as chaves.** Quem lê o storage vê a quantidade, o tamanho aproximado e a data dos objetos. O banco liga cada objeto a uma conta e a uma tarefa.
+- **Armazenamento.** `size_bytes` guarda o tamanho do arquivo original em claro, para somar o espaço sem decifrar. O app grava o tamanho ao criar o anexo. Anexos sem tamanho são medidos pelo tamanho do objeto no Garage, que dá o original exato pelo formato dos blocos. A data de conclusão continua cifrada: o resumo, a prévia e a remoção decifram só as tarefas que têm anexos.
+- **Remoção por prazo.** A pessoa remove, depois de ver a prévia, os anexos de tarefas concluídas há 30, 90, 180 ou 365 dias. `tenants.attachment_retention_days` guarda o mesmo prazo para o app aplicar sozinho, uma vez por hora, com a data de hoje no fuso da conta. Tarefas recorrentes e projetos arquivados ficam de fora. Cada remoção apaga os anexos numa transação, avança a revisão e entrega às réplicas as novas contagens. O trigger põe os objetos na fila da limpeza.
+- **Visível sem as chaves.** Quem lê o storage vê a quantidade, o tamanho aproximado e a data dos objetos. O banco liga cada objeto a uma conta e a uma tarefa e guarda o tamanho de cada arquivo.
 
 #### Anexos no espaço local do desktop
 

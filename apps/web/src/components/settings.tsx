@@ -8,6 +8,7 @@ import { useApp } from "@feito/ui/components/app";
 import { IconClock, IconLock, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { McpKeys } from "@feito/ui/components/mcp-keys";
+import { StorageSettings } from "@feito/ui/components/storage-settings";
 import { SettingsGroup, SettingsLinkRow, SettingsRow, SettingsScreen } from "@feito/ui/components/settings";
 import { version } from "../../package.json";
 import { useToast } from "@feito/ui/components/ui";
@@ -39,6 +40,7 @@ export function BrowserAccount() {
     <AccountPage title={t("Conta")} hint={t("Acesso, sincronização, este navegador e os dados do espaço.")}>
       <AccountSettings />
       <DataSettings importsAvailable={importsAvailable} />
+      {status.space.kind !== "local" && <StorageSettings />}
       <OfflineStatus />
     </AccountPage>
   );

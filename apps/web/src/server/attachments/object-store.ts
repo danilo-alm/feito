@@ -51,7 +51,7 @@ export function signRequest(
   };
 }
 
-/** The three S3 operations attachments need: whole-object PUT, ranged GET and DELETE. */
+/** The S3 operations attachments need: whole-object PUT, ranged GET, HEAD for the size and DELETE. */
 export function createObjectStore(config: AttachmentConfig) {
   const client = config.storageUrl.startsWith("https:") ? https : http;
 
@@ -112,6 +112,19 @@ export function createObjectStore(config: AttachmentConfig) {
       await expectStatus(answer, 206, 200);
       request.setTimeout(IDLE_TIMEOUT_MS);
       return answer;
+    },
+
+    /** Size of a stored object, or `undefined` when it does not exist. */
+    async size(key: string) {
+      const { request, response } = send("HEAD", key);
+      request.end();
+      const answer = await response;
+      answer.resume();
+      if (answer.statusCode === 404) return undefined;
+      await expectStatus(answer, 200);
+      const length = Number(answer.headers["content-length"]);
+      if (!Number.isSafeInteger(length) || length < 0) throw new StorageError(answer.statusCode);
+      return length;
     },
 
     /** Removing an object that does not exist also answers 204. A 404 means the bucket is missing. */
