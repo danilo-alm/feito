@@ -1,5 +1,6 @@
 import { expect, freshTest as test } from "./fixtures";
 import { newWorkspace } from "@feito/core/product/local-executor";
+import type { AttachmentStorage } from "@feito/core/types";
 
 test("edita o acesso num diálogo e abre outra instalação sem enviar credenciais", async ({ page, isMobile }) => {
   const user = { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" };
@@ -9,6 +10,13 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/product-events") return route.abort();
+    if (path === "/api/v1/storage") {
+      return route.fulfill({ json: {
+        bytes: 0, count: 0, taskCount: 0,
+        open: 0, completed: 0, archived: 0, measuring: 0,
+        largest: [], retentionDays: null,
+      } satisfies AttachmentStorage });
+    }
     if (path === "/api/v1/auth/login") logins.push(route.request().postDataJSON());
     return route.fulfill({ json: path === "/api/v1/desktop-sync"
       ? { user, cursor: 0, workspace }

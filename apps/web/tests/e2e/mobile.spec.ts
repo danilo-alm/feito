@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { addDays } from "@feito/ui/client/dates";
 import { expect, projectState, row, seedProject, test } from "./fixtures";
 
 /** Toque prolongado e arraste com eventos de toque reais (CDP). */
@@ -72,9 +73,15 @@ test.describe("celular", () => {
     }
 
     // Escolher um dia em Em breve deixa o título do dia abaixo da barra.
+    const { referenceDate } = await api<{ referenceDate: string }>("GET", "/views/today");
+    const date = addDays(referenceDate, 2);
+    for (const title of ["Revisar medidas", "Comprar materiais", "Organizar ferramentas", "Começar a pintura"]) {
+      await api("POST", "/tasks", { title, dueDate: date });
+    }
     await page.goto("/upcoming");
-    await page.locator(".day-btn").nth(1).click();
-    const day = page.locator('[id^="day-"]').nth(1);
+    const day = page.locator(`#day-${date}`);
+    await expect(day.getByRole("region")).toBeVisible();
+    await page.getByRole("group", { name: "Dias da semana" }).getByRole("button").nth(1).click();
     await expect.poll(async () => Math.round((await day.boundingBox())!.y)).toBeLessThan(120);
     expect((await day.boundingBox())!.y).toBeGreaterThanOrEqual((await bar.boundingBox())!.height - 1);
   });

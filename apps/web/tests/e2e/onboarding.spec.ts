@@ -52,7 +52,7 @@ test("o primeiro acesso pede o nome, aplica a aparência e abre o Hoje com o men
 
   // O menu do nome leva às páginas que saíram dos Ajustes.
   await openAccountMenu(page);
-  await expect(page.getByRole("menuitem")).toHaveText([/Perfil/, /Projetos arquivados/, /Conta/, /Ajustes/]);
+  await expect(page.getByRole("menuitem")).toHaveText([/Conta.*Espaço sem conta/, "Perfil", "Projetos arquivados", "Ajustes"]);
   await page.getByRole("menuitem", { name: "Perfil" }).click();
   await expect(page.getByRole("heading", { name: "Perfil", level: 1 })).toBeVisible();
   await expect(page.getByLabel("Nome", { exact: true })).toHaveValue("Ana Souza");

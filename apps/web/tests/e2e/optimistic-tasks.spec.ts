@@ -201,7 +201,7 @@ test("reagendamento remove de Hoje e inclui em Em breve antes da sincronização
   const task = await api<TaskDetail>("POST", "/tasks", { title: "Separar as ferramentas", dueDate: referenceDate });
   const tomorrow = page.getByRole("region", { name: /^Amanhã · / });
   await page.goto("/upcoming");
-  await expect(tomorrow).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Adicionar tarefa em / }).first()).toBeVisible();
   await page.getByRole("link", { name: /^Hoje/ }).click();
 
   const taskRow = row(page, task.title);
@@ -238,7 +238,7 @@ test("conclusão recorrente adianta a data e Desfazer restaura a ocorrência ant
   const tomorrow = page.getByRole("region", { name: /^Amanhã · / });
   const todayLink = page.getByRole("link", { name: /^Hoje/ });
   await page.goto("/upcoming");
-  await expect(tomorrow).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Adicionar tarefa em / }).first()).toBeVisible();
   await todayLink.click();
   const taskRow = page.locator(`[data-task-id="${task.id}"]`);
   await expect(taskRow).toContainText("06:00");
