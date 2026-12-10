@@ -3,7 +3,7 @@ import type { ProductCalendar, ProductProjection, ProductSummary } from "@feito/
 import { Temporal } from "@js-temporal/polyfill";
 import { and, eq, exists, gt, inArray } from "drizzle-orm";
 import { referenceDate } from "@feito/core/domain/preferences";
-import { isActive, type Label } from "@feito/core/domain/product";
+import { agendaDate, isActive, type Label } from "@feito/core/domain/product";
 import { logger } from "@/server/logger";
 import type { Transaction } from "./client";
 import { productCache, usesLocalProductCache } from "./product-cache";
@@ -60,7 +60,8 @@ async function loadSummary(
         const task = await readTaskRecord(reader, row);
         if (!isActive(task)) continue;
         if (projection !== "labels") increment(projectCounts, task.projectId);
-        if (calendar && task.data.dueDate && task.data.dueDate <= calendar.referenceDate) todayCount++;
+        const due = agendaDate(task.data);
+        if (calendar && due && due <= calendar.referenceDate) todayCount++;
         if (withLabels && labelRecords.size) activeIds.push(task.id);
       }
       if (activeIds.length) {

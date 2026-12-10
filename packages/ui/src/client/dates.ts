@@ -1,5 +1,6 @@
 import { getLocale, intlLocale, translate as t } from "./locale";
-import type { Frequency, Locale, TimeFormat } from "@feito/core/types";
+import { agendaDate } from "@feito/core/domain/product";
+import type { Frequency, Locale, TaskItem, TimeFormat } from "@feito/core/types";
 
 // Datas civis (YYYY-MM-DD) exibidas em relação ao dia de referência do servidor.
 // Os dois portugueses usam os nomes abaixo; os demais idiomas usam `Intl` em UTC, sem deslocar o dia.
@@ -113,6 +114,14 @@ export function formatInstantTime(instant: string | Date, timezone: string | und
   return new Intl.DateTimeFormat(intlLocale(), {
     timeZone: timezone, hour: format === "12h" ? "numeric" : "2-digit", minute: "2-digit", hourCycle: format === "12h" ? "h12" : "h23",
   }).format(typeof instant === "string" ? new Date(instant) : instant);
+}
+
+/**
+ * Time of a task on the day Today, Upcoming and calendars list it. A deadline before the planned date
+ * lists the task on the deadline, where the time of the plan does not apply.
+ */
+export function agendaTime(task: Pick<TaskItem, "dueDate" | "dueTime" | "deadline">) {
+  return agendaDate(task) === task.dueDate ? task.dueTime : null;
 }
 
 export function dueLabel(date: string | null, time: string | null, reference: string, format?: TimeFormat) {

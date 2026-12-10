@@ -192,8 +192,18 @@ export function compareLabels(a: Label, b: Label) {
 }
 
 export const isActive = (task: Task) => task.data.completedAt === null;
-export const isOverdue = (task: Task, today: string) =>
-  isActive(task) && task.data.dueDate !== null && task.data.dueDate < today;
+/**
+ * Day a task shows up in Today and Upcoming: the earlier of the planned date and the deadline, so a
+ * deadline brings forward a later plan and lists a task that has no date.
+ */
+export function agendaDate({ dueDate, deadline }: { dueDate: string | null; deadline: string | null }) {
+  if (dueDate === null) return deadline;
+  return deadline !== null && deadline < dueDate ? deadline : dueDate;
+}
+export const isOverdue = (task: Task, today: string) => {
+  const date = agendaDate(task.data);
+  return isActive(task) && date !== null && date < today;
+};
 
 export function sameGroup(left: TaskGroup, right: TaskGroup) {
   return left.projectId === right.projectId && left.sectionId === right.sectionId && left.parentId === right.parentId;

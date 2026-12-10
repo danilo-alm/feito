@@ -36,7 +36,7 @@ export function benchmarkWorkspace(size: number, inboxId = id(1, 0)): Workspace 
       occurrenceId: recurring ? id(3, index) : null,
       data: {
         title: "Task", description: "", priority: 4, position: Math.floor(index / 1000) * 10 + position,
-        createdAt: timestamp, completedAt: null, dueDate: recurring ? dueDate : null, dueTime: null,
+        createdAt: timestamp, completedAt: null, dueDate: recurring ? dueDate : null, dueTime: null, deadline: null,
         recurrenceRule: recurring ? { frequency: "daily", anchorDate: dueDate, nominalDate: dueDate, time: null } : null,
       },
     };

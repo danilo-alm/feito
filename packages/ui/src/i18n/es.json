@@ -1697,5 +1697,13 @@
   "{0} removidos, {1} liberados": "{0} eliminados, {1} liberados",
   "{0} tarefas": "{0} tareas",
   "{0} · {1}": "{0} · {1}",
-  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Una vez al día se eliminan los adjuntos de tareas completadas hace {0} o más. Reabrir la tarea antes conserva los adjuntos."
+  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Una vez al día se eliminan los adjuntos de tareas completadas hace {0} o más. Reabrir la tarea antes conserva los adjuntos.",
+  "Prazo": "Fecha límite",
+  "Prazo: {0}": "Fecha límite: {0}",
+  "Prazo · {0}": "Fecha límite · {0}",
+  "Sem prazo": "Sin fecha límite",
+  "Prazo removido": "Fecha límite eliminada",
+  "Adicionar prazo": "Añadir fecha límite",
+  "(vencido)": "(vencida)",
+  " (vencido)": " (vencida)"
 }

@@ -2,7 +2,7 @@
   {
     "name": "get_today",
     "title": "Get today's tasks",
-    "description": "Lists overdue tasks and tasks due today. Also returns referenceDate, the current date in the workspace time zone.",
+    "description": "Lists overdue tasks and tasks for today, by the earlier of each task's due date and deadline. Also returns referenceDate, the current date in the workspace time zone.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -23,7 +23,7 @@
   {
     "name": "get_upcoming",
     "title": "Get upcoming tasks",
-    "description": "Lists tasks by day for the period starting at the given date.",
+    "description": "Lists tasks by day for the period starting at the given date, each on the earlier of its due date and deadline.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -443,6 +443,18 @@
             }
           ]
         },
+        "deadline": {
+          "description": "Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "labelIds": {
           "description": "Label ids from list_projects or create_label. Replaces the current labels when editing.",
           "type": "array",
@@ -592,6 +604,18 @@
             {
               "type": "string",
               "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deadline": {
+          "description": "Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
             },
             {
               "type": "null"
@@ -752,6 +776,18 @@
                   {
                     "type": "string",
                     "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "deadline": {
+                "description": "Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
                   },
                   {
                     "type": "null"

@@ -8,8 +8,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { createPortal } from "react-dom";
 import type { ProjectPage, TaskItem } from "@feito/core/types";
 import {
-  addDays, clockNow, formatTime, longDate, monthHeading, weekday, weekdayShort, weekHead,
+  addDays, agendaTime, clockNow, formatTime, longDate, monthHeading, weekday, weekdayShort, weekHead,
 } from "../client/dates";
+import { agendaDate } from "@feito/core/domain/product";
 import { isTemporaryTask } from "../client/task-mutations";
 import { useTaskView } from "./app";
 import { placeByTime } from "./day-timeline";
@@ -72,8 +73,9 @@ export function calendarWeekStart(date: string) {
 
 /** Sem horário primeiro (por prioridade), depois as tarefas com horário em ordem. */
 export function calendarOrder(a: TaskItem, b: TaskItem) {
-  if (!a.dueTime !== !b.dueTime) return a.dueTime ? 1 : -1;
-  if (a.dueTime && b.dueTime && a.dueTime !== b.dueTime) return a.dueTime < b.dueTime ? -1 : 1;
+  const [left, right] = [agendaTime(a), agendaTime(b)];
+  if (!left !== !right) return left ? 1 : -1;
+  if (left && right && left !== right) return left < right ? -1 : 1;
   if (a.status !== b.status) return a.status === "active" ? -1 : 1;
   return a.priority - b.priority;
 }
@@ -206,7 +208,7 @@ function ChipBody({ task }: { task: TaskItem }) {
       <span className="pcal-ring" aria-hidden="true" />
       <span className="pcal-name">{task.title}</span>
       {task.recurrence && <IconRepeat className="sm pcal-rep" label={t("Recorrente")} />}
-      {task.dueTime && <span className="pcal-time">{formatTime(task.dueTime, timeFormat)}</span>}
+      {agendaTime(task) && <span className="pcal-time">{formatTime(agendaTime(task)!, timeFormat)}</span>}
     </>
   );
 }
@@ -243,7 +245,7 @@ function BlockBody({ task }: { task: TaskItem }) {
     <>
       <span className="pcal-block-head"><span className="pcal-ring" aria-hidden="true" /><span className="pcal-name">{task.title}</span></span>
       <span className="pcal-block-meta">
-        {task.dueTime && formatTime(task.dueTime, timeFormat)}
+        {agendaTime(task) && formatTime(agendaTime(task)!, timeFormat)}
         {task.recurrence && <IconRepeat className="sm" label={t("Recorrente")} />}
       </span>
     </>
@@ -339,8 +341,8 @@ function WeekGrid({ dates, reference, byDate, chip, block, preview, dragging, on
     const slot = calendarSlotAt(target, y);
     setHoverSlot((current) => current?.date === slot?.date && current?.time === slot?.time ? current : slot);
   };
-  const timed = (date: string) => (byDate.get(date) ?? []).filter((task) => task.dueTime);
-  const untimed = (date: string) => (byDate.get(date) ?? []).filter((task) => !task.dueTime);
+  const timed = (date: string) => (byDate.get(date) ?? []).filter((task) => agendaTime(task));
+  const untimed = (date: string) => (byDate.get(date) ?? []).filter((task) => !agendaTime(task));
   const earliest = Math.min(7, ...dates.flatMap((date) => timed(date).map((task) => Math.floor(minutesOf(task.dueTime!) / 60))));
   useEffect(() => {
     // Abre a grade no começo do dia (07:00 ou a primeira tarefa antes disso), sem mexer na rolagem da página.
@@ -568,8 +570,8 @@ function MobileCalendar({ dates, byDate, onAdd }: {
   const [picked, setPicked] = useState<string | null>(null);
   const selected = picked ?? (dates.includes(reference) ? reference : dates[0]);
   const tasks = byDate.get(selected) ?? [];
-  const untimed = tasks.filter((task) => !task.dueTime);
-  const timed = tasks.filter((task) => task.dueTime);
+  const untimed = tasks.filter((task) => !agendaTime(task));
+  const timed = tasks.filter((task) => agendaTime(task));
   const hours = timed.map((task) => Math.floor(minutesOf(task.dueTime!) / 60));
   const clockHour = clockMinutes === null ? null : Math.floor(clockMinutes / 60);
   const first = Math.min(7, ...hours, clockHour ?? 24);
@@ -672,10 +674,11 @@ export function CalendarView({
   const byDate = useMemo(() => {
     const map = new Map<string, TaskItem[]>();
     for (const task of tasks) {
-      if (!task.dueDate) continue;
-      const day = map.get(task.dueDate);
+      const date = agendaDate(task);
+      if (!date) continue;
+      const day = map.get(date);
       if (day) day.push(task);
-      else map.set(task.dueDate, [task]);
+      else map.set(date, [task]);
     }
     for (const day of map.values()) day.sort(calendarOrder);
     return map;

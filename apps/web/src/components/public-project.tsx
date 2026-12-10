@@ -9,13 +9,13 @@ import Link from "next/link";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiFailure } from "@feito/ui/client/api";
 import { tagColor } from "@feito/ui/client/colors";
-import { completedLabel, dayOfMonth, dueLabel, dueTone, FREQUENCY_LABEL } from "@feito/ui/client/dates";
+import { completedLabel, dateLabel, dayOfMonth, dueLabel, dueTone, FREQUENCY_LABEL } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { maxOverviewDepth, taskBranch, unnamedColumnTitle } from "@feito/ui/client/tree";
 import type { Layout, PublicProjectPage, PublicTask, TaskItem } from "@feito/core/types";
 import { TaskViewProvider, type TaskView } from "@feito/ui/components/app";
 import { PageHeader, useTitleAboveView } from "@feito/ui/components/chrome";
-import { DueIcon, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "@feito/ui/components/icons";
+import { DueIcon, IconDeadline, IconEye, IconFlag, IconRepeat, IconSub, IconTag, Logo } from "@feito/ui/components/icons";
 import { TaskDescriptionExcerpt, TaskMarkdown } from "@feito/ui/components/task-markdown";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { TaskRing } from "@feito/ui/components/task-row";
@@ -238,15 +238,24 @@ function PublicMeta({ task, reference, showMoreSubtasks, showPriority }: {
 }) {
   const t = useT();
   const due = dueLabel(task.dueDate, task.dueTime, reference);
+  const active = task.status === "active";
+  const dateLate = active && !!task.dueDate && task.dueDate < reference;
+  const deadlineLate = active && !!task.deadline && task.deadline < reference;
   return (
     <span className={`t-meta p${task.priority}`}>
       {task.status === "completed" && task.completedAt
         ? <span>{completedLabel(task.completedAt, reference)}</span>
         : due && (
-          <span className={`m-date tone-${dueTone(task.dueDate!, reference, task.overdue)}`}>
-            <DueIcon tone={dueTone(task.dueDate!, reference, task.overdue)} day={dayOfMonth(task.dueDate!)} />{due}{task.overdue && <span className="sr-only"> {" "}{t("(atrasada)")}</span>}
+          <span className={`m-date tone-${dueTone(task.dueDate!, reference, dateLate)}`}>
+            <DueIcon tone={dueTone(task.dueDate!, reference, dateLate)} day={dayOfMonth(task.dueDate!)} />{due}{dateLate && <span className="sr-only"> {" "}{t("(atrasada)")}</span>}
           </span>
         )}
+      {active && task.deadline && (
+        <span className={`m-date m-deadline tone-${dueTone(task.deadline, reference, deadlineLate)}`}
+          aria-label={t("Prazo: {0}", [dateLabel(task.deadline, reference)]) + (deadlineLate ? t(" (vencido)") : "")}>
+          <IconDeadline />{dateLabel(task.deadline, reference)}
+        </span>
+      )}
       {task.recurrence && <span><IconRepeat />{t(FREQUENCY_LABEL[task.recurrence.frequency])}</span>}
       {showMoreSubtasks ? <span className="m-task-details"><IconSub />{t("Ver subtarefas")}</span> : task.subtasks.total > 0 && (
         <span aria-label={t("{0} de {1} subtarefas concluídas", [task.subtasks.completed, task.subtasks.total])}>

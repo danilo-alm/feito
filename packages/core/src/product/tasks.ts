@@ -119,7 +119,7 @@ export function createTasksService<Access>({
         priority: input.priority ?? 4,
         createdAt: product.now.toString(),
         completedAt: null,
-        dueDate, dueTime, position, recurrenceRule,
+        dueDate, dueTime, deadline: input.deadline ?? null, position, recurrenceRule,
       },
     });
     if (labelIds.length) product.taskLabels.set(id, labelIds);
@@ -154,9 +154,9 @@ export function createTasksService<Access>({
       tasks: [{ family: sourceId }, { groupOf: sourceId }],
     }, (product, original) => {
       const source = loadedTask(product, sourceId);
-      const { title, description, priority, dueDate, dueTime, recurrenceRule } = source.data;
+      const { title, description, priority, dueDate, dueTime, deadline, recurrenceRule } = source.data;
       return insertTask(product, original, id, recurrenceRule ? occurrenceId : null, {
-        title, description, priority, dueDate, dueTime,
+        title, description, priority, dueDate, dueTime, deadline,
         projectId: source.projectId, sectionId: source.sectionId, parentId: source.parentId,
         labelIds: product.taskLabels.get(sourceId),
         recurrence: recurrenceRule ? {
@@ -174,7 +174,7 @@ export function createTasksService<Access>({
 
   const editFields: Record<Exclude<keyof EditTaskInput, "revision">, TaskField> = {
     title: "title", description: "description", priority: "priority",
-    dueDate: "schedule", dueTime: "schedule", recurrence: "schedule",
+    dueDate: "schedule", dueTime: "schedule", deadline: "schedule", recurrence: "schedule",
     labelIds: "labels", destination: "placement",
   };
 

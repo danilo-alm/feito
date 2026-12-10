@@ -42,17 +42,17 @@ SELECT json_object(
          FROM tasks AS t
          JOIN projects AS pr ON pr.space_id = t.space_id AND pr.layer = t.layer AND pr.id = t.project_id
          WHERE t.space_id = ?1 AND t.layer = ?2 AND t.completed_at IS NULL AND pr.archived = 0
-           AND t.due_date IS NOT NULL AND t.due_date <= ?3),
+           AND (t.due_date <= ?3 OR t.deadline <= ?3)),
         (SELECT count(*)
          FROM tasks AS t
          JOIN projects AS pr ON pr.space_id = t.space_id AND pr.layer = t.layer AND pr.id = t.project_id
          WHERE t.space_id = ?1 AND t.layer = ?2 AND t.completed_at IS NULL AND pr.archived = 0
-           AND t.due_date = ?4),
+           AND min(coalesce(t.due_date, t.deadline), coalesce(t.deadline, t.due_date)) = ?4),
         (SELECT count(*)
          FROM tasks AS t
          JOIN projects AS pr ON pr.space_id = t.space_id AND pr.layer = t.layer AND pr.id = t.project_id
          WHERE t.space_id = ?1 AND t.layer = ?2 AND t.completed_at IS NULL AND pr.archived = 0
-           AND t.due_date = ?5)
+           AND min(coalesce(t.due_date, t.deadline), coalesce(t.deadline, t.due_date)) = ?5)
     )
 )
 FROM preferences AS p

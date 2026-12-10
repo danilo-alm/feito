@@ -20,7 +20,7 @@ const initial: PublicProjectPage = {
   sections: [],
   groups: [{ sectionId: null, rootIds: ["task"] }],
   tasks: [{ id: "task", parentId: null, sectionId: null, title: "Tarefa visível", status: "active", completedAt: null,
-    description: "", descriptionExcerpt: "", priority: 4, dueDate: null, dueTime: null, overdue: false, recurrence: null,
+    description: "", descriptionExcerpt: "", priority: 4, dueDate: null, dueTime: null, deadline: null, overdue: false, recurrence: null,
     childIds: [], subtasks: { total: 0, completed: 0 }, labels: [] }],
 };
 

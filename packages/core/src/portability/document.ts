@@ -28,6 +28,8 @@ export const portableDocument = z.strictObject({
     occurrenceId: ref.nullable(), title, description, priority, position, createdAt: instant,
     status: z.enum(["active", "completed"]), completedAt: instant.nullable(), dueDate: civilDate.nullable(),
     dueTime: localTime.nullable(), recurrenceRule: recurrenceRule.nullable(),
+    /** Absent while the task has no deadline. */
+    deadline: civilDate.optional(),
     postponements: postponements.optional(),
   })),
   labels: z.array(z.strictObject({ id: ref, name, position: position.optional() })),

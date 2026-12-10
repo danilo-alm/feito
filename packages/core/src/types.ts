@@ -49,6 +49,8 @@ export type TaskItem = {
   completedAt: string | null;
   dueDate: string | null;
   dueTime: string | null;
+  /** Last day to finish the task. Today and Upcoming list it by the earlier of this and the due date. */
+  deadline: string | null;
   overdue: boolean;
   recurrence: { frequency: Frequency } | null;
   recurrenceRule?: RecurrenceRule | null;
@@ -341,6 +343,7 @@ export type CreateTask = {
   priority?: Priority;
   dueDate?: string | null;
   dueTime?: string | null;
+  deadline?: string | null;
   labelIds?: string[];
   recurrence?: { frequency: Frequency; anchorDate?: string; time?: string | null } | null;
   beforeId?: string;
@@ -367,6 +370,7 @@ export type EditTask = {
   priority?: Priority;
   dueDate?: string | null;
   dueTime?: string | null;
+  deadline?: string | null;
   labelIds?: string[];
   recurrence?: { frequency: Frequency; anchorDate: string; time?: string | null } | null;
   destination?: { projectId: string; sectionId: string | null };
@@ -440,7 +444,7 @@ export type ProjectShare = { enabled: false; token: null } | { enabled: true; to
 
 export type PublicTask = Pick<TaskItem,
   "id" | "sectionId" | "parentId" | "title" | "descriptionExcerpt" | "status" | "completedAt" | "priority"
-  | "dueDate" | "dueTime" | "overdue" | "recurrence" | "childIds" | "subtasks" | "labels"> & { description: string };
+  | "dueDate" | "dueTime" | "deadline" | "overdue" | "recurrence" | "childIds" | "subtasks" | "labels"> & { description: string };
 
 export type PublicProjectPage = {
   referenceDate: string;

@@ -2,7 +2,7 @@ import type { Operation } from "./replica";
 
 /** Fields whose last value is all that matters. Placement, hierarchy and recurrence depend on the order of the queue. */
 const editableFields: Record<string, readonly string[]> = {
-  tasks: ["title", "description", "priority", "dueDate", "dueTime", "labelIds"],
+  tasks: ["title", "description", "priority", "dueDate", "dueTime", "deadline", "labelIds"],
   projects: ["name", "description", "color", "icon", "defaultSectionName"],
   sections: ["name", "description"],
   labels: ["name"],

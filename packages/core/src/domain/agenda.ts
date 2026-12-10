@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { isActive, type Task } from "./product";
+import { agendaDate, isActive, type Task } from "./product";
 
 export function compareAgenda(a: Task, b: Task) {
   return (a.data.dueTime ?? "24:00").localeCompare(b.data.dueTime ?? "24:00")
@@ -7,7 +7,7 @@ export function compareAgenda(a: Task, b: Task) {
 }
 
 export function compareOverdue(a: Task, b: Task) {
-  return (a.data.dueDate ?? "").localeCompare(b.data.dueDate ?? "") || compareAgenda(a, b);
+  return (agendaDate(a.data) ?? "").localeCompare(agendaDate(b.data) ?? "") || compareAgenda(a, b);
 }
 
 export function compareCompleted(a: Task, b: Task) {
@@ -25,10 +25,10 @@ export function collectToday(tasks: Iterable<Task>, date: string, timezone: stri
   const completedToday: Task[] = [];
   for (const task of tasks) {
     if (isActive(task)) {
-      const { dueDate } = task.data;
-      if (dueDate === null) continue;
-      if (dueDate < date) overdue.push(task);
-      else if (dueDate === date) today.push(task);
+      const due = agendaDate(task.data);
+      if (due === null) continue;
+      if (due < date) overdue.push(task);
+      else if (due === date) today.push(task);
     } else if (includeCompleted && completedOn(task, date, timezone)) {
       completedToday.push(task);
     }

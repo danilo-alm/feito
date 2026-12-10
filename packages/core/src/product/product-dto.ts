@@ -105,6 +105,7 @@ export function taskItem(
     completedAt: data.completedAt,
     dueDate: data.dueDate,
     dueTime: data.dueTime,
+    deadline: data.deadline,
     overdue: isOverdue(task, product.referenceDate),
     recurrence: data.recurrenceRule ? { frequency: data.recurrenceRule.frequency } : null,
     recurrenceRule: data.recurrenceRule,

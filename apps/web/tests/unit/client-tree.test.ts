@@ -9,7 +9,7 @@ import type { MoveTarget, ProjectPage, SortMode, TaskItem } from "@feito/core/ty
 function task(id: string, sectionId: string | null, fields: Partial<TaskItem> = {}): TaskItem {
   return {
     id, revision: 1, title: id.toUpperCase(), descriptionExcerpt: null, priority: 4, status: "active",
-    completedAt: null, dueDate: null, dueTime: null, overdue: false, recurrence: null, occurrenceId: null,
+    completedAt: null, dueDate: null, dueTime: null, deadline: null, overdue: false, recurrence: null, occurrenceId: null,
     projectId: "p", sectionId, parentId: null, childIds: [], subtasks: { total: 0, completed: 0 }, labels: [], attachmentCount: 0,
     ...fields,
   };

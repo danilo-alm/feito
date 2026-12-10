@@ -464,8 +464,10 @@ const CALENDAR_MONTHS = 18;
  * com os meses em sequência. É o mesmo no editor, no detalhe e no "Escolher data…" do menu da tarefa.
  * No toque, o foco inicial fica no painel: o teclado só abre quando a pessoa toca no campo.
  */
-export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false }: {
+export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false, clearLabel }: {
   value: string | null; reference: string; onPick: (date: string | null) => void; onClose: () => void; allowClear?: boolean; autoFocus?: boolean;
+  /** Name of the empty choice. Defaults to “Sem vencimento”. */
+  clearLabel?: string;
 }) {
   const t = useT();
   const [text, setText] = useState("");
@@ -489,7 +491,7 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
   // Na folha, "Sem vencimento" vai para o pé, abaixo do calendário.
   const clear = (
     <button type="button" className={`due-option due-clear${value ? "" : " on"}`} onClick={() => pick(null)}>
-      <span className="due-icon"><IconBan /></span><span className="due-name">{t("Sem vencimento")}</span>
+      <span className="due-icon"><IconBan /></span><span className="due-name">{clearLabel ?? t("Sem vencimento")}</span>
     </button>
   );
 

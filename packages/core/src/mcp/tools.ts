@@ -78,12 +78,13 @@ function tool<Input extends z.ZodObject>(definition: Omit<Tool, "input" | "run">
 const taskId = entityId.describe("Task id returned by another tool.");
 const includeCompleted = z.boolean().optional().describe("Also return completed tasks. Defaults to false.");
 
-const { title, description, priority, dueDate, dueTime, labelIds, projectId, sectionId, parentId, recurrence } = createTaskInput.shape;
+const { title, description, priority, dueDate, dueTime, deadline, labelIds, projectId, sectionId, parentId, recurrence } = createTaskInput.shape;
 const taskFields = {
   description: description.describe("Markdown text. Replaces the whole description when editing."),
   priority: priority.describe("1 is the highest priority and 4 means no priority."),
   dueDate: dueDate.describe("Due date as YYYY-MM-DD, or null for none. Resolve relative dates from referenceDate."),
   dueTime: dueTime.describe("Local time as HH:MM. Requires a due date."),
+  deadline: deadline.describe("Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two."),
   labelIds: labelIds.describe("Label ids from list_projects or create_label. Replaces the current labels when editing."),
 };
 
@@ -198,14 +199,15 @@ async function readAttachment(port: ToolPort, taskId: string, attachmentId: stri
 export const tools: Record<string, Tool> = {
   get_today: tool({
     title: "Get today's tasks",
-    description: "Lists overdue tasks and tasks due today. Also returns referenceDate, the current date in the workspace time zone.",
+    description: "Lists overdue tasks and tasks for today, by the earlier of each task's due date and deadline. "
+      + "Also returns referenceDate, the current date in the workspace time zone.",
     input: z.strictObject({ includeCompleted }),
     readOnly: true,
     run: (port, input) => port.getToday(input.includeCompleted),
   }),
   get_upcoming: tool({
     title: "Get upcoming tasks",
-    description: "Lists tasks by day for the period starting at the given date.",
+    description: "Lists tasks by day for the period starting at the given date, each on the earlier of its due date and deadline.",
     input: z.strictObject({ start: civilDate.optional().describe("First day as YYYY-MM-DD. Defaults to the current period.") }),
     readOnly: true,
     run: (port, input) => port.getUpcoming(input.start),

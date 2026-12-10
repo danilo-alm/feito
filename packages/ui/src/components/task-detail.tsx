@@ -17,7 +17,7 @@ import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
 import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import {
-  DueIcon, IconCalendar, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconExternal, IconFocus, IconFlag, IconInbox, IconLink,
+  DueIcon, IconCalendar, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconDeadline, IconExternal, IconFocus, IconFlag, IconInbox, IconLink,
   IconMenu, IconMore, IconPaperclip, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
@@ -32,7 +32,7 @@ import { Collapse, useContentResize, useSticky, useReadReveal } from "./motion";
 import { Dialog, MenuButton, Popover, ReadFallback, useContextMenu, useIsMobile, useIsTouch, useToast } from "./ui";
 import { MENU_KEYS } from "../client/menu-keys";
 
-type Pop = "date" | "time" | "repeat" | "priority" | "labels" | null;
+type Pop = "date" | "time" | "deadline" | "repeat" | "priority" | "labels" | null;
 type TextField = "title" | "description";
 type TextDraft = { value: string; submitted?: boolean };
 type TaskDraft = { taskId: string | null } & Partial<Record<TextField, TextDraft>>;
@@ -103,6 +103,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   const fileDrop = useFileDrop(canAttach, (files) => { if (loadedTask) attachFiles(loadedTask.id, files); });
 
   const completed = task?.status === "completed";
+  const deadlineTone = (date: string) => dueTone(date, app.reference, !completed && date < app.reference);
   const project = task && (task.projectId === (app.nav?.inbox.projectId ?? app.me.inboxProjectId)
     ? { name: t("Entrada"), inbox: true }
     : { name: app.nav?.projects.find((item) => item.id === task.projectId)?.name ?? t("Projeto arquivado"), inbox: false });
@@ -255,7 +256,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
 
   /** Celular: cartão com título, descrição, origem e data; demais campos numa faixa rolável; subtarefas abaixo. */
   const mobileBody = (current: Detail) => {
-    const tone = current.dueDate ? dueTone(current.dueDate, app.reference, current.overdue) : null;
+    const tone = current.dueDate ? dueTone(current.dueDate, app.reference, !completed && current.dueDate < app.reference) : null;
     const labelNames = current.labels.map((label) => label.name).join(", ");
     return (
       <div className="md-body">
@@ -303,6 +304,12 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             <button type="button" ref={anchorRef("priority")} className={`pill p${current.priority}${current.priority < 4 ? " on" : ""}`} disabled={completed}
               aria-haspopup="listbox" aria-label={t("Prioridade: {0}", [t(PRIORITY_NAMES[current.priority])])} onClick={() => togglePop("priority")}>
               <IconFlag style={{ color: "var(--pc)" }} />{current.priority < 4 ? `P${current.priority}` : t("Prioridade")}
+            </button>
+            <button type="button" ref={anchorRef("deadline")} className={`pill${current.deadline ? ` on tone-${deadlineTone(current.deadline)}` : ""}`}
+              disabled={completed} aria-haspopup="dialog" aria-expanded={pop === "deadline"}
+              aria-label={current.deadline ? t("Prazo: {0}", [dateLabel(current.deadline, app.reference)]) : t("Adicionar prazo")}
+              onClick={() => togglePop("deadline")}>
+              <IconDeadline />{current.deadline ? dateLabel(current.deadline, app.reference) : t("Prazo")}
             </button>
             {(current.recurrenceRule || !recurrenceBlocked) && (
               <button type="button" ref={anchorRef("repeat")} className={`pill${current.recurrenceRule ? " on" : ""}`} disabled={completed}
@@ -416,15 +423,25 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
         <Section title={t("Data")} add={!task.dueDate && !completed ? { ref: anchorRef("date"), label: t("Adicionar data"), expanded: pop === "date", onClick: () => setPop(pop === "date" ? null : "date") } : undefined}>
           {task.dueDate && (
             <>
-              <button type="button" ref={anchorRef("date")} className={`d-val tone-${dueTone(task.dueDate, app.reference, task.overdue)}`}
+              <button type="button" ref={anchorRef("date")} className={`d-val tone-${dueTone(task.dueDate, app.reference, !completed && task.dueDate < app.reference)}`}
                 disabled={completed} aria-haspopup="dialog" onClick={() => setPop(pop === "date" ? null : "date")}>
-                <DueIcon tone={dueTone(task.dueDate, app.reference, task.overdue)} day={dayOfMonth(task.dueDate)} /><span className="d-text">{dateLabel(task.dueDate, app.reference)}</span>
+                <DueIcon tone={dueTone(task.dueDate, app.reference, !completed && task.dueDate < app.reference)} day={dayOfMonth(task.dueDate)} /><span className="d-text">{dateLabel(task.dueDate, app.reference)}</span>
               </button>
               <button type="button" ref={anchorRef("time")} className="d-val sub" disabled={completed} aria-haspopup="dialog"
                 aria-label={task.dueTime ? t("Hora: {0}", [formatTime(task.dueTime, app.timeFormat)]) : t("Adicionar horário")} onClick={() => setPop(pop === "time" ? null : "time")}>
                 <IconClock /><span className="d-text">{task.dueTime ? formatTime(task.dueTime, app.timeFormat) : t("Adicionar horário")}</span>
               </button>
             </>
+          )}
+        </Section>
+
+        <Section title={t("Prazo")} add={!task.deadline && !completed ? { ref: anchorRef("deadline"), label: t("Adicionar prazo"), expanded: pop === "deadline", onClick: () => setPop(pop === "deadline" ? null : "deadline") } : undefined}>
+          {task.deadline && (
+            <button type="button" ref={anchorRef("deadline")} className={`d-val tone-${deadlineTone(task.deadline)}`}
+              disabled={completed} aria-haspopup="dialog" aria-label={t("Prazo: {0}", [dateLabel(task.deadline, app.reference)])}
+              onClick={() => setPop(pop === "deadline" ? null : "deadline")}>
+              <IconDeadline /><span className="d-text">{dateLabel(task.deadline, app.reference)}</span>
+            </button>
           )}
         </Section>
 
@@ -498,6 +515,10 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           </Popover>
           <Popover anchor={anchors.current.time ?? null} open={pop === "time"} onClose={closePop} label={t("Hora")} sheet>
             <TimePicker value={task.dueTime} onPick={(time) => { void save({ dueTime: time }); closePop(); }} />
+          </Popover>
+          <Popover anchor={anchors.current.deadline ?? null} open={pop === "deadline"} onClose={closePop} label={t("Prazo")} sheet>
+            <DatePicker value={task.deadline} reference={app.reference} onClose={closePop} clearLabel={t("Sem prazo")}
+              onPick={(deadline) => void save({ deadline }, deadline ? t("Prazo: {0}", [dateInSentence(dateLabel(deadline, app.reference))]) : t("Prazo removido"))} />
           </Popover>
           <Popover anchor={anchors.current.repeat ?? null} open={pop === "repeat"} onClose={closePop} label={t("Repetir")} sheet>
             <RepeatMenu value={task.recurrenceRule?.frequency ?? null} date={task.dueDate ?? app.reference} onPick={(value) => void setRepeat(value)} />

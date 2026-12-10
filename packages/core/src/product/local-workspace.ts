@@ -3,7 +3,7 @@ import type { Locale, Preferences } from "../types";
 import { deviceTimezone } from "../domain/timezones";
 import { defaultPreferences, referenceDate } from "../domain/preferences";
 import {
-  childrenByParent, countComments, fullScope, groupKey, inboxName, isActive, sameGroup, type CompletedOccurrence,
+  agendaDate, childrenByParent, countComments, fullScope, groupKey, inboxName, isActive, sameGroup, type CompletedOccurrence,
   type Label, type OccurrenceReference, type Product, type Project, type Section, type Task, type TaskComment, type TaskGroup,
 } from "../domain/product";
 import { walkTaskTree } from "../domain/task-tree";
@@ -557,7 +557,8 @@ export async function readProductSummary<T>(
   for (const task of product.tasks.values()) {
     if (!isActive(task) || projects.get(task.projectId)?.data.archived !== false) continue;
     increment(summary.projectCounts, task.projectId);
-    if (task.data.dueDate && task.data.dueDate <= referenceDate) summary.todayCount++;
+    const due = agendaDate(task.data);
+    if (due && due <= referenceDate) summary.todayCount++;
     for (const id of product.taskLabels.get(task.id) ?? []) increment(summary.labelCounts, id);
   }
   return select(summary, projection === "navigation" ? { referenceDate, timezone } : undefined);

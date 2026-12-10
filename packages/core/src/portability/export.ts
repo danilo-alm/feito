@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import {
-  byPosition, childrenByParent, compareComments, isActive, type CompletedOccurrence, type Product, type TaskComment,
+  byPosition, childrenByParent, compareComments, type CompletedOccurrence, type Product, type TaskComment,
 } from "../domain/product";
 import { compareFocusSessions, type FocusSession } from "../domain/focus";
 import { walkTaskTree } from "../domain/task-tree";
@@ -60,14 +60,15 @@ export function exportDocument(
     sections: sections.map((section) => ({
       id: sectionIds.get(section.id)!, projectId: projectIds.get(section.projectId)!, ...section.data,
     })),
-    tasks: tasks.map((task) => ({
+    tasks: tasks.map(({ data: { deadline, ...data }, ...task }) => ({
       id: taskIds.get(task.id)!,
       projectId: projectIds.get(task.projectId)!,
       sectionId: task.sectionId ? sectionIds.get(task.sectionId)! : null,
       parentId: task.parentId ? taskIds.get(task.parentId)! : null,
       occurrenceId: task.occurrenceId ? occurrenceIds.get(occurrenceKey(task.id, task.occurrenceId))! : null,
-      status: isActive(task) ? "active" : "completed",
-      ...task.data,
+      status: data.completedAt === null ? "active" as const : "completed" as const,
+      ...data,
+      ...deadline && { deadline },
     })),
     labels: labels.map((label) => ({ id: labelIds.get(label.id)!, ...label.data })),
     taskLabels: tasks.flatMap((task) => (product.taskLabels.get(task.id) ?? []).map((labelId) => ({

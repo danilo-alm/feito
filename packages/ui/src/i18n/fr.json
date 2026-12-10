@@ -1697,5 +1697,13 @@
   "{0} removidos, {1} liberados": "{0} supprimées, {1} libérés",
   "{0} tarefas": "{0} tâches",
   "{0} · {1}": "{0} · {1}",
-  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Une fois par jour, les pièces jointes des tâches terminées il y a {0} ou plus sont supprimées. Rouvrir la tâche avant garde les pièces jointes."
+  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Une fois par jour, les pièces jointes des tâches terminées il y a {0} ou plus sont supprimées. Rouvrir la tâche avant garde les pièces jointes.",
+  "Prazo": "Échéance",
+  "Prazo: {0}": "Échéance : {0}",
+  "Prazo · {0}": "Échéance · {0}",
+  "Sem prazo": "Sans échéance",
+  "Prazo removido": "Échéance supprimée",
+  "Adicionar prazo": "Ajouter une échéance",
+  "(vencido)": "(dépassée)",
+  " (vencido)": " (dépassée)"
 }

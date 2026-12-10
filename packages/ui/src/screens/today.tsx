@@ -6,7 +6,7 @@ import { useT } from "../components/language";
 
 import { useState } from "react";
 import { api } from "../client/api";
-import { shortDate } from "../client/dates";
+import { agendaTime, shortDate } from "../client/dates";
 import { useQuery } from "../client/store";
 import type { TodayView } from "@feito/core/types";
 import { PageHeader } from "../components/chrome";
@@ -77,8 +77,8 @@ export default function TodayPage() {
             {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout={layout === "timeline" ? layout : "list"} />} />}
             {data && layout === "timeline" && (
               <DayTimeline reference={data.referenceDate} actions={actions} mobile={mobile} overdue={data.overdue} empty={clear}
-                timed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => task.dueTime)}
-                untimed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => !task.dueTime)}
+                timed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => agendaTime(task))}
+                untimed={[...data.today, ...showDone ? data.completedToday ?? [] : []].filter((task) => !agendaTime(task))}
                 addTask={(
                   <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>
                     {(start) => (

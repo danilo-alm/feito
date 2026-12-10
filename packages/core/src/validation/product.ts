@@ -93,6 +93,8 @@ export const taskPayload = z.strictObject({
   completedAt: instant.nullable().default(null),
   dueDate: civilDate.nullable().default(null),
   dueTime: localTime.nullable().default(null),
+  /** Last day to finish the task. The due date is the day it is planned for. */
+  deadline: civilDate.nullable().default(null),
   recurrenceRule: recurrenceRule.nullable().default(null),
   /** Absent while the date was never moved to a later day. */
   postponements: postponements.optional(),
@@ -166,6 +168,7 @@ const taskFields = {
   priority: priority.optional(),
   dueDate: civilDate.nullable().optional(),
   dueTime: localTime.nullable().optional(),
+  deadline: civilDate.nullable().optional(),
   labelIds: z.array(entityId).optional(),
 };
 export const createTaskInput = z.strictObject({

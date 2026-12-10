@@ -107,6 +107,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/003-time-format.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/004-profile.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/005-attachment-counts.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/006-deadline.sql"),
 ];
 
 #[derive(Debug, Serialize, PartialEq)]

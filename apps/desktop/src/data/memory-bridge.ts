@@ -1,3 +1,4 @@
+import { agendaDate } from "@feito/core/domain/product";
 import { applyChangeset, type LocalChanges } from "@feito/core/product/changeset";
 import { loadScopedProduct, type SqliteScopePayload } from "@feito/core/product/local-workspace";
 import type { MutationScope } from "@feito/core/product/port";
@@ -230,10 +231,11 @@ export function memoryDesktopBridge(
           if (t.data.completedAt !== null || projects.get(t.projectId)?.data.archived !== false) continue;
           projectCounts.set(t.projectId, (projectCounts.get(t.projectId) ?? 0) + 1);
           for (const lid of labelMap.get(t.id) ?? []) labelCounts.set(lid, (labelCounts.get(lid) ?? 0) + 1);
-          if (t.data.dueDate) {
-            if (t.data.dueDate <= query.dates[0]) base++;
-            else if (t.data.dueDate === query.dates[1]) today++;
-            else if (t.data.dueDate === query.dates[2]) tomorrow++;
+          const due = agendaDate(t.data);
+          if (due) {
+            if (due <= query.dates[0]) base++;
+            else if (due === query.dates[1]) today++;
+            else if (due === query.dates[2]) tomorrow++;
           }
         }
         return structuredClone({
@@ -249,11 +251,12 @@ export function memoryDesktopBridge(
         let candidates = [] as Workspace["tasks"];
         if (spec.mode === "today") {
           candidates = visible.filter((t) =>
-            (t.data.completedAt === null && t.data.dueDate !== null && t.data.dueDate <= spec.maxDue)
+            (t.data.completedAt === null && (agendaDate(t.data) ?? "9999-99-99") <= spec.maxDue)
             || (spec.includeCompleted === 1 && t.data.completedAt !== null && t.data.completedAt >= spec.minCompleted));
         } else if (spec.mode === "upcoming") {
           candidates = visible.filter((t) =>
-            t.data.completedAt === null && t.data.dueDate !== null && t.data.dueDate >= spec.minDue && t.data.dueDate <= spec.maxDue);
+            t.data.completedAt === null && [t.data.dueDate, t.data.deadline].some((date) =>
+              date !== null && date >= spec.minDue && date <= spec.maxDue));
         } else if (spec.mode === "label") {
           candidates = visible
             .filter((t) => t.data.completedAt === null && (labelMap.get(t.id)?.includes(spec.labelId) ?? false) && (!spec.after || t.id > spec.after))

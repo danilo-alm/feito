@@ -21,7 +21,7 @@ import { usePathname } from "../navigation";
 import { AttachButton, AttachmentTray, DropOverlay, useAcceptFiles, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import { revealInColumn } from "./column-scroll";
 import {
-  DueIcon, IconCalendar, IconCheck, IconChevronDown, IconClock, IconFlag, IconInbox, IconPaperclip, IconPlus, IconRepeat, IconSub, IconTag, IconX,
+  DueIcon, IconCalendar, IconCheck, IconChevronDown, IconClock, IconDeadline, IconFlag, IconInbox, IconPaperclip, IconPlus, IconRepeat, IconSub, IconTag, IconX,
 } from "./icons";
 import { TaskDescription } from "./task-description";
 import { ProjectGlyph } from "./project-style";
@@ -34,6 +34,7 @@ export type TaskDraft = {
   description: string;
   dueDate: string | null;
   dueTime: string | null;
+  deadline: string | null;
   frequency: Frequency | null;
   priority: Priority;
   labelIds: string[];
@@ -43,18 +44,18 @@ export type TaskDraft = {
   files?: PendingFile[];
 };
 
-type Pop = "more" | "date" | "time" | "repeat" | "priority" | "labels" | "dest" | null;
+type Pop = "more" | "date" | "time" | "deadline" | "repeat" | "priority" | "labels" | "dest" | null;
 
 export function draftFromDefaults(defaults: InsertDefaults, inboxId: string): TaskDraft {
   return {
-    title: "", description: "", dueDate: defaults.dueDate ?? null, dueTime: defaults.dueTime ?? null, frequency: null, priority: 4,
+    title: "", description: "", dueDate: defaults.dueDate ?? null, dueTime: defaults.dueTime ?? null, deadline: null, frequency: null, priority: 4,
     labelIds: defaults.labelIds ?? [], projectId: defaults.projectId ?? inboxId, sectionId: defaults.sectionId ?? null,
   };
 }
 
 function draftFromTask(task: TaskItem): TaskDraft {
   return {
-    title: task.title, description: task.descriptionExcerpt ?? "", dueDate: task.dueDate, dueTime: task.dueTime,
+    title: task.title, description: task.descriptionExcerpt ?? "", dueDate: task.dueDate, dueTime: task.dueTime, deadline: task.deadline,
     frequency: task.recurrence?.frequency ?? null, priority: task.priority, labelIds: task.labels.map((label) => label.id),
     projectId: task.projectId, sectionId: task.sectionId,
   };
@@ -76,6 +77,7 @@ export async function createFromDraft(draft: TaskDraft, place: { parentId?: stri
     priority: draft.priority,
     dueDate: draft.frequency ? draft.dueDate ?? reference : draft.dueDate,
     dueTime: draft.dueDate || draft.frequency ? draft.dueTime : null,
+    deadline: draft.deadline,
     labelIds: draft.labelIds,
     recurrence: draft.frequency && !parentId ? { frequency: draft.frequency, anchorDate: draft.dueDate ?? reference, time: draft.dueTime } : undefined,
     beforeId: place.beforeId,
@@ -96,6 +98,7 @@ async function saveEdits(task: TaskItem, before: TaskDraft, after: TaskDraft, fu
   if (after.priority !== before.priority) patch.priority = after.priority;
   if (after.dueDate !== before.dueDate) patch.dueDate = after.dueDate;
   if (after.dueTime !== before.dueTime) patch.dueTime = after.dueTime;
+  if (after.deadline !== before.deadline) patch.deadline = after.deadline;
   if (!sameSet(after.labelIds, before.labelIds)) patch.labelIds = after.labelIds;
   if (after.frequency !== before.frequency) {
     patch.recurrence = after.frequency
@@ -264,6 +267,7 @@ export function TaskEditor({
   const hasDate = !!draft.dueDate || !!draft.frequency;
   const moreItems: MenuItem[] = [
     ...(hasDate ? [{ label: draft.dueTime ? t("Horário · {0}", [formatTime(draft.dueTime, app.timeFormat)]) : t("Horário"), icon: <IconClock />, onSelect: () => setPop("time") }] : []),
+    { label: draft.deadline ? t("Prazo · {0}", [dateLabel(draft.deadline, app.reference)]) : t("Prazo"), icon: <IconDeadline />, onSelect: () => setPop("deadline") },
     ...(canRepeat ? [{ label: t("Repetir"), icon: <IconRepeat />, onSelect: () => setPop("repeat") }] : []),
     { label: t("Etiquetas"), icon: <IconTag />, onSelect: () => setPop("labels") },
   ];
@@ -283,6 +287,9 @@ export function TaskEditor({
         : <IconCalendar />}<span className="pill-text">{draft.dueDate ? dateLabel(draft.dueDate, app.reference) : t("Data")}</span></>, !!draft.dueDate, t("Data"),
         draft.dueDate ? `tone-${dueTone(draft.dueDate, app.reference)}` : "")}
       {hasDate && draft.dueTime && chip("time", <><IconClock /><span className="pill-text">{formatTime(draft.dueTime, app.timeFormat)}</span></>, true, t("Horário"))}
+      {draft.deadline && chip("deadline", <><IconDeadline /><span className="pill-text">{dateLabel(draft.deadline, app.reference)}</span></>,
+        true, t("Prazo: {0}", [dateLabel(draft.deadline, app.reference)]),
+        `tone-${dueTone(draft.deadline, app.reference, draft.deadline < app.reference)}`)}
       {draft.frequency && chip("repeat", <><IconRepeat /><span className="pill-text">{t(FREQUENCIES.find((option) => option.value === draft.frequency)?.label ?? "").split(",")[0]}</span></>, true, t("Repetir"))}
       {chip("priority", <><IconFlag style={{ color: "var(--pc)" }} /><span className="pill-text">{draft.priority < 4 ? `P${draft.priority}` : t("Prioridade")}</span></>,
         draft.priority < 4, t("Prioridade"), `p${draft.priority}`)}
@@ -362,6 +369,10 @@ export function TaskEditor({
       </Popover>
       <Popover anchor={anchorOf("time")} open={pop === "time"} onClose={closePop} label={t("Horário")} sheet>
         <TimePicker value={draft.dueTime} onPick={(time) => { set({ dueTime: time }); closePop(); }} />
+      </Popover>
+      <Popover anchor={anchorOf("deadline")} open={pop === "deadline"} onClose={closePop} label={t("Prazo")} sheet>
+        <DatePicker value={draft.deadline} reference={app.reference} onClose={closePop} clearLabel={t("Sem prazo")}
+          onPick={(deadline) => set({ deadline })} />
       </Popover>
       <Popover anchor={anchorOf("repeat")} open={pop === "repeat"} onClose={closePop} label={t("Repetir")} sheet>
         <RepeatMenu value={draft.frequency} date={draft.dueDate ?? app.reference} onPick={(value) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { agendaDate } from "@feito/core/domain/product";
 import { nextOccurrenceDate } from "@feito/core/domain/recurrence";
 import { taskDescriptionExcerpt } from "@feito/core/domain/task-description";
 import { taskAncestors } from "@feito/core/domain/task-tree";
@@ -47,7 +48,7 @@ export class TaskDraft {
   set(task: TaskState) {
     this.touched.add(task.id);
     this.tasks.set(task.id, {
-      ...task, overdue: task.status === "active" && !!task.dueDate && task.dueDate < this.context.reference,
+      ...task, overdue: task.status === "active" && (agendaDate(task) ?? "9999-99-99") < this.context.reference,
       origin: taskOrigin(this.data, this.tasks, task),
     });
   }
@@ -187,7 +188,7 @@ function predictCreate(draft: TaskDraft, id: string, input: CreateTask) {
   draft.put({
     id, revision: 0, projectId, sectionId, parentId, title: input.title, description,
     descriptionExcerpt: taskDescriptionExcerpt(description), priority: input.priority ?? 4, status: "active",
-    completedAt: null, dueDate, dueTime, overdue: false, recurrenceRule,
+    completedAt: null, dueDate, dueTime, deadline: input.deadline ?? null, overdue: false, recurrenceRule,
     recurrence: recurrenceRule ? { frequency: recurrenceRule.frequency } : null,
     occurrenceId: null, childIds: [], subtasks: { total: 0, completed: 0 }, labels: selectLabels(draft.data, input.labelIds ?? []),
     attachmentCount: 0,

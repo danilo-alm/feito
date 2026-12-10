@@ -1697,5 +1697,13 @@
   "{0} removidos, {1} liberados": "{0} entfernt, {1} freigegeben",
   "{0} tarefas": "{0} Aufgaben",
   "{0} · {1}": "{0} · {1}",
-  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Einmal am Tag werden Anhänge von Aufgaben entfernt, die vor {0} oder länger erledigt wurden. Wird die Aufgabe vorher wieder geöffnet, bleiben sie."
+  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Einmal am Tag werden Anhänge von Aufgaben entfernt, die vor {0} oder länger erledigt wurden. Wird die Aufgabe vorher wieder geöffnet, bleiben sie.",
+  "Prazo": "Frist",
+  "Prazo: {0}": "Frist: {0}",
+  "Prazo · {0}": "Frist · {0}",
+  "Sem prazo": "Keine Frist",
+  "Prazo removido": "Frist entfernt",
+  "Adicionar prazo": "Frist hinzufügen",
+  "(vencido)": "(verpasst)",
+  " (vencido)": " (verpasst)"
 }

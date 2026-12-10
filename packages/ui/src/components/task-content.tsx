@@ -7,13 +7,14 @@ import { useT } from "./language";
 import { useCallback, useState, type ReactNode } from "react";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
-import { completedLabel, dayOfMonth, dueLabel, dueTone, formatTime, FREQUENCY_LABEL } from "../client/dates";
+import { completedLabel, dateInSentence, dateLabel, dayOfMonth, dueLabel, dueTone, formatTime, FREQUENCY_LABEL } from "../client/dates";
 import { inSentence } from "../client/locale";
 import { editTask, isTemporaryTask } from "../client/task-mutations";
 import { useQuery } from "../client/store";
+import { agendaDate } from "@feito/core/domain/product";
 import type { TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
-import { DueIcon, IconCheck, IconFlag, IconInbox, IconClock, IconPaperclip, IconRepeat, IconSub, IconTag } from "./icons";
+import { DueIcon, IconCheck, IconDeadline, IconFlag, IconInbox, IconClock, IconPaperclip, IconRepeat, IconSub, IconTag } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { DatePicker, LabelPicker, RepeatMenu, TimePicker } from "./pickers";
 import type { useTaskActions } from "./task-actions";
@@ -21,7 +22,7 @@ import { Popover, ReadFallback, useMediaQuery } from "./ui";
 
 type Actions = ReturnType<typeof useTaskActions>;
 const FIELD_LABELS = {
-  date: "Data", time: "Horário", repeat: "Repetir",
+  date: "Data", time: "Horário", deadline: "Prazo", repeat: "Repetir",
   labels: "Etiquetas", subtasks: "Subtarefas",
 };
 type Field = keyof typeof FIELD_LABELS;
@@ -99,9 +100,12 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
     </button>
     : <span className="t-origin" data-tooltip={destination ?? undefined}>{originContent}</span>);
 
-  const tone = task.dueDate ? dueTone(task.dueDate, app.reference, task.overdue) : "later";
+  // A deadline can make the task overdue while its planned date is still ahead.
+  const dateLate = active && !!task.dueDate && task.dueDate < app.reference;
+  const tone = task.dueDate ? dueTone(task.dueDate, app.reference, dateLate) : "later";
   const dateClass = `m-date tone-${tone}`;
-  const onlyTime = timeOnly && !task.overdue;
+  // Listed on its planned day, the date goes without saying; listed on the deadline, the plan is shown in full.
+  const onlyTime = timeOnly && !dateLate && agendaDate(task) === task.dueDate;
   const time = task.dueTime && formatTime(task.dueTime, app.timeFormat);
   const due = onlyTime ? time : dueLabel(task.dueDate, editable ? null : task.dueTime, app.reference, app.timeFormat);
   const meta = (
@@ -109,14 +113,23 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
       {task.status === "completed" && task.completedAt
         ? item("done", completedLabel(task.completedAt, app.reference, app.timezone, app.timeFormat))
         : due && item("due", <>{onlyTime && editable ? <IconClock /> : <DueIcon tone={tone} day={dayOfMonth(task.dueDate ?? app.reference)} />}{due}
-          {task.overdue && <span className="sr-only"> {" "}{t("(atrasada)")}</span>}</>, {
+          {dateLate && <span className="sr-only"> {" "}{t("(atrasada)")}</span>}</>, {
           className: dateClass,
           field: editable ? (onlyTime ? "time" : "date") : undefined,
-          label: editable ? `${onlyTime ? t("Horário") : t("Data")}: ${due}${task.overdue ? t(" (atrasada)") : ""}` : undefined,
+          label: editable ? `${onlyTime ? t("Horário") : t("Data")}: ${due}${dateLate ? t(" (atrasada)") : ""}` : undefined,
         })}
       {editable && !onlyTime && task.dueDate && task.dueTime && item("time", <><IconClock />{time}</>, {
         className: dateClass, field: "time", label: t("Horário: {0}", [time]),
       })}
+      {task.status === "active" && task.deadline && (() => {
+        const deadlineLate = task.deadline < app.reference;
+        const text = dateLabel(task.deadline, app.reference);
+        return item("deadline", <><IconDeadline />{text}{deadlineLate && <span className="sr-only"> {" "}{t("(vencido)")}</span>}</>, {
+          className: `m-date m-deadline tone-${dueTone(task.deadline, app.reference, deadlineLate)}`,
+          field: editable ? "deadline" : undefined,
+          label: t("Prazo: {0}", [text]) + (deadlineLate ? t(" (vencido)") : ""),
+        });
+      })()}
       {task.recurrence && item("repeat", <><IconRepeat className="ic-repeat" />{t(FREQUENCY_LABEL[task.recurrence.frequency])}</>, {
         field: editable ? "repeat" : undefined, label: t("Repetir: {0}", [t(FREQUENCY_LABEL[task.recurrence.frequency])]),
       })}
@@ -172,6 +185,11 @@ function TaskFieldPicker({ field, task, actions, close }: {
         allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />;
     case "time":
       return <TimePicker value={task.dueTime} onPick={(time) => { close(); void actions.reschedule(task, task.dueDate, time); }} />;
+    case "deadline":
+      return <DatePicker value={task.deadline} reference={app.reference} onClose={close} clearLabel={t("Sem prazo")}
+        onPick={(deadline) => void app.run(() => editTask(app.taskContext, task, { deadline }), {
+          success: deadline ? t("Prazo: {0}", [dateInSentence(dateLabel(deadline, app.reference))]) : t("Prazo removido"),
+        })} />;
     case "repeat":
       return <RepeatMenu value={task.recurrence?.frequency ?? null} date={task.dueDate ?? app.reference} onPick={(frequency) => {
         close();

@@ -1697,5 +1697,13 @@
   "{0} removidos, {1} liberados": "{0} removed, {1} freed",
   "{0} tarefas": "{0} tasks",
   "{0} · {1}": "{0} · {1}",
-  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Once a day, attachments of tasks completed {0} or more ago are removed. Reopening the task before then keeps them."
+  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Once a day, attachments of tasks completed {0} or more ago are removed. Reopening the task before then keeps them.",
+  "Prazo": "Deadline",
+  "Prazo: {0}": "Deadline: {0}",
+  "Prazo · {0}": "Deadline · {0}",
+  "Sem prazo": "No deadline",
+  "Prazo removido": "Deadline removed",
+  "Adicionar prazo": "Add deadline",
+  "(vencido)": "(missed)",
+  " (vencido)": " (missed)"
 }

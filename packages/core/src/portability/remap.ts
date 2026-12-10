@@ -31,12 +31,12 @@ export function remapForImport(
     sections: document.sections.map(({ id, projectId, ...data }): Section => ({
       id: sectionIds.get(id)!, projectId: projectIds.get(projectId)!, revision: 1, data,
     })),
-    tasks: document.tasks.map(({ id, projectId, sectionId, parentId, occurrenceId, status: _status, ...data }): Task => ({
+    tasks: document.tasks.map(({ id, projectId, sectionId, parentId, occurrenceId, status: _status, deadline = null, ...rest }): Task => ({
       id: taskIds.get(id)!, projectId: projectIds.get(projectId)!,
       sectionId: sectionId === null ? null : sectionIds.get(sectionId)!,
       parentId: parentId === null ? null : taskIds.get(parentId)!,
       occurrenceId: occurrenceId === null ? null : occurrenceIds.get(occurrenceId)!,
-      revision: 1, data,
+      revision: 1, data: { ...rest, deadline },
     })),
     labels: document.labels.map(({ id, ...data }): Label => ({
       id: labelIds.get(id)!, revision: 1, data,

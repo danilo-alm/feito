@@ -33,6 +33,8 @@ export const IconSearch = make(<><circle cx="11" cy="11" r="6.5" /><path d="M20 
 export const hashIconPath = <path d="M7 20l4-16M13 20l4-16M5 9h16M3 15h16" strokeWidth={1.5} />;
 export const IconHash = make(hashIconPath);
 export const IconTag = make(<><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1" /></>);
+/** Alvo do prazo: o último dia para concluir a tarefa. */
+export const IconDeadline = make(<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="0.8" /></>);
 export const IconFlag = make(<path d="M5 21V4h11l-2 4 2 4H5" />);
 export const IconRepeat = make(<><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></>);
 export const IconPause = make(<path d="M9 5v14m6-14v14" />);

@@ -1,5 +1,5 @@
 import { translate as t } from "./locale";
-import { inboxName } from "@feito/core/domain/product";
+import { agendaDate, inboxName } from "@feito/core/domain/product";
 import { compareSearchKey, descriptionMatch, DESCRIPTION_MATCH_RANK, normalizeSearchText,
   taskTextMatchRank } from "@feito/core/domain/search";
 import type { QueryData } from "./store";
@@ -65,7 +65,9 @@ const entryId = ({ before, after }: TaskChanges["rows"][number]) => (after ?? be
 const byId = (a: TaskItem, b: TaskItem) => a.id.localeCompare(b.id);
 const byTime = (a: TaskItem, b: TaskItem) => (a.dueTime ?? "24:00").localeCompare(b.dueTime ?? "24:00");
 const agendaOrder = (a: TaskItem, b: TaskItem) => byTime(a, b) || a.priority - b.priority || byId(a, b);
-const overdueOrder = (a: TaskItem, b: TaskItem) => a.dueDate!.localeCompare(b.dueDate!) || agendaOrder(a, b);
+const overdueOrder = (a: TaskItem, b: TaskItem) => agendaDate(a)!.localeCompare(agendaDate(b)!) || agendaOrder(a, b);
+/** Day the task belongs to in Today and Upcoming, or a date after every agenda day. */
+const agendaDay = (task: TaskState) => agendaDate(task) ?? "9999-99-99";
 const completedOrder = (a: TaskItem, b: TaskItem) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!) || byId(a, b);
 
 function membershipDelta(rows: TaskChanges["rows"], includes: (task: TaskState) => boolean) {
@@ -225,7 +227,7 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
       const nav = value as Navigation;
       const projectDelta = (id: string) => membershipDelta(rows, (task) => active(task) && task.projectId === id);
       const inboxCount = projectDelta(nav.inbox.projectId);
-      const todayCount = membershipDelta(rows, (task) => visibleActive(task) && !!task.dueDate && task.dueDate <= nav.referenceDate);
+      const todayCount = membershipDelta(rows, (task) => visibleActive(task) && agendaDay(task) <= nav.referenceDate);
       const labels = nav.labels.map(patchLabel);
       const projects = nav.projects.map((project) => {
         const delta = projectDelta(project.id);
@@ -249,8 +251,8 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
       data.set(key, patchDetail(value as TaskDetail, rows, groups));
     } else if (key.startsWith("today:")) {
       const page = value as TodayView;
-      const overdue = updateList(page.overdue, rows, (task) => visibleActive(task) && !!task.dueDate && task.dueDate < page.referenceDate, overdueOrder);
-      const today = updateList(page.today, rows, (task) => visibleActive(task) && task.dueDate === page.referenceDate, agendaOrder);
+      const overdue = updateList(page.overdue, rows, (task) => visibleActive(task) && agendaDay(task) < page.referenceDate, overdueOrder);
+      const today = updateList(page.today, rows, (task) => visibleActive(task) && agendaDay(task) === page.referenceDate, agendaOrder);
       const completed = page.completedToday && updateList(page.completedToday, rows, (task) =>
         visible(data, task) && !!task.completedAt
         && new Intl.DateTimeFormat("sv-SE", { timeZone: page.timezone }).format(new Date(task.completedAt)) === page.referenceDate, completedOrder);
@@ -260,7 +262,7 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
     } else if (key.startsWith("upcoming:")) {
       const page = value as UpcomingView;
       const days = page.days.map((day) => {
-        const tasks = updateList(day.tasks, rows, (task) => visibleActive(task) && task.dueDate === day.date, agendaOrder);
+        const tasks = updateList(day.tasks, rows, (task) => visibleActive(task) && agendaDay(task) === day.date, agendaOrder);
         return tasks === day.tasks ? day : { ...day, tasks };
       });
       if (days.some((day, index) => day !== page.days[index])) data.set(key, { ...page, days });

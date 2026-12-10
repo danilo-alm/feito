@@ -5,7 +5,7 @@ import { exportLocalWorkspace, localDestination, localDestinationIsEmpty, restor
 import { parseDocument } from "@feito/core/portability/validate";
 import { defaultFocusSettings } from "@feito/core/validation/focus";
 import { downloadReplica, reconcileReplica, synchronizeReplica } from "@feito/core/product/replica";
-import type { Navigation, ProjectPage, SearchResult, TaskDetail, TaskMutation, TodayView } from "@feito/core/types";
+import type { Navigation, ProjectPage, SearchResult, TaskDetail, TaskMutation, TodayView, UpcomingView } from "@feito/core/types";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
 
 const merge = { mode: "merge", preferences: "backup" } as const;
@@ -42,6 +42,41 @@ describe("espaço local do Feito", () => {
       .toEqual([child.result.id]);
     expect((await run<SearchResult>({ method: "POST", path: "/search", body: { text: "lampada" } })).results.map(({ id }) => id))
       .toEqual([child.result.id]);
+  });
+
+  it("lista em Hoje e Em breve pelo prazo quando ele vem antes da data ou a tarefa não tem data", async () => {
+    let workspace = newWorkspace();
+    async function run<T>(request: LocalRequest) {
+      const response = await handleLocal(workspace, request);
+      expect(response.status).toBeLessThan(400);
+      workspace = response.workspace;
+      return response.body as T;
+    }
+    const today = (await run<TodayView>({ method: "GET", path: "/views/today" })).referenceDate;
+    const day = (days: number) => Temporal.PlainDate.from(today).add({ days }).toString();
+    const create = (title: string, fields: { dueDate?: string; deadline?: string }) =>
+      run<TaskDetail>({ method: "POST", path: "/tasks", body: { title, ...fields } });
+
+    const onlyDeadline = await create("Entregar relatório", { deadline: today });
+    const earlierDeadline = await create("Renovar passaporte", { dueDate: day(5), deadline: day(1) });
+    const missed = await create("Pagar boleto", { dueDate: day(1), deadline: day(-1) });
+    const planned = await create("Revisar contrato", { dueDate: today, deadline: day(7) });
+    expect(onlyDeadline).toMatchObject({ dueDate: null, deadline: today, overdue: false });
+    expect(missed).toMatchObject({ dueDate: day(1), deadline: day(-1), overdue: true });
+
+    const agenda = await run<TodayView>({ method: "GET", path: "/views/today" });
+    expect(agenda.overdue.map(({ id }) => id)).toEqual([missed.id]);
+    expect(agenda.today.map(({ id }) => id).sort()).toEqual([onlyDeadline.id, planned.id].sort());
+    const upcoming = await run<UpcomingView>({ method: "GET", path: "/views/upcoming" });
+    expect(upcoming.days.find(({ date }) => date === day(1))!.tasks.map(({ id }) => id)).toEqual([earlierDeadline.id]);
+    expect(upcoming.days.find(({ date }) => date === day(5))!.tasks).toEqual([]);
+    expect((await run<Navigation>({ method: "GET", path: "/navigation" })).todayCount).toBe(3);
+
+    const cleared = await run<TaskDetail>({
+      method: "PATCH", path: `/tasks/${onlyDeadline.id}`, body: { revision: onlyDeadline.revision, deadline: null },
+    });
+    expect(cleared.deadline).toBeNull();
+    expect((await run<TodayView>({ method: "GET", path: "/views/today" })).today.map(({ id }) => id)).toEqual([planned.id]);
   });
 
   it("reusa a busca paginada para os mesmos filtros, espaço e dia", async () => {
@@ -102,7 +137,7 @@ describe("espaço local do Feito", () => {
     const authoredAt = "2026-11-12T12:00:00Z";
     const create = {
       method: "POST", path: "/tasks", authoredAt,
-      body: { title: "Regar as plantas", recurrence: { frequency: "daily" }, dueDate: "2026-11-12" },
+      body: { title: "Regar as plantas", recurrence: { frequency: "daily" }, dueDate: "2026-11-12", deadline: "2026-11-20" },
     };
     const created = await handleLocal(workspace, create);
     const task = created.body as TaskDetail;
@@ -180,7 +215,7 @@ describe("espaço local do Feito", () => {
     const authoredAt = "2026-11-12T12:00:00Z";
     const recurring = await run<TaskDetail>({
       method: "POST", path: "/tasks", authoredAt,
-      body: { title: "Regar as plantas", recurrence: { frequency: "daily" }, dueDate: "2026-11-12" },
+      body: { title: "Regar as plantas", recurrence: { frequency: "daily" }, dueDate: "2026-11-12", deadline: "2026-11-20" },
     });
     await run({
       method: "POST", path: `/tasks/${recurring.id}/complete`, authoredAt,

@@ -1697,5 +1697,13 @@
   "{0} removidos, {1} liberados": "{0} rimossi, {1} liberati",
   "{0} tarefas": "{0} attività",
   "{0} · {1}": "{0} · {1}",
-  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Una volta al giorno vengono rimossi gli allegati delle attività completate da {0} o più. Riaprire l’attività prima li mantiene."
+  "Uma vez por dia, saem os anexos de tarefas concluídas há {0} ou mais. Reabrir a tarefa antes disso mantém os anexos.": "Una volta al giorno vengono rimossi gli allegati delle attività completate da {0} o più. Riaprire l’attività prima li mantiene.",
+  "Prazo": "Scadenza",
+  "Prazo: {0}": "Scadenza: {0}",
+  "Prazo · {0}": "Scadenza · {0}",
+  "Sem prazo": "Nessuna scadenza",
+  "Prazo removido": "Scadenza rimossa",
+  "Adicionar prazo": "Aggiungi scadenza",
+  "(vencido)": "(superata)",
+  " (vencido)": " (superata)"
 }

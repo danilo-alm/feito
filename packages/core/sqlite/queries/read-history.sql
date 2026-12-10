@@ -39,7 +39,7 @@ SELECT json_object(
             'data', json_patch(json_object(
                 'title', t.title, 'description', t.description, 'priority', t.priority, 'position', t.position,
                 'createdAt', t.created_at, 'completedAt', t.completed_at,
-                'dueDate', t.due_date, 'dueTime', t.due_time, 'recurrenceRule', json(t.recurrence_rule)
+                'dueDate', t.due_date, 'dueTime', t.due_time, 'deadline', t.deadline, 'recurrenceRule', json(t.recurrence_rule)
             ), json_object('postponements', json(t.postponements)))
         )) FROM tasks AS t
         WHERE t.space_id = ?1 AND t.layer = ?2

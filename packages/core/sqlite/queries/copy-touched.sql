@@ -110,9 +110,9 @@ WHERE space_id = ?1 AND layer = 'confirmed' AND (
 );
 
 INSERT INTO tasks (space_id, layer, id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule, postponements)
+    title, description, priority, position, created_at, completed_at, due_date, due_time, deadline, recurrence_rule, postponements)
 SELECT space_id, 'working', id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, recurrence_rule, postponements
+    title, description, priority, position, created_at, completed_at, due_date, due_time, deadline, recurrence_rule, postponements
 FROM tasks
 WHERE space_id = ?1 AND layer = 'confirmed' AND (
     json_type(?2, '$.all') = 'true'
