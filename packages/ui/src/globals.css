@@ -3385,12 +3385,26 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .account-card{min-height:64px;margin-bottom:16px;padding:10px 14px;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow)}
 .account-card .account-name{font-size:1rem}
 .account-menu{min-width:0}
-.account-menu .mi-label{flex:none;white-space:nowrap}
-.account-menu .mi-x{min-width:0;margin-left:auto;padding-left:8px;font-size:.75rem;font-weight:500;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-menu .mi-label{flex:1;min-width:0}
+.account-menu .mi-x{margin-left:auto;padding-left:8px;font-size:.75rem;font-weight:500;color:var(--text-2)}
+/* Cartão de estado no topo do menu: rótulo pequeno em cima e o valor inteiro embaixo, quebrando linha se precisar. */
+.account-status{display:flex;flex-direction:column;padding:2px;border-radius:10px;background:light-dark(color-mix(in srgb,var(--text) 4%,var(--overlay)),color-mix(in srgb,var(--text) 6%,var(--overlay)))}
+.account-status-sep{height:1px;margin:0 10px;background:var(--line)}
+.account-menu .mi.account-stat{align-items:flex-start;padding-block:9px}
+.account-menu .account-stat>svg:first-child,.account-menu .account-stat>.sync-dot{margin-top:2px}
+.mi-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mi-cap{font-size:.75rem;font-weight:500;color:var(--text-3)}
+.mi-value{font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.account-menu .mi .mi-go{flex:none;align-self:center;width:14px;height:14px;color:var(--text-3)}
 .account-menu .mi.cur{color:var(--accent-text);font-weight:600}
 .account-menu .mi.cur svg{color:var(--accent-text)}
 .account-menu.large .mi{min-height:48px;font-size:.9375rem}
 .account-menu.large .mi svg{width:18px;height:18px}
+.account-menu.large .mi.account-stat{min-height:56px;padding-block:12px}
+/* Na folha do celular, o ícone já vem numa caixa de 36 px: centraliza a linha e mantém a seta discreta. */
+.pop-sheet .account-menu .mi.account-stat{align-items:center}
+.pop-sheet .account-menu .mi.account-stat>:first-child{margin-top:0}
+.pop-sheet .account-menu .mi.account-stat>svg.mi-go:last-child{width:16px;height:16px;color:var(--text-3);stroke-width:2}
 
 /* Primeiro acesso: um cartão no meio da tela; na aconchegante, com o mascote em cima e o papel de parede atrás. */
 .onb-screen{position:fixed;top:0;right:0;left:0;height:100vh;height:100dvh;isolation:isolate;overflow:auto;overscroll-behavior:contain;display:grid;place-items:center;padding:104px 24px calc(40px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--text)}
