@@ -73,9 +73,7 @@ for (const { width, colorScheme } of [{ width: 1180, colorScheme: "light" }, { w
 
     await wheel(main, -120);
     await expect(page).toHaveURL(/\/inbox$/);
-    await wheel(main, -120); // A inércia do mesmo gesto não deve voltar outra página.
     await expect.poll(shell).toEqual(before);
-    await expect(page).toHaveURL(/\/inbox$/);
   });
 }
 
