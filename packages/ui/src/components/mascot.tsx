@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Mascot } from "../client/ambience";
-import { onTaskReaction, playMascotSound } from "../client/ambience-events";
+import { onTaskReaction, playPokeSound } from "../client/ambience-events";
 import { hourIn } from "../client/greeting";
 import { accessoryArt, dressRig, useMascotAccessory } from "./mascot-accessory";
 
@@ -142,7 +142,6 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
           state.mood = "land";
           state.until = performance.now() + 450;
           state.next = { mood: "shake", ms: 520 };
-          playMascotSound("land");
           return publish();
         }
       }
@@ -388,7 +387,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
     state.until = now + (dizzy ? 1900 : 750);
     state.next = dizzy ? { mood: "shake", ms: 520 } : undefined;
     state.wait = 0;
-    playMascotSound("poke");
+    playPokeSound();
     controls.current?.publish();
   };
 

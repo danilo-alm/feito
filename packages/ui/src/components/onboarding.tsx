@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AVATARS, type Avatar, type Locale, type Preferences, type TimeFormat } from "@feito/core/types";
-import { playMascotSound } from "../client/ambience-events";
+import { playPokeSound } from "../client/ambience-events";
 import { MASCOTS, setAmbience, setAmbienceFace, useAmbience, type Mascot, type Wallpaper } from "../client/ambience";
 import { setAppearance, useAppearance } from "../client/appearance";
 import { greetingName, greetingPeriod, hourIn } from "../client/greeting";
@@ -382,7 +382,7 @@ function usePetPlay() {
     clearTimeout(timer.current);
     setPlay({ mood: chosen.mood, key: Date.now() });
     timer.current = setTimeout(() => setPlay(undefined), chosen.ms);
-    playMascotSound("poke");
+    playPokeSound();
   };
 
   return { play, poke };

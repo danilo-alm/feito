@@ -23,10 +23,10 @@ export function onTaskReaction(listener: (reaction: AmbienceReaction) => void) {
   return () => window.removeEventListener(EVENT, handle);
 }
 
-/** Som do mascote quando alguém brinca com ele: um "boop" ao cutucar, um baque leve ao aterrissar. */
-export function playMascotSound(kind: "poke" | "land") {
+/** O "boop" do mascote quando alguém o cutuca. */
+export function playPokeSound() {
   if (typeof window === "undefined" || !getAmbience().sounds) return;
-  playSoftTone(kind === "poke" ? [783.99] : [196], kind === "land" ? 0.035 : 0.04);
+  playSoftTone([783.99], 0.04);
 }
 
 let audio: AudioContext | undefined;
