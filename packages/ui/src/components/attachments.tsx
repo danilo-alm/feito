@@ -103,6 +103,17 @@ if (typeof window !== "undefined") {
   window.addEventListener("dragend", () => { draggingFromApp = false; }, true);
 }
 
+/** Uma imagem por item, com o nome que o Chromium dá a capturas coladas. */
+async function clipboardImages(): Promise<File[]> {
+  try {
+    const items = await navigator.clipboard.read();
+    return await Promise.all(items.flatMap((item) => item.types.filter((type) => type.startsWith("image/")).slice(0, 1)
+      .map(async (type) => new File([await item.getType(type)], `image.${type.slice(6).split(/[+;]/)[0]}`, { type }))));
+  } catch {
+    return [];
+  }
+}
+
 /** Soltar e colar arquivos na área. Diálogos abertos por cima dela e arrastes que começam no app não contam. */
 export function useFileDrop(enabled: boolean, onFiles: (files: PendingFile[]) => void) {
   const [dragging, setDragging] = useState(0);
@@ -113,6 +124,12 @@ export function useFileDrop(enabled: boolean, onFiles: (files: PendingFile[]) =>
     onPaste: (event: ClipboardEvent) => {
       const clipboard = event.clipboardData;
       if (!enabled || event.defaultPrevented || !clipboard) return;
+      // O WebKitGTK (Linux) entrega o evento sem nenhum tipo, mesmo para texto, que segue colando normalmente.
+      // A imagem só aparece na API assíncrona.
+      if (!clipboard.types.length) {
+        void clipboardImages().then((images) => { if (images.length) onFiles(pendingFiles(images)); });
+        return;
+      }
       const files = [...clipboard.files];
       // Uma imagem pode vir junto de uma representação em texto ou HTML.
       const pasted = clipboard.types.includes("text/plain") ? files.filter((file) => file.type.startsWith("image/")) : files;

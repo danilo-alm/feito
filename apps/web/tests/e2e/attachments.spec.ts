@@ -31,6 +31,18 @@ async function paste(page: Page, image?: Awaited<ReturnType<typeof photo>>, text
   }, { name: image?.name, type: image?.mimeType, data: image?.buffer.toString("base64"), text });
 }
 
+/** Como o WebKitGTK cola: o evento chega vazio, mesmo para texto, e a imagem só existe em `navigator.clipboard.read()`. */
+async function pasteFromLinux(page: Page, image: Awaited<ReturnType<typeof photo>>) {
+  return page.evaluate(({ type, data }) => {
+    const bytes = Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0));
+    const item = new ClipboardItem({ [type]: new Blob([bytes], { type }), "text/plain": new Blob(["ignorado"]) });
+    Object.defineProperty(navigator.clipboard, "read", { configurable: true, value: async () => [item] });
+    const event = new ClipboardEvent("paste", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true, composed: true });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+    return event.defaultPrevented;
+  }, { type: image.mimeType, data: image.buffer.toString("base64") });
+}
+
 async function choose(page: Page, scope: Locator, button: string, item: string, files: Parameters<Locator["setInputFiles"]>[0]) {
   await scope.getByRole("button", { name: button, exact: true }).click();
   const chooser = page.waitForEvent("filechooser");
@@ -76,6 +88,21 @@ test("cola imagens no detalhe com o título, a descrição ou nenhum campo focad
   await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(3);
   await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments.map(({ name }) => name))
     .toEqual(["titulo.png", "descricao.png", "sem-foco.png"]);
+});
+
+test("cola imagens quando o evento chega sem dados, como no WebKitGTK", async ({ page, api }) => {
+  const task = await api<TaskDetail>("POST", "/tasks", { title: `Colar no Linux ${crypto.randomUUID()}` });
+  await page.goto(`/inbox?task=${task.id}`);
+  const detail = page.getByRole("dialog", { name: task.title, exact: true });
+  const description = detail.getByRole("textbox", { name: "Descrição", exact: true });
+  await description.focus();
+  expect(await pasteFromLinux(page, await photo(page, "linux.png", "#54705f"))).toBe(false);
+  await expect(description).toHaveValue("");
+
+  const section = detail.getByRole("region", { name: "Anexos", exact: true });
+  await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(1);
+  await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments.map(({ name, contentType }) => [name, contentType]))
+    .toEqual([["image.png", "image/png"]]);
 });
 
 test("guarda a imagem colada no editor inline e anexa após criar a tarefa", async ({ page, api }) => {
