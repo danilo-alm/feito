@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Feito",
-  "version": "0.10.0-beta",
+  "version": "0.11.0-beta",
   "identifier": "app.feito.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -30,7 +30,7 @@
   },
   "bundle": {
     "active": true,
-    "windows": { "wix": { "version": "0.10.0" } },
+    "windows": { "wix": { "version": "0.11.0" } },
     "macOS": { "entitlements": "Entitlements.plist" },
     "resources": { "../../../LICENSE": "LICENSE", "../../web/public/third-party-licenses.txt": "THIRD_PARTY_LICENSES.txt" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
