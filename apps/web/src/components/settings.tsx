@@ -24,20 +24,21 @@ import { AccountPage } from "@feito/ui/components/account-pages";
 export function BrowserSettings() {
   const t = useT();
   const route = useBrowserRoute();
-  const status = useBrowserStatus();
-  const importsAvailable = status.space.kind === "local" || (status.sync !== "offline" && status.sync !== "login");
   return (
-    <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências e seus dados.")} version={version}
-      data={<DataSettings importsAvailable={importsAvailable} />} mcp={<McpSettings />} />
+    <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências deste app.")} version={version}
+      mcp={<McpSettings />} />
   );
 }
 
-/** Página Conta, aberta pelo menu do nome: acesso, sincronização e este navegador. Sair fica no próprio menu. */
+/** Página Conta, aberta pelo menu do nome: acesso, sincronização, este navegador e os dados do espaço. Sair fica no próprio menu. */
 export function BrowserAccount() {
   const t = useT();
+  const status = useBrowserStatus();
+  const importsAvailable = status.space.kind === "local" || (status.sync !== "offline" && status.sync !== "login");
   return (
-    <AccountPage title={t("Conta")} hint={t("Acesso, sincronização e este navegador.")}>
+    <AccountPage title={t("Conta")} hint={t("Acesso, sincronização, este navegador e os dados do espaço.")}>
       <AccountSettings />
+      <DataSettings importsAvailable={importsAvailable} />
       <OfflineStatus />
     </AccountPage>
   );

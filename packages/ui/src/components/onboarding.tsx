@@ -354,7 +354,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
           </button>
         </div>
         <Collapse open={step === "pronto" && askName} className="onb-foot-wrap">
-          <p className="onb-foot">{t("Vindo de outro app?")} <button type="button" className="onb-link" disabled={finishing} onClick={() => void finish("/settings#dados")}>{t("Importar tarefas")}</button></p>
+          <p className="onb-foot">{t("Vindo de outro app?")} <button type="button" className="onb-link" disabled={finishing} onClick={() => void finish(`${app.account.href}#dados`)}>{t("Importar tarefas")}</button></p>
         </Collapse>
         </div>
       </form>

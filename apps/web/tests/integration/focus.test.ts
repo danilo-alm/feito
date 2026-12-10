@@ -150,7 +150,7 @@ test("exporta, restaura e recifra as sessões de foco", async () => {
     raw: file, headers: { "X-Operation-Id": operationId },
   }));
   await payload(await target("POST", "/import/confirm", undefined, {
-    raw: file, headers: { "X-Operation-Id": operationId, "X-Preview-Token": preview.previewToken },
+    raw: file, headers: { "X-Operation-Id": operationId, "X-Preview-Token": preview.previewToken, "X-Restore-Mode": "merge", "X-Restore-Preferences": "backup" },
   }));
   const rows = await withTenant(productAccess(target).db, target.tenantId, (tx) => tx.select().from(focusSessions));
   expect(rows).toHaveLength(1);

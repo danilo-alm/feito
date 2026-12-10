@@ -1,6 +1,7 @@
 import { projectExport, exportRequest } from "./project-export";
 import { countsFor } from "./document";
-import { exportLocalWorkspace, localDestinationIsEmpty, occupiedDestination, restoreLocalWorkspace } from "./local";
+import { exportLocalWorkspace, localDestination, restoreLocalWorkspace } from "./local";
+import { restoreOptions } from "./restore-options";
 import {
   applySourcePlan, invalidImport, newLabels, planSourceImport, projectPreview, readFiles, sourceCounts, sourceFor,
 } from "./source-import";
@@ -19,6 +20,8 @@ const operationPath = /^\/import\/operations\/([^/]+)$/;
 export type Preview = { binding: string; token: string; expires: number };
 export type ImportReceipts = Record<string, { binding: string; result: ImportResult }>;
 type LocalImports = { workspace: Workspace; imports?: ImportReceipts; revision: number };
+/** A backup restored in this commit: the IDs its tasks received, and whether the previous records left. */
+export type LocalRestoration = { taskIds: Map<string, string>; replaced: boolean };
 type Portability = {
   method: string;
   path: string;
@@ -27,11 +30,11 @@ type Portability = {
   /** Recibos do espaço local. Ausentes numa conta, que importa pelo servidor. */
   imports?: ImportReceipts;
   previews: Map<string, Preview>;
-  /** Há arquivos anexados às tarefas do espaço, que uma restauração perderia. */
-  hasAttachments?: boolean;
   /** Confirma que o espaço aberto ainda é o mesmo. */
   check?: () => Promise<unknown>;
-  commit: <T>(run: (current: LocalImports) => Promise<{ value: T; next?: Omit<LocalImports, "revision"> }>) => Promise<T>;
+  commit: <T>(run: (current: LocalImports) => Promise<{
+    value: T; next?: Omit<LocalImports, "revision"> & { restored?: LocalRestoration };
+  }>) => Promise<T>;
 };
 
 export function isLocalPortability(path: string, local: boolean) {
@@ -43,7 +46,7 @@ function attachment(fileName: string) {
 }
 
 /** Exportação da cópia local e, no espaço local, importação e restauração. Usado no navegador e no desktop. */
-export async function localPortability({ method, path, init, workspace, imports, previews, hasAttachments, check, commit }: Portability) {
+export async function localPortability({ method, path, init, workspace, imports, previews, check, commit }: Portability) {
   const url = new URL(path, "https://feito.invalid");
   const project = projectFile.exec(url.pathname);
   if (method === "GET" && project) {
@@ -77,6 +80,7 @@ export async function localPortability({ method, path, init, workspace, imports,
   const binding = (source ?? "backup") + ":" + Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   const backup = source ? undefined : parseDocument(new Uint8Array(bytes));
   const files = source && readFiles(new Uint8Array(bytes));
+  const options = !source && action === "confirm" ? restoreOptions(headers) : undefined;
   await check?.();
 
   if (action === "preview") {
@@ -103,7 +107,7 @@ export async function localPortability({ method, path, init, workspace, imports,
       schemaVersion: backup?.schemaVersion ?? null,
       counts: backup?.document ? countsFor(backup.document) : null,
       errors: backup?.errors ?? [],
-      destinationEmpty: localDestinationIsEmpty(workspace) && !hasAttachments,
+      destination: localDestination(workspace, backup?.document ?? undefined),
     } satisfies ImportPreview);
   }
 
@@ -119,6 +123,7 @@ export async function localPortability({ method, path, init, workspace, imports,
     }
     let { workspace } = current;
     let value: SourceImportResult;
+    let restored: LocalRestoration | undefined;
     if (source && files) {
       const randomUUID = () => crypto.randomUUID();
       const access = { workspace, allocateId: randomUUID, revision: current.revision };
@@ -131,13 +136,14 @@ export async function localPortability({ method, path, init, workspace, imports,
       workspace = access.workspace;
     } else {
       if (!backup?.document) throw invalidImport(backup?.errors ?? []);
-      if (hasAttachments) throw occupiedDestination();
-      workspace = restoreLocalWorkspace(workspace, backup.document);
+      const restoration = restoreLocalWorkspace(workspace, backup.document, options!);
+      ({ workspace } = restoration);
+      restored = { taskIds: restoration.taskIds, replaced: restoration.replaced };
       value = { operationId: id, summary: countsFor(backup.document) };
     }
     const saved = { operationId: id, summary: value.summary };
     return {
-      value, next: { workspace, imports: { ...current.imports, [id]: { binding, result: saved } } },
+      value, next: { workspace, imports: { ...current.imports, [id]: { binding, result: saved } }, restored },
     };
   });
   previews.delete(id);

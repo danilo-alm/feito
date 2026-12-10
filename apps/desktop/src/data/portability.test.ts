@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ImportPreview, Navigation, SourceImportPreview } from "@feito/core/types";
+import type { ImportPreview, Navigation, RestoreOptions, SourceImportPreview } from "@feito/core/types";
 import { createDesktop, type Bridge, type ImportUpload } from "./desktop";
 import { handleLocal, newWorkspace } from "./local";
 import { memoryDesktopBridge } from "./memory-bridge";
@@ -16,9 +16,12 @@ function memoryBridge(request: Bridge["request"] = async () => { throw new Error
 
 type Client = ReturnType<typeof createDesktop>;
 
-function upload(client: Client, path: string, body: Blob, operationId: string, token?: string | null) {
+function upload(client: Client, path: string, body: Blob, operationId: string, token?: string | null, restore?: RestoreOptions) {
   return client.fetch("/api/v1/import" + path, {
-    method: "POST", body, headers: { "X-Operation-Id": operationId, ...(token && { "X-Preview-Token": token }) },
+    method: "POST", body, headers: {
+      "X-Operation-Id": operationId, ...(token && { "X-Preview-Token": token }),
+      ...(restore && { "X-Restore-Mode": restore.mode, "X-Restore-Preferences": restore.preferences }),
+    },
   });
 }
 
@@ -45,7 +48,7 @@ describe("importação e exportação no espaço local", () => {
     expect((await projectNames(reopened)).filter((name) => name === "Casa nova")).toHaveLength(1);
   });
 
-  it("exporta o backup e o restaura em outro espaço vazio", async () => {
+  it("exporta o backup, o restaura em outro espaço e depois junta ou substitui", async () => {
     const source = createDesktop(memoryBridge(), vi.fn());
     const project = await (await source.fetch("/api/v1/projects", {
       method: "POST", body: JSON.stringify({ name: "Viagem" }),
@@ -58,18 +61,26 @@ describe("importação e exportação no espaço local", () => {
 
     const destination = createDesktop(memoryBridge(), vi.fn());
     const id = crypto.randomUUID();
+    const merge = { mode: "merge", preferences: "backup" } as const;
     const preview = await (await upload(destination, "/preview", backup, id)).json() as ImportPreview;
-    expect(preview).toMatchObject({ destinationEmpty: true, errors: [] });
-    expect((await upload(destination, "/confirm", backup, id, "outro-token")).status).toBe(410);
-    expect((await upload(destination, "/confirm", backup, id, preview.previewToken)).status).toBe(200);
+    expect(preview).toMatchObject({ destination: { empty: true }, errors: [] });
+    expect((await upload(destination, "/confirm", backup, id, preview.previewToken)).status).toBe(422);
+    expect((await upload(destination, "/confirm", backup, id, "outro-token", merge)).status).toBe(410);
+    expect((await upload(destination, "/confirm", backup, id, preview.previewToken, merge)).status).toBe(200);
     expect(await projectNames(destination)).toContain("Viagem");
 
     const again = crypto.randomUUID();
     const second = await (await upload(destination, "/preview", backup, again)).json() as ImportPreview;
-    expect(second.destinationEmpty).toBe(false);
-    const refused = await upload(destination, "/confirm", backup, again, second.previewToken);
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: { code: "DESTINATION_NOT_EMPTY" } });
+    expect(second.destination).toMatchObject({ empty: false, projects: 1 });
+    expect((await upload(destination, "/confirm", backup, again, second.previewToken, merge)).status).toBe(200);
+    expect((await projectNames(destination)).filter((name) => name === "Viagem")).toHaveLength(2);
+
+    const third = crypto.randomUUID();
+    const replace = await (await upload(destination, "/preview", backup, third)).json() as ImportPreview;
+    expect(replace.destination).toMatchObject({ empty: false, projects: 2 });
+    expect((await upload(destination, "/confirm", backup, third, replace.previewToken,
+      { mode: "replace", preferences: "backup" })).status).toBe(200);
+    expect((await projectNames(destination)).filter((name) => name === "Viagem")).toHaveLength(1);
   });
 });
 
@@ -114,6 +125,17 @@ describe("importação e exportação numa conta conectada", () => {
       { path: "/api/v1/import/sources/todoist/confirm", body, upload: { operationId: id, previewToken: "assinado" } },
     ]);
     expect(await projectNames(client)).toContain("Casa nova");
+  });
+
+  it("envia ao servidor a escolha de juntar ou substituir o backup", async () => {
+    const { client, uploads } = await connected();
+    const id = crypto.randomUUID();
+    const backup = new Blob([JSON.stringify({ type: "feito-data" })]);
+    const restore = { mode: "replace", preferences: "current" } as const;
+    expect((await upload(client, "/confirm", backup, id, "assinado", restore)).status).toBe(200);
+    expect(uploads.at(-1)).toMatchObject({ path: "/api/v1/import/confirm", upload: { operationId: id, previewToken: "assinado", restore } });
+    const missing = await upload(client, "/confirm", backup, crypto.randomUUID(), "assinado");
+    expect(missing.status).toBe(422);
   });
 
   it("permite verificar o resultado quando a resposta se perde", async () => {

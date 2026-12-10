@@ -54,7 +54,6 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 409 | `SORT_NOT_MANUAL` | Reordenação por posição com o projeto em ordenação automática. |
 | 409 | `OCCURRENCE_STALE` | Conclusão recorrente com `occurrenceId` que não é o aberto e não foi registrado. |
 | 409 | `LABEL_EXISTS` | Nome de etiqueta já usado na conta. |
-| 409 | `DESTINATION_NOT_EMPTY` | Importação em conta com dados. |
 | 410 | `PREVIEW_EXPIRED` | Token de prévia da importação vencido. |
 | 413 | `PAYLOAD_TOO_LARGE` | Arquivo ou corpo acima do limite configurado. |
 | 422 | `VALIDATION_FAILED` | Campos inválidos. `details.fieldErrors` traz `{ campo: mensagem }`. |
@@ -542,7 +541,7 @@ type SearchRequest = {
 | --- | --- | --- | --- |
 | `GET /api/v1/export` | 4 | Vazio. | `200 application/json` com `Content-Disposition: attachment; filename="feito-dados-YYYY-MM-DD.json"`. Documento versionado com todos os dados de produto da conta, incluindo arquivados, concluídas, ocorrências, comentários e sessões de foco, conforme o [contrato do formato](01-architecture-and-stack.md#7-exportação-e-importação). A exportação usa a versão 3, a única que a importação aceita. |
 | `POST /api/v1/import/preview` | 4 | Corpo bruto `application/json` com o arquivo. Cabeçalho `X-Operation-Id` opcional (UUID). | `200 ImportPreview`. Se houver token, a resposta inclui `X-Operation-Id`. Arquivo grande demais: `413`. |
-| `POST /api/v1/import/confirm` | 4 | Corpo bruto com o mesmo arquivo e cabeçalhos `X-Preview-Token` e `X-Operation-Id` (UUID gerado pela interface). | `200 { operationId, summary }`. Repetir a mesma operação já registrada devolve o mesmo resumo. |
+| `POST /api/v1/import/confirm` | 4 | Corpo bruto com o mesmo arquivo e cabeçalhos `X-Preview-Token`, `X-Operation-Id` (UUID gerado pela interface), `X-Restore-Mode` (`merge` ou `replace`) e `X-Restore-Preferences` (`current` ou `backup`). Sem os dois últimos: `422 IMPORT_INVALID`. | `200 { operationId, summary }`. Repetir a mesma operação já registrada devolve o mesmo resumo. |
 | `GET /api/v1/import/operations/{operationId}` | 4 | Vazio. | `200 { operationId, status: "completed", summary }` ou `404`. Serve para recuperar o resultado se a resposta da confirmação se perder. |
 
 ```ts
@@ -551,18 +550,30 @@ type ImportCounts = {
   tasks: number; completedTasks: number; labels: number; occurrences: number;
 };
 
+type RestoreDestination = {
+  empty: boolean;            // só a Caixa de entrada, ou o conteúdo inicial sem alterações
+  projects: number;          // sem a Caixa de entrada; o que substituir apaga
+  tasks: number;
+  attachments: number;
+  sharedProjects: number;    // links públicos que substituir desfaz
+  matchingLabels: number;    // etiquetas do backup que juntar une às de mesmo nome
+};
+
 type ImportPreview = {
   schemaVersion: number | null;
   counts: ImportCounts | null;
   errors: { path: string; message: string }[];   // vazio quando válido
-  destinationEmpty: boolean;
-  previewToken: string | null;   // só quando válido e destino vazio
+  destination: RestoreDestination;
+  previewToken: string | null;   // só quando válido
   expiresAt: string | null;
 };
 ```
 
 - O primeiro acesso de uma conta provisiona só a Caixa de entrada. Ao concluir a configuração inicial, o app pode adicionar tarefas de exemplo e um projeto no idioma e no fuso escolhidos, conforme o [contrato de sincronização](#312-sincronização-desktop-e-navegador). A restauração também pode provisionar a Caixa de entrada em uma conta ainda sem espaço.
-- Conta vazia: tema inicial, qualquer idioma e fuso, e só a Caixa de entrada, ou também o conteúdo inicial sem nenhuma alteração, comentário, anexo ou link de compartilhamento. A restauração substitui o conteúdo inicial. Com dados, a prévia responde `destinationEmpty: false` sem token, e a confirmação devolve `409 DESTINATION_NOT_EMPTY`.
+- Conta vazia: tema inicial, qualquer idioma e fuso, e só a Caixa de entrada, ou também o conteúdo inicial sem nenhuma alteração, comentário, anexo ou link de compartilhamento. Nela, a restauração sempre ocupa o lugar do conteúdo inicial, em qualquer modo.
+- Conta com dados, `merge`: o que existe continua. Os projetos do backup entram depois dos atuais; os projetos de topo que nunca foram movidos recebem a posição que já mostravam. As tarefas e seções da Caixa de entrada do backup vão para o fim da Caixa de entrada atual, que mantém nome e visualização. Etiquetas com o mesmo nome normalizado viram uma só. Sessões de foco abertas no backup chegam encerradas.
+- Conta com dados, `replace`: apaga tarefas, seções, projetos, etiquetas e sessões de foco antes de restaurar. Comentários, ocorrências e anexos saem com as tarefas, e os anexos entram na fila de remoção do armazenamento. Links públicos deixam de existir com os projetos.
+- `X-Restore-Preferences: backup` grava as preferências do arquivo; `current` mantém as da conta. A interface envia `merge` quando a prévia mostrou a conta vazia, para que dados criados depois da prévia não sejam apagados.
 - O token é assinado, dura 15 minutos e é vinculado à sessão, ao tenant, à operação e ao hash dos bytes. Se a interface omitir o ID na prévia, o servidor gera um. Na confirmação, use o ID devolvido e reenvie os bytes originais. Arquivo ou vínculo diferente devolve `422 IMPORT_INVALID`. Após `410 PREVIEW_EXPIRED`, consulte o recibo com a rota de operações.
 - Importar em uma transação: remapear IDs, reutilizar a Caixa de entrada provisionada, cifrar com a DEK do destino e gravar o recibo da operação. Qualquer falha mantém a conta como estava.
 - Prévia e confirmação têm limite padrão de 32 MiB, configurável até 64 MiB com `IMPORT_MAX_BYTES` em bytes. Um documento estruturalmente inválido retorna erros por caminho na prévia, sem token. `counts.projects` inclui a Caixa de entrada.
@@ -742,7 +753,7 @@ Entregar por fase, com testes de integração em PostgreSQL real e a role de exe
 | 1 | `health`, `auth/*`, `me`, `preferences` | Duas contas na mesma instalação; a conta B recebe `404` em qualquer ID da conta A; senha provisória bloqueia as demais rotas; logout revoga a sessão. |
 | 2 | `navigation`, `projects/*`, `sections/*`, `tasks` (criar, ler, editar, concluir, reabrir, excluir), `move`, `labels/*` | Seis projetos ativos; arquivar e reativar preservando estados; `move` cobre reordenação, troca de coluna, subtarefa por soltura, promoção e cada erro da seção 3.6; `SORT_NOT_MANUAL` com ordenação automática; voltar a `manual` recupera a ordem. |
 | 3 | `recurrence`, `views/today`, `views/upcoming`, `search` | Exemplos de recorrência da seção 3.5; conclusão repetida e simultânea avança uma única vez; virada do dia no fuso do perfil move tarefas para Atrasadas; busca com e sem acento combinando critérios. |
-| 4 | `export`, `import/*` | Exportar a conta A, importar na B vazia com outra DEK e exportar B gera documentos equivalentes, exceto IDs e instante; arquivo inválido ou destino preenchido não altera nada; confirmação repetida devolve o mesmo resumo. |
+| 4 | `export`, `import/*` | Exportar a conta A, importar na B vazia com outra DEK e exportar B gera documentos equivalentes, exceto IDs e instante; arquivo inválido não altera nada; juntar preserva o que já existe e substituir deixa só o backup; confirmação repetida devolve o mesmo resumo. |
 
 ## 7. Fora do MVP
 

@@ -10,13 +10,14 @@ import {
 import { handleLocal, newWorkspace, type Workspace } from "./local";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
 import { defaultLocale } from "@feito/core/domain/preferences";
-import type { ImportPreview, Locale, Session, TaskAttachment, TaskAttachments, User } from "@feito/core/types";
+import type { ImportPreview, Locale, RestoreOptions, Session, TaskAttachment, TaskAttachments, User } from "@feito/core/types";
 import { entityId } from "@feito/core/validation/product";
 import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
-import { exportLocalWorkspace, localDestinationIsEmpty } from "@feito/core/portability/local";
+import { exportLocalWorkspace } from "@feito/core/portability/local";
 import { openBackup, type Backup } from "@feito/core/portability/backup";
+import { restoreOptions } from "@feito/core/portability/restore-options";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { createThumbnail } from "@feito/ui/client/thumbnail";
@@ -204,7 +205,7 @@ export type LocalBackup = {
   tasks: { [id: string]: string };
 };
 
-export type ImportUpload = { operationId: string; previewToken: string | null };
+export type ImportUpload = { operationId: string; previewToken: string | null; restore?: RestoreOptions };
 
 type ErrorBody = { error?: { code?: string; message?: string } } | null;
 /** Um proxy pode responder sem o corpo da API. */
@@ -870,7 +871,10 @@ export function createDesktop(
         return apiError(422, "Escolha um arquivo de até 32 MB para importar.");
       }
       const text = await init.body.text();
-      const upload = { operationId: operationId.data, previewToken: headers.get("X-Preview-Token") };
+      const upload: ImportUpload = {
+        operationId: operationId.data, previewToken: headers.get("X-Preview-Token"),
+        restore: input.endsWith("/import/confirm") ? restoreOptions(headers) : undefined,
+      };
       send = () => bridge.request(server.origin, method, input, text, upload);
     }
     const reply = await trackRemote(requestRemote(server, "Entre novamente no servidor para importar nesta conta.", send));
@@ -1162,8 +1166,7 @@ export function createDesktop(
     });
   }
 
-  async function restoreAttachments({ tasks, attachments }: Backup, spaceId: string, restored: Workspace) {
-    const ids = new Map(tasks.map(({ id }, index) => [id, restored.tasks[index].id]));
+  async function restoreAttachments({ attachments }: Backup, spaceId: string, ids: Map<string, string>) {
     for (const { file, taskId, ...attachment } of attachments) {
       const id = crypto.randomUUID();
       const contents = await file();
@@ -1171,6 +1174,19 @@ export function createDesktop(
       if (result !== "stored") throw new Error("O anexo não foi guardado.");
       const thumbnail = attachmentKind(attachment.contentType) === "image" ? await createThumbnail(contents) : null;
       if (thumbnail) await bridge.files?.setThumbnail(spaceId, id, thumbnail);
+    }
+  }
+
+  /** Arquivos das tarefas que uma restauração substituiu. Uma falha deixa só arquivos sem tarefa. */
+  async function removeAttachments(spaceId: string, previous: Workspace) {
+    const files = bridge.files;
+    if (!files) return;
+    for (const [taskId] of previous.attachmentCounts) {
+      try {
+        for (const attachment of await files.list(spaceId, taskId)) await files.remove(spaceId, attachment.id);
+      } catch {
+        // As tarefas já saíram do espaço; os arquivos restantes não aparecem em lugar nenhum.
+      }
     }
   }
 
@@ -1271,26 +1287,24 @@ export function createDesktop(
           if (localImports.space !== space) localImports = { space, previews: new Map(), receipts: {} };
           const backup = !server && backupRoute.test(path) && initRequest.body instanceof Blob
             ? await openBackup(initRequest.body, maxFileBytes) : null;
-          const hasAttachments = !server && backupRoute.test(path) && !!bridge.files && localDestinationIsEmpty(workspace)
-            && (await Promise.all(workspace.tasks.map((task) => bridge.files!.list(space!, task.id)))).some((files) => files.length);
           const reply = await localPortability({
             method, path, init: backup ? { ...initRequest, body: backup.document } : initRequest, workspace,
             imports: server ? undefined : localImports.receipts,
             previews: localImports.previews,
-            hasAttachments,
             commit: async (run) => {
               const { value: result, next } = await run({ workspace, imports: localImports.receipts, revision: meta.generation + 1 });
               if (next) {
                 await writeSpace({ kind: "replaceLocal", snapshot: snapshotPayloadForWorkspace(next.workspace) });
-                if (backup?.attachments.length) {
+                if (backup?.attachments.length && next.restored) {
                   try {
-                    await restoreAttachments(backup, space!, next.workspace);
+                    await restoreAttachments(backup, space!, next.restored.taskIds);
                   } catch (error) {
                     await writeSpace({ kind: "replaceLocal", snapshot: snapshotPayloadForWorkspace(workspace) });
                     if (error instanceof ApiError) throw error;
                     throw new ApiError(507, "ATTACHMENTS_NOT_RESTORED", "Não foi possível guardar os anexos do backup. Nada foi restaurado. Confira o espaço livre no disco e tente de novo.");
                   }
                 }
+                if (next.restored?.replaced) await removeAttachments(space!, workspace);
                 localImports.receipts = next.imports ?? {};
                 publish(status.sync, status.error, status.blocked, status.sending);
               }

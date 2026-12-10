@@ -6,13 +6,14 @@ import { defaultPreferences } from "@feito/core/domain/preferences";
 import { starterCounts } from "@feito/core/product/starter";
 import { starterTexts } from "@feito/core/product/starter-texts";
 import { connectDatabase } from "@/server/db/client";
-import { tenantKeys, tenants } from "@/server/db/schema";
+import { projectShares, tenantKeys, tenants } from "@/server/db/schema";
 import { withTenant } from "@/server/db/tenant";
 import { unwrapDek } from "@/server/crypto/envelope";
 import type { PortableDocument } from "@/server/portability/document";
 import type { previewImport } from "@/server/services/portability";
 import type { getMe } from "@/server/services/workspace";
 import type { ImportCounts } from "@/validation/portability";
+import type { RestoreOptions } from "@feito/core/types";
 import {
   accountFixture, addStarter, completeTaskById, failure, nav, newLabel, newProject, newSection, newTask,
   page, payload, productAccess, send, type Client, type Resource, type Task,
@@ -39,9 +40,15 @@ async function inspect(call: Client, raw: string, operationId?: string) {
   return { ...await payload<Preview>(response), operationId: response.headers.get("X-Operation-Id") };
 }
 
-function confirm(call: Client, file: string, preview: { operationId: string | null; previewToken: string | null }) {
+function confirm(
+  call: Client, file: string, preview: { operationId: string | null; previewToken: string | null },
+  { mode, preferences }: RestoreOptions = { mode: "merge", preferences: "backup" },
+) {
   return call("POST", "/import/confirm", undefined, {
-    raw: file, headers: { "X-Operation-Id": preview.operationId!, "X-Preview-Token": preview.previewToken! },
+    raw: file, headers: {
+      "X-Operation-Id": preview.operationId!, "X-Preview-Token": preview.previewToken!,
+      "X-Restore-Mode": mode, "X-Restore-Preferences": preferences,
+    },
   });
 }
 
@@ -115,7 +122,7 @@ describe("portable export and restoration", () => {
     expect(file).not.toContain(firstDone.task.occurrenceId!);
     expect(JSON.parse(file).occurrences[0]).not.toHaveProperty("nextOccurrenceId");
     const before = await inspect(target, file);
-    expect(before).toMatchObject({ schemaVersion: 3, destinationEmpty: true, errors: [], counts: {
+    expect(before).toMatchObject({ schemaVersion: 3, destination: { empty: true }, errors: [], counts: {
       projects: 3, archivedProjects: 1, sections: 2, tasks: 5, completedTasks: 2, labels: 1, occurrences: 1,
     } });
     expect(before.operationId).toMatch(/^[0-9a-f-]{36}$/);
@@ -173,7 +180,7 @@ describe("portable export and restoration", () => {
     await newTask(source, "Origem");
     const file = await download(source);
     const malformed = await inspect(target, '{"schemaVersion":1');
-    expect(malformed).toMatchObject({ schemaVersion: null, counts: null, previewToken: null, destinationEmpty: true });
+    expect(malformed).toMatchObject({ schemaVersion: null, counts: null, previewToken: null, destination: { empty: true } });
     const doc = JSON.parse(file) as PortableDocument;
     doc.tasks[0].projectId = "inexistente";
     expect(await inspect(target, JSON.stringify(doc))).toMatchObject({
@@ -194,33 +201,94 @@ describe("portable export and restoration", () => {
     await failure(await target("GET", `/import/operations/${operationId}`), 404, "NOT_FOUND");
   });
 
-  it("rechecks emptiness after preview and serializes different concurrent imports", async () => {
+  it("merges when the space changed after the preview and serializes different concurrent imports", async () => {
     const [source, target] = await Promise.all([accountFixture(), accountFixture()]);
     const competing = await accountFixture();
     await newTask(source, "Original");
     const file = await download(source);
     const preview = await inspect(target, file, randomUUID());
-    expect((await target("PATCH", "/preferences", { theme: "dark" })).status).toBe(200);
-    await failure(await confirm(target, file, preview), 409, "DESTINATION_NOT_EMPTY");
-    expect(await inspect(target, file)).toMatchObject({ destinationEmpty: false, previewToken: null });
-    expect((JSON.parse(await download(target)) as PortableDocument)).toMatchObject({ preferences: { theme: "dark" }, tasks: [] });
+    expect(preview.destination.empty).toBe(true);
+    await newTask(target, "Minha");
+    expect(await inspect(target, file)).toMatchObject({ destination: { empty: false, tasks: 1 } });
+    await failure(await target("POST", "/import/confirm", undefined, { raw: file, headers: {
+      "X-Operation-Id": preview.operationId!, "X-Preview-Token": preview.previewToken!,
+    } }), 422, "IMPORT_INVALID");
+    // Juntar, como a tela pede num espaço que parecia vazio, não apaga a tarefa criada depois da prévia.
+    await payload<Receipt>(await confirm(target, file, preview, { mode: "merge", preferences: "current" }));
+    expect((JSON.parse(await download(target)) as PortableDocument).tasks.map(({ title }) => title).sort())
+      .toEqual(["Minha", "Original"]);
 
     const before = await inspect(competing, file, randomUUID());
     const alternate = await inspect(competing, file, randomUUID());
     const changed = await Promise.all([before, alternate].map((option) =>
       inspect(competing, file + "\n", option.operationId!)));
     const [one, two] = await Promise.all([confirm(competing, file, before), confirm(competing, file, alternate)]);
-    expect([one.status, two.status].sort()).toEqual([200, 409]);
-    const winner = one.status === 200 ? before : alternate;
-    const loser = one.status === 200 ? alternate : before;
-    const saved = await payload<Receipt>(one.status === 200 ? one : two);
-    await failure(one.status === 409 ? one : two, 409, "DESTINATION_NOT_EMPTY");
-    await failure(await competing("GET", `/import/operations/${loser.operationId}`), 404, "NOT_FOUND");
-    expect(await payload(await competing("GET", `/import/operations/${winner.operationId}`)))
-      .toEqual({ status: "completed", ...saved });
-    const signedForOtherBytes = changed.find((option) => option.operationId === winner.operationId)!;
+    const receipts = [await payload<Receipt>(one), await payload<Receipt>(two)];
+    for (const [index, option] of [before, alternate].entries()) {
+      expect(await payload(await competing("GET", `/import/operations/${option.operationId}`)))
+        .toEqual({ status: "completed", ...receipts[index] });
+    }
+    const signedForOtherBytes = changed.find((option) => option.operationId === before.operationId)!;
     await failure(await confirm(competing, file + "\n", signedForOtherBytes), 422, "IMPORT_INVALID");
-    expect(documentWithoutInstant(await download(competing))).toEqual(documentWithoutInstant(file));
+    // One restoration takes the place of the initial state; the other joins it.
+    expect((JSON.parse(await download(competing)) as PortableDocument).tasks.map(({ title }) => title))
+      .toEqual(["Original", "Original"]);
+  });
+
+  it("merges a backup into a filled space without changing what is there", async () => {
+    const [source, target] = await Promise.all([accountFixture(), accountFixture()]);
+    const sourceLabel = await newLabel(source, "Casa");
+    await newLabel(source, "Rua");
+    await newTask(source, "Da Entrada do backup", { labelIds: [sourceLabel.id] });
+    const backupProject = await newProject(source, "Projeto do backup");
+    await newTask(source, "No projeto do backup", { projectId: backupProject.id });
+    await payload(await source("PATCH", "/preferences", { theme: "dark" }));
+    const file = await download(source);
+
+    const own = await newLabel(target, "casa");
+    await newTask(target, "Minha na Entrada");
+    const mine = await newProject(target, "Meu projeto");
+    const before = JSON.parse(await download(target)) as PortableDocument;
+    const preview = await inspect(target, file, randomUUID());
+    expect(preview.destination).toMatchObject({ empty: false, projects: 1, tasks: 1, attachments: 0, sharedProjects: 0, matchingLabels: 1 });
+    await payload<Receipt>(await confirm(target, file, preview, { mode: "merge", preferences: "current" }));
+
+    const after = JSON.parse(await download(target)) as PortableDocument;
+    expect(after.preferences.theme).toBe(before.preferences.theme);
+    expect(after.labels.map(({ name }) => name).sort()).toEqual(["Rua", "casa"]);
+    const inbox = after.projects.find((project) => project.isInbox)!;
+    const inboxTasks = after.tasks.filter((task) => task.projectId === inbox.id).sort((a, b) => a.position - b.position);
+    expect(inboxTasks.map(({ title }) => title)).toEqual(["Minha na Entrada", "Da Entrada do backup"]);
+    const joined = inboxTasks[1];
+    expect(after.taskLabels).toContainEqual({ taskId: joined.id, labelId: after.labels.find(({ name }) => name === "casa")!.id });
+    const names = (await nav(target)).projects.map(({ name }) => name);
+    expect(names.indexOf("Projeto do backup")).toBeGreaterThan(names.indexOf(mine.name));
+    expect(after.projects.filter((project) => project.isInbox)).toHaveLength(1);
+    expect(after.labels.find(({ name }) => name === "casa")?.id).toBeDefined();
+    expect(own.name).toBe("casa");
+  });
+
+  it("replaces a filled space, shared links included, when asked", async () => {
+    const [source, target] = await Promise.all([accountFixture(), accountFixture()]);
+    await newTask(source, "Do backup");
+    const file = await download(source);
+
+    await newLabel(target, "Some");
+    const shared = await newProject(target, "Compartilhado");
+    await newTask(target, "Some também", { projectId: shared.id });
+    expect((await target("PUT", `/projects/${shared.id}/share`)).status).toBe(200);
+    await payload(await target("PATCH", "/preferences", { theme: "dark" }));
+    const preview = await inspect(target, file, randomUUID());
+    expect(preview.destination).toMatchObject({ empty: false, projects: 1, tasks: 1, sharedProjects: 1, matchingLabels: 0 });
+    await payload<Receipt>(await confirm(target, file, preview, { mode: "replace", preferences: "current" }));
+
+    const after = JSON.parse(await download(target)) as PortableDocument;
+    expect(after.tasks.map(({ title }) => title)).toEqual(["Do backup"]);
+    expect(after.labels).toEqual([]);
+    expect(after.projects.filter((project) => !project.isInbox)).toEqual([]);
+    expect(after.preferences.theme).toBe("dark");
+    const { db, tenantId } = productAccess(target);
+    expect(await withTenant(db, tenantId, (tx) => tx.select().from(projectShares))).toEqual([]);
   });
 
   it("rolls back data and bootstrap if the database rejects the receipt", async () => {
@@ -277,7 +345,7 @@ describe("portable export and restoration", () => {
     expect(started.sections).toHaveLength(starterCounts.sections);
 
     const preview = await inspect(target, file, randomUUID());
-    expect(preview.destinationEmpty).toBe(true);
+    expect(preview.destination.empty).toBe(true);
     await payload<Receipt>(await confirm(target, file, preview));
     expect(documentWithoutInstant(await download(target))).toEqual(documentWithoutInstant(file));
     // After a restore, the workspace keeps what came in the backup.
@@ -290,8 +358,11 @@ describe("portable export and restoration", () => {
     const before = await inspect(used, file, randomUUID());
     const comment = await used("POST", `/tasks/${view.today[0].id}/comments`, { body: "Minha anotação" });
     expect(comment.status).toBe(201);
-    await failure(await confirm(used, file, before), 409, "DESTINATION_NOT_EMPTY");
-    expect((JSON.parse(await download(used)) as PortableDocument).tasks).toHaveLength(starterCounts.tasks);
+    // The comment makes the space filled after the preview: the backup joins it instead of replacing.
+    await payload<Receipt>(await confirm(used, file, before));
+    const joined = JSON.parse(await download(used)) as PortableDocument;
+    expect(joined.tasks).toHaveLength(starterCounts.tasks + 1);
+    expect(joined.comments.map(({ body }) => body)).toEqual(["Minha anotação"]);
   });
 
   it("adds the initial content in the language and time zone chosen on the first access", async () => {

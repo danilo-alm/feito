@@ -21,7 +21,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconDownload, IconEdit, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconEdit, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { AmbienceSettings, TextSettings } from "./ambience-settings";
@@ -41,9 +41,9 @@ const TAB_KEY = "feito:settings-tab";
  * Ajustes do web e do desktop. Em telas largas, as seções são abas e a última aberta volta na próxima visita.
  * No celular, a página é uma lista de seções e cada uma abre em tela própria, pela âncora da rota.
  */
-export function SettingsScreen({ route, crumb, hint, version, data, mcp, general, openSupportPage }: {
+export function SettingsScreen({ route, crumb, hint, version, mcp, general, openSupportPage }: {
   route: URL; crumb: string; hint: string; version: string;
-  data: ReactNode; mcp: ReactNode;
+  mcp: ReactNode;
   /** Grupos próprios da plataforma no fim de Geral (no desktop, a barra do sistema). */
   general?: ReactNode;
   openSupportPage?: () => Promise<void>;
@@ -59,13 +59,10 @@ export function SettingsScreen({ route, crumb, hint, version, data, mcp, general
     { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings />, anchors: ["tema", "texto", "layout"] },
     { id: "ambiente", label: t("Ambiente"), icon: <IconSofa />, value: <CurrentFaceName />, content: <AmbienceSettings />, anchors: ["estilo", "papel-de-parede", "mascote", "sons"] },
   ];
-  const tasks: SettingsSection[] = [
-    { id: "dados", label: t("Dados"), icon: <IconDownload />, hint: t("Importar, exportar e restaurar"), content: data },
-  ];
   const connections: SettingsSection[] = [
     { id: "mcp", label: "MCP", icon: <IconLink />, hint: t("Assistentes como o Claude"), content: mcp },
   ];
-  const sections = [...preferences, ...tasks, ...connections];
+  const sections = [...preferences, ...connections];
   const anchor = route.hash.slice(1);
   const linked = sections.find((section) => section.id === anchor || section.anchors?.includes(anchor));
   const opened = mobile ? linked : undefined;
@@ -110,7 +107,6 @@ export function SettingsScreen({ route, crumb, hint, version, data, mcp, general
             : mobile ? (
               <>
                 {group(t("Preferências"), preferences)}
-                {group(t("Suas tarefas"), tasks)}
                 {group(t("Conexões"), connections)}
                 <ul className="set-card set-list">
                   <li>

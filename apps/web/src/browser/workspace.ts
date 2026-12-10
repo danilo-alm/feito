@@ -528,7 +528,7 @@ export function createBrowserWorkspace({
             const destination = localSpace(matches(current, epoch));
             if (!destination) throw notFound();
             const { value, next } = await run({ ...destination, revision: current.generation + 1 });
-            return { value, update: next && { data: next } };
+            return { value, update: next && { data: { workspace: next.workspace, imports: next.imports } } };
           }),
         });
       }

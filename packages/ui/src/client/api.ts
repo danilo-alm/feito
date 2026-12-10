@@ -3,7 +3,7 @@ import { translateMessage, translate as t } from "./locale";
 import type {
   Activity, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks,
   Locale, McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
-  PostponedPage, PublicProjectPage, ReopenResponse,
+  PostponedPage, PublicProjectPage, ReopenResponse, RestoreOptions,
   SearchInput, SearchResult, Section, Session, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
   TaskComment, TaskComments,
   TaskDetail, TaskHistory, TaskMutation,
@@ -295,10 +295,13 @@ export const api = {
       });
       return await response.json() as ImportPreview;
     },
-    confirm: async (file: Blob, previewToken: string, operationId: string) => {
+    confirm: async (file: Blob, previewToken: string, operationId: string, options: RestoreOptions) => {
       const response = await send("POST", "/import/confirm", {
         body: file,
-        headers: { "Content-Type": "application/json", "X-Preview-Token": previewToken, "X-Operation-Id": operationId },
+        headers: {
+          "Content-Type": "application/json", "X-Preview-Token": previewToken, "X-Operation-Id": operationId,
+          "X-Restore-Mode": options.mode, "X-Restore-Preferences": options.preferences,
+        },
       });
       return await response.json() as ImportResult;
     },

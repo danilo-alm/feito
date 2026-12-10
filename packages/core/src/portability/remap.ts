@@ -22,6 +22,8 @@ export function remapForImport(
   ], allocateId, true);
 
   return {
+    /** Backup task IDs and the IDs they received, in the backup order. */
+    taskIds,
     projects: document.projects.map(({ id, isInbox, parentId, ...data }): Project => ({
       id: projectIds.get(id)!, isInbox, revision: isInbox ? inboxRevision + 1 : 1,
       data: parentId === undefined ? data : { ...data, parentId: projectIds.get(parentId)! },

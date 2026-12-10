@@ -1,11 +1,14 @@
 import { defaultPreferences } from "@feito/core/domain/preferences";
 import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it, vi } from "vitest";
-import { exportLocalWorkspace, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
+import { exportLocalWorkspace, localDestination, localDestinationIsEmpty, restoreLocalWorkspace } from "@feito/core/portability/local";
 import { parseDocument } from "@feito/core/portability/validate";
+import { defaultFocusSettings } from "@feito/core/validation/focus";
 import { downloadReplica, reconcileReplica, synchronizeReplica } from "@feito/core/product/replica";
 import type { Navigation, ProjectPage, SearchResult, TaskDetail, TaskMutation, TodayView } from "@feito/core/types";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
+
+const merge = { mode: "merge", preferences: "backup" } as const;
 
 describe("espaço local do Feito", () => {
   it("grava subtarefas e etiquetas com os mesmos DTOs das telas", async () => {
@@ -193,12 +196,69 @@ describe("espaço local do Feito", () => {
     const legacyDestination = structuredClone(destination);
     delete legacyDestination.preferences.locale;
     expect(localDestinationIsEmpty(legacyDestination)).toBe(true);
-    const restored = restoreLocalWorkspace(destination, parsed.document!);
+    const { workspace: restored } = restoreLocalWorkspace(destination, parsed.document!, merge);
     expect(restored.projects[0].id).toBe(destination.projects[0].id);
     expect(restored.tasks.map(({ id }) => id)).not.toContain(recurring.id);
     expect(exportLocalWorkspace(restored).document).toEqual({ ...document, exportedAt: expect.any(String) });
-    expect(() => restoreLocalWorkspace(restored, document)).toThrow(expect.objectContaining({ code: "DESTINATION_NOT_EMPTY" }));
     expect(localDestinationIsEmpty({ ...destination, preferences: workspace.preferences })).toBe(false);
+
+    // Substituir apaga o que havia e deixa só o backup.
+    const replaced = restoreLocalWorkspace(restored, document, { mode: "replace", preferences: "backup" });
+    expect(replaced.replaced).toBe(true);
+    expect(exportLocalWorkspace(replaced.workspace).document).toEqual({ ...document, exportedAt: expect.any(String) });
+  });
+
+  it("junta um backup sem mexer no que o espaço já tem", async () => {
+    const authoredAt = "2026-11-12T12:00:00Z";
+    let source = newWorkspace();
+    const run = async (request: Parameters<typeof handleLocal>[1]) => {
+      const result = await handleLocal(source, { authoredAt, ...request });
+      expect(result.status).toBeLessThan(400);
+      source = result.workspace;
+      return result.body as { id: string; revision: number };
+    };
+    const label = await run({ method: "POST", path: "/labels", body: { name: "Casa" } });
+    await run({ method: "POST", path: "/labels", body: { name: "Rua" } });
+    await run({ method: "POST", path: "/tasks", body: { title: "Do backup na Entrada", labelIds: [label.id] } });
+    await run({ method: "POST", path: "/projects", body: { name: "Projeto do backup" } });
+    await run({ method: "POST", path: "/focus-sessions", body: { scope: { kind: "free" }, settings: defaultFocusSettings } });
+    const backup = exportLocalWorkspace(source).document;
+    expect(backup.focusSessions[0].endedAt).toBeNull();
+
+    source = newWorkspace();
+    source = { ...source, preferences: { ...source.preferences, theme: "dark" } };
+    const own = await run({ method: "POST", path: "/labels", body: { name: "casa" } });
+    const first = await run({ method: "POST", path: "/tasks", body: { title: "Minha na Entrada" } });
+    const mine = await run({ method: "POST", path: "/projects", body: { name: "Meu projeto" } });
+    const before = structuredClone(source);
+    expect(localDestination(source, backup)).toMatchObject({ empty: false, projects: 1, tasks: 1, matchingLabels: 1 });
+
+    const { workspace, replaced, taskIds } = restoreLocalWorkspace(source, backup, merge, "2026-11-13T00:00:00.000Z");
+    expect(replaced).toBe(false);
+    expect(workspace.preferences.theme).toBe(backup.preferences.theme);
+    expect(restoreLocalWorkspace(source, backup, { mode: "merge", preferences: "current" }).workspace.preferences.theme).toBe("dark");
+    for (const record of [...before.tasks, ...before.labels]) {
+      expect([...workspace.tasks, ...workspace.labels]).toContainEqual(record);
+    }
+    // Os projetos atuais só recebem a posição que já mostravam.
+    for (const { id, isInbox, data } of before.projects) {
+      expect(workspace.projects.find((project) => project.id === id)?.data)
+        .toEqual(isInbox ? data : { ...data, position: expect.any(Number) });
+    }
+    // A etiqueta com o mesmo nome vira uma só e recebe a tarefa do backup.
+    expect(workspace.labels.map(({ data }) => data.name)).toEqual(["casa", "Rua"]);
+    const added = workspace.tasks.find(({ data }) => data.title === "Do backup na Entrada")!;
+    expect(taskIds.get(backup.tasks.find(({ title }) => title === "Do backup na Entrada")!.id)).toBe(added.id);
+    expect(new Map(workspace.taskLabels).get(added.id)).toEqual([own.id]);
+    // A Entrada do backup vai para o fim da Entrada atual; os projetos, depois dos atuais.
+    const inbox = before.projects.find((project) => project.isInbox)!;
+    expect(added.projectId).toBe(inbox.id);
+    expect(added.data.position).toBeGreaterThan(source.tasks.find(({ id }) => id === first.id)!.data.position);
+    const project = workspace.projects.find(({ data }) => data.name === "Projeto do backup")!;
+    const current = workspace.projects.find(({ id }) => id === mine.id)!;
+    expect(project.data.position ?? Infinity).toBeGreaterThan(current.data.position ?? -1);
+    expect(workspace.projects.filter((item) => item.isInbox)).toHaveLength(1);
+    expect(workspace.focusSessions.every(({ data }) => data.endedAt !== null)).toBe(true);
   });
 });
 
@@ -256,12 +316,12 @@ describe("preferência de idioma", () => {
     const theme = await handleLocal(changed.workspace, { method: "PATCH", path: "/preferences", body: { theme: "dark" } });
     expect(theme.workspace.preferences).toMatchObject({ locale: "pt-BR", theme: "dark" });
     const { document } = exportLocalWorkspace(theme.workspace);
-    expect(restoreLocalWorkspace(newWorkspace(), document).preferences.locale).toBe("pt-BR");
+    expect(restoreLocalWorkspace(newWorkspace(), document, merge).workspace.preferences.locale).toBe("pt-BR");
     const legacy = structuredClone(document);
     delete legacy.preferences.locale;
     const parsed = parseDocument(new TextEncoder().encode(JSON.stringify(legacy)));
     expect(parsed.errors).toEqual([]);
-    const restored = restoreLocalWorkspace(newWorkspace(), parsed.document!);
+    const { workspace: restored } = restoreLocalWorkspace(newWorkspace(), parsed.document!, merge);
     expect(restored.preferences.locale ?? defaultPreferences.locale).toBe("en");
     for (const locale of ["es", "pt-PT", "fr", "it", "de"]) {
       const saved = await handleLocal(workspace, { method: "PATCH", path: "/preferences", body: { locale } });

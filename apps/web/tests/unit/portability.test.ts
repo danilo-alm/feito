@@ -74,7 +74,7 @@ describe("portable document", () => {
     expect(exported.parentId).toBe(file.projects.find((project) => project.name === "Casa")!.id);
     expect(parse(file).errors).toEqual([]);
 
-    const restored = restoreLocalWorkspace(newWorkspace(), file);
+    const { workspace: restored } = restoreLocalWorkspace(newWorkspace(), file, { mode: "merge", preferences: "backup" });
     const ids = new Map(restored.projects.map((project) => [project.data.name, project.id]));
     expect(restored.projects.find((project) => project.id === ids.get("Cozinha"))!.data.parentId).toBe(ids.get("Casa"));
 
@@ -106,7 +106,7 @@ describe("portable document", () => {
       { taskId: exportedTask, body: "Segundo, editado", createdAt: "2026-11-17T12:10:00Z", editedAt: "2026-11-17T12:20:00Z" },
     ]);
     expect(parse(file).errors).toEqual([]);
-    const restored = restoreLocalWorkspace(newWorkspace(), file);
+    const { workspace: restored } = restoreLocalWorkspace(newWorkspace(), file, { mode: "merge", preferences: "backup" });
     expect(restored.comments!.map(({ taskId, revision, data }) => ({ taskId, revision, body: data.body })))
       .toEqual([
         { taskId: restored.tasks[0].id, revision: 1, body: "Primeiro" },
@@ -140,7 +140,7 @@ describe("portable document", () => {
       endedAt: "2026-11-17T12:30:00Z", note: "Rendeu",
     })]);
     expect(parse(file).errors).toEqual([]);
-    const restored = restoreLocalWorkspace(newWorkspace(), file);
+    const { workspace: restored } = restoreLocalWorkspace(newWorkspace(), file, { mode: "merge", preferences: "backup" });
     expect(restored.focusSessions).toEqual([expect.objectContaining({
       revision: 1, data: expect.objectContaining({ scope: { kind: "tasks", taskIds: [restored.tasks[0].id] }, note: "Rendeu" }),
     })]);

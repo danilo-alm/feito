@@ -330,6 +330,29 @@ pub async fn read_response(
 pub struct ImportUpload {
     operation_id: String,
     preview_token: Option<String>,
+    /// Só na confirmação de um backup: juntar ou substituir, e quais preferências ficam.
+    #[serde(default)]
+    restore: Option<RestoreChoice>,
+}
+
+#[derive(Deserialize)]
+pub struct RestoreChoice {
+    mode: RestoreMode,
+    preferences: RestorePreferences,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+enum RestoreMode {
+    Merge,
+    Replace,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+enum RestorePreferences {
+    Current,
+    Backup,
 }
 
 fn import_headers(upload: &ImportUpload) -> Result<HeaderMap, &'static str> {
@@ -349,6 +372,18 @@ fn import_headers(upload: &ImportUpload) -> Result<HeaderMap, &'static str> {
         let mut token = HeaderValue::from_str(token).map_err(|_| ERROR)?;
         token.set_sensitive(true);
         headers.insert("x-preview-token", token);
+    }
+    if let Some(choice) = &upload.restore {
+        let mode = match choice.mode {
+            RestoreMode::Merge => "merge",
+            RestoreMode::Replace => "replace",
+        };
+        let preferences = match choice.preferences {
+            RestorePreferences::Current => "current",
+            RestorePreferences::Backup => "backup",
+        };
+        headers.insert("x-restore-mode", HeaderValue::from_static(mode));
+        headers.insert("x-restore-preferences", HeaderValue::from_static(preferences));
     }
     Ok(headers)
 }
@@ -1065,10 +1100,24 @@ mod tests {
         let upload = |operation_id: &str, token: Option<&str>| ImportUpload {
             operation_id: operation_id.into(),
             preview_token: token.map(Into::into),
+            restore: None,
         };
         let headers = import_headers(&upload(id, Some("signed.token"))).unwrap();
         assert_eq!(headers["x-operation-id"], id);
         assert_eq!(headers["x-preview-token"], "signed.token");
+        assert!(!headers.contains_key("x-restore-mode"));
+        let restore: ImportUpload = serde_json::from_value(json!({
+            "operationId": id, "previewToken": "signed.token",
+            "restore": { "mode": "merge", "preferences": "current" },
+        }))
+        .unwrap();
+        let headers = import_headers(&restore).unwrap();
+        assert_eq!(headers["x-restore-mode"], "merge");
+        assert_eq!(headers["x-restore-preferences"], "current");
+        assert!(serde_json::from_value::<ImportUpload>(json!({
+            "operationId": id, "restore": { "mode": "both", "preferences": "current" },
+        }))
+        .is_err());
         assert!(import_headers(&upload("other", None)).is_err());
         assert!(import_headers(&upload(id, Some("a\r\nCookie: b"))).is_err());
     }

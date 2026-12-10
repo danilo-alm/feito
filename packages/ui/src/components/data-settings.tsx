@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { ImportPreview, ImportResult } from "@feito/core/types";
+import type { ImportPreview, ImportResult, RestoreDestination, RestoreMode, RestorePreferences } from "@feito/core/types";
 import { importSources } from "@feito/core/domain/import-sources";
 import { api, ApiFailure, errorMessage } from "../client/api";
 import { formatBytes } from "../client/attachments";
@@ -19,7 +19,10 @@ function countsText(counts: NonNullable<ImportPreview["counts"]>) {
     + t(" ({0} concluídas) · {1} etiquetas · {2} ocorrências", [counts.completedTasks, counts.labels, counts.occurrences]);
 }
 
-/** Importação de outros apps, backup e restauração. Sem `importsAvailable`, só a exportação da cópia local funciona. */
+/**
+ * Importação de outros apps, backup e restauração do espaço aberto, na página Espaços de trabalho (desktop) ou Conta (web).
+ * Sem `importsAvailable`, só a exportação da cópia local funciona.
+ */
 export function DataSettings({ importsAvailable, paused = false, attachments = false }: {
   importsAvailable: boolean; paused?: boolean;
   /** O backup do espaço aberto leva os anexos. */
@@ -37,7 +40,7 @@ export function DataSettings({ importsAvailable, paused = false, attachments = f
   };
   const names = importSources.map((source) => source.name).join(", ");
   return (
-    <SettingsGroup id="dados" title={t("Dados")}>
+    <SettingsGroup id="dados" title={t("Dados deste espaço")}>
       <div className="set-card">
         {importsAvailable
           ? <SettingsLinkRow onClick={() => openImport()} icon={<Monogram name={importSources[0].name} small />}
@@ -66,6 +69,8 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [mode, setMode] = useState<RestoreMode>("merge");
+  const [preferences, setPreferences] = useState<RestorePreferences>("current");
 
   const choose = async (picked: File | undefined) => {
     if (!picked) return;
@@ -75,12 +80,14 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
     setResult(null);
     setFailure(null);
     setOperationId(id);
+    setMode("merge");
+    setPreferences("current");
     setBusy(true);
     try {
       setPreview(await api.portability.preview(picked, id));
     } catch (error) {
       if (error instanceof ApiFailure && error.code === "IMPORT_INVALID") {
-        setPreview({ schemaVersion: null, counts: null, errors: (error.details?.errors as ImportPreview["errors"]) ?? [], destinationEmpty: false, previewToken: null, expiresAt: null });
+        setPreview({ schemaVersion: null, counts: null, errors: (error.details?.errors as ImportPreview["errors"]) ?? [], destination: unknownDestination, previewToken: null, expiresAt: null });
       } else {
         setFailure(errorMessage(error));
       }
@@ -91,16 +98,29 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
 
   const confirm = async () => {
     if (!file || !preview?.previewToken || !operationId) return;
-    const ok = await app.confirm({
+    const { destination } = preview;
+    // Num espaço vazio, o backup ocupa o lugar do conteúdo inicial, com as preferências dele. Se o espaço
+    // ganhar tarefas depois da prévia, juntar não apaga nada.
+    const options = destination.empty ? { mode: "merge" as const, preferences: "backup" as const }
+      : { mode, preferences: mode === "replace" ? "backup" as const : preferences };
+    const ok = await app.confirm(destination.empty ? {
       title: t("Restaurar este backup?"),
       body: t("O backup será restaurado neste espaço."),
       confirmLabel: t("Restaurar"),
+    } : mode === "merge" ? {
+      title: t("Juntar este backup?"),
+      body: t("O conteúdo do backup entra neste espaço. Nada do que já existe é apagado."),
+      confirmLabel: t("Juntar"),
+    } : {
+      title: t("Substituir este espaço?"),
+      body: <>{replaceLoss(destination)}{" "}{t("Não dá para desfazer.")}</>,
+      confirmLabel: t("Substituir"), danger: true,
     });
     if (!ok) return;
     setBusy(true);
     setFailure(null);
     try {
-      setResult(await api.portability.confirm(file, preview.previewToken, operationId));
+      setResult(await api.portability.confirm(file, preview.previewToken, operationId, options));
       toast(t("Backup restaurado"));
       void app.refresh();
     } catch (error) {
@@ -138,17 +158,18 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
             <div key={item.path + item.message} className="field-error"><code>{item.path || t("arquivo")}</code>: {translateMessage(item.message)}</div>
           ))}
           {preview.errors.length > 6 && <div className="field-error">{t("e mais")}{" "}{preview.errors.length - 6} {" "}{t("erros.")}</div>}
-          {!preview.errors.length && !preview.destinationEmpty && (
-            <div style={{ display: "flex", gap: 8, color: "var(--late)", fontWeight: 600, alignItems: "flex-start" }}>
-              <IconAlert className="sm" style={{ marginTop: 2 }} />
-              {t("O destino já tem dados. Use um espaço novo, sem alterações.")}</div>
+          {preview.previewToken && !preview.destination.empty && (
+            <RestoreChoice destination={preview.destination} mode={mode} onMode={setMode} preferences={preferences}
+              onPreferences={setPreferences} disabled={busy} />
           )}
         </>
       )}
       {failure && <div className="field-error" role="alert">{translateMessage(failure)}</div>}
       {!result && (preview?.previewToken || (failure && operationId)) && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {preview?.previewToken && <button type="button" className="btn primary" disabled={busy} onClick={() => void confirm()}>{t("Restaurar")}</button>}
+          {preview?.previewToken && <button type="button" className={`btn ${!preview.destination.empty && mode === "replace" ? "danger" : "primary"}`}
+            disabled={busy} onClick={() => void confirm()}>
+            {preview.destination.empty ? t("Restaurar") : mode === "merge" ? t("Juntar") : t("Substituir")}</button>}
           {failure && operationId && preview?.previewToken && <button type="button" className="btn ghost" onClick={() => void check()}>{t("Verificar resultado")}</button>}
         </div>
       )}
@@ -157,7 +178,7 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
 
   return (
     <SettingsRow icon={<IconUpload />} label={t("Restaurar backup")}
-      hint={t("Restaura um arquivo do Feito num espaço novo, sem alterações. O backup substitui as tarefas iniciais.")}
+      hint={t("Junta um arquivo do Feito a este espaço ou substitui o que há nele. Num espaço novo, o backup ocupa o lugar das tarefas iniciais.")}
       control={<>
         <input ref={fileInput} type="file" accept={`application/json,.json${attachments ? ",application/zip,.zip" : ""}`} className="sr-only" id="import-file" tabIndex={-1}
           aria-hidden="true" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
@@ -166,5 +187,56 @@ function RestoreRow({ attachments }: { attachments: boolean }) {
         </button>
       </>}
       extra={extra} />
+  );
+}
+
+/** Destino de uma prévia que falhou: nada para escolher. */
+const unknownDestination: RestoreDestination = { empty: true, projects: 0, tasks: 0, attachments: 0, sharedProjects: 0, matchingLabels: 0 };
+
+/** O que substituir apaga, numa frase. */
+function replaceLoss({ projects, tasks, attachments, sharedProjects }: RestoreDestination) {
+  const parts = [t("Apaga {0} projetos e {1} tarefas deste espaço, com comentários e histórico.", [projects, tasks])];
+  if (attachments) parts.push(t("Os {0} anexos também são apagados.", [attachments]));
+  if (sharedProjects) parts.push(t("Os links públicos de {0} projetos param de funcionar.", [sharedProjects]));
+  return parts.join(" ");
+}
+
+/** Num espaço com tarefas: juntar ou substituir e, ao juntar, quais preferências ficam. */
+function RestoreChoice({ destination, mode, onMode, preferences, onPreferences, disabled }: {
+  destination: RestoreDestination; mode: RestoreMode; onMode: (mode: RestoreMode) => void;
+  preferences: RestorePreferences; onPreferences: (preferences: RestorePreferences) => void; disabled: boolean;
+}) {
+  const t = useT();
+  const option = <T extends string>(name: string, value: T, current: T, pick: (value: T) => void, label: string, hint: string) => (
+    <label>
+      <input type="radio" name={name} value={value} checked={current === value} disabled={disabled} onChange={() => pick(value)} />
+      <span className="set-text"><span className="set-label">{label}</span><span>{hint}</span></span>
+    </label>
+  );
+  const merged = destination.matchingLabels
+    ? t("{0} etiquetas do backup já existem aqui e viram uma só.", [destination.matchingLabels]) : "";
+  return (
+    <>
+      <fieldset className="choice-pick">
+        <legend>{t("Este espaço não está vazio. Como restaurar?")}</legend>
+        {option("restore-mode", "merge", mode, onMode, t("Juntar a este espaço"),
+          [t("Mantém o que existe e acrescenta o backup. A Entrada do backup vai para o fim da sua."), merged].filter(Boolean).join(" "))}
+        {option("restore-mode", "replace", mode, onMode, t("Substituir este espaço"), replaceLoss(destination))}
+      </fieldset>
+      {mode === "merge" ? (
+        <fieldset className="choice-pick">
+          <legend>{t("Preferências")}</legend>
+          {option("restore-preferences", "current", preferences, onPreferences, t("Manter as atuais"),
+            t("Tema, idioma, fuso horário e o resto continuam como estão."))}
+          {option("restore-preferences", "backup", preferences, onPreferences, t("Usar as do backup"),
+            t("Troca as preferências deste espaço pelas do arquivo."))}
+        </fieldset>
+      ) : (destination.attachments > 0 || destination.sharedProjects > 0) && (
+        <div style={{ display: "flex", gap: 8, color: "var(--late)", fontWeight: 600, alignItems: "flex-start" }}>
+          <IconAlert className="sm" style={{ marginTop: 2 }} />
+          {t("Exporte um backup deste espaço antes, se quiser guardar o que há nele.")}
+        </div>
+      )}
+    </>
   );
 }

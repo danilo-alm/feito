@@ -386,9 +386,9 @@ describe("espaços no navegador", () => {
     request.headers["X-Operation-Id"] = crypto.randomUUID();
     request.body = await backup.blob();
     const restoring = await (await restore.fetch("/api/v1/import/preview", request)).json();
-    expect(restoring).toMatchObject({ destinationEmpty: true, counts: { projects: 2 } });
+    expect(restoring).toMatchObject({ destination: { empty: true }, counts: { projects: 2 } });
     const restored = await restore.fetch("/api/v1/import/confirm", {
-      ...request, headers: { ...request.headers, "X-Preview-Token": restoring.previewToken },
+      ...request, headers: { ...request.headers, "X-Preview-Token": restoring.previewToken, "X-Restore-Mode": "merge", "X-Restore-Preferences": "backup" },
     });
     expect(restored.ok).toBe(true);
     const imported = await (await restore.fetch("/api/v1/projects", init("GET"))).json();

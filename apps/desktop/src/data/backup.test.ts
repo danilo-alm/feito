@@ -2,7 +2,7 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { crc32, readZip } from "@feito/core/portability/zip";
 import { starterIdCount } from "@feito/core/product/starter";
-import type { ImportPreview, SearchResult, TaskAttachments } from "@feito/core/types";
+import type { ImportPreview, RestoreOptions, SearchResult, TaskAttachments } from "@feito/core/types";
 import type { AttachmentFiles } from "./attachments";
 import { createDesktop, type Bridge, type LocalBackup } from "./desktop";
 import { memoryDesktopBridge } from "./memory-bridge";
@@ -85,8 +85,11 @@ function local(extra: Partial<Bridge> = {}, save?: AttachmentFiles["save"]) {
     files: save ? { ...files, save } : files,
     ...extra,
   }, vi.fn());
-  const send = (action: string, body: Blob, id: string, token?: string | null) => client.fetch(`/api/v1/import/${action}`, {
-    method: "POST", body, headers: { "X-Operation-Id": id, ...(token && { "X-Preview-Token": token }) },
+  const send = (action: string, body: Blob, id: string, token?: string | null,
+    { mode, preferences }: RestoreOptions = { mode: "merge", preferences: "backup" }) => client.fetch(`/api/v1/import/${action}`, {
+    method: "POST", body, headers: {
+      "X-Operation-Id": id, ...(token && { "X-Preview-Token": token }), "X-Restore-Mode": mode, "X-Restore-Preferences": preferences,
+    },
   });
   const tasks = async () => (await (await client.fetch("/api/v1/search", {
     method: "POST", body: JSON.stringify({ text: "Pintar" }),
@@ -106,7 +109,7 @@ describe("backup com anexos", () => {
     const { client, send, tasks } = local();
     const id = crypto.randomUUID();
     const preview = await (await send("preview", file, id)).json() as ImportPreview;
-    expect(preview).toMatchObject({ errors: [], destinationEmpty: true, counts: { tasks: 1 }, attachments: { count: 1, size: 4 } });
+    expect(preview).toMatchObject({ errors: [], destination: { empty: true }, counts: { tasks: 1 }, attachments: { count: 1, size: 4 } });
     // Repetir a confirmação não duplica os anexos.
     for (let attempt = 0; attempt < 2; attempt++) expect((await send("confirm", file, id, preview.previewToken)).status).toBe(200);
 
@@ -117,9 +120,9 @@ describe("backup com anexos", () => {
     expect(await content.text()).toBe("foto");
   });
 
-  it("não restaura sobre uma tarefa inicial que recebeu um anexo", async () => {
+  it("junta o backup a uma tarefa inicial que recebeu um anexo, sem perder o anexo", async () => {
     const file = zip(await exported());
-    const { client, send } = local();
+    const { client, send, tasks } = local();
     // O fim do primeiro acesso adiciona o conteúdo inicial.
     await client.fetch("/api/v1/starter", { method: "POST", body: JSON.stringify({
       locale: "en", timezone: "UTC", ids: Array.from({ length: starterIdCount }, () => crypto.randomUUID()),
@@ -129,14 +132,44 @@ describe("backup com anexos", () => {
     })).json() as SearchResult;
     const id = crypto.randomUUID();
     const preview = await (await send("preview", file, id)).json() as ImportPreview;
-    expect(preview.destinationEmpty).toBe(true);
+    expect(preview.destination.empty).toBe(true);
     const upload = await client.fetch(`/api/v1/tasks/${task.id}/attachments`, {
       method: "POST", body: new Blob(["nota"]),
       headers: { "Content-Type": "text/plain", "X-Attachment-Id": crypto.randomUUID(), "X-File-Name": "nota.txt" },
     });
     expect(upload.status).toBe(201);
-    expect((await send("confirm", file, id, preview.previewToken)).status).toBe(409);
-    expect(await (await send("preview", file, crypto.randomUUID())).json()).toMatchObject({ destinationEmpty: false });
+    expect(await (await send("preview", file, crypto.randomUUID())).json())
+      .toMatchObject({ destination: { empty: false, attachments: 1 } });
+    // A prévia viu o espaço vazio; a confirmação junta, e o anexo novo continua.
+    expect((await send("confirm", file, id, preview.previewToken)).status).toBe(200);
+    const kept = await (await client.fetch(`/api/v1/tasks/${task.id}/attachments`, { method: "GET" })).json() as TaskAttachments;
+    expect(kept.attachments).toMatchObject([{ name: "nota.txt" }]);
+    expect(await tasks()).toHaveLength(1);
+  });
+
+  it("substitui o espaço e apaga os arquivos das tarefas que saíram", async () => {
+    const file = zip(await exported());
+    const { client, send, tasks } = local();
+    const old = await (await client.fetch("/api/v1/tasks", {
+      method: "POST", body: JSON.stringify({ title: "Tarefa antiga" }),
+    })).json() as { id: string };
+    const attachmentId = crypto.randomUUID();
+    expect((await client.fetch(`/api/v1/tasks/${old.id}/attachments`, {
+      method: "POST", body: new Blob(["velho"]),
+      headers: { "Content-Type": "text/plain", "X-Attachment-Id": attachmentId, "X-File-Name": "velho.txt" },
+    })).status).toBe(201);
+    const id = crypto.randomUUID();
+    const preview = await (await send("preview", file, id)).json() as ImportPreview;
+    expect(preview.destination).toMatchObject({ empty: false, projects: 0, tasks: 1, attachments: 1 });
+    expect((await send("confirm", file, id, preview.previewToken, { mode: "replace", preferences: "backup" })).status).toBe(200);
+    expect((await client.fetch(`/api/v1/attachments/${attachmentId}/content`, { method: "GET" })).status).toBe(404);
+    const search = await (await client.fetch("/api/v1/search", {
+      method: "POST", body: JSON.stringify({ text: "Tarefa antiga" }),
+    })).json() as SearchResult;
+    expect(search.results).toEqual([]);
+    const [task] = await tasks();
+    const list = await (await client.fetch(`/api/v1/tasks/${task.id}/attachments`, { method: "GET" })).json() as TaskAttachments;
+    expect(list.attachments).toMatchObject([{ name: "foto.jpg" }]);
   });
 
   it("recusa na prévia um ZIP incompleto, de outro app ou sem um dos arquivos", async () => {

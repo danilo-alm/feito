@@ -15,7 +15,7 @@ export function LocalNotice() {
   const limits = [
     { icon: <IconMonitor />, title: t("Sem sincronização"), text: t("O que você criar aqui não aparece em outros aparelhos nem em outros navegadores.") },
     { icon: <IconPaperclip />, title: t("Sem anexos nem compartilhamento"), text: t("Enviar fotos, arquivos e áudios ou compartilhar um projeto exige uma conta.") },
-    { icon: <IconDownload />, title: t("Sem cópia no servidor"), text: t("Se você limpar os dados do site, perde as tarefas. Para ter uma cópia, exporte um backup em Ajustes → Dados.") },
+    { icon: <IconDownload />, title: t("Sem cópia no servidor"), text: t("Se você limpar os dados do site, perde as tarefas. Para ter uma cópia, exporte um backup em Conta → Dados deste espaço.") },
   ];
   // O caminho fica em destaque no meio da frase, na posição que cada idioma pedir.
   const [before, after] = t("Se precisar desses recursos, entre em uma conta em {0}. A conta abre em um espaço separado, e as tarefas daqui não são copiadas para ela.", ["\n"]).split("\n");

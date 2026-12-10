@@ -109,7 +109,7 @@ describe("conteúdo inicial", () => {
     const source = await run(newWorkspace(), "POST", "/tasks", { title: "Do backup" });
     const { document } = exportLocalWorkspace(source.workspace);
     const workspace = await starterWorkspace();
-    expect(restoreLocalWorkspace(workspace, document).tasks.map(({ data }) => data.title)).toEqual(["Do backup"]);
+    expect(restoreLocalWorkspace(workspace, document, { mode: "merge", preferences: "backup" }).workspace.tasks.map(({ data }) => data.title)).toEqual(["Do backup"]);
 
     const task = workspace.tasks[0];
     const section = workspace.sections[0];

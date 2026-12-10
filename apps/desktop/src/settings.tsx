@@ -32,34 +32,28 @@ function FocusTraySettings() {
   );
 }
 
-/**
- * Mesmos grupos dos Ajustes do web, com os espaços de trabalho no lugar da conta.
- */
+/** Mesmos grupos dos Ajustes do web. Os dados do espaço ficam na página Espaços de trabalho. */
 export function DesktopSettings() {
   const t = useT();
   const route = useRoute();
-  const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
-
-  const paused = status.active === "server" && status.server?.syncPaused === true;
-  const importsAvailable = status.active === "local"
-    || (!paused && status.sync !== "offline" && status.sync !== "login");
-
   return (
-    <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências e seus dados.")} version={version}
-      openSupportPage={openSupportPage}
-      data={<DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} />} mcp={<McpSettings />}
-      general={focusTrayPlatform && <FocusTraySettings />} />
+    <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências deste app.")} version={version}
+      openSupportPage={openSupportPage} mcp={<McpSettings />} general={focusTrayPlatform && <FocusTraySettings />} />
   );
 }
 
-/** Página Espaços de trabalho, aberta pelo menu do nome. */
+/** Página Espaços de trabalho, aberta pelo menu do nome: os espaços e os dados do espaço aberto. */
 export function DesktopSpaces() {
   const t = useT();
   const app = useApp();
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
+  const paused = status.active === "server" && status.server?.syncPaused === true;
+  const importsAvailable = status.active === "local"
+    || (!paused && status.sync !== "offline" && status.sync !== "login");
   return (
     <AccountPage title={t("Espaços de trabalho")} hint={t("Cada espaço tem as suas tarefas. Troque quando quiser.")}>
       <SpaceManager status={status} confirm={app.confirm} />
+      {status.active !== "none" && <DataSettings importsAvailable={importsAvailable} paused={paused} attachments={status.active === "local"} />}
     </AccountPage>
   );
 }

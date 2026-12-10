@@ -434,7 +434,9 @@ test.describe("telas do dia a dia", () => {
     const follow = page.getByRole("switch", { name: "Seguir o sistema" });
     await follow.click();
     await expect(follow).toBeChecked();
-    await openSettingsSection(page, "Dados");
+    // Os dados do espaço ficam na página Conta.
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { name: "Dados deste espaço" })).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Exportar", exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/^feito-dados-\d{4}-\d{2}-\d{2}\.json$/);

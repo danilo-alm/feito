@@ -273,7 +273,7 @@ describe("single-process product cache", () => {
     const preview = await target("POST", "/import/preview", undefined, { raw: file });
     const { previewToken } = await payload<{ previewToken: string }>(preview);
     const confirm = () => target("POST", "/import/confirm", undefined, { raw: file, headers: {
-      "X-Operation-Id": preview.headers.get("X-Operation-Id")!, "X-Preview-Token": previewToken,
+      "X-Operation-Id": preview.headers.get("X-Operation-Id")!, "X-Preview-Token": previewToken, "X-Restore-Mode": "merge", "X-Restore-Preferences": "backup",
     } });
 
     expect((await today(target)).today).toEqual([]);

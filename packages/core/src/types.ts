@@ -353,11 +353,30 @@ export type ImportCounts = {
   occurrences: number;
 };
 
+/** The open space as a backup restoration sees it. */
+export type RestoreDestination = {
+  /** Only the Inbox, or the initial content nobody changed: the backup takes its place without a choice. */
+  empty: boolean;
+  /** What replacing the space removes. `projects` leaves out the Inbox. */
+  projects: number;
+  tasks: number;
+  attachments: number;
+  sharedProjects: number;
+  /** Backup labels that join a label with the same name when merging. */
+  matchingLabels: number;
+};
+
+/** Merging keeps what is in the space and adds the backup; replacing deletes it first. */
+export type RestoreMode = "merge" | "replace";
+/** Which preferences stay after the restoration. */
+export type RestorePreferences = "current" | "backup";
+export type RestoreOptions = { mode: RestoreMode; preferences: RestorePreferences };
+
 export type ImportPreview = {
   schemaVersion: number | null;
   counts: ImportCounts | null;
   errors: { path: string; message: string }[];
-  destinationEmpty: boolean;
+  destination: RestoreDestination;
   previewToken: string | null;
   expiresAt: string | null;
   /** Only in the desktop app, for a backup with attachments. */
