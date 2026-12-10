@@ -49,6 +49,7 @@ async function dragWithMouse(page: Page, source: Locator, target: Locator, offse
 }
 
 test("reordena projetos e etiquetas da barra lateral com o mouse, o teclado e o menu", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("feito:project-shortcut-key", "Alt"));
   await openApp(page);
   await expect(sidebarProjects(page)).toHaveCount(3);
   expect(await sidebarNames(page, ".proj-row")).toEqual(["Casa", "Trabalho", "Viagem", "agora", "depois"]);
@@ -70,7 +71,7 @@ test("reordena projetos e etiquetas da barra lateral com o mouse, o teclado e o 
   await expect(sidebarLabels(page)).toHaveText(["depois", "agora"]);
   await expect.poll(() => savedOrder(page)).toEqual({ projects: ["Viagem", "Trabalho", "Casa"], labels: ["depois", "agora"] });
 
-  await page.keyboard.press("Control+1");
+  await page.keyboard.press("Alt+1");
   await expect(page.getByRole("heading", { name: "Viagem", level: 1 })).toBeVisible();
 });
 

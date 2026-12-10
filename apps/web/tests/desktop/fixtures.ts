@@ -8,6 +8,7 @@ import type { LocalChanges } from "@feito/core/product/changeset";
 import type { MutationScope } from "@feito/core/product/port";
 import type { Operation, Replica, SnapshotChanges } from "@feito/core/product/replica";
 import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/sqlite-batches";
+import type { AttachmentStorage } from "@feito/core/types";
 import { version as appVersion } from "../../../desktop/package.json";
 
 export const test = base.extend({
@@ -598,6 +599,13 @@ export async function mockDesktop(
               if (args?.path === "/api/health/live") return { status: 200, body: { status: "ok", version: initial?.serverVersion ?? appVersion } };
               const remote = meta?.remotes.find((r) => r.id === meta!.currentServerId) ?? meta?.remotes[0];
               if (!remote) throw new Error("Servidor não configurado");
+              if (args?.path === "/api/v1/storage") {
+                return { status: 200, body: {
+                  bytes: 0, count: 0, taskCount: 0,
+                  open: 0, completed: 0, archived: 0, measuring: 0,
+                  largest: [], retentionDays: null,
+                } satisfies AttachmentStorage };
+              }
               if (args?.path === "/api/v1/auth/logout") return { status: 204, body: null };
               if (args?.path?.startsWith("/api/v1/mcp-keys")) {
                 if (args.method === "GET") return { status: 200, body: { keys: mcpKeys } };

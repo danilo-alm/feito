@@ -10,9 +10,8 @@ for (const width of [320, 390]) {
     await expect(title("Ajustes")).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
     const rows = page.locator(".set-list a");
-    await expect(rows).toHaveCount(5);
     // Os espaços de trabalho, o perfil e os arquivados abrem pelo menu do nome, fora dos Ajustes.
-    await expect(rows.first()).toContainText("Geral");
+    await expect(rows.locator(".set-label")).toHaveText(["Geral", "Aparência", "Ambiente", "MCP"]);
     for (const label of await rows.locator(".set-label").all()) {
       expect(await label.evaluate((node) => node.getClientRects()[0].height)).toBeLessThan(24);
     }
