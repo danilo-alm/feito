@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "linux")]
+mod button_layout;
 mod download;
 mod focus_tray;
 #[cfg(target_os = "macos")]
@@ -72,7 +74,11 @@ fn main() {
             } else {
                 builder
             };
+            #[cfg(target_os = "linux")]
+            let builder = builder.initialization_script(button_layout::initialization_script());
             let _window = builder.build()?;
+            #[cfg(target_os = "linux")]
+            button_layout::watch(&_window);
             #[cfg(target_os = "macos")]
             if history_swipe_enabled {
                 history_swipe::listen(&_window)?;

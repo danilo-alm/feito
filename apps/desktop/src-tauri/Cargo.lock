@@ -1117,6 +1117,7 @@ dependencies = [
  "cookie",
  "dirs",
  "fs4",
+ "gtk",
  "hkdf",
  "keyring",
  "objc2",

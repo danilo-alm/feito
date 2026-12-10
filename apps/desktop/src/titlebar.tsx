@@ -1,11 +1,12 @@
 import { useT } from "@feito/ui/components/language";
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { IconChevronLeft, IconChevronRight } from "@feito/ui/components/icons";
 import { TitlebarContext } from "@feito/ui/components/titlebar";
 import { useOnboardingShowing } from "@feito/ui/client/onboarding";
 import { desktop } from "./data/native";
+import { useButtonLayout, type WindowButton } from "./window-controls";
 import { useHistoryNavigation, usePathname } from "./platform/navigation";
 
 export type TitlebarPlatform = "macos" | "windows" | "linux";
@@ -83,7 +84,7 @@ function IconSidebar() {
   );
 }
 
-function WindowControls({ platform, maximized }: { platform: "windows" | "linux"; maximized: boolean }) {
+function WindowControls({ platform, maximized, buttons }: { platform: "windows" | "linux"; maximized: boolean; buttons: WindowButton[] }) {
   const t = useT();
   const control = (label: string, action: () => Promise<void>, glyph: ReactNode, kind: string) => (
     <button type="button" className={`tb-win tb-win-${kind}`} aria-label={label} data-tooltip={label}
@@ -93,21 +94,24 @@ function WindowControls({ platform, maximized }: { platform: "windows" | "linux"
   );
   const win = isTauri() ? getCurrentWindow() : null;
   const windows = platform === "windows";
-  return (
-    <div className="tb-window">
-      {control(t("Minimizar"), () => win!.minimize(), windows
+  const glyphs: Record<WindowButton, () => ReactNode> = {
+    minimize: () => control(t("Minimizar"), () => win!.minimize(), windows
         ? <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg>
-        : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 10.5h7" /></svg>, "min")}
-      {control(maximized ? t("Restaurar") : t("Maximizar"), () => win!.toggleMaximize(), maximized
+        : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 10.5h7" /></svg>, "min"),
+    maximize: () => control(maximized ? t("Restaurar") : t("Maximizar"), () => win!.toggleMaximize(), maximized
         ? (windows
           ? <svg viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7" rx="1" /><path d="M2.5 2.5V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1" /></svg>
           : <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.25" y="6.25" width="5.5" height="5.5" rx="1" /><path d="M6.25 6.25V4.75a.5.5 0 0 1 .5-.5h4.5a.5.5 0 0 1 .5.5v4.5a.5.5 0 0 1-.5.5h-1.5" /></svg>)
         : (windows
           ? <svg viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" rx="1" /></svg>
-          : <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.75" y="4.75" width="6.5" height="6.5" rx="1" /></svg>), "max")}
-      {control(t("Fechar"), () => win!.close(), windows
+          : <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.75" y="4.75" width="6.5" height="6.5" rx="1" /></svg>), "max"),
+    close: () => control(t("Fechar"), () => win!.close(), windows
         ? <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9" /></svg>
-        : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 5.25l5.5 5.5M10.75 5.25l-5.5 5.5" /></svg>, "close")}
+        : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 5.25l5.5 5.5M10.75 5.25l-5.5 5.5" /></svg>, "close"),
+  };
+  return (
+    <div className="tb-window">
+      {buttons.map((button) => <Fragment key={button}>{glyphs[button]()}</Fragment>)}
     </div>
   );
 }
@@ -192,6 +196,9 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
   const space = status.active === "server" ? `server:${status.server?.origin ?? ""}` : "local";
   const [collapsed, setCollapsed] = useState(() => readCollapsed(space));
   const mac = platform === "macos";
+  // Botões da janela no começo da faixa (sempre no macOS; no Linux, se o sistema pedir): a faixa usa o layout do macOS.
+  const buttons = useButtonLayout(platform);
+  const controlsStart = mac || buttons.start.length > 0;
   const backKey = mac ? "⌘[" : "Alt+←";
   const forwardKey = mac ? "⌘]" : "Alt+→";
   const sidebarShortcut = mac ? "⌘\\" : "Ctrl+\\";
@@ -225,6 +232,12 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
       return next;
     });
   };
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-controls-start", controlsStart);
+    root.toggleAttribute("data-controls-end", buttons.end.length > 0);
+  }, [controlsStart, buttons.end.length]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -271,7 +284,7 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
   });
 
   const sidebarLabel = collapsed ? t("Mostrar menu lateral") : t("Recolher menu lateral");
-  // No Windows e no Linux, com o menu aberto, as setas sobem para o canto do menu, que não tem os botões da janela.
+  // Sem botões da janela no começo da faixa, com o menu aberto, as setas sobem para o canto do menu.
   // O CSS mostra uma das duas cópias conforme a largura e o menu.
   const nav = (place: string) => (
     <div className={`tb-nav ${place} tb-app`}>
@@ -290,20 +303,21 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
         </>}
         <div className="tb-row">
           <div className="tb-lead tb-app">
+            {!mac && buttons.start.length > 0 && <WindowControls platform={platform} maximized={maximized} buttons={buttons.start} />}
             {workspace && (
               <button type="button" className="tb-btn tb-sidebar" aria-label={sidebarLabel} data-tooltip={`${sidebarLabel} (${sidebarShortcut})`}
                 aria-expanded={!collapsed} aria-keyshortcuts={mac ? "Meta+\\" : "Control+\\"} onClick={toggleSidebar}>
                 <IconSidebar />
               </button>
             )}
-            {workspace && !mac && nav("tb-nav-lead")}
+            {workspace && !controlsStart && nav("tb-nav-lead")}
           </div>
           <div className="tb-main">
             {!onboarding && nav("tb-nav-main")}
             <div className="tb-title" ref={setTitle} />
             <div className="tb-end">
               <div className="tb-tools tb-app" ref={setTools} />
-              {!mac && <WindowControls platform={platform} maximized={maximized} />}
+              {!mac && buttons.end.length > 0 && <WindowControls platform={platform} maximized={maximized} buttons={buttons.end} />}
             </div>
           </div>
         </div>

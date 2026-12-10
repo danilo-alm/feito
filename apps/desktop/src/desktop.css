@@ -22,6 +22,11 @@
   --tb-lead: 80px;
 }
 
+/* Linux com botões da janela no começo da faixa: eles ficam no canto, como os do fim. */
+.desktop-overlay[data-titlebar="linux"][data-controls-start]:not([data-fullscreen]) {
+  --tb-lead: 4px;
+}
+
 /* Evita o efeito elástico horizontal do WebKit enquanto o gesto ainda é classificado. */
 .desktop-overlay[data-titlebar="macos"] {
   overscroll-behavior-x: none;
@@ -130,15 +135,15 @@
   align-items: center;
   gap: 8px;
   height: 100%;
+  padding-inline-end: 16px;
+}
+
+.desktop-overlay[data-controls-end] .tb-end {
   padding-inline-end: 4px;
 }
 
 .desktop-overlay[data-titlebar="windows"] .tb-end {
   padding-inline-end: 0;
-}
-
-.desktop-overlay[data-titlebar="macos"] .tb-end {
-  padding-inline-end: 16px;
 }
 
 .tb-tools-wide {
@@ -459,17 +464,17 @@ html:has(.dialog-wrap:not([data-state="exiting"])) .tb::after {
     padding-inline-start: 16px;
   }
 
-  /* Windows e Linux: com o menu aberto, Recolher menu fica no canto e as setas no fim da parte do menu. */
-  .desktop-overlay:not([data-titlebar="macos"])[data-sidebar="open"] .tb-sidebar {
+  /* Sem botões da janela no começo da faixa (Windows e Linux): com o menu aberto, Recolher menu fica no canto e as setas no fim da parte do menu. */
+  .desktop-overlay:not([data-controls-start])[data-sidebar="open"] .tb-sidebar {
     margin-inline-start: 0;
   }
 
-  .desktop-overlay:not([data-titlebar="macos"])[data-sidebar="open"] .tb-nav-lead {
+  .desktop-overlay:not([data-controls-start])[data-sidebar="open"] .tb-nav-lead {
     display: flex;
     margin-inline-start: auto;
   }
 
-  .desktop-overlay:not([data-titlebar="macos"])[data-sidebar="open"] .tb-nav-main {
+  .desktop-overlay:not([data-controls-start])[data-sidebar="open"] .tb-nav-main {
     display: none;
   }
 
