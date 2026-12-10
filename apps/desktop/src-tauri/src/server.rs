@@ -383,7 +383,10 @@ fn import_headers(upload: &ImportUpload) -> Result<HeaderMap, &'static str> {
             RestorePreferences::Backup => "backup",
         };
         headers.insert("x-restore-mode", HeaderValue::from_static(mode));
-        headers.insert("x-restore-preferences", HeaderValue::from_static(preferences));
+        headers.insert(
+            "x-restore-preferences",
+            HeaderValue::from_static(preferences),
+        );
     }
     Ok(headers)
 }
