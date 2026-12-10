@@ -121,7 +121,8 @@ export function useTaskView(): TaskView {
   return value;
 }
 
-export const isDragging = () => !!document.querySelector(".drag-overlay");
+/** Arraste em curso ou seção pousando: o layout está no meio de uma animação e o FLIP não deve fotografá-lo. */
+export const isDragging = () => !!document.querySelector(".drag-overlay, [data-section-landing]");
 
 export type TaskSelection = { id: string; order: readonly string[] };
 

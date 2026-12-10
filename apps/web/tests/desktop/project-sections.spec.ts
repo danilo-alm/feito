@@ -84,12 +84,16 @@ for (const layout of ["Lista", "Painel", "Tabela"] as const) {
         function record(event: Event) {
           if (!(event instanceof TransitionEvent) || event.propertyName !== property) return;
           if (section.hasAttribute("data-section-source")) phases.collapse = true;
-          else if (phases.collapse) {
-            phases.expand = true;
-            section.removeEventListener("transitionrun", record);
-          }
         }
         section.addEventListener("transitionrun", record);
+        // Ao pousar, a seção cresce por Web Animations, que sobrevivem à troca de lugar no DOM.
+        const landing = new MutationObserver(() => {
+          if (!phases.collapse || !section.hasAttribute("data-section-landing")) return;
+          phases.expand = section.getAnimations({ subtree: true }).length > 0;
+          landing.disconnect();
+          section.removeEventListener("transitionrun", record);
+        });
+        landing.observe(section, { attributes: true, attributeFilter: ["data-section-landing"] });
         return phases;
       }, board ? "clip-path" : "grid-template-rows");
       const targetX = board ? to.x + to.width / 2 : from.x + from.width / 2;

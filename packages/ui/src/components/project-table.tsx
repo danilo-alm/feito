@@ -15,7 +15,7 @@ import { IconArrowUp, IconCalendar, IconCheck, IconFlag, IconMore, IconPlus, Ico
 import { useT } from "./language";
 import { DatePicker, PriorityMenu } from "./pickers";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
-import { SectionDropGap, SectionGrip, useDraggedSection } from "./section-order";
+import { SectionDropGap, SectionGrip, useDraggedSection, useLandingSection } from "./section-order";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
 import { Checkbox, clearTaskSelection, taskMenu, TaskRing, type ArrangeItem } from "./task-row";
@@ -397,7 +397,8 @@ function TableSection({ sectionId, title, disabled, source, children }: {
   sectionId: string | null; title?: string; disabled: boolean; source: boolean; children: ReactNode;
 }) {
   const drop = useTaskGroupDrop(sectionId, disabled);
-  return <tbody {...drop} data-section-source={source || undefined} inert={source} aria-hidden={source || undefined} aria-label={title}>{children}</tbody>;
+  const landing = useLandingSection() === sectionId;
+  return <tbody {...drop} data-section-source={source || undefined} data-section-landing={landing || undefined} inert={source} aria-hidden={source || undefined} aria-label={title}>{children}</tbody>;
 }
 
 function TableCell({ children, collapsed, header, colSpan, flip }: {

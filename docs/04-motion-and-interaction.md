@@ -116,7 +116,7 @@ function Painel({ open, children }: { open: boolean; children: ReactNode }) {
 - Pausa durante um arraste (`.drag-overlay` presente), porque o `@dnd-kit` mede posições. Ao soltar, `flipFrom(id, rect)` faz o item partir de onde a prévia estava.
 - Não anima quando a lista é trocada inteira (outra rota, outro projeto, outra semana) e limita a 8 fantasmas por mudança.
 
-Ao arrastar uma seção pelo puxador, suas tarefas se recolhem e o espaço no destino acompanha o tamanho da prévia do título. O arraste é vertical na Lista e na Tabela e horizontal no Painel. Ao soltar, a seção se expande na posição escolhida. O puxador também abre o menu de movimento por clique ou teclado.
+Ao arrastar uma seção pelo puxador, suas tarefas se recolhem e o espaço no destino acompanha o tamanho da prévia do título. O arraste é vertical na Lista e na Tabela e horizontal no Painel. A origem se recolhe no mesmo ritmo em que o espaço se abre. Ao soltar, a seção toma o lugar do espaço no mesmo quadro e cresce a partir do tamanho dele, por Web Animations (que resistem à troca de lugar no DOM), enquanto as vizinhas acompanham pelo fluxo normal; o FLIP fica pausado durante esse pouso. O puxador também abre o menu de movimento por clique ou teclado.
 
 ## 5. Acessibilidade e robustez
 

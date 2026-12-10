@@ -49,16 +49,22 @@ function orderSections(page: ProjectPage | undefined, sectionIds: string[]) {
   };
 }
 
+/** Ordem das seções depois de mover `id` para junto da âncora, ou `null` se a âncora não existe. */
+export function movedSectionOrder(sectionIds: readonly string[], id: string, anchor: SectionAnchor) {
+  if (!sectionIds.includes(id)) return null;
+  const order = sectionIds.filter((sectionId) => sectionId !== id);
+  const before = "beforeSectionId" in anchor;
+  const index = order.indexOf(before ? anchor.beforeSectionId : anchor.afterSectionId);
+  if (index < 0) return null;
+  order.splice(before ? index : index + 1, 0, id);
+  return order;
+}
+
 export async function moveProjectSection(projectId: string, id: string, anchor: SectionAnchor) {
   const key = `project:${projectId}`;
   const apply = (page: ProjectPage | undefined) => {
-    if (!page?.sections.some((section) => section.id === id)) return page;
-    const sectionIds = page.sections.map((section) => section.id).filter((sectionId) => sectionId !== id);
-    const before = "beforeSectionId" in anchor;
-    const index = sectionIds.indexOf(before ? anchor.beforeSectionId : anchor.afterSectionId);
-    if (index < 0) return page;
-    sectionIds.splice(before ? index : index + 1, 0, id);
-    return orderSections(page, sectionIds);
+    const sectionIds = page && movedSectionOrder(page.sections.map((section) => section.id), id, anchor);
+    return sectionIds ? orderSections(page, sectionIds) : page;
   };
   const section = getQueryData<ProjectPage>(key)?.sections.find((item) => item.id === id);
   if (!section) return;

@@ -3235,6 +3235,13 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .task-card .drop-gap>.ins{inset-inline:14px}
 /* Aberto, o grupo deixa a sombra do cartão e o puxador aparecerem; a troca espera a abertura terminar. */
 .flat-group-content:not([data-collapsed])>.flat-group-content-inner,.section-contents:not([data-collapsed])>.section-contents-inner{overflow:visible;transition:overflow 0s var(--dur-base);transition-behavior:allow-discrete}
+/* Arraste de seção: a origem se recolhe no mesmo ritmo em que o espaço se abre, e o espaço já nasce fechado. */
+[data-section-source] .section-contents[data-collapsed]{transition-duration:var(--dur-base);transition-timing-function:var(--ease-in-out)}
+.drop-gap[data-section-gap]{transition-timing-function:var(--ease-in-out)}
+@starting-style{.drop-gap[data-section-gap][data-open]{height:0}.board>.section-column-gap[data-open]{width:0}}
+/* Ao pousar, a seção cresce por animações em JavaScript, que resistem à troca de lugar no DOM; as transições ficam de fora. */
+[data-section-landing] :is(.section-contents,.col-body),.project-content .board>.column[data-section-landing]{transition:none}
+[data-section-landing] .section-contents>.section-contents-inner{overflow:clip}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
   .task-card .task{padding:12px}
   .task-card .task.sub{padding-inline-start:calc(12px + var(--task-depth,1) * var(--task-indent-step,30px))}

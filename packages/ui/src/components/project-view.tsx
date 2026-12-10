@@ -39,7 +39,7 @@ import { usePageFilter } from "./page-filter";
 import { ProjectEmptyState } from "./project-empty-state";
 import { colorValue, Glyph, ProjectStyleButton } from "./project-style";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
-import { SectionDropGap, SectionGrip, SectionOrderProvider, useDraggedSection, useSectionOrder } from "./section-order";
+import { SectionDropGap, SectionGrip, SectionOrderProvider, useDraggedSection, useLandingSection, useSectionOrder } from "./section-order";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot, CreateSlot, useStartCreate } from "./task-editor";
 import { TaskRow, type ArrangeItem, type InsertSide, type SubtaskToggle } from "./task-row";
@@ -560,7 +560,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         </div>}
       </Dialog>
       <ViewToolsProvider value={viewTools.slot}>
-      <div className="project-content" ref={projectContent} data-section-drag={sectionOrder.context.drag || sectionOrder.context.settling ? "" : undefined}>
+      <div className="project-content" ref={projectContent} data-section-drag={sectionOrder.context.drag || sectionOrder.context.landing ? "" : undefined}>
         <div style={{ padding: "4px 32px 0" }} className="project-head">
           <div className={wide ? "" : "col"}>
             <div className="page-h" onContextMenu={contextMenu.onContextMenu}>
@@ -728,8 +728,9 @@ function GroupDrop({ sectionId, className, children, label, board = false, id, h
 }) {
   const drop = useTaskGroupDrop(sectionId);
   const source = useDraggedSection() === sectionId;
+  const landing = useLandingSection() === sectionId;
   return (
-    <section {...drop} id={id} hidden={hidden} className={className} data-section-source={source || undefined}
+    <section {...drop} id={id} hidden={hidden} className={className} data-section-source={source || undefined} data-section-landing={landing || undefined}
       aria-label={label} inert={source} aria-hidden={source || undefined}>
       {!board && sectionId !== null ? <SectionContents collapsed={source}>{children}</SectionContents> : children}
     </section>
