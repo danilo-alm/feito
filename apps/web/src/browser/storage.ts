@@ -2,6 +2,7 @@ import type { Workspace } from "@feito/core/product/local-executor";
 import type { QueueEntry } from "@feito/core/product/queue-entries";
 import type { Operation, Replica, ReplicaUpdate } from "@feito/core/product/replica";
 import type { ImportResult, User } from "@feito/core/types";
+import type { StoredDraft } from "@feito/ui/client/task-drafts";
 
 export type Space = { kind: "none" } | { kind: "local" } | { kind: "account"; user: User };
 export type LocalSpace = { workspace: Workspace; imports?: Record<string, { binding: string; result: ImportResult }> };
@@ -50,6 +51,13 @@ export type BrowserReconcileResult =
   | { conflict: true }
   | { syncError: { state: "login" | "offline" | "error"; message: string; blocked?: string; identityChanged?: boolean } };
 
+/** Rascunho de tarefa do espaço aberto na seleção `epoch`; só neste navegador. */
+export type BrowserDraftRequest = { spaceId: string; epoch: string; context: string } & (
+  | { kind: "read" }
+  | { kind: "write"; draft: StoredDraft }
+  | { kind: "remove" }
+);
+
 export type BrowserStorage = {
   read(): Promise<BrowserRecord>;
   summary?(): Promise<BrowserSummary>;
@@ -58,6 +66,7 @@ export type BrowserStorage = {
   claim?(epoch: string, done: readonly string[]): Promise<BrowserClaim>;
   reconcile?(epoch: string, update: BrowserReconcileUpdate): Promise<BrowserReconcileResult>;
   commit(generation: number, update: BrowserUpdate): Promise<boolean>;
+  draft?(request: BrowserDraftRequest): Promise<StoredDraft | null>;
 };
 
 export function accountReplica(record: BrowserRecord) {

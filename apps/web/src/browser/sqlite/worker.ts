@@ -5,6 +5,7 @@ import { accountReplica, type BrowserClaim, type BrowserReconcileResult, type Br
 import { createProfileStorage } from "./profile-storage";
 import { createSqliteStorage, migrateSqlite, queryFiles } from "./storage";
 import { createSqliteProduct } from "./product";
+import { createDraftStorage } from "./drafts";
 import type { StorageRequest, StorageResponse, StorageValue } from "./protocol";
 
 declare const sqliteMigrations: string[];
@@ -48,7 +49,7 @@ async function open() {
       Object.entries(queryFiles).map(([key, file]) => [key, sqliteQueries[file]]),
     ) as Parameters<typeof createSqliteStorage>[1]);
     return {
-      ...storage, product: createSqliteProduct(storage, scoped),
+      ...storage, product: createSqliteProduct(storage, scoped), draft: createDraftStorage(db, sqliteQueries),
       queue() {
         const record = storage.read();
         const replica = record && accountReplica(record);
@@ -108,6 +109,8 @@ self.addEventListener("message", ({ data }: MessageEvent<StorageRequest>) => {
           case "reconcile": return storage.reconcile(data.epoch, data.update);
           case "commit": return storage.commit(data.generation, data.update);
           case "product": return storage.product(data.request);
+          // Um rascunho que não existe é `null`, não uma seleção ausente.
+          case "draft": return storage.draft(data.request);
         }
       });
       if (value === undefined) throw new Error("Missing SQLite workspace selection");

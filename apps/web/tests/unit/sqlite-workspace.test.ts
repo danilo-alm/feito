@@ -18,6 +18,7 @@ const migrations = [
   readSql("migrations/004-profile.sql"),
   readSql("migrations/005-attachment-counts.sql"),
   readSql("migrations/006-deadline.sql"),
+  readSql("migrations/007-task-drafts.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(

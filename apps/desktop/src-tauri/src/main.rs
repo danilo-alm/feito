@@ -111,6 +111,7 @@ fn main() {
             workspace::copies::attachment_copies,
             workspace::copies::save_attachment_copy,
             workspace::copies::read_attachment_copy,
+            workspace::drafts::task_drafts,
             download::save_download,
             mcp::start_mcp,
             mcp::stop_mcp,

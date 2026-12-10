@@ -8,6 +8,7 @@ import { clearScrollPositions } from "@feito/ui/client/scroll-memory";
 import { forgetRoute } from "@feito/ui/client/last-route";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
+import { configureDrafts, type StoredDraft } from "@feito/ui/client/task-drafts";
 import { clearInlineCreateQueues } from "@feito/ui/components/task-editor";
 import { createBrowserSqliteStorage } from "./sqlite/client";
 import { createBrowserWorkspace, initialStatus, type SyncReport } from "./workspace";
@@ -67,9 +68,11 @@ function network(url: string, init: ApiInit): Promise<Response> {
   });
 }
 
+const storage = createBrowserSqliteStorage(process.env.FEITO_SQLITE_WORKER!);
+
 export const workspace = createBrowserWorkspace({
   network,
-  storage: createBrowserSqliteStorage(process.env.FEITO_SQLITE_WORKER!),
+  storage,
   exclusive: async (name, run) => await (navigator.locks ? navigator.locks.request("feito:browser:" + name, run) : run()),
   changed: signalChange,
   report: signalSync,
@@ -88,8 +91,34 @@ export function persistBrowserData() {
   } catch { /* A permissão opcional não impede abrir o espaço. */ }
 }
 
+/** Rascunhos de tarefas no mesmo SQLite, presos à seleção aberta: sair da conta apaga os dela junto com o espaço. */
+function draftStore() {
+  const draft = storage.draft!;
+  // Mesmos identificadores de espaço do armazenamento (sqlite/profile-storage.ts).
+  const open = () => {
+    const { epoch, space } = workspace.getStatus();
+    const spaceId = space.kind === "account" ? "account:" + space.user.id : space.kind === "local" ? "local" : null;
+    return spaceId ? { spaceId, epoch } : null;
+  };
+  return {
+    read: async (context: string) => {
+      const selection = open();
+      return selection ? await draft({ kind: "read", ...selection, context }) : null;
+    },
+    write: async (context: string, value: StoredDraft) => {
+      const selection = open();
+      if (selection) await draft({ kind: "write", ...selection, context, draft: value });
+    },
+    remove: async (context: string) => {
+      const selection = open();
+      if (selection) await draft({ kind: "remove", ...selection, context });
+    },
+  };
+}
+
 export function startBrowserWorkspace() {
   configureApi({ fetch: workspace.fetch, onAuthFailure: undefined });
+  configureDrafts(draftStore());
 
   let stream: EventSource | undefined;
   let epoch: string | undefined;
@@ -189,5 +218,6 @@ export function startBrowserWorkspace() {
     window.removeEventListener("focus", reconnect);
     window.removeEventListener("pageshow", reconnect);
     document.removeEventListener("visibilitychange", visible);
+    configureDrafts(null);
   };
 }

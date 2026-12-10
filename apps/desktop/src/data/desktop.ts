@@ -21,6 +21,7 @@ import { restoreOptions } from "@feito/core/portability/restore-options";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { createThumbnail } from "@feito/ui/client/thumbnail";
+import type { DraftStore, StoredDraft } from "@feito/ui/client/task-drafts";
 import { withCopy, type AttachmentCopies } from "./attachment-copies";
 import {
   attachmentDto, attachmentLimit, localAttachments, maxBytes as maxFileBytes, newAttachment, thumbnailInput,
@@ -167,6 +168,12 @@ export type DesktopReplayCommit = {
   touched: TouchedRecords;
 };
 
+/** Rascunho de tarefa do espaço aberto; só neste computador. `clear` esquece os de um espaço. */
+export type DesktopDraftRequest =
+  | ({ spaceId: string; epoch: string; context: string } & ({ kind: "read" } | { kind: "remove" } | ({ kind: "write" } & DraftWrite)))
+  | { kind: "clear"; spaceId: string };
+type DraftWrite = { title: string | null; description: string | null; savedAt: string };
+
 export type Bridge = {
   readMeta(): Promise<SpaceMeta | null>;
   writeSpace(generation: number | null, update: SpaceWrite): Promise<SpaceMeta>;
@@ -190,6 +197,8 @@ export type Bridge = {
   copies?: AttachmentCopies;
   /** Grava o documento em Downloads, com os anexos das tarefas dele, e devolve o nome usado. */
   saveBackup?(backup: LocalBackup): Promise<string>;
+  /** Rascunhos de tarefas (veja @feito/ui/client/task-drafts). */
+  drafts?(request: DesktopDraftRequest): Promise<StoredDraft | null>;
 };
 
 /** Corpo em JSON, ou os bytes de um anexo. */
@@ -744,6 +753,8 @@ export function createDesktop(
       authentication = "required";
       const meta = await locked(init);
       const server = currentServer(meta);
+      // Sair da conta esquece o texto não salvo dela neste computador.
+      if (server) await bridge.drafts?.({ kind: "clear", spaceId: server.id }).catch(() => undefined);
       if (server) {
         try {
           await bridge.request(server.origin, "POST", logoutPath);
@@ -1393,7 +1404,29 @@ export function createDesktop(
     }
   }
 
+  /** Rascunhos presos ao espaço aberto: uma troca no meio do caminho não grava no espaço seguinte. */
+  const drafts: DraftStore = {
+    read: async (context) => {
+      const meta = saved;
+      return meta?.spaceId && bridge.drafts
+        ? await bridge.drafts({ kind: "read", spaceId: meta.spaceId, epoch: meta.epoch, context }) : null;
+    },
+    write: async (context, draft) => {
+      const meta = saved;
+      if (!meta?.spaceId || !bridge.drafts) return;
+      await bridge.drafts({
+        kind: "write", spaceId: meta.spaceId, epoch: meta.epoch, context,
+        title: draft.title ?? null, description: draft.description ?? null, savedAt: draft.savedAt,
+      });
+    },
+    remove: async (context) => {
+      const meta = saved;
+      if (meta?.spaceId && bridge.drafts) await bridge.drafts({ kind: "remove", spaceId: meta.spaceId, epoch: meta.epoch, context });
+    },
+  };
+
   return {
+    drafts,
     fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent,
     attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected, queue,
     initialize: () => locked(init).then(() => undefined),

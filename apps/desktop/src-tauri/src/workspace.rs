@@ -22,6 +22,7 @@ use zeroize::Zeroizing;
 pub mod attachments;
 pub mod backup;
 pub mod copies;
+pub mod drafts;
 #[cfg(all(test, feature = "sqlite-proof"))]
 mod product_benchmark;
 pub mod recovery;

@@ -2050,6 +2050,11 @@ textarea.project-heading-input{resize:none;overflow:hidden}
 }
 .te-bar{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .te-bar .chips{flex:1;min-width:0;gap:6px}
+/* Texto que voltou de um rascunho guardado neste dispositivo. */
+.draft-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:4px 0 0;font-size:.75rem;color:var(--text-2)}
+.draft-note-discard{border:0;background:none;padding:2px 0;font:inherit;color:var(--accent-text);cursor:pointer;border-radius:4px}
+.draft-note-discard:hover{text-decoration:underline}
+@media (pointer: coarse){.draft-note-discard{min-height:32px}}
 .te-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
 .te-plus{width:30px;padding:0;justify-content:center;background:var(--hover);border-color:transparent}
 .te-plus:hover,.te-plus[aria-expanded=true]{background:var(--line-strong)}

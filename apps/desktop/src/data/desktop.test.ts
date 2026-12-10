@@ -659,6 +659,23 @@ describe("sincronização do desktop", () => {
     expect(other.taskCount()).toBe(0);
   });
 
+  it("guarda rascunhos no espaço aberto e os esquece ao sair da conta", async () => {
+    const server = testBridge();
+    const client = createDesktop(server.bridge, vi.fn());
+    await client.connect(origin, owner.email, "senha de teste");
+    await client.sync();
+    await client.drafts.write("edit:task", { title: "Texto não salvo", savedAt: "2026-12-10T12:00:00.000Z" });
+    expect(await client.drafts.read("edit:task")).toEqual({ title: "Texto não salvo", savedAt: "2026-12-10T12:00:00.000Z" });
+
+    await client.switchSpace("local");
+    expect(await client.drafts.read("edit:task")).toBeNull();
+    await client.openServer(origin);
+    expect(await client.drafts.read("edit:task")).toMatchObject({ title: "Texto não salvo" });
+
+    await client.signOut();
+    expect(await client.drafts.read("edit:task")).toBeNull();
+  });
+
   it("restabelece a sessão do mesmo espaço sem sincronizar enquanto ele está pausado", async () => {
     const server = testBridge();
     const client = createDesktop(server.bridge, vi.fn());

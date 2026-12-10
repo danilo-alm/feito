@@ -7,8 +7,9 @@ import type { SQLiteChangesCommit, SQLiteSelection } from "@feito/core/product/s
 import { memoryFiles } from "./attachments";
 import type { Workspace } from "./local";
 import type {
-  Bridge, DesktopReconcileRequest, DesktopReplayCommit, DesktopScopeRequest, RemoteSpaceMeta, SpaceMeta, SpaceWrite,
+  Bridge, DesktopDraftRequest, DesktopReconcileRequest, DesktopReplayCommit, DesktopScopeRequest, RemoteSpaceMeta, SpaceMeta, SpaceWrite,
 } from "./desktop";
+import type { StoredDraft } from "@feito/ui/client/task-drafts";
 
 function applyLocalChanges(workspace: Workspace, changes: LocalChanges): Workspace {
   let next = changes.product ? applyChangeset(workspace, changes.product) : workspace;
@@ -108,6 +109,11 @@ export function memoryDesktopBridge(
       throw new Error("Os dados locais mudaram em outra janela. Recarregue e tente de novo.");
     }
   };
+
+  /** Rascunhos por espaço; somem com o espaço, como na tabela com `ON DELETE CASCADE`. */
+  const drafts = new Map<string, Map<string, StoredDraft>>();
+  const openDrafts = (spaceId: string, epoch: string) =>
+    meta?.spaceId === spaceId && meta.epoch === epoch && layers.has(spaceId) ? drafts.get(spaceId) ?? new Map<string, StoredDraft>() : null;
 
   const getWorkspace = (spaceId: string, layer: "working" | "confirmed" = "working") => {
     const entry = layers.get(spaceId);
@@ -440,6 +446,25 @@ export function memoryDesktopBridge(
           ? { ...r, pending: r.pending.map((op) => op.id === id ? { ...op, sent: true as const } : op) } : r),
       };
       return meta.generation;
+    },
+    async drafts(draft: DesktopDraftRequest) {
+      if (draft.kind === "clear") {
+        drafts.delete(draft.spaceId);
+        return null;
+      }
+      const space = openDrafts(draft.spaceId, draft.epoch);
+      if (!space) return null;
+      if (draft.kind === "read") return structuredClone(space.get(draft.context) ?? null);
+      if (draft.kind === "remove") space.delete(draft.context);
+      else {
+        space.set(draft.context, {
+          savedAt: draft.savedAt,
+          ...(draft.title !== null && { title: draft.title }),
+          ...(draft.description !== null && { description: draft.description }),
+        });
+        drafts.set(draft.spaceId, space);
+      }
+      return null;
     },
     request,
     ...overrides,

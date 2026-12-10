@@ -12,6 +12,7 @@ import { inSentence } from "../client/locale";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
+import { useTaskDraft, type DraftFields } from "../client/task-drafts";
 import type { EditTask, Frequency, Label, TaskDetail as Detail } from "@feito/core/types";
 import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
@@ -26,6 +27,7 @@ import { useTaskActions } from "./task-actions";
 import { CommentComposer, TaskComments } from "./task-comments";
 import { TaskContent } from "./task-content";
 import { TaskDescription } from "./task-description";
+import { DraftRestoredNote, editDraftContext } from "./task-editor";
 import { TaskHistory } from "./task-history";
 import { Checkbox } from "./task-row";
 import { Collapse, useContentResize, useSticky, useReadReveal } from "./motion";
@@ -61,6 +63,30 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   if (draft.taskId !== displayedId) setDraft({ taskId: displayedId });
   const title = draft.title?.value ?? task?.title ?? "";
   const description = draft.description?.value ?? task?.description ?? "";
+  // Texto ainda não salvo fica guardado neste dispositivo, com o mesmo contexto da edição em linha.
+  const latestTask = useRef(loadedTask);
+  latestTask.current = loadedTask;
+  const draftTaskId = loadedTask && loadedTask.status !== "completed" ? loadedTask.id : null;
+  const storedDraft = useTaskDraft(draftTaskId ? editDraftContext(draftTaskId) : null, (stored) => {
+    const current = latestTask.current;
+    if (!current || current.id !== draftTaskId) return false;
+    const restore = (field: TextField): TextDraft | undefined => {
+      const value = stored[field];
+      return value !== undefined && value !== current[field] ? { value } : undefined;
+    };
+    const restored = { title: restore("title"), description: restore("description") };
+    if (!restored.title && !restored.description) return false;
+    setDraft((previous) => previous.taskId === current.id ? { ...previous, ...restored } : previous);
+    return true;
+  });
+  const saveStoredDraft = storedDraft.save;
+  useEffect(() => {
+    if (draft.taskId !== draftTaskId) return;
+    const fields: DraftFields = {};
+    if (draft.title) fields.title = draft.title.value;
+    if (draft.description) fields.description = draft.description.value;
+    saveStoredDraft(fields);
+  }, [draft, draftTaskId, saveStoredDraft]);
   const [pop, setPop] = useState<Pop>(null);
   const mobile = useIsMobile();
   // Em telas de toque, o foco inicial fica no diálogo para manter o teclado recolhido.
@@ -138,8 +164,9 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     }
     const submitted = { value, submitted: true };
     setDraft((current) => ({ ...current, [field]: submitted }));
-    void save({ [field]: value }).finally(() => {
-      setDraft((current) => current[field] === submitted ? { ...current, [field]: undefined } : current);
+    // Se a gravação falhar, o texto continua no campo (e no rascunho) para tentar de novo.
+    void save({ [field]: value }).then((saved) => {
+      setDraft((current) => current[field] === submitted ? { ...current, [field]: saved === undefined ? { value } : undefined } : current);
     });
   };
 
@@ -228,6 +255,12 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
       placeholder={t("Descrição")} maxLength={10_000} style={{ color: description ? "var(--text)" : undefined }}
       onValueChange={(value) => updateText("description", value)} onCommit={() => commitText("description")} />
   );
+  const draftNote = storedDraft.restored && (
+    <DraftRestoredNote onDiscard={() => {
+      setDraft({ taskId: displayedId });
+      storedDraft.discard();
+    }} />
+  );
 
   const completedBanner = (current: Detail) => completed && (
     <div className="banner warn">
@@ -268,7 +301,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           </div>
           <div className="md-row md-desc">
             <IconMenu className="md-ic" aria-hidden="true" />
-            <div className="md-grow">{descriptionField(current)}</div>
+            <div className="md-grow">{descriptionField(current)}{draftNote}</div>
           </div>
           <div className="md-row md-origin">
             <button type="button" className="md-link" disabled={completed} onClick={() => actions.openMove(current)}
@@ -379,7 +412,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
         </div>
         <div className="td-desc">
           {!description && <IconMenu className="md-ic" aria-hidden="true" />}
-          <div className="md-grow">{descriptionField(task)}</div>
+          <div className="md-grow">{descriptionField(task)}{draftNote}</div>
         </div>
         {task.children.length > 0 && (
           <section className="td-subs" aria-label={t("Subtarefas")}>

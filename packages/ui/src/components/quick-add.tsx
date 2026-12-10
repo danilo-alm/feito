@@ -8,7 +8,8 @@ import { getQueryData } from "../client/store";
 import { useApp, type QuickAddDefaults } from "./app";
 import { destinationLabel } from "./pickers";
 import { composerText } from "../client/composer";
-import { confirmDiscardDraft, createFromDraft, draftFromDefaults, sectionNameOf, TaskEditor } from "./task-editor";
+import { discardDraft } from "../client/task-drafts";
+import { confirmDiscardDraft, createDraftContext, createFromDraft, draftFromDefaults, sectionNameOf, TaskEditor } from "./task-editor";
 import { Dialog } from "./ui";
 
 function inferDefaults(pathname: string, reference: string): QuickAddDefaults {
@@ -37,7 +38,7 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults | n
     // `after` avança a cada criação "abaixo de", mantendo a ordem de digitação. Envios seguidos não esperam a
     // resposta: cada um vai depois do anterior quando ele for confirmado.
     return {
-      key: round.current, initial, draft: draftFromDefaults(initial, inboxId),
+      key: round.current, initial, draft: draftFromDefaults(initial, inboxId), draftContext: createDraftContext(initial, inboxId),
       after: Promise.resolve(initial.afterId) as Promise<string | undefined>,
     };
   }, [defaults]);
@@ -46,7 +47,9 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults | n
 
   // Esc, clique fora e o botão de fechar do diálogo também perguntam antes de perder o texto.
   const dismiss = async () => {
-    if (await confirmDiscardDraft(app, t, composerText())) onClose();
+    if (!await confirmDiscardDraft(app, t, composerText())) return;
+    if (session) void discardDraft(session.draftContext);
+    onClose();
   };
 
   return (
@@ -62,6 +65,7 @@ export function QuickAdd({ defaults, onClose }: { defaults: QuickAddDefaults | n
           canRepeat={!parentId}
           submitLabel={t("Adicionar tarefa")}
           resetOnSubmit
+          draftContext={session.draftContext}
           onCancel={onClose}
           hint={(
             <span className="hint desktop-only" style={{ display: "flex", gap: 6, alignItems: "center", marginLeft: 4 }}>

@@ -22,6 +22,7 @@ fn main() {
             "attachment_copies",
             "save_attachment_copy",
             "read_attachment_copy",
+            "task_drafts",
             "server_request",
             "upload_attachment",
             "read_attachment",

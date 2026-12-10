@@ -44,6 +44,7 @@ const nativeBridge: Bridge = {
     remove: (spaceId, id) => invoke("delete_local_attachment", { spaceId, id }),
   },
   saveBackup: (backup) => invoke("save_local_backup", { backup }),
+  drafts: (request) => invoke("task_drafts", { request }),
   copies: {
     run: (action, input) => invoke("attachment_copies", { request: { action, ...input } }),
     // A miniatura não cabe com folga em um cabeçalho. O armazenamento mantém a que já conhece.

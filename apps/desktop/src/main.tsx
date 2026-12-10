@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@feito/ui/navigation";
 import { configureApi } from "@feito/ui/client/api";
 import { configureNotifications } from "@feito/ui/client/notifications";
+import { configureDrafts } from "@feito/ui/client/task-drafts";
 import { cacheScope } from "@feito/ui/client/store";
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -198,6 +199,7 @@ if (titlebar) {
   document.documentElement.dataset.titlebar = titlebar;
 }
 configureApi({ fetch: desktop.fetch, saveFile: saveDownload, saveBackup: saveOpenBackup, localAttachments: true });
+configureDrafts(desktop.drafts);
 restoreMcp();
 // O WebView não entrega a API Notification da web: os avisos do foco e o resumo do dia passam pelo sistema.
 // O plugin só informa o clique (`tap`) de notificações mostradas com um ouvinte ativo, então ele nasce aqui.

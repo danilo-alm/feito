@@ -3,6 +3,7 @@ import type {
   BrowserClaim, BrowserReconcileResult, BrowserRecord, BrowserStorage, BrowserSummary, BrowserProductResult,
 } from "../storage";
 import type { StorageRequest, StorageResponse, StorageValue } from "./protocol";
+import type { StoredDraft } from "@feito/ui/client/task-drafts";
 
 export function createBrowserSqliteStorage(url: string): BrowserStorage {
   let worker: Worker | undefined;
@@ -65,5 +66,6 @@ export function createBrowserSqliteStorage(url: string): BrowserStorage {
     reconcile: async (epoch, update) => await request({ id: sequence++, action: "reconcile", epoch, update }) as BrowserReconcileResult,
     read: async () => await request({ id: sequence++, action: "read" }) as BrowserRecord,
     commit: async (generation, update) => await request({ id: sequence++, action: "commit", generation, update }) as boolean,
+    draft: async (draft) => await request({ id: sequence++, action: "draft", request: draft }) as StoredDraft | null,
   };
 }

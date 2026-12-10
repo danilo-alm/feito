@@ -12,6 +12,7 @@ import { composerText, recoverDraft, registerComposer, type DraftText } from "..
 import { tagColor } from "../client/colors";
 import { dateLabel, dayOfMonth, dueTone, formatTime } from "../client/dates";
 import { closeEditor, currentEditor, editKey, insertKey, keepDraft, openEditor, useEditorOpen, type InsertDefaults } from "../client/editor-store";
+import { discardDraft, useTaskDraft, type DraftFields } from "../client/task-drafts";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { cacheScope, getQueryData, useQuery } from "../client/store";
 import { createTask, editTask, type MutationContext } from "../client/task-mutations";
@@ -113,6 +114,27 @@ async function saveEdits(task: TaskItem, before: TaskDraft, after: TaskDraft, fu
   return "saved" as const;
 }
 
+/** Contexto do rascunho guardado de uma criação: o lugar onde a tarefa vai nascer, sem a posição entre irmãs. */
+export function createDraftContext(defaults: InsertDefaults, inboxId: string) {
+  const labels = [...defaults.labelIds ?? []].sort().join(",");
+  return `create:${defaults.parentId ? `parent:${defaults.parentId}` : `${defaults.projectId ?? inboxId}:${defaults.sectionId ?? ""}`}`
+    + `:${defaults.dueDate ?? ""}:${labels}`;
+}
+
+export const editDraftContext = (taskId: string) => `edit:${taskId}`;
+
+/** Aviso discreto de que o texto voltou de um rascunho guardado neste dispositivo. */
+export function DraftRestoredNote({ onDiscard }: { onDiscard: () => void }) {
+  const t = useT();
+  return (
+    <p className="draft-note" role="status">
+      <span>{t("Rascunho restaurado")}</span>
+      <span aria-hidden="true">·</span>
+      <button type="button" className="draft-note-discard" onClick={onDiscard}>{t("Descartar rascunho")}</button>
+    </p>
+  );
+}
+
 /** Pergunta antes de descartar uma criação com texto ou anexos escolhidos. */
 export async function confirmDiscardDraft(app: ReturnType<typeof useApp>, t: ReturnType<typeof useT>, text: DraftText | null, files = 0) {
   if (!files && (!text || (!text.title.trim() && !text.description.trim()))) return true;
@@ -124,7 +146,7 @@ export async function confirmDiscardDraft(app: ReturnType<typeof useApp>, t: Ret
 
 export function TaskEditor({
   initial, variant, parentTitle, canRepeat = true, lockDestination = false, lateDescription, descriptionFallback, submitLabel, resetOnSubmit = false,
-  onSubmit, onCancel, onChange, titleRef, flipKey, hint,
+  onSubmit, onCancel, onChange, titleRef, flipKey, hint, draftContext,
 }: {
   initial: TaskDraft;
   variant: "inline" | "dialog";
@@ -143,6 +165,8 @@ export function TaskEditor({
   titleRef?: RefObject<HTMLInputElement | null>;
   flipKey?: string;
   hint?: ReactNode;
+  /** Guarda título e descrição neste dispositivo até salvar ou cancelar (veja client/task-drafts.ts). */
+  draftContext?: string;
 }) {
   const t = useT();
   const spellCheck = useSpellcheck();
@@ -166,6 +190,34 @@ export function TaskEditor({
   const latest = useRef(draft);
   latest.current = draft;
   useEffect(() => onChange?.(draft), [draft, onChange]);
+
+  // Texto de partida: vazio na criação; na edição, o da tarefa (a descrição completa quando chega).
+  const base = useRef({ title: resetOnSubmit ? "" : initial.title, description: resetOnSubmit ? "" : initial.description });
+  if (!resetOnSubmit && typeof lateDescription === "string") base.current.description = lateDescription;
+  const storedDraft = useTaskDraft(draftContext ?? null, (stored) => {
+    const next = { title: stored.title ?? latest.current.title, description: stored.description ?? latest.current.description };
+    if (next.title === latest.current.title && next.description === latest.current.description) return false;
+    if (stored.description !== undefined) descTouched.current = true;
+    latest.current = { ...latest.current, ...next };
+    setDraft((current) => ({ ...current, ...next }));
+    return true;
+  });
+  const saveStoredDraft = storedDraft.save;
+  useEffect(() => {
+    // Criação guarda o texto inteiro; edição, só o que difere da tarefa.
+    const fields: DraftFields = {};
+    if (resetOnSubmit || draft.title !== base.current.title) fields.title = draft.title;
+    if (resetOnSubmit || (descTouched.current && draft.description !== base.current.description)) fields.description = draft.description;
+    saveStoredDraft(fields);
+  }, [draft.title, draft.description, resetOnSubmit, saveStoredDraft]);
+  const discardStoredDraft = () => {
+    descTouched.current = false;
+    const text = { title: base.current.title, description: base.current.description };
+    latest.current = { ...latest.current, ...text };
+    setDraft((current) => ({ ...current, ...text }));
+    storedDraft.discard();
+    title.current?.focus();
+  };
 
   // Criação: o editor aberto recebe de volta o texto de uma gravação que falhou (veja client/composer.ts).
   useEffect(() => {
@@ -221,6 +273,7 @@ export function TaskEditor({
       title.current?.focus();
       return;
     }
+    if (draftContext) void discardDraft(draftContext);
     onCancel();
   };
 
@@ -234,6 +287,8 @@ export function TaskEditor({
       descTouched.current = false;
       latest.current = { ...latest.current, title: "", description: "" };
       set({ title: "", description: "", files: undefined });
+      storedDraft.dismissNotice();
+      if (draftContext) void discardDraft(draftContext);
       title.current?.focus();
       const ok = await onSubmit({ ...draft, title: text }).catch(() => false);
       if (!ok && scope === cacheScope()) {
@@ -245,7 +300,8 @@ export function TaskEditor({
     }
     setBusy(true);
     try {
-      await onSubmit({ ...draft, title: text });
+      // Edição: o rascunho só sai depois de salvo; se falhar, volta na próxima vez que a tarefa for editada.
+      if (await onSubmit({ ...draft, title: text }) && draftContext) void discardDraft(draftContext);
     } finally {
       setBusy(false);
     }
@@ -333,6 +389,7 @@ export function TaskEditor({
             void submit();
           }
         }} />}
+      {storedDraft.restored && <DraftRestoredNote onDiscard={discardStoredDraft} />}
       {files.length > 0 && (
         <AttachmentTray files={files} onRemove={(id) => set({ files: files.filter((item) => item.id !== id) })} />
       )}
@@ -412,6 +469,7 @@ export function InlineEdit({ task }: { task: TaskItem }) {
       lockDestination={!!task.parentId}
       canRepeat={!task.parentId && task.subtasks.total === 0}
       submitLabel={t("Salvar")}
+      draftContext={editDraftContext(task.id)}
       onCancel={() => closeEditor(key)}
       onSubmit={async (draft) => {
         const saving = app.run(() => saveEdits(task, initial, draft, loaded?.description, app.taskContext), {
@@ -459,6 +517,7 @@ export function InlineCreate({ slot, defaults }: { slot: string; defaults: Inser
       canRepeat={!parentId}
       submitLabel={t("Adicionar tarefa")}
       resetOnSubmit
+      draftContext={createDraftContext(defaults, inboxId)}
       onCancel={() => closeEditor(slot)}
       onSubmit={async (draft) => {
         const home = draftFromDefaults(defaults, inboxId);
