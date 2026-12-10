@@ -344,6 +344,20 @@ Next.js compilado, PostgreSQL 18 em Docker Compose e cliente HTTP no mesmo host 
 
 Na busca seletiva, foram decifradas 19, 91 e 182 tarefas, respectivamente, com 0,02, 0,09 e 0,18 MiB de dados cifrados. Na busca ampla, os volumes foram 1,01, 5,05 e 10,11 MiB. A decifragem e validação das tarefas da busca ampla teve p95 de 7, 61 e 130 ms. O pico de RSS amostrado do processo Next.js em cada massa foi de 490, 564 e 570 MiB.
 
+#### Limite conhecido: Hoje e Em breve no servidor
+
+O PostgreSQL não conhece a data, o prazo nem o status das tarefas, porque eles ficam no conteúdo cifrado. Para montar Hoje e Em breve, o servidor decifra todas as tarefas dos projetos ativos da conta, inclusive as concluídas, e filtra em memória (`scanCandidates` em `apps/web/src/server/db/task-views.ts`). O custo cresce com o tamanho da conta, não com o tamanho da lista: na tabela acima, Hoje fica perto de 55 ms de p95 a cada mil tarefas. O cache interno ajuda pouco, porque cada escrita da conta invalida a projeção.
+
+Hoje isso é aceitável porque o app não usa esse caminho. Navegador e desktop calculam Hoje e Em breve na cópia local em SQLite, e o servidor recebe deles só a sincronização por diferenças em `/api/v1/desktop-sync`. O cálculo no servidor atende o MCP remoto em `/api/mcp` e as rotas `/api/v1/views/*`, chamadas por clientes sem cópia local e pelos testes. A sincronização inicial de um dispositivo novo também decifra a conta inteira, mas uma única vez.
+
+O limite passa a importar se clientes sem cópia local ficarem frequentes, como agentes consultando o MCP remoto o tempo todo ou um novo cliente que leia direto da API. Nesse caso, as saídas, em ordem de preferência:
+
+1. **Índice de agenda cifrado por conta.** Um registro por conta, cifrado com a chave dela, com `id da tarefa → data da agenda` das tarefas ativas. A data da agenda é a mais cedo entre a data planejada e o prazo. O índice seria atualizado na mesma transação das escritas que mudam data, prazo, conclusão, projeto ou arquivamento. A leitura decifraria o índice e só as tarefas que entram na lista, então o custo passaria a acompanhar o tamanho de Hoje. O banco continuaria sem expor datas.
+2. **Conclusão fora da criptografia.** Uma coluna indicando se a tarefa está concluída cortaria a maior parte da decifragem, já que contas antigas acumulam tarefas concluídas. Em troca, o banco revelaria quais tarefas estão concluídas e quando.
+3. **Data da agenda em texto claro, com índice.** É a opção mais rápida, mas o banco passaria a revelar o calendário de cada pessoa, o que contraria a criptografia de envelope.
+
+Antes de escolher, meça de novo com as massas desta seção e com a proporção real de chamadas do MCP remoto.
+
 ### Portabilidade e recuperação (Fase 4)
 
 O ciclo por HTTPS com 10.000 tarefas sintéticas exportou 12.504.889 bytes. A exportação levou 573 ms, a prévia 367 ms e a confirmação 903 ms em um host local ARM64. A reexportação da conta de destino preservou o conteúdo. Em um segundo ensaio, o mesmo volume de tarefas foi transferido com um corpo JSON de exatamente 32 MiB, completado com espaços. A prévia e a confirmação aceitaram esse corpo. Com um byte a mais, a prévia respondeu `413`.
