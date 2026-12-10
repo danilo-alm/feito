@@ -452,7 +452,7 @@ export function PageHeader({
           <span className="compact-title" aria-hidden={!titlebar.scrolled}><span>{label}</span></span>
         ) : null), titlebar.title)}
         {titlebar.tools && createPortal(<>
-          <div className="tools tb-tools-wide">{sidebar && <FocusButton />}{tools}</div>
+          <div className="tools tb-tools-wide">{tools}</div>
           <div className="tools tb-tools-compact">{mobileTools ?? tools}<SyncStatusTop /></div>
         </>, titlebar.tools)}
       </>

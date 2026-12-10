@@ -1,5 +1,5 @@
 import { useT } from "@feito/ui/components/language";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { IconChevronLeft, IconChevronRight } from "@feito/ui/components/icons";
@@ -112,6 +112,66 @@ function WindowControls({ platform, maximized }: { platform: "windows" | "linux"
   );
 }
 
+/** Folga mínima entre o título e os botões antes de os nomes sumirem, e a margem extra para eles voltarem. */
+const TOOLS_ROOM = 56;
+const TOOLS_SETTLE = 16;
+
+/**
+ * Tira os nomes dos botões da faixa antes de eles chegarem perto do título centralizado:
+ * primeiro o do layout (data-compact="1"), depois o de Compartilhar ("2").
+ * Mede a ponta da faixa em cada estágio na mesma passada de layout, sem piscar.
+ */
+function useCompactTools(tools: HTMLElement | null, title: HTMLElement | null) {
+  useLayoutEffect(() => {
+    const main = tools?.closest<HTMLElement>(".tb-main");
+    const end = tools?.closest<HTMLElement>(".tb-end");
+    if (!tools || !title || !main || !end) return;
+    let stage = 0;
+    const set = (next: number) => {
+      if (next) tools.dataset.compact = String(next);
+      else delete tools.dataset.compact;
+    };
+    const fit = () => {
+      const wide = tools.querySelector(".tb-tools-wide");
+      if (!wide || getComputedStyle(wide).display === "none") {
+        stage = 0;
+        set(0);
+        return;
+      }
+      const style = getComputedStyle(main);
+      const inner = main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const label = title.firstElementChild;
+      // O título fica no centro: cada lado tem metade do que sobra dele.
+      const side = (inner - (label ? label.scrollWidth : 0)) / 2;
+      const widths = [0, 1, 2].map((next) => {
+        set(next);
+        return end.getBoundingClientRect().width;
+      });
+      let next = 2;
+      for (const candidate of [0, 1]) {
+        if (widths[candidate] + TOOLS_ROOM + (candidate < stage ? TOOLS_SETTLE : 0) <= side) {
+          next = candidate;
+          break;
+        }
+      }
+      stage = next;
+      set(next);
+    };
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(main);
+    resize.observe(title);
+    const mutation = new MutationObserver(fit);
+    mutation.observe(tools, { childList: true, subtree: true, characterData: true });
+    mutation.observe(title, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+      set(0);
+    };
+  }, [tools, title]);
+}
+
 /**
  * Faixa de título do desktop: setas de histórico, ferramentas e título da tela,
  * busca e recolhimento do menu lateral, e os botões da janela no Windows e no Linux.
@@ -135,6 +195,7 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
   const backKey = mac ? "⌘[" : "Alt+←";
   const forwardKey = mac ? "⌘]" : "Alt+→";
   const sidebarShortcut = mac ? "⌘\\" : "Ctrl+\\";
+  useCompactTools(tools, title);
 
   useEffect(() => setCollapsed(readCollapsed(space)), [space]);
 
@@ -210,6 +271,16 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
   });
 
   const sidebarLabel = collapsed ? t("Mostrar menu lateral") : t("Recolher menu lateral");
+  // No Windows e no Linux, com o menu aberto, as setas sobem para o canto do menu, que não tem os botões da janela.
+  // O CSS mostra uma das duas cópias conforme a largura e o menu.
+  const nav = (place: string) => (
+    <div className={`tb-nav ${place} tb-app`}>
+      <button type="button" className="tb-btn" aria-label={t("Voltar")} data-tooltip={t("Voltar ({0})", [backKey])} aria-disabled={!history.canGoBack}
+        aria-keyshortcuts={mac ? "Meta+[" : "Alt+ArrowLeft"} onClick={() => history.back()}><IconChevronLeft /></button>
+      <button type="button" className="tb-btn" aria-label={t("Avançar")} data-tooltip={t("Avançar ({0})", [forwardKey])} aria-disabled={!history.canGoForward}
+        aria-keyshortcuts={mac ? "Meta+]" : "Alt+ArrowRight"} onClick={() => history.forward()}><IconChevronRight /></button>
+    </div>
+  );
   return (
     <TitlebarContext.Provider value={open ? { tools, title, scrolled } : null}>
       <div className="tb" data-tauri-drag-region="deep">
@@ -225,14 +296,10 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
                 <IconSidebar />
               </button>
             )}
+            {workspace && !mac && nav("tb-nav-lead")}
           </div>
           <div className="tb-main">
-            {!onboarding && <div className="tb-nav tb-app">
-              <button type="button" className="tb-btn" aria-label={t("Voltar")} data-tooltip={t("Voltar ({0})", [backKey])} aria-disabled={!history.canGoBack}
-                aria-keyshortcuts={mac ? "Meta+[" : "Alt+ArrowLeft"} onClick={() => history.back()}><IconChevronLeft /></button>
-              <button type="button" className="tb-btn" aria-label={t("Avançar")} data-tooltip={t("Avançar ({0})", [forwardKey])} aria-disabled={!history.canGoForward}
-                aria-keyshortcuts={mac ? "Meta+]" : "Alt+ArrowRight"} onClick={() => history.forward()}><IconChevronRight /></button>
-            </div>}
+            {!onboarding && nav("tb-nav-main")}
             <div className="tb-title" ref={setTitle} />
             <div className="tb-end">
               <div className="tb-tools tb-app" ref={setTools} />

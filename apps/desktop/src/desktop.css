@@ -164,21 +164,36 @@
   display: none;
 }
 
-/* Com espaço de sobra, Compartilhar e Mostrar levam o nome ao lado do ícone. */
-@media (min-width: 1100px) {
-  .tb .tb-tools-wide .tool-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    width: auto;
-    padding: 0 10px 0 8px;
-    font-size: .8125rem;
-    font-weight: 500;
-  }
+/* Compartilhar e Mostrar levam o nome ao lado do ícone. Antes de chegarem perto do título,
+   titlebar.tsx marca data-compact: primeiro some o nome do layout, depois o de Compartilhar. */
+.tb .tb-tools-wide .tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 10px 0 8px;
+  font-size: .8125rem;
+  font-weight: 500;
+}
 
-  .tb .tb-tools-wide .tool-label {
-    display: inline;
-  }
+.tb .tb-tools-wide .tool-label {
+  display: inline;
+}
+
+.tb .tb-tools[data-compact] .tb-tools-wide .view-btn .tool-label,
+.tb .tb-tools[data-compact="2"] .tb-tools-wide .tool-label {
+  display: none;
+}
+
+.tb .tb-tools[data-compact] .tb-tools-wide .view-btn {
+  gap: 2px;
+  padding: 0 6px 0 8px;
+}
+
+.tb .tb-tools[data-compact="2"] .tb-tools-wide .tool-btn:not(.view-btn) {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
 }
 
 /* Hover e pressão com transição mais longa: o fundo entra devagar. */
@@ -214,6 +229,10 @@
 }
 
 .tb-sidebar {
+  display: none;
+}
+
+.tb-nav-lead {
   display: none;
 }
 
@@ -435,6 +454,20 @@ html:has(.dialog-wrap:not([data-state="exiting"])) .tb::after {
 
   .desktop-overlay[data-sidebar="open"] .tb-main {
     padding-inline-start: 16px;
+  }
+
+  /* Windows e Linux: com o menu aberto, Recolher menu fica no canto e as setas no fim da parte do menu. */
+  .desktop-overlay:not([data-titlebar="macos"])[data-sidebar="open"] .tb-sidebar {
+    margin-inline-start: 0;
+  }
+
+  .desktop-overlay:not([data-titlebar="macos"])[data-sidebar="open"] .tb-nav-lead {
+    display: flex;
+    margin-inline-start: auto;
+  }
+
+  .desktop-overlay:not([data-titlebar="macos"])[data-sidebar="open"] .tb-nav-main {
+    display: none;
   }
 
   .desktop-overlay[data-sidebar="open"] .tb-glass-side {
