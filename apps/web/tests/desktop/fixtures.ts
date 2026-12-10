@@ -622,6 +622,9 @@ export async function mockDesktop(
             }
             case "start_product_events": return ++callbackId;
             case "stop_product_events": return;
+            // A prévia não tem releases: o app está sempre na versão mais nova.
+            case "check_app_update": return null;
+            case "install_app_update": return;
             case "update_focus_tray":
               document.documentElement.dataset.testFocusTray = JSON.stringify(args?.presentation ?? null);
               return;

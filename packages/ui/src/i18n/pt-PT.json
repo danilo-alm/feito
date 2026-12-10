@@ -1720,5 +1720,17 @@
   "{0} com prazo hoje": "{0} com prazo hoje",
   "1 atrasada": "1 em atraso",
   "{0} atrasadas": "{0} em atraso",
-  "{0} para hoje": "{0} para hoje"
+  "{0} para hoje": "{0} para hoje",
+  "Atualizações": "Atualizações",
+  "Versão do app": "Versão da aplicação",
+  "Verificando…": "A verificar…",
+  "Versão {0} disponível.": "Versão {0} disponível.",
+  "Não foi possível verificar. Confira a conexão e tente de novo.": "Não foi possível verificar. Confirme a ligação e tente novamente.",
+  "Este app está atualizado.": "Esta aplicação está atualizada.",
+  "Versão {0}.": "Versão {0}.",
+  "Atualizando…": "A atualizar…",
+  "Atualizar e reiniciar": "Atualizar e reiniciar",
+  "A versão {0} está disponível. Este app usa a {1}.": "A versão {0} está disponível. Esta aplicação usa a {1}.",
+  "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.": "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar esta aplicação.",
+  "O Feito será reiniciado. O que você já fez continua salvo neste computador.": "O Feito será reiniciado. O que já fez continua guardado neste computador."
 }

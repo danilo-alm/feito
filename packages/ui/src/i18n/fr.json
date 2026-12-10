@@ -1720,5 +1720,17 @@
   "{0} com prazo hoje": "{0} à échéance aujourd’hui",
   "1 atrasada": "1 en retard",
   "{0} atrasadas": "{0} en retard",
-  "{0} para hoje": "{0} pour aujourd’hui"
+  "{0} para hoje": "{0} pour aujourd’hui",
+  "Atualizações": "Mises à jour",
+  "Versão do app": "Version de l’app",
+  "Verificando…": "Vérification…",
+  "Versão {0} disponível.": "Version {0} disponible.",
+  "Não foi possível verificar. Confira a conexão e tente de novo.": "Impossible de vérifier. Vérifiez la connexion et réessayez.",
+  "Este app está atualizado.": "Cette app est à jour.",
+  "Versão {0}.": "Version {0}.",
+  "Atualizando…": "Mise à jour…",
+  "Atualizar e reiniciar": "Mettre à jour et redémarrer",
+  "A versão {0} está disponível. Este app usa a {1}.": "La version {0} est disponible. Cette app utilise la {1}.",
+  "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.": "Mettez à jour Feito sur le serveur {0} vers la version {1} ou ultérieure avant de mettre à jour cette app.",
+  "O Feito será reiniciado. O que você já fez continua salvo neste computador.": "Feito va redémarrer. Tout ce que vous avez fait reste enregistré sur cet ordinateur."
 }

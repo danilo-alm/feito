@@ -30,6 +30,7 @@ import { serverName } from "./space-storage";
 import { StorageError, type StorageFailure } from "./storage-error";
 import { detectTitlebar, Titlebar } from "./titlebar";
 import { FocusTray, focusTrayPlatform } from "./focus-tray";
+import { AppUpdateNotice, AppUpdateWatcher } from "./app-update";
 import "@feito/ui/globals.css";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
@@ -239,6 +240,8 @@ function DesktopApp() {
       {titlebar ? (
         <Titlebar platform={titlebar}>{workspace}</Titlebar>
       ) : workspace}
+      <AppUpdateWatcher />
+      <AppUpdateNotice />
     </NavigationProvider>
   );
 }

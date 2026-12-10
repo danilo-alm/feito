@@ -10,6 +10,7 @@ import { setFocusTrayAlwaysVisible, useFocusTrayAlwaysVisible } from "@feito/ui/
 import { version } from "../src-tauri/tauri.conf.json";
 import { desktop, openSupportPage } from "./data/native";
 import { McpSettings } from "./mcp/settings";
+import { AppUpdateSettings } from "./app-update";
 import { useRoute } from "./platform/navigation";
 import { SpaceManager } from "./spaces";
 import { focusTrayPlatform } from "./focus-tray";
@@ -39,7 +40,8 @@ export function DesktopSettings() {
   const route = useRoute();
   return (
     <SettingsScreen route={route} crumb={t("Preferências")} hint={t("Preferências deste app.")} version={version}
-      openSupportPage={openSupportPage} mcp={<McpSettings />} general={focusTrayPlatform && <FocusTraySettings />} />
+      openSupportPage={openSupportPage} mcp={<McpSettings />}
+      general={<>{focusTrayPlatform && <FocusTraySettings />}<AppUpdateSettings /></>} />
   );
 }
 

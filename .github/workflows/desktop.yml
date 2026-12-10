@@ -51,11 +51,11 @@ jobs:
           - label: macOS Intel
             runner: macos-15-intel
             target: x86_64-apple-darwin
-            bundles: dmg
+            bundles: app,dmg
           - label: macOS Apple Silicon
             runner: macos-15
             target: aarch64-apple-darwin
-            bundles: dmg
+            bundles: app,dmg
 
     env:
       RUST_TARGET: ${{ matrix.target }}
@@ -140,15 +140,21 @@ jobs:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: scripts/setup-macos-signing.sh
 
+      # Os pacotes do atualizador saem assinados com a chave cuja parte pública está em tauri.conf.json.
       - name: Build and package the app
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         working-directory: apps/desktop
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
-        run: pnpm tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES" -- --locked
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          pnpm tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES" \
+            --config '{"bundle":{"createUpdaterArtifacts":true}}' -- --locked
 
       # Os nomes publicados identificam sistema e arquitetura. Pacotes deb e rpm mantêm o formato
-      # nativo do Tauri, apenas em minúsculas.
+      # nativo do Tauri, apenas em minúsculas. Cada pacote vai com o .sig do atualizador; no macOS,
+      # o atualizador usa o .app compactado, e o dmg serve só para a primeira instalação.
       - name: Collect installers
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         run: |
@@ -162,13 +168,15 @@ jobs:
           for bundle in "${bundles[@]}"; do
             extension="$bundle"
             name=
+            folder="$bundle"
             case "$bundle" in
+              app) folder=macos extension=app.tar.gz name="Feito-$version-macos-$arch.app.tar.gz" ;;
               appimage) extension=AppImage name="Feito-$version-linux-$linux_arch.AppImage" ;;
               nsis) extension=exe name="Feito-$version-windows-$arch-setup.exe" ;;
               msi) name="Feito-$version-windows-$arch.msi" ;;
               dmg) name="Feito-$version-macos-$arch.dmg" ;;
             esac
-            files=("$bundle_dir/$bundle/"*."$extension")
+            files=("$bundle_dir/$folder/"*."$extension")
             if [[ "${#files[@]}" -ne 1 || ! -f "${files[0]}" ]]; then
               echo "::error::Esperado um instalador .$extension para $RUST_TARGET."
               exit 1
@@ -177,6 +185,13 @@ jobs:
               name="$(basename "${files[0]}" | tr '[:upper:]' '[:lower:]')"
             fi
             cp "${files[0]}" "installers/$name"
+            if [[ "$bundle" != dmg ]]; then
+              if [[ ! -f "${files[0]}.sig" ]]; then
+                echo "::error::Esperada a assinatura do atualizador para ${files[0]}."
+                exit 1
+              fi
+              cp "${files[0]}.sig" "installers/$name.sig"
+            fi
           done
 
       - name: Save installers
@@ -198,6 +213,11 @@ jobs:
       contents: write
 
     steps:
+      - name: Check out Feito
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download installers
         uses: actions/download-artifact@v8.0.2
         with:
@@ -227,8 +247,8 @@ jobs:
           collect aarch64-unknown-linux-gnu deb rpm AppImage
           collect x86_64-pc-windows-msvc msi exe
           collect aarch64-pc-windows-msvc exe
-          collect x86_64-apple-darwin dmg
-          collect aarch64-apple-darwin dmg
+          collect x86_64-apple-darwin dmg app.tar.gz
+          collect aarch64-apple-darwin dmg app.tar.gz
 
           release_flags=()
           if [[ "$RELEASE_TAG" == *-beta ]]; then
@@ -244,3 +264,21 @@ jobs:
             gh release create "$RELEASE_TAG" "${artifacts[@]}" --repo "$GITHUB_REPOSITORY" \
               --verify-tag --title "Feito $RELEASE_TAG" --generate-notes "${release_flags[@]}"
           fi
+
+      # O app consulta um endereço fixo, porque /releases/latest ignora as versões beta. A release
+      # "updater" guarda só o manifesto da versão mais recente; o da própria tag fica como registro.
+      - name: Publish the updater manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          mkdir -p manifest
+          node scripts/updater-manifest.mjs installers "$RELEASE_TAG" "$GITHUB_REPOSITORY" manifest/latest.json notes.md
+          gh release upload "$RELEASE_TAG" manifest/latest.json --repo "$GITHUB_REPOSITORY" --clobber
+          if ! gh release view updater --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create updater --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "Atualizador do Feito desktop" \
+              --notes "Manifesto lido pelo app desktop para encontrar a versão mais recente. Não é uma versão do Feito."
+          fi
+          gh release upload updater manifest/latest.json --repo "$GITHUB_REPOSITORY" --clobber

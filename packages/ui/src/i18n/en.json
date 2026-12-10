@@ -1720,5 +1720,17 @@
   "{0} com prazo hoje": "{0} due by today",
   "1 atrasada": "1 overdue",
   "{0} atrasadas": "{0} overdue",
-  "{0} para hoje": "{0} for today"
+  "{0} para hoje": "{0} for today",
+  "Atualizações": "Updates",
+  "Versão do app": "App version",
+  "Verificando…": "Checking…",
+  "Versão {0} disponível.": "Version {0} available.",
+  "Não foi possível verificar. Confira a conexão e tente de novo.": "Couldn't check. Check your connection and try again.",
+  "Este app está atualizado.": "This app is up to date.",
+  "Versão {0}.": "Version {0}.",
+  "Atualizando…": "Updating…",
+  "Atualizar e reiniciar": "Update and restart",
+  "A versão {0} está disponível. Este app usa a {1}.": "Version {0} is available. This app is on {1}.",
+  "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.": "Update Feito on the server {0} to version {1} or later before updating this app.",
+  "O Feito será reiniciado. O que você já fez continua salvo neste computador.": "Feito will restart. Everything you've done stays saved on this computer."
 }

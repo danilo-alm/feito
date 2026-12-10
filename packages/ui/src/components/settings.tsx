@@ -47,7 +47,7 @@ const TAB_KEY = "feito:settings-tab";
 export function SettingsScreen({ route, crumb, hint, version, mcp, general, openSupportPage }: {
   route: URL; crumb: string; hint: string; version: string;
   mcp: ReactNode;
-  /** Grupos próprios da plataforma no fim de Geral (no desktop, a barra do sistema). */
+  /** Grupos próprios da plataforma no fim de Geral (no desktop, a barra do sistema e as atualizações). */
   general?: ReactNode;
   openSupportPage?: () => Promise<void>;
 }) {
@@ -58,7 +58,7 @@ export function SettingsScreen({ route, crumb, hint, version, mcp, general, open
   const title = useRef<HTMLHeadingElement>(null);
   const preferences: SettingsSection[] = [
     { id: "geral", label: t("Geral"), icon: <IconSliders />, value: <CurrentLanguage />, content: <GeneralSettings extra={general} />,
-      anchors: ["idioma", "data-e-hora", "dispositivo", "barra-do-sistema"] },
+      anchors: ["idioma", "data-e-hora", "dispositivo", "barra-do-sistema", "atualizacoes"] },
     { id: "aparencia", label: t("Aparência"), icon: <IconSun />, value: <CurrentThemeName />, content: <AppearanceSettings />, anchors: ["tema", "texto", "layout"] },
     { id: "ambiente", label: t("Ambiente"), icon: <IconSofa />, value: <CurrentFaceName />, content: <AmbienceSettings />, anchors: ["estilo", "papel-de-parede", "mascote", "sons"] },
   ];

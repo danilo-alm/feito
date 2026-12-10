@@ -21,6 +21,12 @@ The installers are not yet signed for distribution:
 - **Windows**: in the SmartScreen warning, click **More info → Run anyway**.
 - **Linux**: the app stores its encryption key in the desktop session's Secret Service, such as GNOME Keyring or KWallet.
 
+### Updates
+
+The app checks GitHub for a newer release shortly after opening and then every hour. When one exists, a **New version available** button appears in the corner of the window, and **Settings → General → Updates** shows it too, with **Check for updates** for an immediate check. **Update and restart** downloads the package for your installation type, verifies its signature, installs it, and reopens Feito. Changes already saved on this computer, including the sync queue, are kept. On Linux, `.deb` and `.rpm` installations ask for the administrator password.
+
+In a server workspace, update the Feito installation first: the app offers the update only when the server already runs the same minor version or a newer one. A local workspace does not depend on a server.
+
 ## Usage
 
 The interface initially uses your system language when Feito supports it, or English otherwise. On first launch, choose the language, time zone, and time format. When you finish setup in an empty workspace, Feito adds sample tasks and a project in the language and time zone you chose. The labels below include the Brazilian Portuguese equivalents.
@@ -72,12 +78,14 @@ GitHub Actions runs desktop checks on pull requests, pushes to `main` and `dev`,
 | Linux | x64 and ARM64 | `.deb`, `.rpm`, and AppImage |
 | Windows | x64 | `.msi` and `-setup.exe` |
 | Windows | ARM64 | `-setup.exe` |
-| macOS | Intel and Apple Silicon | `.dmg` |
+| macOS | Intel and Apple Silicon | `.dmg` and the update package `.app.tar.gz` |
 
 The workflow renames Windows, macOS, and AppImage files to `Feito-<version>-<system>-<architecture>`, with `x64` or `arm64` on Windows and macOS and `x86_64` or `aarch64` on Linux. For example: `Feito-1.0.0-windows-x64-setup.exe`, `Feito-1.0.0-macos-arm64.dmg`, and `Feito-1.0.0-linux-x86_64.AppImage`. `.deb` and `.rpm` packages keep Tauri's native format in lowercase, such as `feito_1.0.0_amd64.deb` and `feito-1.0.0-1.x86_64.rpm`. Publishing again to an existing release does not remove assets uploaded under other names.
 
+Each package except the `.dmg` also produces a `.sig` file, signed with the updater key. The publish job turns those signatures into `latest.json`, attaches it to the release, and copies it to the fixed `updater` release, whose `latest.json` the app reads. A fixed address is needed because GitHub's `/releases/latest` skips the `-beta` prereleases. The public key is in `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. The private key is the `TAURI_SIGNING_PRIVATE_KEY` repository secret, with its password, if any, in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a copy of the private key outside the repository: without it, installed apps cannot accept new updates, and replacing the key requires reinstalling the app by hand. Local `pnpm tauri build` runs do not create update packages and need no key.
+
 Push a `vX.Y.Z` tag matching the `version` field in `src-tauri/tauri.conf.json`. The same tag publishes versioned web Docker images. [Release walkthrough](../../docs/03-operations.md#releases)
 
-Pushing the tag publishes the GitHub release after the six targets generate all 11 installers. A manual run with `release_tag` also publishes or updates assets for an existing release. macOS packages are signed with a fixed self-signed certificate, without Apple notarization. The fixed identity lets macOS remember "Always Allow" for the Feito keychain item across updates. Generate the certificate once with `scripts/macos-signing-cert.sh` and store its output as the `MACOS_CERTIFICATE` and `MACOS_CERTIFICATE_PASSWORD` repository secrets. Without the secrets, the workflow falls back to an ad hoc signature, and macOS asks for keychain access again after every update. After the first update that changes the signing identity, macOS asks once more. Windows installers are not signed for distribution.
+Pushing the tag publishes the GitHub release after the six targets generate all 11 installers, the two macOS update packages, and `latest.json`. A manual run with `release_tag` also publishes or updates assets for an existing release. macOS packages are signed with a fixed self-signed certificate, without Apple notarization. The fixed identity lets macOS remember "Always Allow" for the Feito keychain item across updates. Generate the certificate once with `scripts/macos-signing-cert.sh` and store its output as the `MACOS_CERTIFICATE` and `MACOS_CERTIFICATE_PASSWORD` repository secrets. Without the secrets, the workflow falls back to an ad hoc signature, and macOS asks for keychain access again after every update. After the first update that changes the signing identity, macOS asks once more. Windows installers are not signed for distribution.
 
 [Implementation guide](docs/tauri-implementation-guide.md)

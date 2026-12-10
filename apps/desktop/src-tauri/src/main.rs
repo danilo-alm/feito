@@ -9,6 +9,7 @@ mod history_swipe;
 mod mcp;
 mod mcp_clients;
 mod server;
+mod updater;
 mod workspace;
 
 use tauri::{
@@ -28,6 +29,7 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let directory = app.path().app_local_data_dir()?;
             let service = app.config().identifier.clone();
@@ -44,6 +46,7 @@ fn main() {
             };
             app.manage(store.clone());
             app.manage(mcp::McpServer::default());
+            app.manage(updater::PendingUpdate::default());
             app.manage(server::ServerSessions::new(store));
             focus_tray::setup(app.handle());
 
@@ -122,7 +125,9 @@ fn main() {
             focus_tray::update_focus_tray,
             server::server_request,
             server::upload_attachment,
-            server::read_attachment
+            server::read_attachment,
+            updater::check_app_update,
+            updater::install_app_update
         ])
         .run(context)
         .expect("Falha ao iniciar o Feito");

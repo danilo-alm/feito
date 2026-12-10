@@ -38,6 +38,8 @@ fn main() {
             "mcp_command",
             "mcp_clients",
             "set_mcp_client",
+            "check_app_update",
+            "install_app_update",
         ]),
     ))
     .expect("Falha ao configurar o aplicativo Tauri");

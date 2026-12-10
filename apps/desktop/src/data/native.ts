@@ -3,6 +3,7 @@ import { ApiFailure } from "@feito/ui/client/api";
 import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { memoryCopies } from "./attachment-copies";
+import { createAppUpdate } from "./app-update";
 import { createDesktop, type Bridge } from "./desktop";
 import { memoryDesktopBridge } from "./memory-bridge";
 
@@ -98,6 +99,11 @@ export const openPublicProject = (origin: string, token: string) =>
   invoke<void>("open_public_project", { origin, token });
 
 export const openSupportPage = isTauri() ? () => invoke<void>("open_support_page") : undefined;
+
+export const appUpdate = createAppUpdate(isTauri() ? {
+  check: () => invoke<string | null>("check_app_update"),
+  install: (version) => invoke<void>("install_app_update", { version }),
+} : undefined);
 
 let eventCommands = Promise.resolve();
 

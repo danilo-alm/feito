@@ -21,6 +21,12 @@ Os instaladores ainda não têm assinatura de distribuição:
 - **Windows**: no aviso do SmartScreen, clique em **Mais informações → Executar assim mesmo**.
 - **Linux**: o app guarda a chave de criptografia no Secret Service da sessão gráfica, como o GNOME Keyring ou o KWallet.
 
+### Atualizações
+
+O app consulta o GitHub em busca de uma release mais nova logo depois de abrir e, depois, a cada hora. Quando existe uma, o botão **Nova versão disponível** aparece no canto da janela, e **Ajustes → Geral → Atualizações** também mostra a versão, com **Verificar atualização** para consultar na hora. **Atualizar e reiniciar** baixa o pacote do seu tipo de instalação, confere a assinatura, instala e reabre o Feito. O que já foi salvo neste computador, inclusive a fila de sincronização, é mantido. No Linux, instalações por `.deb` e `.rpm` pedem a senha de administrador.
+
+Em um espaço de servidor, atualize primeiro a instalação do Feito: o app só oferece a atualização quando o servidor já usa a mesma versão secundária ou uma mais nova. O espaço local não depende de servidor.
+
 ## Uso
 
 A interface usa inicialmente o idioma do sistema quando ele está disponível no Feito, ou inglês. No primeiro acesso, você escolhe o idioma, o fuso e o formato de hora. Ao concluir a configuração em um espaço vazio, o Feito adiciona tarefas de exemplo e um projeto no idioma e no fuso escolhidos.
@@ -70,12 +76,14 @@ O GitHub Actions roda os checks do desktop em pull requests, pushes para `main` 
 | Linux | x64 e ARM64 | `.deb`, `.rpm` e AppImage |
 | Windows | x64 | `.msi` e `-setup.exe` |
 | Windows | ARM64 | `-setup.exe` |
-| macOS | Intel e Apple Silicon | `.dmg` |
+| macOS | Intel e Apple Silicon | `.dmg` e o pacote de atualização `.app.tar.gz` |
 
 O workflow renomeia os arquivos de Windows, macOS e AppImage para `Feito-<versão>-<sistema>-<arquitetura>`, com `x64` ou `arm64` no Windows e no macOS e `x86_64` ou `aarch64` no Linux. Por exemplo: `Feito-1.0.0-windows-x64-setup.exe`, `Feito-1.0.0-macos-arm64.dmg` e `Feito-1.0.0-linux-x86_64.AppImage`. Os pacotes `.deb` e `.rpm` mantêm o formato nativo do Tauri em minúsculas, como `feito_1.0.0_amd64.deb` e `feito-1.0.0-1.x86_64.rpm`. Publicar de novo em uma release existente não remove os assets enviados com outros nomes.
 
+Cada pacote, exceto o `.dmg`, também gera um arquivo `.sig`, assinado com a chave do atualizador. O job de publicação transforma essas assinaturas no `latest.json`, anexa o arquivo à release e o copia para a release fixa `updater`, cujo `latest.json` é lido pelo app. O endereço fixo é necessário porque o `/releases/latest` do GitHub ignora as prereleases `-beta`. A chave pública fica em `plugins.updater.pubkey`, em `src-tauri/tauri.conf.json`. A chave privada é o secret `TAURI_SIGNING_PRIVATE_KEY` do repositório, com a senha, se houver, em `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Guarde uma cópia da chave privada fora do repositório: sem ela, os apps instalados não aceitam novas atualizações, e trocar a chave exige reinstalar o app manualmente. Builds locais com `pnpm tauri build` não geram pacotes de atualização nem precisam da chave.
+
 Envie uma tag `vX.Y.Z` que corresponda ao campo `version` de `src-tauri/tauri.conf.json`. A mesma tag publica as imagens Docker versionadas da web. [Passo a passo de release](../../docs/03-operations.md#releases)
 
-O push da tag publica a release no GitHub depois que os seis alvos geram os 11 instaladores. Uma execução manual com `release_tag` também publica ou atualiza os assets de uma release existente. Os pacotes macOS são assinados com um certificado autoassinado fixo, sem notarização da Apple. A identidade fixa permite que o macOS lembre o "Permitir sempre" do item do chaveiro do Feito entre atualizações. Gere o certificado uma vez com `scripts/macos-signing-cert.sh` e guarde o resultado nos secrets `MACOS_CERTIFICATE` e `MACOS_CERTIFICATE_PASSWORD` do repositório. Sem os secrets, o workflow volta para a assinatura ad hoc, e o macOS pede acesso ao chaveiro de novo a cada atualização. Na primeira atualização que troca a identidade de assinatura, o macOS pergunta mais uma vez. Os instaladores Windows não têm assinatura de distribuição.
+O push da tag publica a release no GitHub depois que os seis alvos geram os 11 instaladores, os dois pacotes de atualização do macOS e o `latest.json`. Uma execução manual com `release_tag` também publica ou atualiza os assets de uma release existente. Os pacotes macOS são assinados com um certificado autoassinado fixo, sem notarização da Apple. A identidade fixa permite que o macOS lembre o "Permitir sempre" do item do chaveiro do Feito entre atualizações. Gere o certificado uma vez com `scripts/macos-signing-cert.sh` e guarde o resultado nos secrets `MACOS_CERTIFICATE` e `MACOS_CERTIFICATE_PASSWORD` do repositório. Sem os secrets, o workflow volta para a assinatura ad hoc, e o macOS pede acesso ao chaveiro de novo a cada atualização. Na primeira atualização que troca a identidade de assinatura, o macOS pergunta mais uma vez. Os instaladores Windows não têm assinatura de distribuição.
 
 [Guia de implementação](docs/tauri-implementation-guide.md)

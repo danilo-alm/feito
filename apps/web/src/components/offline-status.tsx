@@ -2,7 +2,8 @@
 import { useT } from "@feito/ui/components/language";
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { IconArrowUp, IconDownload } from "@feito/ui/components/icons";
+import { IconDownload } from "@feito/ui/components/icons";
+import { UpdateNoticeButton } from "@feito/ui/components/update-notice";
 import { SettingsGroup, SettingsRow } from "@feito/ui/components/settings";
 import { Dialog } from "@feito/ui/components/ui";
 
@@ -190,14 +191,10 @@ function useUpdateDialog(): [ReactNode, () => void] {
 }
 
 export function UpdateNotice() {
-  const t = useT();
   const available = useUpdateAvailable();
   const [dialog, openDialog] = useUpdateDialog();
   return <>
-    {available && <button type="button" className="update-notice" aria-label={t("Nova versão disponível")} aria-haspopup="dialog" onClick={openDialog}>
-      <IconArrowUp />
-      <span className="sync-status-label" aria-hidden="true">{t("Nova versão disponível")}</span>
-    </button>}
+    {available && <UpdateNoticeButton onClick={openDialog} />}
     {dialog}
   </>;
 }
