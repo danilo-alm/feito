@@ -5,7 +5,7 @@ import { onTaskReaction, playMascotSound } from "../client/ambience-events";
 import { hourIn } from "../client/greeting";
 import { accessoryArt, dressRig, useMascotAccessory } from "./mascot-accessory";
 
-export type MascotMood = "idle" | "walk" | "look" | "party" | "sleep" | "poke" | "dizzy" | "held" | "fall" | "land" | "shake";
+export type MascotMood = "idle" | "walk" | "look" | "party" | "sleep" | "poke" | "dizzy" | "held" | "fall" | "land" | "shake" | "yawn" | "bored";
 
 // Desenho dos seis mascotes num quadro de 80 px. O Tux é o pinguim do Linux, criado por Larry Ewing; o desenho aqui é próprio.
 // Cada espécie mostra só as suas partes (.mc-only-*);
@@ -41,6 +41,13 @@ const MAX_TOSS = 1800;
 // A velocidade do arremesso vem do arrasto nos últimos 100 ms antes de soltar; parado mais que isso, ele só cai.
 const THROW_WINDOW = 100;
 const MAX_TILT = 28;
+// Antes de dormir, boceja. Depois de 8 min sem ponteiro nem tecla no app, fica entediado, no máximo a cada 10 min.
+const YAWN_MS = 1600;
+const BORED_AFTER = 8 * 60_000;
+const BORED_EVERY = 10 * 60_000;
+const BORED_MS = 3200;
+// Parado, vira para o cursor do mouse quando ele passa a menos de 180 px.
+const WATCH_RADIUS = 180;
 
 type Facing = "left" | "right";
 /** `y` é a altura acima da borda de baixo. `play` segura um humor até `until` e depois passa para `next`. */
@@ -65,6 +72,7 @@ export function throwSpeed(trail: TrailPoint[], now: number) {
 /**
  * Passeio pela borda de baixo da área principal: anda só para os lados, para quieto, olha para o meio da tela
  * quando presta atenção e cochila de vez em quando. Com movimento reduzido, fica parado no canto.
+ * Boceja antes de dormir, fica entediado depois de muito tempo sem uso e, parado, vira para o cursor que chega perto.
  * Um toque cutuca; arrastado, ele balança pendurado e, solto, segue o impulso do arremesso e cai de volta na borda de baixo.
  */
 export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mascot; reacts: boolean; sleeps: boolean; timezone: string }) {
@@ -157,6 +165,38 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
     };
     controls.current = { publish, startPhysics, reduced: () => reduced.matches };
 
+    // Uso do app e cursor: só guardam o último valor; o relógio de 100 ms decide o que fazer com eles.
+    let lastActivity = performance.now();
+    let lastBored = -Infinity;
+    let pointer: { x: number; y: number } | null = null;
+    const onActivity = () => { lastActivity = performance.now(); };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") pointer = { x: event.clientX, y: event.clientY };
+    };
+    window.addEventListener("pointerdown", onActivity, { passive: true });
+    window.addEventListener("keydown", onActivity, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    /** Lado do cursor quando ele está perto do mascote, ou nada. */
+    const cursorSide = (state: Walk): Facing | null => {
+      const rect = area.current?.getBoundingClientRect();
+      if (!pointer || !rect) return null;
+      const x = rect.left + state.x + SIZE / 2;
+      const y = rect.bottom - state.y - SIZE / 2;
+      if (Math.hypot(pointer.x - x, pointer.y - y) > WATCH_RADIUS) return null;
+      return pointer.x < x ? "left" : "right";
+    };
+    /** Boceja e depois dorme por `ms`; com movimento reduzido, dorme direto. */
+    const fallAsleep = (state: Walk, ms: number) => {
+      if (reduced.matches) {
+        state.mood = "sleep";
+        state.wait = Math.round(ms / TICK);
+        return;
+      }
+      state.mood = "yawn";
+      state.until = performance.now() + YAWN_MS;
+      state.next = { mood: "sleep", ms };
+    };
+
     const step = () => {
       if (document.hidden) return;
       const state = walk.current;
@@ -168,6 +208,13 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
         if (performance.now() < state.until) return publish();
         const next = state.next;
         state.next = undefined;
+        if (next?.mood === "sleep") {
+          // O sono que vem do bocejo dura pela espera do passeio, como um cochilo comum.
+          state.until = 0;
+          state.mood = "sleep";
+          state.wait = Math.round(next.ms / TICK);
+          return publish();
+        }
         if (next) {
           state.mood = next.mood;
           state.until = performance.now() + next.ms;
@@ -180,11 +227,21 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
         return publish();
       }
       if (night()) {
-        state.mood = "sleep";
+        if (state.mood !== "sleep") fallAsleep(state, 60_000);
         return publish();
       }
+      const side = state.mood === "walk" || state.mood === "sleep" ? null : cursorSide(state);
       if (reduced.matches) {
         state.mood = "idle";
+        if (side) state.facing = side;
+        return publish();
+      }
+      const now = performance.now();
+      if (state.mood === "idle" && now - lastActivity > BORED_AFTER && now - lastBored > BORED_EVERY) {
+        lastBored = now;
+        state.mood = "bored";
+        state.until = now + BORED_MS;
+        state.next = undefined;
         return publish();
       }
       if (state.mood === "walk") {
@@ -204,8 +261,14 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
       }
       if (state.wait > 0) {
         state.wait -= 1;
-        // Parado, às vezes dá uma olhada para o meio da tela.
-        if (state.mood === "idle" && Math.random() < 0.01) { state.mood = "look"; faceCenter(state); }
+        if (side && (state.mood === "idle" || state.mood === "look")) {
+          state.mood = "look";
+          state.facing = side;
+        } else if (state.mood === "idle" && Math.random() < 0.01) {
+          // Parado, às vezes dá uma olhada para o meio da tela.
+          state.mood = "look";
+          faceCenter(state);
+        }
         return publish();
       }
       if (state.mood === "sleep" || Math.random() >= 0.12) {
@@ -214,8 +277,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
         state.mood = Math.abs(state.target - state.x) > 4 ? "walk" : "idle";
         state.wait = state.mood === "idle" ? ticks(2, 5) : 0;
       } else {
-        state.mood = "sleep";
-        state.wait = ticks(8, 20);
+        fallAsleep(state, between(8, 20) * 1000);
       }
       publish();
     };
@@ -231,6 +293,8 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
         return;
       }
       timer = window.setInterval(step, TICK);
+      // Voltar à janela não conta como tempo parado.
+      lastActivity = performance.now();
       if (walk.current.mood === "fall") startPhysics();
     };
     document.addEventListener("visibilitychange", onVisibility);
@@ -245,6 +309,9 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
     }) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
+      window.removeEventListener("pointermove", onPointerMove);
       window.clearInterval(timer);
       cancelAnimationFrame(frame);
       controls.current = null;

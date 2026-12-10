@@ -3302,6 +3302,15 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 .mascot.mc-fall .mc-sprout{transform:rotate(12deg) scale(1.08)}.mascot.mc-fall .mc-ears{transform:scale(1,1.12)}.mascot.mc-fall .mc-tail{transform:rotate(-30deg)}
 .mascot.mc-land .mc-body{animation:mc-land .45s cubic-bezier(.3,1.5,.5,1)}.mascot.mc-land .mc-e-open{display:none}.mascot.mc-land .mc-e-closed{display:inline}.mascot.mc-land .mc-sprout,.mascot.mc-land .mc-ears{animation:mc-perk .5s ease-out}
 .mascot.mc-shake .mc-body{animation:mc-shake .5s ease-in-out}.mascot.mc-shake .mc-e-open{display:none}.mascot.mc-shake .mc-e-happy{display:inline}.mascot.mc-shake .mc-sprout{animation:mc-sway .16s ease-in-out 3}
+/* Rotina: bocejar antes de dormir e ficar entediado depois de muito tempo sem uso. */
+.mascot.mc-yawn .mc-body{animation:mc-yawn 1.6s ease-in-out both}.mascot.mc-yawn .mc-armL{transform:rotate(150deg)}.mascot.mc-yawn .mc-armR{transform:rotate(-150deg)}.mascot.mc-yawn .mc-sprout,.mascot.mc-yawn .mc-ears{animation:mc-perk .8s ease-out .2s}
+.mascot.mc-yawn .mc-e-open,.mascot.mc-yawn .mc-mo-smile{display:none}.mascot.mc-yawn .mc-e-closed,.mascot.mc-yawn .mc-mo-o{display:inline}.mascot.mc-yawn .mc-mo-o{transform-origin:50% 30%;animation:mc-yawn-mouth 1.6s ease-in-out both}
+.mascot.mc-bored .mc-body{animation:mc-sigh 3.2s ease-in-out both}.mascot.mc-bored .mc-eyes{transform:scale(1,.55)}.mascot.mc-bored .mc-mo-smile{display:none}.mascot.mc-bored .mc-mo-sleep{display:inline}
+.mascot.mc-bored .mc-sprout{transform:rotate(34deg)}.mascot.mc-bored .mc-ears{transform:scale(1,.86)}.mascot.mc-bored .mc-tail{transform:rotate(18deg)}.mascot.mc-bored .mc-legR{animation:mc-tap .55s ease-in-out .9s 4}
+@keyframes mc-yawn{0%{transform:scale(1)}35%,65%{transform:scale(.95,1.1)}100%{transform:scale(1.04,.95)}}
+@keyframes mc-yawn-mouth{0%{transform:scale(1)}35%,65%{transform:scale(1.7,2)}100%{transform:scale(.6)}}
+@keyframes mc-sigh{0%,100%{transform:scale(1)}25%{transform:scale(.98,1.04)}45%,80%{transform:scale(1.04,.93)}}
+@keyframes mc-tap{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg) translateY(-1px)}}
 @keyframes mc-squish{0%{transform:scale(1)}30%{transform:scale(1.16,.82)}60%{transform:scale(.94,1.08)}100%{transform:scale(1)}}
 @keyframes mc-wobble{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 @keyframes mc-orbit{to{transform:rotate(360deg)}}
