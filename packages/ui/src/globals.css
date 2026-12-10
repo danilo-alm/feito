@@ -550,7 +550,7 @@ h1,h2,h3,p{margin:0}
 /* O link cobre todo o destaque; o botão de ações permanece acima dele. */
 .proj-row .proj-link::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .proj-row .count{transition:opacity .1s}
-.proj-row .project-shortcut{width:var(--nav-end-size);padding:0;flex:none}
+.proj-row .project-shortcut{min-width:var(--nav-end-size);padding:0;flex:none}
 .proj-row .proj-menu{position:absolute;z-index:1;right:var(--nav-end-inset);top:50%;transform:translateY(-50%);width:var(--nav-end-size);height:24px;opacity:0;pointer-events:none}
 .proj-row:hover .count,.proj-row:focus-within .count,.proj-row:has(.proj-menu[aria-expanded=true]) .count{opacity:0}
 .proj-row:not(:has(.project-shortcut)):is(:hover,:focus-within,:has(.proj-menu[aria-expanded=true])) .proj-menu{opacity:1;pointer-events:auto}

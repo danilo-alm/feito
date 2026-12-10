@@ -68,6 +68,7 @@ export const IconSun = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M1
 export const IconMoon = make(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />);
 export const IconColumnWidth = make(<path d="M4 5v14M20 5v14M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" />);
 export const IconMonitor = make(<><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>);
+export const IconKeyboard = make(<><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8" /></>);
 export const IconDownload = make(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />);
 export const IconUpload = make(<path d="M12 20V9M7 13l5-5 5 5M5 4h14" />);
 export const IconFileUp = make(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3" /></>);

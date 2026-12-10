@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import { api } from "../client/api";
 import { cacheScope, setQueryData, useQuery } from "../client/store";
 import { setShowScrollbars, setSpellcheckDisabled, useShowScrollbars, useSpellcheck } from "../client/device-preferences";
+import { projectShortcutKeys, projectShortcutLabel, setProjectShortcutKey, type ProjectShortcutKey } from "../client/project-shortcuts";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
 import { computedRgbToHex } from "../client/accent-colors";
@@ -21,7 +22,7 @@ import { useTitlebar } from "./titlebar";
 import { AccentColorEditor } from "./accent-color-editor";
 import { ContentWidthPreview, resetContentWidth } from "./content-width";
 import {
-  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconEdit, IconGlobe, IconHash, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
+  IconCheck, IconChevronDown, IconColumnWidth, IconChevronLeft, IconChevronRight, IconClock, IconCoffee, IconEdit, IconGlobe, IconHash, IconKeyboard, IconLink, IconList, IconLock, IconMonitor, IconMoon, IconPlus, IconSliders, IconSofa, IconSun,
 } from "./icons";
 import { LicensesButton } from "./licenses";
 import { AmbienceSettings, TextSettings } from "./ambience-settings";
@@ -472,6 +473,7 @@ function GeneralSettings({ extra }: { extra?: ReactNode }) {
   const app = useApp();
   const save = useSavePreferences();
   const spellcheck = useSpellcheck();
+  const mobile = useIsMobile();
   return (
     <>
       <SettingsGroup id="idioma" title={t("Idioma")}>
@@ -502,10 +504,32 @@ function GeneralSettings({ extra }: { extra?: ReactNode }) {
                 aria-label={t("Corretor ortográfico")} className={`switch${spellcheck ? " on" : ""}`}
                 onClick={() => setSpellcheckDisabled(spellcheck)} />
             } />
+          {!mobile && <ProjectShortcutSetting />}
         </div>
       </SettingsGroup>
       {extra}
     </>
+  );
+}
+
+const PROJECT_SHORTCUT_NAMES: Record<ProjectShortcutKey, string> = { Meta: "Command", Control: "Control", Alt: "Option" };
+
+/** Tecla dos atalhos de projeto, só neste aparelho. Fora do celular, onde não há teclado. */
+function ProjectShortcutSetting() {
+  const t = useT();
+  const { projectShortcutKey } = useApp();
+  const name = (key: ProjectShortcutKey) => {
+    const label = projectShortcutLabel(key);
+    if (label === "^") return "Ctrl";
+    if (label === "Alt+") return "Alt";
+    return `${label} ${PROJECT_SHORTCUT_NAMES[key]}`;
+  };
+  return (
+    <SettingsRow icon={<IconKeyboard />} label={t("Atalhos de projetos")} labelFor="project-shortcut-key"
+      hint={t("Segure a tecla e aperte de 1 a 9 para abrir um dos primeiros projetos.")}
+      control={<SelectMenu id="project-shortcut-key" label={t("Atalhos de projetos")} value={projectShortcutKey}
+        options={projectShortcutKeys().map((key) => ({ value: key, label: name(key) }))}
+        onChange={setProjectShortcutKey} />} />
   );
 }
 

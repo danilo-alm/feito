@@ -13,6 +13,7 @@ import { invalidate } from "../client/store";
 import type { Label, Navigation, OrderAnchor, ProjectMove, ProjectSummary } from "@feito/core/types";
 import { moveInOrder, moveInTree, treeStep, type OrderKind } from "../client/manual-order";
 import { isDragging, PROJECT_SHORTCUT_KEYS, refreshProjects, useApp } from "./app";
+import { projectShortcutLabel } from "../client/project-shortcuts";
 import {
   IconArchive, IconArrowDown, IconArrowUp, IconBrowse, IconCheckCircle, IconChevronLeft, IconChevronRight, IconEdit, IconInbox, IconMore, IconPlus,
   IconPromote, IconSearch, IconSub, IconTag, IconToday, IconTrash, IconUpcoming, IconUpload, IconDownload,
@@ -176,7 +177,8 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
 const TREE_KEYS = "Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight";
 
 function ProjectShortcut({ keyNumber }: { keyNumber: string }) {
-  return <kbd className="kbd project-shortcut" aria-hidden="true">^{keyNumber}</kbd>;
+  const { projectShortcutKey } = useApp();
+  return <kbd className="kbd project-shortcut" aria-hidden="true">{projectShortcutLabel(projectShortcutKey)}{keyNumber}</kbd>;
 }
 
 /** Propriedades da linha reordenável da barra lateral, com o menu de contexto do app. */
@@ -269,7 +271,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
       style={{ ...reorder?.depth ? { "--depth": reorder.depth } : {}, "--proj": projectStyle(project.id).color } as CSSProperties}
       {...rowProps(reorder, contextMenu.onContextMenu)}>
       <Link href={`/projects/${project.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}
-        aria-keyshortcuts={[shortcut && `Control+${shortcut}`, reorder && TREE_KEYS].filter(Boolean).join(" ") || undefined}>
+        aria-keyshortcuts={[shortcut && `${app.projectShortcutKey}+${shortcut}`, reorder && TREE_KEYS].filter(Boolean).join(" ") || undefined}>
         <ProjectGlyph id={project.id} /><SidebarName>{project.name}</SidebarName>
       </Link>
       {app.showProjectShortcuts && shortcut ? <ProjectShortcut keyNumber={shortcut} />
@@ -307,12 +309,12 @@ export function MobileChrome() {
 function BrowseRow({ href, icon, label, count, shortcut, reorder, tree = false }: {
   href: string; icon: ReactNode; label: string; count?: number; shortcut?: string; reorder?: ReorderHandle; tree?: boolean;
 }) {
-  const { showProjectShortcuts } = useApp();
+  const { showProjectShortcuts, projectShortcutKey } = useApp();
   return (
     <li ref={reorder?.ref} {...reorder?.props} className={[tree && "tree-row", reorder?.dragging && "drag-src"].filter(Boolean).join(" ") || undefined}
       style={reorder?.depth ? { "--depth": reorder.depth } as CSSProperties : undefined}>
       <Link href={href} className="b-row" draggable={reorder ? false : undefined}
-        aria-keyshortcuts={[shortcut && `Control+${shortcut}`, reorder && (tree ? TREE_KEYS : "Alt+ArrowUp Alt+ArrowDown")].filter(Boolean).join(" ") || undefined}>
+        aria-keyshortcuts={[shortcut && `${projectShortcutKey}+${shortcut}`, reorder && (tree ? TREE_KEYS : "Alt+ArrowUp Alt+ArrowDown")].filter(Boolean).join(" ") || undefined}>
         <span className="b-ico">{icon}</span>
         <span className="b-name">{label}</span>
         {showProjectShortcuts && shortcut ? <ProjectShortcut keyNumber={shortcut} />

@@ -24,6 +24,7 @@ import { motionEasing, motionMs, useFlip, useReadReveal } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
 import { useWebSidebarRoot } from "./sidebar-toggle";
+import { onlyProjectShortcutKey, projectShortcutKeyHeld, useProjectShortcutKey, type ProjectShortcutKey } from "../client/project-shortcuts";
 import { FocusAlerts, FocusStartDialog, type FocusDefaults } from "./focus";
 import { RouteSkeleton, SearchPanelSkeleton, WorkspaceSkeleton } from "../screens/skeletons";
 import { ContextMenusProvider, Dialog, ToastProvider, useToast, type ToastAction } from "./ui";
@@ -73,6 +74,7 @@ type AppContextValue = {
   nav: Navigation | undefined;
   navRead: { error: unknown; loading: boolean; onRetry: () => void };
   showProjectShortcuts: boolean;
+  projectShortcutKey: ProjectShortcutKey;
   browserTools: boolean;
   reference: string;
   timezone: string;
@@ -247,9 +249,12 @@ export function AppShell({
   }, [pathname, closeSearch]);
 
   const [showProjectShortcuts, setShowProjectShortcuts] = useState(false);
+  const shortcutKey = useProjectShortcutKey(browserTools);
   const switchProject = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key.length !== 1) return;
-    const project = nav.data?.projects[PROJECT_SHORTCUT_KEYS.indexOf(event.key)];
+    // Pelo código da tecla: com Alt (⌥ no Mac) ou em teclados AZERTY, `event.key` não é o número.
+    const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+    if (!digit) return;
+    const project = nav.data?.projects[PROJECT_SHORTCUT_KEYS.indexOf(digit)];
     if (!project) return;
     event.preventDefault();
     if (!event.repeat && pathname !== `/projects/${project.id}`) router.push(`/projects/${project.id}`);
@@ -276,7 +281,7 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // Ctrl + número navega imediatamente. Segurar Ctrl revela os atalhos.
+  // A tecla escolhida neste aparelho + número navega imediatamente. Segurá-la revela os atalhos.
   useEffect(() => {
     let timer: number | undefined;
     const hideShortcuts = () => {
@@ -285,17 +290,19 @@ export function AppShell({
       setShowProjectShortcuts(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-      if (event.key === "Control") {
+      if (event.defaultPrevented || !onlyProjectShortcutKey(event, shortcutKey)) return;
+      if (event.key === shortcutKey) {
         if (!event.repeat && timer === undefined) {
           timer = window.setTimeout(() => setShowProjectShortcuts(true), PROJECT_SHORTCUT_DELAY_MS);
         }
         return;
       }
+      // Alt + número escreve símbolos nos campos de texto do Mac e de alguns teclados.
+      if (shortcutKey === "Alt" && (event.target as HTMLElement).closest?.("input, textarea, select, [contenteditable=true]")) return;
       switchProject(event);
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (!event.ctrlKey && timer !== undefined) hideShortcuts();
+      if (!projectShortcutKeyHeld(event, shortcutKey) && timer !== undefined) hideShortcuts();
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("keyup", onKeyUp);
@@ -308,7 +315,7 @@ export function AppShell({
       document.removeEventListener("visibilitychange", hideShortcuts);
       window.removeEventListener("blur", hideShortcuts);
     };
-  }, []);
+  }, [shortcutKey]);
 
   // Confirmação e campo de texto em diálogo.
   const [confirmState, setConfirmState] = useState<(ConfirmOptions & { resolve: (value: boolean) => void }) | null>(null);
@@ -348,6 +355,7 @@ export function AppShell({
     nav: nav.data,
     navRead: { error: nav.error, loading: nav.loading, onRetry: nav.reload },
     showProjectShortcuts,
+    projectShortcutKey: shortcutKey,
     browserTools,
     reference: nav.data?.referenceDate ?? me.data.referenceDate,
     timezone: me.data.preferences.timezone,
@@ -366,7 +374,7 @@ export function AppShell({
     confirm,
     prompt,
     run,
-  } : null, [me.data, account, nav.data, nav.error, nav.loading, showProjectShortcuts, browserTools, confirm, prompt, run, advancedSearchText, router]);
+  } : null, [me.data, account, nav.data, nav.error, nav.loading, showProjectShortcuts, shortcutKey, browserTools, confirm, prompt, run, advancedSearchText, router]);
   // Primeira vez neste aparelho: a apresentação vem antes do app. Sem nome na conta, ela pergunta também o que vai com a conta.
   const [onboarding, setOnboarding] = useState(() => !deviceOnboarded());
   const finishOnboarding = useCallback(() => {
