@@ -99,10 +99,12 @@ function validateReferences(document: PortableDocument) {
     if (task.dueTime !== null && task.dueDate === null) {
       report(`${path}.dueTime`, "O horário exige uma data.");
     }
-    if ((task.occurrenceId === null) !== (task.recurrenceRule === null)) {
+    // A series that ended keeps its rule on the completed task, without a current occurrence.
+    const ended = task.status === "completed" && task.recurrenceRule?.endsAtDeadline === true;
+    if ((task.occurrenceId === null) !== (task.recurrenceRule === null || ended)) {
       report(`${path}.occurrenceId`, "A regra exige o identificador da ocorrência atual.");
     }
-    if (task.recurrenceRule && (task.parentId !== null || task.status !== "active"
+    if (task.recurrenceRule && (task.parentId !== null || (task.status !== "active" && !ended)
       || task.dueDate === null || !validNominalDate(task.recurrenceRule))) {
       report(`${path}.recurrenceRule`, "A ocorrência precisa ter data nominal válida e pertencer a uma raiz ativa.");
     }

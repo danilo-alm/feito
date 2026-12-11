@@ -56,7 +56,7 @@ SELECT json_object(
             'data', json_patch(json_object(
                 'title', task.title, 'description', task.description, 'priority', task.priority,
                 'position', task.position, 'createdAt', task.created_at, 'completedAt', task.completed_at,
-                'dueDate', task.due_date, 'dueTime', task.due_time, 'deadline', task.deadline, 'recurrenceRule', json(task.recurrence_rule)
+                'dueDate', task.due_date, 'dueTime', task.due_time, 'durationMinutes', task.duration_minutes, 'deadline', task.deadline, 'recurrenceRule', json(task.recurrence_rule)
             ), json_object('postponements', json(task.postponements)))
         )) FROM related AS task
     )),

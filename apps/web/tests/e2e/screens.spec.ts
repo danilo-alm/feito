@@ -202,8 +202,9 @@ test.describe("telas do dia a dia", () => {
     await page.getByRole("menuitem", { name: "Editar projeto" }).click();
     const edit = page.getByRole("dialog", { name: "Editar projeto" });
     await expect(edit.getByRole("textbox", { name: "Descrição do projeto" })).toHaveValue("Organizar a reforma.");
-    await edit.getByRole("textbox", { name: "Descrição do projeto" }).clear();
-    await edit.getByRole("button", { name: "Salvar" }).click();
+    const dialogDescription = edit.getByRole("textbox", { name: "Descrição do projeto" });
+    await dialogDescription.clear();
+    await dialogDescription.press("Enter");
 
     const addDescription = page.getByRole("button", { name: "Adicionar uma descrição" });
     const descriptionWidth = await addDescription.evaluate((el) => getComputedStyle(el).width);

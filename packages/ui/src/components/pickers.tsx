@@ -5,21 +5,24 @@ import { useT } from "./language";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  addDays, dateLabel, dayMonth, dayOfMonth, daysBetween, daysInMonth, dueTone, formatTime, longDate, monthHeading, monthShort, monthStart, nextWeek, parseDueInput, shortDate, timeSuggestions, clockNow,
-  repeatHint, weekday, weekdayShort, weekend, weekHead,
+  addDays, dateLabel, dayMonth, dayMonthLong, dayOfMonth, daysBetween, daysInMonth, dueTone, durationLabel, formatTime, longDate, monthHeading,
+  monthShort, monthStart, nextWeek, parseDueInput, recurrenceLabel, shortDate, timeRange, timeSuggestions, clockNow,
+  weekday, weekdayLong, weekdayShort, weekend, weekHead,
 } from "../client/dates";
+import { moveFocus } from "../client/focus-modality";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
 import { useQuery } from "../client/store";
-import type { Frequency, Label, Priority, ProjectPage } from "@feito/core/types";
+import type { Frequency, Label, Priority, ProjectPage, RecurrenceOptions } from "@feito/core/types";
 import { useApp } from "./app";
 import {
-  DueIcon, IconBan, IconCalendar, IconCalendarDay, IconCheck, IconChevronLeft, IconChevronRight, IconFlag, IconInbox, IconNextWeek,
-  IconMinus, IconPlus, IconRepeat, IconSearch, IconSofa, IconSun, IconTag,
+  DueIcon, IconBan, IconCalendar, IconCalendarDay, IconCheck, IconChevronLeft, IconChevronRight, IconClock, IconEdit, IconFlag, IconInbox,
+  IconMinus, IconNextWeek, IconPlus, IconRepeat, IconSearch, IconSofa, IconSun, IconTag, IconX,
 } from "./icons";
+import { SelectMenu } from "./select-menu";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
-import { ReadFallback, useIsMobile, useIsTouch, useSheet } from "./ui";
+import { Popover, ReadFallback, useIsMobile, useIsTouch, useSheet } from "./ui";
 
 export const PRIORITY_NAMES: Record<Priority, string> = {
   1: "Prioridade 1", 2: "Prioridade 2", 3: "Prioridade 3", 4: "Sem prioridade",
@@ -43,40 +46,116 @@ export function PriorityMenu({ value, onPick }: { value: Priority; onPick: (prio
   );
 }
 
-export const FREQUENCIES: { value: Frequency | null; label: string }[] = [
-  { value: null, label: "Não repete" },
-  { value: "daily", label: "Diária" },
-  { value: "weekly", label: "Semanal, no mesmo dia da semana" },
-  { value: "monthly", label: "Mensal, no mesmo dia do mês" },
-];
+export type RepeatRule = { frequency: Frequency } & RecurrenceOptions;
 
-/** Nomes curtos da folha, que mostra embaixo de cada um quando a tarefa volta. */
-const FREQUENCY_SHORT: Record<Frequency | "none", string> = {
-  none: "Não repete", daily: "Diária", weekly: "Semanal", monthly: "Mensal",
-};
+/** A rule with options beyond the presets: an interval, a count from completion or an end. */
+const isCustom = (rule: RepeatRule) => (rule.interval ?? 1) > 1 || rule.basis === "completion" || !!rule.endsAtDeadline;
+/** Same rule, ignoring how the defaults are written. */
+export const sameRepeat = (a: RepeatRule | null, b: RepeatRule | null) => a === b || (!!a && !!b
+  && a.frequency === b.frequency && (a.interval ?? 1) === (b.interval ?? 1)
+  && (a.basis ?? "scheduled") === (b.basis ?? "scheduled") && !!a.endsAtDeadline === !!b.endsAtDeadline);
 
-/** `date` é a data da tarefa (ou a de hoje, se ainda não tem): a folha a usa para dizer quando a repetição volta. */
-export function RepeatMenu({ value, date, onPick }: { value: Frequency | null; date: string; onPick: (value: Frequency | null) => void }) {
+// A Monday and a Friday, to name the work week in the current language.
+const MONDAY = "2024-01-01";
+const FRIDAY = "2024-01-05";
+
+/** `date` é a data da tarefa (ou a de hoje, se ainda não tem): cada opção diz quando a repetição volta. */
+export function RepeatMenu({ value, date, onPick, onCustom }: {
+  value: RepeatRule | null; date: string; onPick: (value: RepeatRule | null) => void; onCustom: () => void;
+}) {
   const t = useT();
   const sheet = !!useSheet();
+  const custom = !!value && isCustom(value);
+  const presets: { frequency: Frequency; label: string; hint: string }[] = [
+    { frequency: "daily", label: t("Todo dia"), hint: "" },
+    { frequency: "weekly", label: t("Toda semana"), hint: weekdayLong(date) },
+    { frequency: "weekdays", label: t("Todo dia útil"), hint: `(${weekdayShort(MONDAY)} - ${weekdayShort(FRIDAY)})` },
+    { frequency: "monthly", label: t("Todo mês"), hint: t("no dia {0}", [dayOfMonth(date)]) },
+    { frequency: "yearly", label: t("Todo ano"), hint: t("em {0}", [dayMonthLong(date)]) },
+  ];
+  const option = (key: string, selected: boolean, label: string, hint: string, onClick: () => void, icon = <IconRepeat />) => (
+    <button key={key} type="button" role="option" aria-selected={selected} className="mi" onClick={onClick}>
+      {sheet && icon}
+      <span className="mi-text">
+        <span>{label}{!sheet && hint && <span className="mi-hint"> {hint}</span>}</span>
+        {sheet && hint && <span className="sub">{hint}</span>}
+      </span>
+      {selected && <IconCheck />}
+    </button>
+  );
   return (
     <div className="menu repeat-menu" role="listbox" aria-label={t("Repetir")}>
-      {FREQUENCIES.map((option) => (
-        <button key={option.value ?? "none"} type="button" role="option" aria-selected={value === option.value} className="mi"
-          onClick={() => onPick(option.value)}>
-          {sheet
-            ? <>
-              {option.value ? <IconRepeat /> : <IconMinus />}
-              <span className="mi-text">
-                <span>{t(FREQUENCY_SHORT[option.value ?? "none"])}</span>
-                <span className="sub">{repeatHint(option.value, date)}</span>
-              </span>
-            </>
-            : <span style={{ flex: 1 }}>{t(option.label)}</span>}
-          {value === option.value && <IconCheck />}
-        </button>
-      ))}
+      {presets.map((preset) => option(preset.frequency, !custom && value?.frequency === preset.frequency, preset.label, preset.hint,
+        () => onPick({ frequency: preset.frequency })))}
+      {option("custom", custom, t("Personalizar…"), custom ? recurrenceLabel(value) : "", onCustom, <IconEdit />)}
+      {value && option("none", false, t("Não repetir"), "", () => onPick(null), <IconMinus />)}
     </div>
+  );
+}
+
+type Unit = Exclude<Frequency, "weekdays">;
+const UNITS: Record<Unit, [one: string, many: string]> = {
+  daily: ["Dia", "Dias"], weekly: ["Semana", "Semanas"], monthly: ["Mês", "Meses"], yearly: ["Ano", "Anos"],
+};
+
+/** Repetição com intervalo, base na conclusão e fim no prazo. */
+function CustomRepeat({ value, deadline, onSave, onCancel }: {
+  value: RepeatRule | null; deadline: string | null; onSave: (rule: RepeatRule) => void; onCancel: () => void;
+}) {
+  const t = useT();
+  const sheet = !!useSheet();
+  const id = useId();
+  const [basis, setBasis] = useState(value?.basis ?? "scheduled");
+  const [interval, setInterval] = useState(String(value?.frequency === "weekdays" ? 1 : value?.interval ?? 1));
+  const [unit, setUnit] = useState<Unit>(value && value.frequency !== "weekdays" ? value.frequency : "daily");
+  const [ends, setEnds] = useState(value?.endsAtDeadline ? "deadline" : "never");
+  const count = Number(interval);
+  const valid = Number.isInteger(count) && count >= 1 && count <= 999;
+  const radio = <T extends string>(name: string, current: T, option: T, label: string, pick: (value: T) => void, disabled = false) => (
+    <label className="repeat-radio">
+      <input type="radio" name={`${id}-${name}`} value={option} checked={current === option} disabled={disabled} onChange={() => pick(option)} />
+      <span>{label}</span>
+    </label>
+  );
+  return (
+    <form className="repeat-form" noValidate onKeyDown={(event) => event.stopPropagation()} onSubmit={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!valid) return;
+      onSave({
+        frequency: unit, ...count > 1 && { interval: count }, ...basis === "completion" && { basis },
+        ...ends === "deadline" && deadline && { endsAtDeadline: true },
+      });
+    }}>
+      {!sheet && <h3 className="repeat-form-title">{t("Repetição personalizada")}</h3>}
+      <fieldset>
+        <legend>{t("Com base na:")}</legend>
+        {radio("basis", basis, "scheduled", t("Data agendada"), setBasis)}
+        {radio("basis", basis, "completion", t("Data de conclusão"), setBasis)}
+      </fieldset>
+      <fieldset>
+        <legend id={`${id}-every`}>{t("Cada")}</legend>
+        <div className="repeat-every">
+          <input className="inline-input" type="number" inputMode="numeric" min={1} max={999} step={1} value={interval}
+            aria-labelledby={`${id}-every`} aria-invalid={!valid || undefined} data-autofocus
+            onChange={(event) => setInterval(event.target.value)} />
+          <SelectMenu id={`${id}-unit`} label={t("Unidade")} value={unit} nested
+            options={(Object.keys(UNITS) as Unit[]).map((option) => ({ value: option, label: t(UNITS[option][count > 1 ? 1 : 0]) }))}
+            onChange={setUnit} />
+        </div>
+        {!valid && <p role="alert" className="field-error">{t("Use um número de 1 a 999.")}</p>}
+      </fieldset>
+      <fieldset>
+        <legend>{t("Termina em")}</legend>
+        {radio("ends", ends, "never", t("Nunca"), setEnds)}
+        {radio("ends", ends, "deadline", t("No prazo (incluído)"), setEnds, !deadline)}
+        {!deadline && <p className="hint">{t("Defina um prazo na tarefa para terminar nele.")}</p>}
+      </fieldset>
+      <div className="time-actions">
+        <button type="button" className="btn ghost" onClick={onCancel}>{t("Cancelar")}</button>
+        <button type="submit" className="btn primary" disabled={!valid}>{t("Salvar")}</button>
+      </div>
+    </form>
   );
 }
 
@@ -184,145 +263,231 @@ function TimeWheel({ label, options, value, onChange, format, loop = false }: {
 
 const clockMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const clockText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-const TIME_PRESETS = [["Manhã", "09:00"], ["Tarde", "14:00"], ["Noite", "19:00"]] as const;
 const HALF_HOURS = Array.from({ length: 48 }, (_, index) => clockText(index * 30));
+const HOURS_24 = Array.from({ length: 24 }, (_, hour) => hour);
+const HOURS_12 = Array.from({ length: 12 }, (_, hour) => hour);
+const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
+const PERIODS = [0, 1];
+const timeDigits = (value: number) => String(value).padStart(2, "0");
+const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 
-function TimePresets({ value, onPick }: { value: string | null; onPick: (time: string) => void }) {
+/** Roleta de hora e minuto para telas de toque. */
+function ClockWheels({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
   const t = useT();
   const { timeFormat } = useApp();
+  const twelve = timeFormat === "12h";
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  const setHour = (next: number) => onChange(next * 60 + minute);
   return (
-    <div className="time-presets">
-      {TIME_PRESETS.map(([name, time]) => (
-        <button key={time} type="button" className="time-preset" aria-pressed={value === time} onClick={() => onPick(time)}>
-          <span>{t(name)}</span><b>{formatTime(time, timeFormat)}</b>
-        </button>
-      ))}
+    <div className="time-wheels" data-period={twelve || undefined}>
+      {twelve
+        ? <TimeWheel label={t("Hora")} options={HOURS_12} value={hour % 12} loop format={(option) => String(option || 12)}
+          onChange={(option) => setHour(option + (hour >= 12 ? 12 : 0))} />
+        : <TimeWheel label={t("Hora")} options={HOURS_24} value={hour} loop format={timeDigits} onChange={setHour} />}
+      <span className="time-colon" aria-hidden="true">:</span>
+      <TimeWheel label={t("Minuto")} options={MINUTES} value={minute} loop format={timeDigits}
+        onChange={(option) => onChange(hour * 60 + option)} />
+      {twelve && (
+        <TimeWheel label={t("Período")} options={PERIODS} value={hour >= 12 ? 1 : 0} format={(option) => option ? "PM" : "AM"}
+          onChange={(option) => setHour(hour % 12 + option * 12)} />
+      )}
     </div>
   );
 }
 
-/** Campo único com sugestões, para teclado e mouse. */
-function TimeField({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
+/**
+ * Campo de horário com sugestões, para teclado e mouse: a lista abre ao digitar, ao clicar ou com as setas.
+ * Um texto que não é horário fica marcado como inválido.
+ */
+function TimeInput({ id, value, onChange }: { id: string; value: string | null; onChange: (time: string | null, valid: boolean) => void }) {
   const t = useT();
   const { timeFormat, timezone } = useApp();
-  const id = useId();
   const list = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState("");
-  const typed = text.trim() !== "";
-  const options = typed ? timeSuggestions(text)
-    : value && !HALF_HOURS.includes(value) ? [...HALF_HOURS, value].sort() : HALF_HOURS;
+  const [text, setText] = useState(value ? formatTime(value, timeFormat) : "");
+  const [open, setOpen] = useState(false);
+  const typed = text.trim() !== "" && text !== (value && formatTime(value, timeFormat));
+  const options = typed ? timeSuggestions(text) : value && !HALF_HOURS.includes(value) ? [...HALF_HOURS, value].sort() : HALF_HOURS;
   const initial = () => {
-    if (value) return options.indexOf(value);
-    const now = clockMinutes(clockNow(timezone));
-    const next = options.findIndex((time) => clockMinutes(time) > now);
+    if (value) return Math.max(0, options.indexOf(value));
+    const next = options.findIndex((time) => clockMinutes(time) > clockMinutes(clockNow(timezone)));
     return next < 0 ? 0 : next;
   };
   const [active, setActive] = useState(initial);
   const current = Math.min(active, options.length - 1);
-  const invalid = typed && options.length === 0;
+  const invalid = text.trim() !== "" && timeSuggestions(text).length === 0 && text !== (value && formatTime(value, timeFormat));
   const example = formatTime("14:30", timeFormat);
 
   useEffect(() => {
-    list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: typed ? "nearest" : "center" });
-  }, [current, typed]);
+    if (open) list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: typed ? "nearest" : "center" });
+  }, [open, current, typed]);
 
+  const pick = (time: string) => {
+    setText(formatTime(time, timeFormat));
+    setOpen(false);
+    onChange(time, true);
+  };
   return (
-    <>
-      <div className="time-field">
-        <label className="lbl" htmlFor={`${id}-input`}>{t("Horário")}</label>
-        <input id={`${id}-input`} className="inline-input" type="text" role="combobox" spellCheck={false} autoComplete="off"
-          inputMode={timeFormat === "12h" ? "text" : "numeric"} data-autofocus
-          aria-expanded={options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
-          aria-activedescendant={options.length ? `${id}-${current}` : undefined}
-          aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
-          value={text} placeholder={value ? formatTime(value, timeFormat) : example}
-          onChange={(event) => { setText(event.target.value); setActive(0); }}
-          onKeyDown={(event) => {
-            const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-            if (move !== undefined && options.length) {
-              event.preventDefault();
-              setActive(Math.max(0, Math.min(options.length - 1, current + move)));
-            } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.stopPropagation();
-              if (options[current]) onPick(options[current]);
-            }
-          }} />
-        {invalid && <div id={`${id}-error`} role="alert" className="field-error">{t("Digite um horário como {0}.", [example])}</div>}
-      </div>
-      <TimePresets value={value} onPick={onPick} />
-      {options.length > 0 && (
+    <div className="time-input">
+      <input id={id} className="inline-input" type="text" role="combobox" spellCheck={false} autoComplete="off" data-autofocus
+        inputMode={timeFormat === "12h" ? "text" : "numeric"} placeholder={example}
+        aria-expanded={open && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
+        aria-activedescendant={open && options.length ? `${id}-${current}` : undefined}
+        aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
+        value={text}
+        // The list opens on demand, so the field and the duration stay in view.
+        onClick={() => setOpen((state) => !state)}
+        onBlur={() => {
+          setOpen(false);
+          if (!text.trim()) return onChange(null, true);
+          const [first] = typed ? timeSuggestions(text) : [];
+          if (first) pick(first);
+          else onChange(value, !invalid);
+        }}
+        onChange={(event) => {
+          const next = event.target.value;
+          setText(next);
+          setActive(0);
+          setOpen(true);
+          onChange(value, next.trim() === "" || timeSuggestions(next).length > 0);
+        }}
+        onKeyDown={(event) => {
+          const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+          if (move !== undefined && options.length) {
+            event.preventDefault();
+            setOpen(true);
+            setActive(Math.max(0, Math.min(options.length - 1, current + move)));
+          } else if (event.key === "Enter" && open && options[current] && !event.nativeEvent.isComposing) {
+            // Com a lista aberta, Enter escolhe a sugestão; o próximo Enter salva.
+            event.preventDefault();
+            pick(options[current]);
+          }
+        }} />
+      {invalid && <div id={`${id}-error`} role="alert" className="field-error">{t("Digite um horário como {0}.", [example])}</div>}
+      {open && options.length > 0 && (
         <div ref={list} id={`${id}-list`} className="time-list" role="listbox" aria-label={t("Sugestões de horário")}>
           {options.map((time, index) => (
             <div key={time} id={`${id}-${index}`} role="option" className="time-option" aria-selected={index === current}
               onMouseDown={(event) => event.preventDefault()} onMouseMove={() => index !== current && setActive(index)}
-              onClick={() => onPick(time)}>
+              onClick={() => pick(time)}>
               <span>{formatTime(time, timeFormat)}</span>
               {time === value && <IconCheck />}
             </div>
           ))}
         </div>
       )}
-      {value && (
-        <div className="time-actions">
-          <button type="button" className="btn ghost" onClick={() => onPick(null)}>{t("Sem horário")}</button>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 
-const HOURS_24 = Array.from({ length: 24 }, (_, hour) => hour);
-const HOURS_12 = Array.from({ length: 12 }, (_, hour) => hour);
-const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
-const PERIODS = [0, 1];
-const timeDigits = (value: number) => String(value).padStart(2, "0");
-
-/** Roleta de hora e minuto para telas de toque. */
-function TimeRoulette({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
+/** Horário e duração da tarefa. Sem horário, a tarefa também fica sem duração. */
+function TimeForm({ time, durationMinutes, onSave, onCancel }: {
+  time: string | null; durationMinutes: number | null;
+  onSave: (time: string | null, durationMinutes: number | null) => void; onCancel: () => void;
+}) {
   const t = useT();
-  const { timeFormat, timezone } = useApp();
-  const twelve = timeFormat === "12h";
-  const start = () => value ? clockMinutes(value) : (Math.floor(clockMinutes(clockNow(timezone)) / 60) + 1) % 24 * 60;
-  const [time, setTime] = useState(start);
-  useEffect(() => { if (value) setTime(clockMinutes(value)); }, [value]);
-  const hour = Math.floor(time / 60);
-  const minute = time % 60;
-  const setHour = (next: number) => setTime(next * 60 + minute);
-
+  const { timezone } = useApp();
+  const id = useId();
+  const roulette = useIsMobile() && useIsTouch();
+  const [value, setValue] = useState(() => time ?? (roulette ? clockText((Math.floor(clockMinutes(clockNow(timezone)) / 60) + 1) % 24 * 60) : null));
+  const [valid, setValid] = useState(true);
+  const [duration, setDuration] = useState(durationMinutes);
+  const durations = duration && !DURATIONS.includes(duration) ? [...DURATIONS, duration].sort((a, b) => a - b) : DURATIONS;
   return (
-    <>
-      <TimePresets value={value} onPick={onPick} />
-      <div className="time-wheels" data-period={twelve || undefined}>
-        {twelve
-          ? <TimeWheel label={t("Hora")} options={HOURS_12} value={hour % 12} loop format={(option) => String(option || 12)}
-            onChange={(option) => setHour(option + (hour >= 12 ? 12 : 0))} />
-          : <TimeWheel label={t("Hora")} options={HOURS_24} value={hour} loop format={timeDigits} onChange={setHour} />}
-        <span className="time-colon" aria-hidden="true">:</span>
-        <TimeWheel label={t("Minuto")} options={MINUTES} value={minute} loop format={timeDigits}
-          onChange={(option) => setTime(hour * 60 + option)} />
-        {twelve && (
-          <TimeWheel label={t("Período")} options={PERIODS} value={hour >= 12 ? 1 : 0} format={(option) => option ? "PM" : "AM"}
-            onChange={(option) => setHour(hour % 12 + option * 12)} />
-        )}
+    <form className="time-form" data-roulette={roulette || undefined} noValidate
+      onKeyDown={(event) => event.stopPropagation()}
+      onSubmit={(event) => {
+        // Portal: o envio ainda sobe até o formulário do editor de tarefa.
+        event.preventDefault();
+        event.stopPropagation();
+        if (valid) onSave(value, value ? duration : null);
+      }}>
+      <div className="time-form-row">
+        <label className="lbl" htmlFor={`${id}-time`}>{t("Hora")}</label>
+        {roulette
+          ? <ClockWheels minutes={clockMinutes(value!)} onChange={(minutes) => setValue(clockText(minutes))} />
+          : <TimeInput id={`${id}-time`} value={value} onChange={(next, ok) => { setValue(next); setValid(ok); }} />}
+      </div>
+      <div className="time-form-row">
+        <label className="lbl" htmlFor={`${id}-duration`}>{t("Duração")}</label>
+        <SelectMenu id={`${id}-duration`} label={t("Duração")} value={duration ? String(duration) : "none"} nested fill disabled={!value}
+          options={[{ value: "none", label: t("Sem duração") }, ...durations.map((minutes) => ({ value: String(minutes), label: durationLabel(minutes) }))]}
+          onChange={(next) => setDuration(next === "none" ? null : Number(next))} />
       </div>
       <div className="time-actions">
-        {value && <button type="button" className="btn ghost" onClick={() => onPick(null)}>{t("Sem horário")}</button>}
-        <button type="button" className="btn primary lg" onClick={() => onPick(clockText(time))}>
-          {t("Salvar {0}", [formatTime(clockText(time), timeFormat)])}
-        </button>
+        <button type="button" className="btn ghost" onClick={onCancel}>{t("Cancelar")}</button>
+        <button type="submit" className="btn primary" disabled={!valid}>{t("Salvar")}</button>
       </div>
-    </>
+    </form>
   );
 }
 
-export function TimePicker({ value, onPick }: { value: string | null; onPick: (time: string | null) => void }) {
-  const mobile = useIsMobile();
-  const touch = useIsTouch();
-  const roulette = mobile && touch;
+/** Horário, duração e repetição de uma tarefa, no pé do seletor de data. */
+export type Schedule = {
+  time: string | null;
+  durationMinutes: number | null;
+  repeat: RepeatRule | null;
+  /** The custom repetition can end on it. */
+  deadline: string | null;
+  /** Subtasks and tasks with subtasks do not repeat. */
+  canRepeat: boolean;
+  onTime: (time: string | null, durationMinutes: number | null) => void;
+  onRepeat: (repeat: RepeatRule | null) => void;
+};
+
+function ScheduleFoot({ schedule, date }: { schedule: Schedule; date: string }) {
+  const t = useT();
+  const { timeFormat } = useApp();
+  const [open, setOpen] = useState<"time" | "repeat" | "custom" | null>(null);
+  const timeButton = useRef<HTMLButtonElement>(null);
+  const repeatButton = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(null);
+  const done = (button: HTMLButtonElement | null, apply: () => void) => {
+    close();
+    apply();
+    moveFocus(button);
+  };
+  const { time, durationMinutes, repeat } = schedule;
+  const toggle = (which: "time" | "repeat") => setOpen(open === which || (which === "repeat" && open === "custom") ? null : which);
   return (
-    <div className="time-pop" data-roulette={roulette || undefined}>
-      {roulette ? <TimeRoulette value={value} onPick={onPick} /> : <TimeField value={value} onPick={onPick} />}
+    <div className="due-foot">
+      <div className="due-foot-item">
+        <button ref={timeButton} type="button" className={`due-foot-btn${time ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={open === "time"}
+          aria-label={time ? t("Hora: {0}", [timeRange(time, durationMinutes, timeFormat)]) : undefined} onClick={() => toggle("time")}>
+          <IconClock /><span>{time ? timeRange(time, durationMinutes, timeFormat) : t("Hora")}</span>
+        </button>
+        {time && (
+          <button type="button" className="icon-btn due-foot-clear" aria-label={t("Remover horário")} data-tooltip={t("Remover horário")}
+            onClick={() => done(timeButton.current, () => schedule.onTime(null, null))}><IconX /></button>
+        )}
+      </div>
+      {schedule.canRepeat && (
+        <div className="due-foot-item">
+          <button ref={repeatButton} type="button" className={`due-foot-btn${repeat ? " on" : ""}`} aria-haspopup="listbox"
+            aria-expanded={open === "repeat" || open === "custom"}
+            aria-label={repeat ? t("Repetir: {0}", [recurrenceLabel(repeat)]) : undefined} onClick={() => toggle("repeat")}>
+            <IconRepeat /><span>{repeat ? recurrenceLabel(repeat) : t("Repetir")}</span>
+          </button>
+          {repeat && (
+            <button type="button" className="icon-btn due-foot-clear" aria-label={t("Não repetir")} data-tooltip={t("Não repetir")}
+              onClick={() => done(repeatButton.current, () => schedule.onRepeat(null))}><IconX /></button>
+          )}
+        </div>
+      )}
+      <Popover anchor={timeButton.current} open={open === "time"} onClose={close} label={t("Hora")} sheet>
+        <TimeForm time={time} durationMinutes={durationMinutes} onCancel={() => done(timeButton.current, () => {})}
+          onSave={(next, duration) => done(timeButton.current, () => {
+            if (next !== time || duration !== durationMinutes) schedule.onTime(next, duration);
+          })} />
+      </Popover>
+      <Popover anchor={repeatButton.current} open={open === "repeat"} onClose={close} label={t("Repetir")} sheet>
+        <RepeatMenu value={repeat} date={date} onCustom={() => setOpen("custom")}
+          onPick={(rule) => done(repeatButton.current, () => { if (!sameRepeat(rule, repeat)) schedule.onRepeat(rule); })} />
+      </Popover>
+      <Popover anchor={repeatButton.current} open={open === "custom"} onClose={close} label={t("Repetição personalizada")} sheet>
+        <CustomRepeat value={repeat} deadline={schedule.deadline} onCancel={() => done(repeatButton.current, () => {})}
+          onSave={(rule) => done(repeatButton.current, () => { if (!sameRepeat(rule, repeat)) schedule.onRepeat(rule); })} />
+      </Popover>
     </div>
   );
 }
@@ -464,10 +629,12 @@ const CALENDAR_MONTHS = 18;
  * com os meses em sequência. É o mesmo no editor, no detalhe e no "Escolher data…" do menu da tarefa.
  * No toque, o foco inicial fica no painel: o teclado só abre quando a pessoa toca no campo.
  */
-export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false, clearLabel }: {
+export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false, clearLabel, schedule }: {
   value: string | null; reference: string; onPick: (date: string | null) => void; onClose: () => void; allowClear?: boolean; autoFocus?: boolean;
   /** Name of the empty choice. Defaults to “Sem vencimento”. */
   clearLabel?: string;
+  /** Time, duration and repetition of the task, at the foot of the picker. */
+  schedule?: Schedule;
 }) {
   const t = useT();
   const [text, setText] = useState("");
@@ -527,6 +694,7 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
       </div>
       <MonthScroller value={value} reference={reference} onPick={pick} />
       {allowClear && sheet && clear}
+      {schedule && <ScheduleFoot schedule={schedule} date={value ?? reference} />}
     </div>
   );
 }

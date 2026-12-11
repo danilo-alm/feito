@@ -2,7 +2,7 @@ import {
   childrenOf, groupTasks, isActive, recordExists, sameGroup, taskDescendants, type Product, type Task, type TaskGroup,
 } from "../domain/product";
 import { trackPostponement } from "../domain/history";
-import { nextOccurrenceDate } from "../domain/recurrence";
+import { nextOccurrenceDate, seriesContinues, startRule } from "../domain/recurrence";
 import { taskAncestors } from "../domain/task-tree";
 import { ApiError } from "./errors";
 import {
@@ -60,9 +60,11 @@ export function createTasksService<Access>({
     requireRevision(task, revision, () => taskDetail(product, task));
   }
 
-  function validateSchedule(dueDate: string | null, dueTime: string | null) {
+  function validateSchedule(dueDate: string | null, dueTime: string | null, durationMinutes: number | null = null) {
     if (dueTime !== null && dueDate === null) throw validation("dueTime", "Informe uma data para definir o horário.");
+    if (durationMinutes !== null && dueTime === null) throw validation("durationMinutes", "Informe um horário para definir a duração.");
   }
+
 
   function notAllowedRecurrence() {
     return new ApiError(422, "RECURRENCE_NOT_ALLOWED", "A recorrência exige uma tarefa raiz sem filhos.");
@@ -98,15 +100,14 @@ export function createTasksService<Access>({
     if (input.recurrence && anchorDate === null) {
       throw validation("recurrence", "Informe uma data de âncora ou de agendamento.");
     }
-    const dueDate = input.dueDate ?? (input.recurrence ? anchorDate : null);
     const dueTime = input.dueTime === undefined ? input.recurrence?.time ?? null : input.dueTime;
-    validateSchedule(dueDate, dueTime);
-    const recurrenceRule = input.recurrence && anchorDate ? {
-      frequency: input.recurrence.frequency,
-      anchorDate,
-      nominalDate: anchorDate,
-      time: input.recurrence.time === undefined ? dueTime : input.recurrence.time,
-    } : null;
+    const recurrenceRule = input.recurrence && anchorDate
+      ? startRule(input.recurrence, anchorDate, input.recurrence.time === undefined ? dueTime : input.recurrence.time)
+      : null;
+    const dueDate = recurrenceRule && (input.dueDate ?? anchorDate) === anchorDate
+      ? recurrenceRule.anchorDate : input.dueDate ?? null;
+    const durationMinutes = input.durationMinutes ?? null;
+    validateSchedule(dueDate, dueTime, durationMinutes);
 
     const group = { projectId, sectionId, parentId: parent?.id ?? null };
     const position = (groupTasks(product, group).at(-1)?.data.position ?? -1) + 1;
@@ -119,7 +120,7 @@ export function createTasksService<Access>({
         priority: input.priority ?? 4,
         createdAt: product.now.toString(),
         completedAt: null,
-        dueDate, dueTime, deadline: input.deadline ?? null, position, recurrenceRule,
+        dueDate, dueTime, durationMinutes, deadline: input.deadline ?? null, position, recurrenceRule,
       },
     });
     if (labelIds.length) product.taskLabels.set(id, labelIds);
@@ -154,14 +155,14 @@ export function createTasksService<Access>({
       tasks: [{ family: sourceId }, { groupOf: sourceId }],
     }, (product, original) => {
       const source = loadedTask(product, sourceId);
-      const { title, description, priority, dueDate, dueTime, deadline, recurrenceRule } = source.data;
+      const { title, description, priority, dueDate, dueTime, durationMinutes, deadline, recurrenceRule } = source.data;
       return insertTask(product, original, id, recurrenceRule ? occurrenceId : null, {
-        title, description, priority, dueDate, dueTime, deadline,
+        title, description, priority, dueDate, dueTime, durationMinutes, deadline,
         projectId: source.projectId, sectionId: source.sectionId, parentId: source.parentId,
         labelIds: product.taskLabels.get(sourceId),
-        recurrence: recurrenceRule ? {
-          frequency: recurrenceRule.frequency, anchorDate: dueDate ?? recurrenceRule.anchorDate, time: recurrenceRule.time,
-        } : undefined,
+        recurrence: recurrenceRule ? (({ nominalDate: _nominal, ...rule }) => ({
+          ...rule, anchorDate: dueDate ?? rule.anchorDate,
+        }))(recurrenceRule) : undefined,
         afterId: sourceId,
       });
     });
@@ -174,7 +175,7 @@ export function createTasksService<Access>({
 
   const editFields: Record<Exclude<keyof EditTaskInput, "revision">, TaskField> = {
     title: "title", description: "description", priority: "priority",
-    dueDate: "schedule", dueTime: "schedule", deadline: "schedule", recurrence: "schedule",
+    dueDate: "schedule", dueTime: "schedule", durationMinutes: "schedule", deadline: "schedule", recurrence: "schedule",
     labelIds: "labels", destination: "placement",
   };
 
@@ -217,9 +218,15 @@ export function createTasksService<Access>({
       }
       const dueDate = fields.dueDate === undefined ? task.data.dueDate : fields.dueDate;
       const dueTime = fields.dueTime === undefined ? (dueDate === null ? null : task.data.dueTime) : fields.dueTime;
-      const edited = { ...task, data: { ...task.data, ...fields, dueDate, dueTime } };
-      const scheduled = occurrence ? withRecurrence(product, edited, occurrence.id, occurrence) : edited;
-      validateSchedule(scheduled.data.dueDate, scheduled.data.dueTime);
+      // The time of the current occurrence is the time of the series.
+      const rule = !occurrence && task.data.recurrenceRule && fields.dueTime !== undefined
+        ? { ...task.data.recurrenceRule, time: dueTime } : task.data.recurrenceRule;
+      const edited = { ...task, data: { ...task.data, ...fields, dueDate, dueTime, recurrenceRule: rule } };
+      const timed = occurrence ? withRecurrence(product, edited, occurrence.id, occurrence) : edited;
+      // Removing the time removes the duration that counted from it.
+      const durationMinutes = fields.durationMinutes === undefined && timed.data.dueTime === null ? null : timed.data.durationMinutes;
+      const scheduled = { ...timed, data: { ...timed.data, durationMinutes } };
+      validateSchedule(scheduled.data.dueDate, scheduled.data.dueTime, scheduled.data.durationMinutes);
       if (labelIds !== undefined) {
         const labels = labelSelection(product, labelIds);
         if (labels.length) product.taskLabels.set(id, labels);
@@ -237,15 +244,18 @@ export function createTasksService<Access>({
   }
 
   function withRecurrence(
-    product: Product, task: Task, occurrenceId: string, { anchorDate, frequency, time = null }: Omit<SetRecurrenceInput, "revision">,
+    product: Product, task: Task, occurrenceId: string, input: Omit<SetRecurrenceInput, "revision">,
   ): Task {
     if (task.parentId || childrenOf(product, task.id).length) throw notAllowedRecurrence();
+    const time = input.time ?? null;
+    const recurrenceRule = startRule(input, input.anchorDate, time);
     return {
       ...task,
       occurrenceId,
       data: {
-        ...task.data, dueDate: anchorDate, dueTime: time,
-        recurrenceRule: { frequency, anchorDate, nominalDate: anchorDate, time },
+        ...task.data, dueDate: recurrenceRule.anchorDate, dueTime: time,
+        durationMinutes: time === null ? null : task.data.durationMinutes,
+        recurrenceRule,
       },
     };
   }
@@ -259,7 +269,8 @@ export function createTasksService<Access>({
     return mutateTasks(access, { tasks: [{ family: id }, { groupOf: id }] }, (product, original) => {
       const task = writableTask(loadedTask(product, id));
       if (requiresTaskRevision(access)) taskRevision(product, task, input.revision);
-      return taskDetail(product, saveTask(product, original, withRecurrence(product, task, occurrenceId, input)));
+      const { revision: _revision, ...rule } = input;
+      return taskDetail(product, saveTask(product, original, withRecurrence(product, task, occurrenceId, rule)));
     });
   }
 
@@ -301,11 +312,18 @@ export function createTasksService<Access>({
         const { recurrenceRule, dueDate, dueTime } = data;
         if (!recurrenceRule || !dueDate) throw new Error("Ocorrência sem agendamento.");
         const date = nextOccurrenceDate(recurrenceRule, dueDate, product.referenceDate);
-        if (!civilDate.safeParse(date).success) throw validation("dueDate", "A próxima data excede o intervalo disponível.");
+        const continues = seriesContinues(recurrenceRule, date, data.deadline);
+        if (continues && !civilDate.safeParse(date).success) throw validation("dueDate", "A próxima data excede o intervalo disponível.");
         history.completion = { ...occurrence, data: {
-          nominalDate: recurrenceRule.nominalDate, dueDate, dueTime, completedAt, nextOccurrenceId: nextId,
+          nominalDate: recurrenceRule.nominalDate, dueDate, dueTime, completedAt,
+          ...continues && { nextOccurrenceId: nextId },
           ...postponements && { postponements },
         } };
+        if (!continues) {
+          // The last occurrence closes the series. The task keeps its rule, so the completion can be undone.
+          const ended = saveTask(product, original, { ...task, occurrenceId: null, data: { ...data, completedAt } });
+          return { task: taskItem(product, ended), completedChildIds: [], alreadyProcessed: false };
+        }
         const updated = saveTask(product, original, {
           ...task,
           occurrenceId: nextId,
@@ -341,7 +359,8 @@ export function createTasksService<Access>({
       if (requiresTaskRevision(access)) taskRevision(product, task, revision);
       if (task.occurrenceId || isActive(task)) throw validation("revision", "Só tarefas avulsas concluídas podem ser reabertas.");
       const reopenedParentId = reopenAncestors(product, original, task);
-      const updated = saveTask(product, original, { ...task, data: { ...task.data, completedAt: null } });
+      // A series that ended comes back as a single task.
+      const updated = saveTask(product, original, { ...task, data: { ...task.data, completedAt: null, recurrenceRule: null } });
       return { task: taskItem(product, updated), reopenedParentId };
     });
   }
@@ -363,8 +382,10 @@ export function createTasksService<Access>({
 
       if (occurrence) {
         const previous = history.previousCompletion;
-        if (!history.recorded || !previous || !task.occurrenceId || !task.data.recurrenceRule
-          || previous.data.nextOccurrenceId !== task.occurrenceId || task.data.dueDate === null) {
+        // A series that ended keeps its rule on the completed task, without a next occurrence.
+        const ended = !!previous && previous.data.nextOccurrenceId === undefined && task.occurrenceId === null && !isActive(task);
+        if (!history.recorded || !previous || !task.data.recurrenceRule || task.data.dueDate === null
+          || !(ended || (task.occurrenceId && previous.data.nextOccurrenceId === task.occurrenceId))) {
           throw new ApiError(409, "UNDO_UNAVAILABLE", "Esta conclusão recorrente não pode mais ser desfeita.");
         }
         const { postponements: _current, ...data } = task.data;
@@ -374,6 +395,7 @@ export function createTasksService<Access>({
           occurrenceId: previous.occurrenceId,
           data: {
             ...data, ...postponements && { postponements },
+            completedAt: null,
             dueDate: previous.data.dueDate,
             dueTime: previous.data.dueTime,
             recurrenceRule: { ...task.data.recurrenceRule, nominalDate: previous.data.nominalDate },

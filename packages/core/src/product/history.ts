@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { civilDateIn, historySlots, historyStart } from "../domain/history";
 import { compareProjects, isActive } from "../domain/product";
+import { countsDays, recurrenceSummary } from "../domain/recurrence";
 import type { Activity, ActivityDay, CompletedEntry, CompletedPage, PostponedPage, TaskHistory } from "../types";
 import { taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
@@ -13,7 +14,8 @@ const MIN_POSTPONEMENTS = 2;
 /** Every completion of the account: single tasks, subtasks and each occurrence of recurring tasks. */
 export function* historyCompletions({ tasks, occurrences }: HistoryView): Generator<Omit<CompletedEntry, "date">> {
   for (const { id, projectId, data } of tasks.values()) {
-    if (data.completedAt === null) continue;
+    // A series that ended counts its last completion among the occurrences.
+    if (data.completedAt === null || data.recurrenceRule) continue;
     yield {
       taskId: id, occurrenceId: null, title: data.title, projectId, completedAt: data.completedAt,
       recurrence: null, postponed: data.postponements?.length ?? 0,
@@ -25,7 +27,7 @@ export function* historyCompletions({ tasks, occurrences }: HistoryView): Genera
     const rule = task.data.recurrenceRule;
     yield {
       taskId, occurrenceId, title: task.data.title, projectId: task.projectId, completedAt: data.completedAt,
-      recurrence: rule && { frequency: rule.frequency }, postponed: data.postponements?.length ?? 0,
+      recurrence: rule && recurrenceSummary(rule), postponed: data.postponements?.length ?? 0,
     };
   }
 }
@@ -54,7 +56,7 @@ export function createHistoryService<Access>({ readHistory, readTaskView }: Pick
       const day = days.get(key) ?? { date, projectId, count: 0, recurring: 0, daily: 0 };
       day.count++;
       if (occurrenceId) day.recurring++;
-      if (recurrence?.frequency === "daily") day.daily++;
+      if (recurrence && countsDays(recurrence)) day.daily++;
       days.set(key, day);
     }
     const projects = [...view.projects.values()]

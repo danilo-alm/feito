@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { Activity, ActivityDay, HistorySlot } from "../types";
 import type { Postponement, TaskPayload } from "../validation/product";
 import type { CompletedOccurrence, Task } from "./product";
+import { countsDays, plannedDates } from "./recurrence";
 
 const WEEKS = 53;
 const PACE_WEEKS = 8;
@@ -48,7 +49,7 @@ export function historySlots(
 ): HistorySlot[] {
   const civil = civilDateIn(timezone);
   const rule = task.data.recurrenceRule;
-  const daily = rule?.frequency === "daily";
+  const daily = !!rule && countsDays(rule);
   const slots = new Map<string, HistorySlot>();
   for (const { data } of occurrences) {
     const completed = civil(data.completedAt);
@@ -60,13 +61,8 @@ export function historySlots(
     slots.set(date, { date, state: daysLate ? "late" : "done", completedAt: data.completedAt, daysLate });
   }
   if (rule) {
-    const anchor = Temporal.PlainDate.from(rule.anchorDate);
-    const unit = { daily: "days", weekly: "weeks", monthly: "months" }[rule.frequency];
-    const skipped = Math.max(0, anchor.until(start, { largestUnit: unit as "days" })[unit as "days"]);
-    for (let step = skipped; ; step++) {
-      const date = anchor.add({ [unit]: step }).toString();
-      if (date > referenceDate) break;
-      if (date < start || slots.has(date)) continue;
+    for (const date of plannedDates(rule, start, referenceDate)) {
+      if (slots.has(date)) continue;
       const pending = daily ? date === referenceDate : date === rule.nominalDate;
       slots.set(date, { date, state: pending ? "pending" : "missed", completedAt: null, daysLate: 0 });
     }

@@ -31,10 +31,11 @@ function OptionList<T extends string>({ label, value, options, onSelect, fill }:
 /**
  * Campo de escolha com a lista do app no lugar do `<select>` do navegador: popover no desktop e folha no celular.
  * Com `fill`, o campo ocupa a largura toda e a lista abre logo abaixo dele, com a mesma largura.
+ * Com `nested`, o campo está dentro de um popover: no celular a lista abre numa folha por cima dele, não num diálogo.
  */
-export function SelectMenu<T extends string>({ id, label, value, options, onChange, onReselect, fill = false, disabled = false }: {
-  id: string; label: string; value: T; options: readonly SelectOption<T>[];
-  onChange: (value: T) => void | Promise<void>; onReselect?: () => void; fill?: boolean; disabled?: boolean;
+export function SelectMenu<T extends string>({ id, label, closeLabel, value, options, onChange, onReselect, fill = false, disabled = false, nested = false }: {
+  id: string; label: string; closeLabel?: string; value: T; options: readonly SelectOption<T>[];
+  onChange: (value: T) => void | Promise<void>; onReselect?: () => void; fill?: boolean; disabled?: boolean; nested?: boolean;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -60,8 +61,9 @@ export function SelectMenu<T extends string>({ id, label, value, options, onChan
       onClick={() => { if (!busy) setOpen((state) => !state); }}>
       <span lang={current?.lang}>{current?.label}</span><IconChevronDown />
     </button>
-    {mobile ? <Dialog open={open} onClose={close} title={label}>{choices}</Dialog>
-      : <Popover anchor={anchor.current} open={open} onClose={close} label={label} align={fill ? "start" : "end"} width={fill ? anchor.current?.offsetWidth : undefined}>
+    {mobile && !nested ? <Dialog open={open} onClose={close} title={label} closeLabel={closeLabel}>{choices}</Dialog>
+      : <Popover anchor={anchor.current} open={open} onClose={close} label={label} align={fill ? "start" : "end"} sheet={nested}
+        width={fill && !mobile ? anchor.current?.offsetWidth : undefined}>
         {choices}
       </Popover>}
   </>;

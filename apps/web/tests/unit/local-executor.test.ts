@@ -406,6 +406,73 @@ describe("executor local: tarefas", () => {
   });
 });
 
+describe("executor local: duração e opções de repetição", () => {
+  const detail = (result: { body: unknown }) => result.body as Entity & {
+    dueDate: string | null; dueTime: string | null; durationMinutes: number | null; occurrenceId: string | null; status: string;
+    recurrence: unknown; recurrenceRule: Record<string, unknown> | null;
+  };
+
+  it("guarda a duração junto do horário e a remove com ele", async () => {
+    const task = await create("/tasks", { title: "Reunião", dueDate: "2026-03-10", dueTime: "14:00", durationMinutes: 90 });
+    expect(task).toMatchObject({ dueTime: "14:00", durationMinutes: 90 });
+    expect(code(await call("POST", "/tasks", { title: "Sem hora", dueDate: "2026-03-10", durationMinutes: 30 }))).toBe("VALIDATION_FAILED");
+    const shorter = detail(await call("PATCH", `/tasks/${task.id}`, { revision: task.revision, durationMinutes: 30 }));
+    expect(shorter).toMatchObject({ dueTime: "14:00", durationMinutes: 30 });
+    const untimed = detail(await call("PATCH", `/tasks/${task.id}`, { revision: shorter.revision, dueTime: null }));
+    expect(untimed).toMatchObject({ dueTime: null, durationMinutes: null });
+  });
+
+  it("cria séries em dias úteis, anuais, com intervalo e contadas da conclusão", async () => {
+    // 2026-03-14 is a Saturday: a weekday series starts on Monday.
+    const weekdays = await create("/tasks", { title: "Relatório", dueDate: "2026-03-14", recurrence: { frequency: "weekdays" } });
+    expect(weekdays).toMatchObject({ dueDate: "2026-03-16", recurrence: { frequency: "weekdays" } });
+    const task = await create("/tasks", {
+      title: "Regar", dueDate: "2026-03-10", recurrence: { frequency: "weekly", interval: 2, basis: "completion" },
+    });
+    expect(task).toMatchObject({ recurrence: { frequency: "weekly", interval: 2, basis: "completion" } });
+    const done = await call("POST", `/tasks/${task.id}/complete`, { revision: task.revision, occurrenceId: task.occurrenceId });
+    // Completed on 2026-03-10: two weeks later.
+    expect(done.body).toMatchObject({ task: { dueDate: "2026-03-24" } });
+    const yearly = detail(await call("PATCH", `/tasks/${task.id}`, {
+      revision: taskRevision(task.id), recurrence: { frequency: "yearly", anchorDate: "2026-03-24", interval: 1, basis: "scheduled" },
+    }));
+    expect(yearly.recurrenceRule).toEqual({ frequency: "yearly", anchorDate: "2026-03-24", nominalDate: "2026-03-24", time: null });
+  });
+
+  it("leva o novo horário às próximas ocorrências", async () => {
+    const task = await create("/tasks", { title: "Remédio", dueDate: "2026-03-10", dueTime: "08:00", recurrence: { frequency: "daily" } });
+    const later = detail(await call("PATCH", `/tasks/${task.id}`, { revision: task.revision, dueTime: "09:30", durationMinutes: 15 }));
+    expect(later.recurrenceRule).toMatchObject({ time: "09:30" });
+    const done = await call("POST", `/tasks/${task.id}/complete`, { revision: later.revision, occurrenceId: later.occurrenceId });
+    expect(done.body).toMatchObject({ task: { dueDate: "2026-03-11", dueTime: "09:30", durationMinutes: 15 } });
+  });
+
+  it("encerra a série no prazo, desfaz a última conclusão e reabre como tarefa avulsa", async () => {
+    const task = await create("/tasks", {
+      title: "Tomar antibiótico", dueDate: "2026-03-10", deadline: "2026-03-10", recurrence: { frequency: "daily", endsAtDeadline: true },
+    });
+    const occurrenceId = task.occurrenceId as string;
+    const done = await call("POST", `/tasks/${task.id}/complete`, { revision: task.revision, occurrenceId });
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ task: { status: "completed", occurrenceId: null, recurrence: null, dueDate: "2026-03-10" } });
+    expect(workspace.occurrences).toHaveLength(1);
+    expect(workspace.occurrences[0].data.nextOccurrenceId).toBeUndefined();
+    const completed = await call("GET", "/views/completed?from=2026-03-10&to=2026-03-10");
+    expect((completed.body as { entries: unknown[] }).entries).toHaveLength(1);
+
+    const undone = await call("POST", `/tasks/${task.id}/undo-completion`, { revision: taskRevision(task.id), occurrenceId });
+    expect(undone.status).toBe(200);
+    expect(undone.body).toMatchObject({ task: { status: "active", occurrenceId, recurrence: { frequency: "daily" } } });
+    expect(workspace.occurrences).toHaveLength(0);
+
+    await call("POST", `/tasks/${task.id}/complete`, { revision: taskRevision(task.id), occurrenceId });
+    const reopened = await call("POST", `/tasks/${task.id}/reopen`, { revision: taskRevision(task.id) });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body).toMatchObject({ task: { status: "active", occurrenceId: null, recurrence: null } });
+    expect(workspace.tasks.find((item) => item.id === task.id)!.data.recurrenceRule).toBeNull();
+  });
+});
+
 describe("executor local: Hoje, Em breve e busca", () => {
   it("lista as visões de agenda", async () => {
     await create("/tasks", { title: "Vence logo", dueDate: "2026-03-10" });

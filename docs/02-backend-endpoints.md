@@ -79,7 +79,12 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 
 ```ts
 type Priority = 1 | 2 | 3 | 4;
-type Frequency = "daily" | "weekly" | "monthly";
+type Frequency = "daily" | "weekly" | "weekdays" | "monthly" | "yearly";
+type RecurrenceOptions = {
+  interval?: number;                 // 1 a 999, padrão 1
+  basis?: "scheduled" | "completion"; // padrão "scheduled"
+  endsAtDeadline?: boolean;          // encerra a série no prazo, inclusive
+};
 
 // Linha da Lista, cartão do Painel e item de agenda ou busca
 type TaskItem = {
@@ -92,8 +97,9 @@ type TaskItem = {
   completedAt: string | null;        // instante UTC
   dueDate: string | null;            // data efetiva da agenda
   dueTime: string | null;
+  durationMinutes: number | null;    // 1 a 1440; exige dueTime
   overdue: boolean;                  // ativa e dueDate < referenceDate
-  recurrence: { frequency: Frequency } | null;
+  recurrence: { frequency: Frequency; interval?: number; basis?: "completion" } | null;
   occurrenceId: string | null;       // obrigatório para concluir recorrente
   projectId: string;
   sectionId: string | null;
@@ -118,6 +124,9 @@ type TaskDetail = TaskItem & {
     anchorDate: string;
     time: string | null;
     nominalDate: string;             // data da regra para a ocorrência aberta
+    interval?: number;               // só quando maior que 1
+    basis?: "completion";            // só quando a próxima data parte da conclusão
+    endsAtDeadline?: true;
   } | null;
   children: TaskItem[];              // filhos diretos, incluindo os concluídos
   commentCount: number;              // comentários da tarefa; a lista vem de GET /tasks/{id}/comments
@@ -197,6 +206,8 @@ A coluna Fase segue o [plano de implementação](01-architecture-and-stack.md#10
 
 ### 3.3 Projetos
 
+A descrição do projeto é opcional e aceita até 500 caracteres Unicode na criação ou quando enviada em uma edição. Envie `description: ""` para limpar o campo ou omita-o no `PATCH` para manter o texto gravado.
+
 | Método e rota | Fase | Entrada | Resposta |
 | --- | --- | --- | --- |
 | `GET /api/v1/projects?status=active\|archived` | 2 | Padrão `active`. | `200 { projects: ProjectSummary[] }`, na mesma ordem em árvore da navegação. |
@@ -275,6 +286,7 @@ type PublicTask = {
   priority: 1 | 2 | 3 | 4;
   dueDate: string | null;
   dueTime: string | null;
+  durationMinutes: number | null;
   overdue: boolean;
   recurrence: TaskItem["recurrence"];
   childIds: string[];
@@ -305,13 +317,13 @@ O cliente web inclui `X-Feito-Task-Changes: 1` nas escritas de tarefa para receb
 | --- | --- | --- | --- |
 | `POST /api/v1/tasks` | 2 | `CreateTask` (abaixo). | `201 TaskDetail`. |
 | `GET /api/v1/tasks/{id}` | 2 | Vazio. | `200 TaskDetail`. Abre o detalhe; inclui tarefas concluídas e de projetos arquivados. |
-| `PATCH /api/v1/tasks/{id}` | 2 e 3 | `{ revision, title?, description?, priority?, dueDate?, dueTime?, labelIds?, recurrence?, destination? }` | `200 TaskDetail`. |
+| `PATCH /api/v1/tasks/{id}` | 2 e 3 | `{ revision, title?, description?, priority?, dueDate?, dueTime?, durationMinutes?, labelIds?, recurrence?, destination? }` | `200 TaskDetail`. |
 | `POST /api/v1/tasks/{id}/complete` | 2 e 3 | `{ revision, occurrenceId?, includeChildren? }` | `200 { task: TaskItem, completedChildIds: string[], alreadyProcessed: boolean }`. |
 | `POST /api/v1/tasks/{id}/reopen` | 2 | `{ revision }` | `200 { task: TaskItem, reopenedParentId: string \| null }`. |
 | `POST /api/v1/tasks/{id}/undo-completion` | 2 e 3 | `{ revision, occurrenceId?, completedChildIds? }`. Envie a revisão retornada por `complete`; para recorrências, envie também o `occurrenceId` concluído. | `200 { task: TaskItem, reopenedChildIds: string[], reopenedParentId: string \| null }`. Reverte a conclusão e remove o registro da ocorrência recorrente quando aplicável. |
 | `DELETE /api/v1/tasks/{id}?revision=N&withChildren=true` | 2 | Vazio. | `204`. Com filhos e sem `withChildren=true`: `409 HAS_CHILDREN` com `{ childCount }`. |
 
-O `PATCH` aplica campos, etiquetas, recorrência e destino juntos, com uma revisão. Em `recurrence`, envie `{ frequency, anchorDate, time? }` para definir uma nova regra e usar a âncora como data planejada. Envie `null` para remover a recorrência e, se quiser limpar também o agendamento, inclua `dueDate: null`. O `destination` recebe `{ projectId, sectionId }` com a seção ou `null`. Mover para outro grupo coloca a tarefa como raiz no fim do destino e leva as subtarefas junto. Se uma validação falhar, a edição inteira é revertida.
+O `PATCH` aplica campos, etiquetas, recorrência e destino juntos, com uma revisão. Em `recurrence`, envie `{ frequency, anchorDate, time?, interval?, basis?, endsAtDeadline? }` para definir uma nova regra e usar a âncora como data planejada. Envie `null` para remover a recorrência e, se quiser limpar também o agendamento, inclua `dueDate: null`. O `destination` recebe `{ projectId, sectionId }` com a seção ou `null`. Mover para outro grupo coloca a tarefa como raiz no fim do destino e leva as subtarefas junto. Se uma validação falhar, a edição inteira é revertida.
 
 ```ts
 type CreateTask = {
@@ -323,18 +335,20 @@ type CreateTask = {
   priority?: Priority;          // padrão 4
   dueDate?: string | null;
   dueTime?: string | null;
+  durationMinutes?: number | null;
   labelIds?: string[];
-  recurrence?: { frequency: Frequency; anchorDate?: string; time?: string | null } | null;
+  recurrence?: ({ frequency: Frequency; anchorDate?: string; time?: string | null } & RecurrenceOptions) | null;
 };
 ```
 
-**Regras de criação.** A nova tarefa vai para o fim do seu grupo (seção do projeto ou lista de irmãos). Com `parentId`, o pai precisa estar ativo, sem recorrência e em um projeto ativo. A subtarefa herda o projeto e a seção do pai. A hierarquia aceita qualquer profundidade. `dueTime` exige `dueDate`. `recurrence` só vale sem `parentId`. A data padrão de `anchorDate` é `dueDate`. Sem nenhuma das duas, a API retorna `422`. Para um projeto arquivado, retorna `409 PROJECT_ARCHIVED`.
+**Regras de criação.** A nova tarefa vai para o fim do seu grupo (seção do projeto ou lista de irmãos). Com `parentId`, o pai precisa estar ativo, sem recorrência e em um projeto ativo. A subtarefa herda o projeto e a seção do pai. A hierarquia aceita qualquer profundidade. `dueTime` exige `dueDate`, e `durationMinutes` exige `dueTime`. `recurrence` só vale sem `parentId`. A data padrão de `anchorDate` é `dueDate`. Em `weekdays`, uma âncora no fim de semana passa para a segunda-feira seguinte. Sem nenhuma das duas, a API retorna `422`. Para um projeto arquivado, retorna `409 PROJECT_ARCHIVED`.
 
 **Regras de edição.**
 
 - Tarefa concluída: qualquer `PATCH`, movimento ou recorrência devolve `409 TASK_COMPLETED`. A interface reabre antes.
 - `dueDate: null` remove também o horário. Mudar só `dueDate` preserva o horário atual. `dueTime` sem data: `422`.
-- Em tarefa recorrente, `dueDate` e `dueTime` mudam apenas a ocorrência aberta (data e hora efetivas) e mantêm `occurrenceId` e a data nominal. `dueDate: null` em recorrente: `422`; para encerrar a série, usar `DELETE /recurrence`.
+- `dueTime: null` remove também a duração. `durationMinutes` sem horário: `422`.
+- Em tarefa recorrente, `dueDate` e `dueTime` mudam apenas a ocorrência aberta (data e hora efetivas) e mantêm `occurrenceId` e a data nominal. Mudar `dueTime` também passa a ser o horário das próximas ocorrências. `dueDate: null` em recorrente: `422`; para encerrar a série, usar `DELETE /recurrence`.
 - `labelIds` substitui o conjunto inteiro. IDs de etiquetas de outra conta: `404`.
 - A identidade da tarefa nunca muda em edição ou movimento.
 
@@ -466,10 +480,13 @@ type MoveResponse = {
 
 | Método e rota | Fase | Entrada | Resposta |
 | --- | --- | --- | --- |
-| `PUT /api/v1/tasks/{id}/recurrence` | 3 | `{ revision, frequency, anchorDate, time? }` | `200 TaskDetail`. Define ou substitui a regra, com novo `occurrenceId` e datas nominal e efetiva iguais à âncora. O histórico anterior permanece. |
+| `PUT /api/v1/tasks/{id}/recurrence` | 3 | `{ revision, frequency, anchorDate, time?, interval?, basis?, endsAtDeadline? }` | `200 TaskDetail`. Define ou substitui a regra, com novo `occurrenceId` e datas nominal e efetiva iguais à âncora. O histórico anterior permanece. |
 | `DELETE /api/v1/tasks/{id}/recurrence?revision=N` | 3 | Vazio. | `200 TaskDetail`. Remove a regra e mantém a data e o horário efetivos como tarefa avulsa. |
 
-- `daily`: todo dia a partir da âncora. `weekly`: mesmo dia da semana da âncora. `monthly`: mesmo dia do mês da âncora, usando o último dia nos meses mais curtos e voltando ao dia original quando possível.
+- `daily`: todo dia a partir da âncora. `weekly`: mesmo dia da semana da âncora. `weekdays`: de segunda a sexta. `monthly`: mesmo dia do mês da âncora, usando o último dia nos meses mais curtos e voltando ao dia original quando possível. `yearly`: mesmo dia e mês da âncora, com 28 de fevereiro nos anos não bissextos.
+- `interval` repete a cada N dias, semanas, meses ou anos contados da âncora; em `weekdays` é ignorado. A regra só guarda `interval` quando é maior que 1.
+- `basis: "completion"` calcula a próxima data a partir do dia da conclusão, somando o intervalo (ou indo ao próximo dia útil), em vez de seguir a sequência da âncora.
+- `endsAtDeadline: true` vale enquanto a tarefa tiver prazo; sem prazo, a série continua. A conclusão cuja próxima data passaria do prazo encerra a série: a ocorrência fica registrada e a tarefa fica concluída, sem `occurrenceId` e sem regra visível. Desfazer essa conclusão reabre a série; reabrir a tarefa a devolve como avulsa.
 - Só tarefas raiz sem filhos: senão `422 RECURRENCE_NOT_ALLOWED`. Uma recorrente também não recebe filhos.
 - Listas e agendas mostram apenas a ocorrência aberta de cada série.
 

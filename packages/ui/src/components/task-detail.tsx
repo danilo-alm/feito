@@ -7,13 +7,12 @@ import { useSpellcheck } from "../client/device-preferences";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure } from "../client/api";
 import { tagColor } from "../client/colors";
-import { dateInSentence, dateLabel, dayOfMonth, dueTone, formatTime, FREQUENCY_LABEL } from "../client/dates";
-import { inSentence } from "../client/locale";
+import { dateInSentence, dateLabel, dayOfMonth, dueTone, recurrenceLabel, timeRange } from "../client/dates";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
 import { useTaskDraft, type DraftFields } from "../client/task-drafts";
-import type { EditTask, Frequency, Label, TaskDetail as Detail } from "@feito/core/types";
+import type { EditTask, Label, TaskDetail as Detail } from "@feito/core/types";
 import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
 import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
@@ -22,7 +21,8 @@ import {
   IconMenu, IconMore, IconPaperclip, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
-import { DatePicker, LabelPicker, PRIORITY_NAMES, PriorityMenu, RepeatMenu, TimePicker } from "./pickers";
+import { DatePicker, LabelPicker, PRIORITY_NAMES, PriorityMenu } from "./pickers";
+import { taskSchedule } from "./task-schedule";
 import { useTaskActions } from "./task-actions";
 import { CommentComposer, TaskComments } from "./task-comments";
 import { TaskContent } from "./task-content";
@@ -140,14 +140,6 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
 
   const changeLabels = (update: (current: string[]) => string[]) => {
     if (task) return app.run(() => editTask(app.taskContext, task, update));
-  };
-
-  const setRepeat = (frequency: Frequency | null) => {
-    if (!task) return;
-    setPop(null);
-    return save({
-      recurrence: frequency ? { frequency, anchorDate: task.dueDate ?? app.reference, time: task.dueTime } : null,
-    }, frequency ? t("Repete: {0}", [inSentence(t(FREQUENCY_LABEL[frequency]))]) : t("Repetição removida"));
   };
 
   const updateText = (field: TextField, value: string) => {
@@ -328,8 +320,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             </button>
             {current.dueDate && (
               <button type="button" ref={anchorRef("time")} className="md-link md-time" disabled={completed} aria-haspopup="dialog"
-                aria-label={current.dueTime ? t("Hora: {0}", [formatTime(current.dueTime, app.timeFormat)]) : t("Adicionar horário")} onClick={() => togglePop("time")}>
-                <IconClock /><span className="d-text">{current.dueTime ? formatTime(current.dueTime, app.timeFormat) : t("Hora")}</span>
+                aria-label={current.dueTime ? t("Hora: {0}", [timeRange(current.dueTime, current.durationMinutes, app.timeFormat)]) : t("Adicionar horário")} onClick={() => togglePop("time")}>
+                <IconClock /><span className="d-text">{current.dueTime ? timeRange(current.dueTime, current.durationMinutes, app.timeFormat) : t("Hora")}</span>
               </button>
             )}
           </div>
@@ -347,7 +339,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             {(current.recurrenceRule || !recurrenceBlocked) && (
               <button type="button" ref={anchorRef("repeat")} className={`pill${current.recurrenceRule ? " on" : ""}`} disabled={completed}
                 aria-haspopup="listbox" aria-label={current.recurrenceRule ? undefined : t("Repetir: definir repetição")} onClick={() => togglePop("repeat")}>
-                <IconRepeat />{current.recurrenceRule ? t(FREQUENCY_LABEL[current.recurrenceRule.frequency]) : t("Repetir")}
+                <IconRepeat />{current.recurrenceRule ? recurrenceLabel(current.recurrenceRule) : t("Repetir")}
               </button>
             )}
             <button type="button" ref={anchorRef("labels")} className={`pill${current.labels.length ? " on" : ""}`} disabled={completed}
@@ -461,8 +453,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
                 <DueIcon tone={dueTone(task.dueDate, app.reference, !completed && task.dueDate < app.reference)} day={dayOfMonth(task.dueDate)} /><span className="d-text">{dateLabel(task.dueDate, app.reference)}</span>
               </button>
               <button type="button" ref={anchorRef("time")} className="d-val sub" disabled={completed} aria-haspopup="dialog"
-                aria-label={task.dueTime ? t("Hora: {0}", [formatTime(task.dueTime, app.timeFormat)]) : t("Adicionar horário")} onClick={() => setPop(pop === "time" ? null : "time")}>
-                <IconClock /><span className="d-text">{task.dueTime ? formatTime(task.dueTime, app.timeFormat) : t("Adicionar horário")}</span>
+                aria-label={task.dueTime ? t("Hora: {0}", [timeRange(task.dueTime, task.durationMinutes, app.timeFormat)]) : t("Adicionar horário")} onClick={() => setPop(pop === "time" ? null : "time")}>
+                <IconClock /><span className="d-text">{task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : t("Adicionar horário")}</span>
               </button>
             </>
           )}
@@ -483,7 +475,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           {task.recurrenceRule && (
             <button type="button" ref={anchorRef("repeat")} className="d-val" disabled={completed} aria-haspopup="listbox"
               onClick={() => setPop(pop === "repeat" ? null : "repeat")}>
-              <IconRepeat className="ic-repeat" /><span className="d-text">{t(FREQUENCY_LABEL[task.recurrenceRule.frequency])}</span>
+              <IconRepeat className="ic-repeat" /><span className="d-text">{recurrenceLabel(task.recurrenceRule)}</span>
             </button>
           )}
         </Section>
@@ -542,19 +534,17 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
       </div>
       {task && !switching && (
         <>
-          <Popover anchor={anchors.current.date ?? null} open={pop === "date"} onClose={closePop} label={t("Data")} sheet>
-            <DatePicker value={task.dueDate} reference={app.reference} onClose={closePop} allowClear={!task.recurrence}
-              onPick={(date) => void save({ dueDate: date }, date ? t("Agendada para {0}", [dateInSentence(dateLabel(date, app.reference))]) : t("Data removida"))} />
-          </Popover>
-          <Popover anchor={anchors.current.time ?? null} open={pop === "time"} onClose={closePop} label={t("Hora")} sheet>
-            <TimePicker value={task.dueTime} onPick={(time) => { void save({ dueTime: time }); closePop(); }} />
-          </Popover>
+          {/* Time and repetition are at the foot of the date picker, which also opens from them. */}
+          {(["date", "time", "repeat"] as const).map((key) => (
+            <Popover key={key} anchor={anchors.current[key] ?? null} open={pop === key} onClose={closePop} label={t("Data")} sheet>
+              <DatePicker value={task.dueDate} reference={app.reference} onClose={closePop} allowClear={!task.recurrence}
+                schedule={taskSchedule(app, task)}
+                onPick={(date) => void save({ dueDate: date }, date ? t("Agendada para {0}", [dateInSentence(dateLabel(date, app.reference))]) : t("Data removida"))} />
+            </Popover>
+          ))}
           <Popover anchor={anchors.current.deadline ?? null} open={pop === "deadline"} onClose={closePop} label={t("Prazo")} sheet>
             <DatePicker value={task.deadline} reference={app.reference} onClose={closePop} clearLabel={t("Sem prazo")}
               onPick={(deadline) => void save({ deadline }, deadline ? t("Prazo: {0}", [dateInSentence(dateLabel(deadline, app.reference))]) : t("Prazo removido"))} />
-          </Popover>
-          <Popover anchor={anchors.current.repeat ?? null} open={pop === "repeat"} onClose={closePop} label={t("Repetir")} sheet>
-            <RepeatMenu value={task.recurrenceRule?.frequency ?? null} date={task.dueDate ?? app.reference} onPick={(value) => void setRepeat(value)} />
           </Popover>
           <Popover anchor={anchors.current.priority ?? null} open={pop === "priority"} onClose={closePop} label={t("Prioridade")} sheet>
             <PriorityMenu value={task.priority} onPick={(priority) => { closePop(); if (priority !== task.priority) void save({ priority }); }} />

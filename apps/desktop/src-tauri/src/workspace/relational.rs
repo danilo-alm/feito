@@ -16,6 +16,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../../../packages/core/sqlite/migrations/005-attachment-counts.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/006-deadline.sql"),
     include_str!("../../../../../packages/core/sqlite/migrations/007-task-drafts.sql"),
+    include_str!("../../../../../packages/core/sqlite/migrations/008-duration.sql"),
 ];
 const DATABASE: &str = "feito-workspace.sqlite3";
 const LEGACY_DATABASE: &str = "feito-relational.sqlite3";

@@ -23,7 +23,7 @@ function task(id: string, projectId: string, parentId: string | null, position: 
     id, revision: 1, projectId, sectionId: null, parentId, occurrenceId: null,
     data: {
       title: id.slice(-2), description: "", priority: 4, createdAt: "2026-03-10T12:00:00Z",
-      completedAt: completed ? "2026-03-10T13:00:00Z" : null, dueDate: null, dueTime: null, deadline: null, position, recurrenceRule: null,
+      completedAt: completed ? "2026-03-10T13:00:00Z" : null, dueDate: null, dueTime: null, durationMinutes: null, deadline: null, position, recurrenceRule: null,
     },
   };
 }

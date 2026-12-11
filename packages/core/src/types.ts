@@ -3,7 +3,11 @@ import type { FocusScope, FocusSegment, FocusSettings } from "./validation/focus
 import type { ProjectColor, ProjectIcon } from "./validation/project-style";
 
 export type Priority = 1 | 2 | 3 | 4;
-export type Frequency = "daily" | "weekly" | "monthly";
+export type Frequency = "daily" | "weekly" | "weekdays" | "monthly" | "yearly";
+/** Every 1 unit, counted from the scheduled date and without an end, unless set otherwise. */
+export type RecurrenceOptions = { interval?: number; basis?: "scheduled" | "completion"; endsAtDeadline?: boolean };
+/** What a list shows of a series: how often it repeats. */
+export type RecurrenceSummary = { frequency: Frequency; interval?: number; basis?: "completion" };
 export type Theme = "light" | "dark" | "system";
 // Temas com nome: o modo (Theme) escolhe entre o tema claro e o escuro das preferências.
 export const LIGHT_THEMES = [
@@ -49,10 +53,12 @@ export type TaskItem = {
   completedAt: string | null;
   dueDate: string | null;
   dueTime: string | null;
+  /** Minutes the task takes from its time. Only a task with a time has one. */
+  durationMinutes: number | null;
   /** Last day to finish the task. Today and Upcoming list it by the earlier of this and the due date. */
   deadline: string | null;
   overdue: boolean;
-  recurrence: { frequency: Frequency } | null;
+  recurrence: RecurrenceSummary | null;
   recurrenceRule?: RecurrenceRule | null;
   occurrenceId: string | null;
   projectId: string;
@@ -71,6 +77,12 @@ export type RecurrenceRule = {
   anchorDate: string;
   time: string | null;
   nominalDate: string;
+  /** Absent for every 1 unit. */
+  interval?: number;
+  /** Absent when the series follows the scheduled date. */
+  basis?: "completion";
+  /** The series stops after the last occurrence on or before the deadline. */
+  endsAtDeadline?: true;
 };
 
 export type TaskDetail = TaskItem & {
@@ -263,7 +275,7 @@ export type CompletedEntry = {
   date: string;
   completedAt: string;
   /** Current rule of the task. An occurrence keeps counting as recurring after the rule is removed. */
-  recurrence: { frequency: Frequency } | null;
+  recurrence: RecurrenceSummary | null;
   postponed: number;
 };
 /** Most recent first. */
@@ -343,9 +355,10 @@ export type CreateTask = {
   priority?: Priority;
   dueDate?: string | null;
   dueTime?: string | null;
+  durationMinutes?: number | null;
   deadline?: string | null;
   labelIds?: string[];
-  recurrence?: { frequency: Frequency; anchorDate?: string; time?: string | null } | null;
+  recurrence?: { frequency: Frequency; anchorDate?: string; time?: string | null } & RecurrenceOptions | null;
   beforeId?: string;
   afterId?: string;
 };
@@ -370,9 +383,10 @@ export type EditTask = {
   priority?: Priority;
   dueDate?: string | null;
   dueTime?: string | null;
+  durationMinutes?: number | null;
   deadline?: string | null;
   labelIds?: string[];
-  recurrence?: { frequency: Frequency; anchorDate: string; time?: string | null } | null;
+  recurrence?: { frequency: Frequency; anchorDate: string; time?: string | null } & RecurrenceOptions | null;
   destination?: { projectId: string; sectionId: string | null };
 };
 
@@ -444,7 +458,7 @@ export type ProjectShare = { enabled: false; token: null } | { enabled: true; to
 
 export type PublicTask = Pick<TaskItem,
   "id" | "sectionId" | "parentId" | "title" | "descriptionExcerpt" | "status" | "completedAt" | "priority"
-  | "dueDate" | "dueTime" | "deadline" | "overdue" | "recurrence" | "childIds" | "subtasks" | "labels"> & { description: string };
+  | "dueDate" | "dueTime" | "durationMinutes" | "deadline" | "overdue" | "recurrence" | "childIds" | "subtasks" | "labels"> & { description: string };
 
 export type PublicProjectPage = {
   referenceDate: string;

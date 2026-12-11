@@ -17,9 +17,13 @@ const LEVEL: Record<HistorySlot["state"], ActivityLevel> = { done: 4, late: 2, m
 const MONTHS = 12;
 const RECENT: Record<Frequency, { slots: number; text: string }> = {
   daily: { slots: 30, text: "Feita em {0} dos últimos {1} dias" },
+  weekdays: { slots: 30, text: "Feita em {0} dos últimos {1} dias úteis" },
   weekly: { slots: 12, text: "Feita em {0} das últimas {1} semanas" },
   monthly: { slots: 12, text: "Feita em {0} dos últimos {1} meses" },
+  yearly: { slots: 12, text: "Feita em {0} dos últimos {1} anos" },
 };
+/** A task done on work days shows each day, like a daily one. */
+const byDay = (frequency: Frequency) => frequency === "daily" || frequency === "weekdays";
 
 /** Histórico de uma tarefa recorrente, no detalhe. */
 export function TaskHistory({ taskId, frequency, variant }: {
@@ -38,10 +42,10 @@ export function TaskHistory({ taskId, frequency, variant }: {
           <span role="alert">{errorMessage(error)}</span>
           <button type="button" className="btn" onClick={reload}>{t("Tentar de novo")}</button>
         </div>
-      ) : <div className={`th-loading ${frequency}`}><Skeleton>
+      ) : <div className={`th-loading ${byDay(frequency) ? "daily" : frequency}`}><Skeleton>
         <SkeletonRows kind="text" rows={2} />
-        <div className={`sk-activity-cells sk-${frequency}`}>
-          {Array.from({ length: frequency === "daily" ? 28 : 12 }, (_, index) => <SkeletonBlock key={index} width="100%" height={18} />)}
+        <div className={`sk-activity-cells sk-${byDay(frequency) ? "daily" : frequency}`}>
+          {Array.from({ length: byDay(frequency) ? 28 : 12 }, (_, index) => <SkeletonBlock key={index} width="100%" height={18} />)}
         </div>
       </Skeleton></div>}
     </section>
@@ -60,7 +64,7 @@ function Content({ history }: { history: History }) {
         <p className="th-headline">{headline(closed, frequency, t)}</p>
         <p className="sub">{detail(closed, frequency, t)}</p>
       </div>
-      {frequency === "daily" ? <DailyMap history={history} /> : <OccurrenceMap history={history} frequency={frequency} />}
+      {byDay(frequency) ? <DailyMap history={history} /> : <OccurrenceMap history={history} frequency={frequency} />}
     </>
   );
 }
@@ -77,7 +81,7 @@ function headline(closed: HistorySlot[], frequency: Frequency, t: Translate) {
 
 function detail(closed: HistorySlot[], frequency: Frequency, t: Translate) {
   const { slots } = RECENT[frequency];
-  if (frequency === "daily") {
+  if (byDay(frequency)) {
     const before = closed.slice(-2 * slots, -slots);
     return before.length === slots ? t("Nos 30 dias anteriores, foram {0}.", [before.filter(isDone).length]) : null;
   }
@@ -95,7 +99,7 @@ function stateText(slot: HistorySlot | undefined, frequency: Frequency, t: Trans
   if (slot.state === "late") {
     return slot.daysLate === 1 ? t("concluída com 1 dia de atraso") : t("concluída com {0} dias de atraso", [slot.daysLate]);
   }
-  return frequency === "daily" ? t("concluída") : t("concluída no prazo");
+  return byDay(frequency) ? t("concluída") : t("concluída no prazo");
 }
 
 function DailyMap({ history }: { history: History }) {
@@ -113,7 +117,7 @@ function DailyMap({ history }: { history: History }) {
 }
 
 /** Semanal e mensal: uma coluna por mês, com um quadrado por ocorrência. */
-function OccurrenceMap({ history, frequency }: { history: History; frequency: "weekly" | "monthly" }) {
+function OccurrenceMap({ history, frequency }: { history: History; frequency: Frequency }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const [pointed, setPointed] = useState<string | null>(null);
@@ -163,7 +167,8 @@ function OccurrenceMap({ history, frequency }: { history: History; frequency: "w
         ))}
       </div>
       <div className="amap-foot">
-        <span>{current ? text(current) : frequency === "weekly" ? t("Cada quadrado é uma semana.") : t("Cada quadrado é um mês.")}</span>
+        <span>{current ? text(current) : frequency === "weekly" ? t("Cada quadrado é uma semana.")
+          : frequency === "yearly" ? t("Cada quadrado é um ano.") : t("Cada quadrado é um mês.")}</span>
         <ActivityLegend items={[
           { level: LEVEL.done, label: t("No prazo") }, { level: LEVEL.late, label: t("Com atraso") }, { level: LEVEL.missed, label: t("Não feita") },
         ]} />

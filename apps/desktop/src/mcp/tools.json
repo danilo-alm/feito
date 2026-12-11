@@ -443,6 +443,19 @@
             }
           ]
         },
+        "durationMinutes": {
+          "description": "Minutes the task takes from its time, up to 1440, or null for none. Requires a time; removing the time removes it.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "deadline": {
           "description": "Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two.",
           "anyOf": [
@@ -493,7 +506,7 @@
           ]
         },
         "recurrence": {
-          "description": "Repeats the task. anchorDate is the first date, as YYYY-MM-DD.",
+          "description": "Repeats the task. anchorDate is the first date, as YYYY-MM-DD. weekdays repeats Monday to Friday. interval repeats every N days, weeks, months or years. basis completion counts the next date from the day the task is completed instead of the scheduled date. endsAtDeadline stops the series after the last date on or before the task's deadline.",
           "anyOf": [
             {
               "type": "object",
@@ -503,7 +516,9 @@
                   "enum": [
                     "daily",
                     "weekly",
-                    "monthly"
+                    "weekdays",
+                    "monthly",
+                    "yearly"
                   ]
                 },
                 "anchorDate": {
@@ -520,6 +535,21 @@
                       "type": "null"
                     }
                   ]
+                },
+                "interval": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 999
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "completion"
+                  ]
+                },
+                "endsAtDeadline": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -610,6 +640,19 @@
             }
           ]
         },
+        "durationMinutes": {
+          "description": "Minutes the task takes from its time, up to 1440, or null for none. Requires a time; removing the time removes it.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "deadline": {
           "description": "Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two.",
           "anyOf": [
@@ -631,7 +674,7 @@
           }
         },
         "recurrence": {
-          "description": "Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating.",
+          "description": "Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating. weekdays repeats Monday to Friday. interval repeats every N days, weeks, months or years. basis completion counts the next date from the day the task is completed instead of the scheduled date. endsAtDeadline stops the series after the last date on or before the task's deadline.",
           "anyOf": [
             {
               "type": "object",
@@ -641,7 +684,9 @@
                   "enum": [
                     "daily",
                     "weekly",
-                    "monthly"
+                    "weekdays",
+                    "monthly",
+                    "yearly"
                   ]
                 },
                 "anchorDate": {
@@ -658,6 +703,21 @@
                       "type": "null"
                     }
                   ]
+                },
+                "interval": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 999
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "completion"
+                  ]
+                },
+                "endsAtDeadline": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -782,6 +842,19 @@
                   }
                 ]
               },
+              "durationMinutes": {
+                "description": "Minutes the task takes from its time, up to 1440, or null for none. Requires a time; removing the time removes it.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "deadline": {
                 "description": "Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two.",
                 "anyOf": [
@@ -803,7 +876,7 @@
                 }
               },
               "recurrence": {
-                "description": "Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating.",
+                "description": "Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating. weekdays repeats Monday to Friday. interval repeats every N days, weeks, months or years. basis completion counts the next date from the day the task is completed instead of the scheduled date. endsAtDeadline stops the series after the last date on or before the task's deadline.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -813,7 +886,9 @@
                         "enum": [
                           "daily",
                           "weekly",
-                          "monthly"
+                          "weekdays",
+                          "monthly",
+                          "yearly"
                         ]
                       },
                       "anchorDate": {
@@ -830,6 +905,21 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "interval": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999
+                      },
+                      "basis": {
+                        "type": "string",
+                        "enum": [
+                          "scheduled",
+                          "completion"
+                        ]
+                      },
+                      "endsAtDeadline": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1092,7 +1182,7 @@
         },
         "description": {
           "default": "",
-          "description": "Markdown text.",
+          "description": "Plain text, up to 500 characters.",
           "type": "string"
         },
         "color": {
@@ -1586,7 +1676,7 @@
           "minLength": 1
         },
         "description": {
-          "description": "Markdown text. Replaces the whole description.",
+          "description": "Plain text, up to 500 characters. Replaces the whole description.",
           "type": "string"
         },
         "defaultSectionName": {

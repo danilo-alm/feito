@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { TaskItem } from "@feito/core/types";
 import { projectStyle } from "../client/colors";
-import { clockNow, formatTime, FREQUENCY_LABEL } from "../client/dates";
+import { clockNow, formatTime, recurrenceLabel } from "../client/dates";
 import { useApp } from "./app";
 import { swallowNextClick } from "./drag-pointer";
 import { FlatGroup } from "./flat-list";
@@ -223,7 +223,7 @@ function TimelineBlock({ task, actions, style, compact }: { task: TaskItem; acti
         </span>
       )}
       {task.recurrence && (
-        <span className="tl-repeat" role="img" aria-label={t("Repetir: {0}", [t(FREQUENCY_LABEL[task.recurrence.frequency])])}><IconRepeat /></span>
+        <span className="tl-repeat" role="img" aria-label={t("Repetir: {0}", [recurrenceLabel(task.recurrence)])}><IconRepeat /></span>
       )}
       {project && (
         <span className="tl-project" data-tooltip={compact ? project : undefined}>

@@ -7,7 +7,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Activity, CompletedEntry, CompletedPage, HistoryProject, PostponedPage, PostponedTask, TaskItem } from "@feito/core/types";
 import { api } from "../client/api";
 import {
-  addDays, dateLabel, dayOfMonth, daysInMonth, FREQUENCY_LABEL, monthStart, monthTitle, rangeLabel, shortDate, weekday, weekdayShort,
+  addDays, dateLabel, dayOfMonth, daysInMonth, recurrenceLabel, monthStart, monthTitle, rangeLabel, shortDate, weekday, weekdayShort,
 } from "../client/dates";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
@@ -366,7 +366,7 @@ function PostponedRow({ item: { task, postponements }, cleared, busy, onToggleDa
         <button type="button" className="postponed-title" onClick={() => app.openTask(task.id, [task.id])}>
           {task.title}<span className="sr-only">, {t("adiada {0} vezes", [postponements.length])}</span>
         </button>
-        <p>{[project, task.recurrence && t(FREQUENCY_LABEL[task.recurrence.frequency]),
+        <p>{[project, task.recurrence && recurrenceLabel(task.recurrence),
           dueDate ? t("agora para {0}", [shortDate(dueDate)]) : t("sem data"),
           t("a primeira data era {0}", [shortDate(dates[0])])].filter(Boolean).join(" · ")}</p>
         <Collapse open={open}>

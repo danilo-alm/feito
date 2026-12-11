@@ -1,7 +1,7 @@
 import { translateMessage, translate as t } from "./locale";
 // Cliente HTTP da API /api/v1. Usado pela interface no navegador e pelos testes de integração.
 import type {
-  Activity, AttachmentRemoval, AttachmentRemovalPreview, AttachmentRetentionDays, AttachmentStorage, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, ImportPreview, ImportResult, Label, LabelTasks,
+  Activity, AttachmentRemoval, AttachmentRemovalPreview, AttachmentRetentionDays, AttachmentStorage, CompletedPage, FocusHistory, FocusSession, FocusSessionView, CompleteResponse, CreatedMcpKey, CreateTask, EditTask, Frequency, RecurrenceOptions, ImportPreview, ImportResult, Label, LabelTasks,
   Locale, McpKey, Me, MoveResponse, MoveTarget, NamedDetails, Navigation, OrderAnchor, ProjectDetails, ProjectMove, Preferences, ProjectPage, ProjectShare, ProjectSummary, ProjectView,
   PostponedPage, PublicProjectPage, ReopenResponse, RestoreOptions,
   SearchInput, SearchResult, Section, Session, SourceImportPreview, SourceImportResult, TaskAttachment, TaskAttachments,
@@ -208,7 +208,7 @@ export const api = {
       request<void>("DELETE", `/tasks/${enc(id)}${query({ revision, withChildren: withChildren || undefined })}`),
     move: (id: string, revision: number, target: MoveTarget) =>
       request<MoveResponse>("POST", `/tasks/${enc(id)}/move`, { revision, target }),
-    setRecurrence: (id: string, input: { revision: number; frequency: Frequency; anchorDate: string; time?: string | null }) =>
+    setRecurrence: (id: string, input: { revision: number; frequency: Frequency; anchorDate: string; time?: string | null } & RecurrenceOptions) =>
       request<TaskDetail>("PUT", `/tasks/${enc(id)}/recurrence`, input),
     clearRecurrence: (id: string, revision: number) =>
       request<TaskDetail>("DELETE", `/tasks/${enc(id)}/recurrence${query({ revision })}`),

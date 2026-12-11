@@ -1,11 +1,11 @@
 import { getLocale, intlLocale, translate as t } from "./locale";
 import { agendaDate } from "@feito/core/domain/product";
-import type { Frequency, Locale, TaskItem, TimeFormat } from "@feito/core/types";
+import type { Frequency, Locale, RecurrenceSummary, TaskItem, TimeFormat } from "@feito/core/types";
 
 // Datas civis (YYYY-MM-DD) exibidas em relação ao dia de referência do servidor.
 // Os dois portugueses usam os nomes abaixo; os demais idiomas usam `Intl` em UTC, sem deslocar o dia.
 
-type Formats = Record<"weekday" | "weekdayLong" | "narrowWeekday" | "month" | "longDate" | "monthTitle" | "monthLong" | "dayMonth", Intl.DateTimeFormat>;
+type Formats = Record<"weekday" | "weekdayLong" | "narrowWeekday" | "month" | "longDate" | "monthTitle" | "monthLong" | "dayMonth" | "dayMonthLong", Intl.DateTimeFormat>;
 const formatCache = new Map<Locale, Formats>();
 function formats(locale: Locale = getLocale()): Formats {
   let cached = formatCache.get(locale);
@@ -20,6 +20,7 @@ function formats(locale: Locale = getLocale()): Formats {
       longDate: format({ weekday: "long", day: "numeric", month: "long" }),
       monthTitle: format({ month: "long", year: "numeric" }),
       dayMonth: format({ day: "numeric", month: "short" }),
+      dayMonthLong: format({ day: "numeric", month: "long" }),
       monthLong: format({ month: "long" }),
     };
     formatCache.set(locale, cached);
@@ -218,7 +219,33 @@ export function dateInSentence(label: string) {
   return locale === "en" || locale === "de" ? label : label.toLocaleLowerCase(intlLocale(locale));
 }
 
-export const FREQUENCY_LABEL = { daily: "Diária", weekly: "Semanal", monthly: "Mensal" } as const;
+const FREQUENCY_LABEL: Record<Frequency, string> = {
+  daily: "Diária", weekly: "Semanal", weekdays: "Dias úteis", monthly: "Mensal", yearly: "Anual",
+};
+const INTERVAL_LABEL: Record<Exclude<Frequency, "weekdays">, string> = {
+  daily: "A cada {0} dias", weekly: "A cada {0} semanas", monthly: "A cada {0} meses", yearly: "A cada {0} anos",
+};
+
+/** "Diária", "A cada 2 semanas", "Mensal, após concluir". */
+export function recurrenceLabel({ frequency, interval, basis }: Omit<RecurrenceSummary, "basis"> & { basis?: string }) {
+  const label = interval && frequency !== "weekdays" ? t(INTERVAL_LABEL[frequency], [interval]) : t(FREQUENCY_LABEL[frequency]);
+  return basis === "completion" ? t("{0}, após concluir", [label]) : label;
+}
+
+/** "15 min", "1 h", "1 h 30 min". */
+export function durationLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return t("{0} min", [rest]);
+  return rest ? t("{0} h {1} min", [hours, rest]) : t("{0} h", [hours]);
+}
+
+/** "14:00" or, with a duration, "14:00 – 15:30". */
+export function timeRange(time: string, durationMinutes: number | null, format?: TimeFormat) {
+  if (!durationMinutes) return formatTime(time, format);
+  const end = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + durationMinutes) % (24 * 60);
+  return `${formatTime(time, format)} – ${formatTime(clockDigits(end), format)}`;
+}
 
 const MONTH_INDEX: Record<string, number> = Object.fromEntries(MONTHS.map((name, index) => [name, index + 1]));
 const WEEKDAY_INDEX: Record<string, number> = {
@@ -293,11 +320,24 @@ export function monthShort(date: string, withYear = true) {
 export function repeatHint(frequency: Frequency | null, date: string) {
   if (!frequency) return t("Só uma vez");
   if (frequency === "daily") return t("Todos os dias");
+  if (frequency === "weekdays") return t("De segunda a sexta");
   if (frequency === "weekly") {
     const name = portuguese() ? WEEKDAYS_LONG[weekday(date)].toLowerCase() : formats().weekdayLong.format(utc(date));
     return capitalize(t("{0} de cada semana", [name]));
   }
+  if (frequency === "yearly") return capitalize(t("{0} de cada ano", [dayMonthLong(date)]));
   return capitalize(t("Dia {0} de cada mês", [parts(date).day]));
+}
+
+/** "10 de dezembro" */
+export function dayMonthLong(date: string) {
+  const { month, day } = parts(date);
+  return portuguese() ? `${day} de ${MONTHS_LONG[month - 1]}` : formats().dayMonthLong.format(utc(date));
+}
+
+/** "quinta-feira" */
+export function weekdayLong(date: string) {
+  return formats().weekdayLong.format(utc(date));
 }
 
 export function weekdayShort(date: string) {

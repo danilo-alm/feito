@@ -15,6 +15,7 @@ import {
   IconTrash,
 } from "./icons";
 import { DatePicker, PRIORITY_NAMES } from "./pickers";
+import { taskSchedule } from "./task-schedule";
 import { isDragActive, LONG_PRESS_MS, LONG_PRESS_TOLERANCE, swallowReleaseClick } from "./drag-pointer";
 import type { useTaskActions } from "./task-actions";
 import { TaskAttachmentCount, TaskContent } from "./task-content";
@@ -283,7 +284,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
         items={() => taskMenu({
           task, actions, reference: app.reference, edit, insert, arrange, onArrange,
           datePicker: (close) => (
-            <DatePicker value={task.dueDate} reference={app.reference} onClose={close}
+            <DatePicker value={task.dueDate} reference={app.reference} onClose={close} schedule={taskSchedule(app, task)}
               allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
           ),
         })}>
@@ -291,7 +292,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
       </MenuButton>
       {showShortcuts && (
         <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Agendar")} align="end" sheet>
-          <DatePicker value={task.dueDate} reference={app.reference} onClose={() => setDateOpen(false)}
+          <DatePicker value={task.dueDate} reference={app.reference} onClose={() => setDateOpen(false)} schedule={taskSchedule(app, task)}
             allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
         </Popover>
       )}

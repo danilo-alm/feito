@@ -6,7 +6,7 @@ import { sortSiblings, tableRows } from "@feito/ui/components/project-table";
 function task(id: string, extra: Partial<TaskItem> = {}): TaskItem {
   return {
     id, revision: 1, title: id, descriptionExcerpt: null, priority: 4, status: "active", completedAt: null, dueDate: null,
-    dueTime: null, deadline: null, overdue: false, recurrence: null, occurrenceId: null, projectId: "p", sectionId: null, parentId: null,
+    dueTime: null, durationMinutes: null, deadline: null, overdue: false, recurrence: null, occurrenceId: null, projectId: "p", sectionId: null, parentId: null,
     childIds: [], subtasks: { total: 0, completed: 0 }, labels: [], attachmentCount: 0, ...extra,
   };
 }

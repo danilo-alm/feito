@@ -13,7 +13,8 @@ import { useTaskView } from "./app";
 import { groupKey, isDragActive, useTaskGroupDrop } from "./drag-pointer";
 import { IconArrowUp, IconCalendar, IconCheck, IconFlag, IconMore, IconPlus, IconRepeat, IconSub, IconTable, IconTag } from "./icons";
 import { useT } from "./language";
-import { DatePicker, PriorityMenu } from "./pickers";
+import { PriorityMenu } from "./pickers";
+import { TaskDatePicker } from "./task-schedule";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
 import { SectionDropGap, SectionGrip, useDraggedSection, useLandingSection } from "./section-order";
 import { useTaskActions } from "./task-actions";
@@ -185,7 +186,6 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
   collapsedSections?: ReadonlySet<string>; onToggleSection?: (sectionId: string | null) => void;
 }) {
   const t = useT();
-  const app = useTaskView();
   const draggedSection = useDraggedSection();
   const [columns, setColumnsState] = useState<TableColumn[]>(DEFAULT_COLUMNS);
   const [sort, setSort] = useState<TableSort>(null);
@@ -382,7 +382,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
       <Popover anchor={editing?.anchor ?? null} open={!!editing && !!editingTask} onClose={() => setEditing(null)}
         label={editing?.field === "priority" ? t("Prioridade") : t("Agendar")}>
         {actions && editing && editingTask && (editing.field === "date"
-          ? <DatePicker value={editingTask.dueDate} reference={app.reference} onClose={() => setEditing(null)} allowClear={!editingTask.recurrence}
+          ? <TaskDatePicker task={editingTask} onClose={() => setEditing(null)} allowClear={!editingTask.recurrence}
             onPick={(date) => void actions.reschedule(editingTask, date)} />
           : <PriorityMenu value={editingTask.priority} onPick={(priority) => {
             setEditing(null);
@@ -480,7 +480,7 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
                   arrange: canArrange ? arrangement.menuItems(task) : undefined,
                   onArrange: canArrange ? (action) => arrangement.onArrange(task.id, action) : undefined,
                   datePicker: (close) => (
-                    <DatePicker value={task.dueDate} reference={app.reference} onClose={close}
+                    <TaskDatePicker task={task} onClose={close}
                       allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
                   ),
                 })}>

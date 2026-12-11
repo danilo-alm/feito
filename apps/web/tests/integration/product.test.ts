@@ -12,6 +12,19 @@ import {
 } from "./product-client";
 
 describe("projects and navigation", () => {
+  it("accepts brief project descriptions and rejects oversized writes", async () => {
+    const call = await accountFixture();
+    const description = "😀".repeat(500);
+    await failure(await call("POST", "/projects", { name: "Casa", description: description + "a" }), 422, "VALIDATION_FAILED");
+    const created = await payload<ProjectPage["project"]>(await call("POST", "/projects", { name: "Casa", description }), 201);
+    expect(created.description).toBe(description);
+    const path = `/projects/${created.id}`;
+    await failure(await call("PATCH", path, { revision: created.revision, description: description + "a" }), 422, "VALIDATION_FAILED");
+    const edited = await payload<ProjectPage["project"]>(await call("PATCH", path, { revision: created.revision, description: "A" }));
+    expect(edited.description).toBe("A");
+    expect((await page(call, created.id)).project.description).toBe("A");
+  });
+
   it("lists six projects in creation order and archives/reactivates with state intact", async () => {
     const call = await accountFixture();
     const projects = [];

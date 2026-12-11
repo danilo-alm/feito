@@ -134,6 +134,7 @@ function insertTasks(
         createdAt: product.now.toString(), completedAt: null, position,
         dueDate: recurrenceRule ? recurrenceRule.anchorDate : item.dueDate,
         dueTime: item.dueDate || recurrenceRule ? item.dueTime : null,
+        durationMinutes: null,
         deadline: null,
         recurrenceRule,
       },

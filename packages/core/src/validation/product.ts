@@ -13,6 +13,8 @@ export const name = boundedText(z.string().trim().min(1), 120);
 export const defaultSectionName = name.nullable().optional();
 export const title = boundedText(z.string().trim().min(1), 500);
 export const description = boundedText(z.string(), 10_000);
+export const PROJECT_DESCRIPTION_LIMIT = 500;
+export const projectDescription = boundedText(z.string(), PROJECT_DESCRIPTION_LIMIT);
 export const priority = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 export const civilDate = z.iso.date().refine((value) => {
   try {
@@ -24,23 +26,40 @@ export const civilDate = z.iso.date().refine((value) => {
 });
 export const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 export const instant = z.iso.datetime();
-const frequency = z.enum(["daily", "weekly", "monthly"]);
+const frequency = z.enum(["daily", "weekly", "weekdays", "monthly", "yearly"]);
+/** Minutes the task takes, starting at its time. */
+export const taskDuration = z.number().int().min(1).max(24 * 60);
+/**
+ * How the series advances. Absent means every 1 unit, counted from the scheduled date, with no end.
+ * `interval` does not apply to `weekdays`. `basis: "completion"` counts from the day the task was completed.
+ * `endsAtDeadline` stops the series after the last occurrence on or before the task's deadline.
+ */
+const recurrenceOptions = {
+  interval: z.number().int().min(1).max(999).optional(),
+  basis: z.enum(["scheduled", "completion"]).optional(),
+  endsAtDeadline: z.boolean().optional(),
+};
 const recurrenceInput = z.strictObject({
   frequency,
   anchorDate: civilDate.optional(),
   time: localTime.nullable().optional(),
+  ...recurrenceOptions,
 });
 export const recurrenceRule = z.strictObject({
   frequency,
   anchorDate: civilDate,
   time: localTime.nullable(),
   nominalDate: civilDate,
+  interval: z.number().int().min(2).max(999).optional(),
+  basis: z.literal("completion").optional(),
+  endsAtDeadline: z.literal(true).optional(),
 });
 
 const recurrenceChange = z.strictObject({
   frequency,
   anchorDate: civilDate,
   time: localTime.nullable().optional(),
+  ...recurrenceOptions,
 });
 export const setRecurrenceInput = recurrenceChange.extend({ revision });
 
@@ -93,12 +112,15 @@ export const taskPayload = z.strictObject({
   completedAt: instant.nullable().default(null),
   dueDate: civilDate.nullable().default(null),
   dueTime: localTime.nullable().default(null),
+  /** Minutes the task takes from its time. Only a task with a time has one. */
+  durationMinutes: taskDuration.nullable().default(null),
   /** Last day to finish the task. The due date is the day it is planned for. */
   deadline: civilDate.nullable().default(null),
   recurrenceRule: recurrenceRule.nullable().default(null),
   /** Absent while the date was never moved to a later day. */
   postponements: postponements.optional(),
-}).refine((task) => task.dueTime === null || task.dueDate !== null);
+}).refine((task) => task.dueTime === null || task.dueDate !== null)
+  .refine((task) => task.durationMinutes === null || task.dueTime !== null);
 
 /** Comment text: trimmed and non-empty, with the same limit as task descriptions. */
 export const commentBody = boundedText(z.string().trim().min(1), 10_000);
@@ -127,12 +149,13 @@ export const createNamedDetailsInput = z.strictObject({ name, description: descr
 export const editNamedDetailsInput = z.strictObject({ revision, name: name.optional(), description: description.optional() })
   .refine((input) => input.name !== undefined || input.description !== undefined);
 export const createProjectInput = createNamedDetailsInput.extend({
+  description: projectDescription.default(""),
   color: projectColor.nullable().default(null),
   icon: projectIcon.default("hash"),
   parentId: entityId.nullable().default(null),
 });
 export const editProjectInput = z.strictObject({
-  revision, name: name.optional(), description: description.optional(),
+  revision, name: name.optional(), description: projectDescription.optional(),
   defaultSectionName,
   color: projectColor.nullable().optional(), icon: projectIcon.optional(),
   parentId: entityId.nullable().optional(),
@@ -168,6 +191,7 @@ const taskFields = {
   priority: priority.optional(),
   dueDate: civilDate.nullable().optional(),
   dueTime: localTime.nullable().optional(),
+  durationMinutes: taskDuration.nullable().optional(),
   deadline: civilDate.nullable().optional(),
   labelIds: z.array(entityId).optional(),
 };
@@ -255,6 +279,7 @@ export type CompleteTaskInput = z.infer<typeof completeTaskInput>;
 export type UndoTaskCompletionInput = z.infer<typeof undoTaskCompletionInput>;
 export type ProjectView = z.infer<typeof projectView>;
 export type RecurrenceRule = z.infer<typeof recurrenceRule>;
+export type RecurrenceOptions = { interval?: number; basis?: "scheduled" | "completion"; endsAtDeadline?: boolean };
 export type SetRecurrenceInput = z.infer<typeof setRecurrenceInput>;
 export type Postponement = z.infer<typeof postponement>;
 export type CompletedOccurrencePayload = z.infer<typeof completedOccurrencePayload>;

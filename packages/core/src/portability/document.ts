@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { preferences } from "../validation/preferences";
 import {
-  civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, postponements, priority, projectColor, projectIcon, recurrenceRule, storedProjectView, title,
+  civilDate, commentBody, defaultSectionName, description, instant, localTime, name, position, postponements, priority, projectColor, projectIcon, recurrenceRule, storedProjectView, taskDuration, title,
 } from "../validation/product";
 import { focusNote, focusSegment, focusSettings, maxFocusPlanTasks, maxFocusSegments } from "../validation/focus";
 
@@ -30,6 +30,8 @@ export const portableDocument = z.strictObject({
     dueTime: localTime.nullable(), recurrenceRule: recurrenceRule.nullable(),
     /** Absent while the task has no deadline. */
     deadline: civilDate.optional(),
+    /** Absent while the task has no duration. */
+    durationMinutes: taskDuration.optional(),
     postponements: postponements.optional(),
   })),
   labels: z.array(z.strictObject({ id: ref, name, position: position.optional() })),

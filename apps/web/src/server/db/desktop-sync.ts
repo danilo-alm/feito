@@ -95,7 +95,7 @@ export async function writeDesktopTaskClocks(
     const before = previous.data;
     const after = next.data;
     if (previous.occurrenceId !== next.occurrenceId || before.dueDate !== after.dueDate || before.dueTime !== after.dueTime
-      || before.deadline !== after.deadline) {
+      || before.deadline !== after.deadline || before.durationMinutes !== after.durationMinutes) {
       clocks.schedule = clock;
     }
     if (before.completedAt !== after.completedAt) clocks.completion = clock;

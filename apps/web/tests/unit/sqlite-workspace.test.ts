@@ -19,6 +19,7 @@ const migrations = [
   readSql("migrations/005-attachment-counts.sql"),
   readSql("migrations/006-deadline.sql"),
   readSql("migrations/007-task-drafts.sql"),
+  readSql("migrations/008-duration.sql"),
 ];
 const fixture = readFileSync(new URL("../../../../scripts/sqlite-proof/relational-fixture.sql", import.meta.url), "utf8");
 const queries = Object.fromEntries(
@@ -37,7 +38,7 @@ const edit: SQLiteChangesCommit = {
       tasks: {
         upsert: [{
           id: "task", projectId: "project", sectionId: null, parentId: null, occurrenceId: null, revision: 2,
-          data: { title: "Updated title", description: "", priority: 4, position: 0, createdAt: "2026-11-22T00:00:00Z", completedAt: null, dueDate: null, dueTime: null, deadline: null, recurrenceRule: null },
+          data: { title: "Updated title", description: "", priority: 4, position: 0, createdAt: "2026-11-22T00:00:00Z", completedAt: null, dueDate: null, dueTime: null, durationMinutes: null, deadline: null, recurrenceRule: null },
         }],
         remove: [],
       },
@@ -284,7 +285,7 @@ it("converts working and confirmed layers, pending operations and receipts in on
       projectId, id: "task", revision: 7, sectionId: null, parentId: null, occurrenceId: "next",
       data: {
         title: "Recurring task", description: "Details", priority: 3 as const, position: 4,
-        createdAt: "2026-01-01T00:00:00Z", completedAt: null, dueDate: "2026-11-23", dueTime: "09:00", deadline: "2026-11-25",
+        createdAt: "2026-01-01T00:00:00Z", completedAt: null, dueDate: "2026-11-23", dueTime: "09:00", durationMinutes: null, deadline: "2026-11-25",
         recurrenceRule: { frequency: "daily" as const, anchorDate: "2026-11-22", nominalDate: "2026-11-23", time: "09:00" },
       },
     };

@@ -7,8 +7,7 @@ import { useT } from "./language";
 import { useCallback, useState, type ReactNode } from "react";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
-import { completedLabel, dateInSentence, dateLabel, dayOfMonth, dueLabel, dueTone, formatTime, FREQUENCY_LABEL } from "../client/dates";
-import { inSentence } from "../client/locale";
+import { completedLabel, dateInSentence, dateLabel, dayOfMonth, dueLabel, dueTone, recurrenceLabel, timeRange } from "../client/dates";
 import { editTask, isTemporaryTask } from "../client/task-mutations";
 import { useQuery } from "../client/store";
 import { agendaDate } from "@feito/core/domain/product";
@@ -16,7 +15,8 @@ import type { TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
 import { DueIcon, IconCheck, IconDeadline, IconFlag, IconInbox, IconClock, IconPaperclip, IconRepeat, IconSub, IconTag } from "./icons";
 import { ProjectGlyph } from "./project-style";
-import { DatePicker, LabelPicker, RepeatMenu, TimePicker } from "./pickers";
+import { DatePicker, LabelPicker } from "./pickers";
+import { taskSchedule } from "./task-schedule";
 import type { useTaskActions } from "./task-actions";
 import { Popover, ReadFallback, useMediaQuery } from "./ui";
 
@@ -106,7 +106,7 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
   const dateClass = `m-date tone-${tone}`;
   // Listed on its planned day, the date goes without saying; listed on the deadline, the plan is shown in full.
   const onlyTime = timeOnly && !dateLate && agendaDate(task) === task.dueDate;
-  const time = task.dueTime && formatTime(task.dueTime, app.timeFormat);
+  const time = task.dueTime && timeRange(task.dueTime, task.durationMinutes, app.timeFormat);
   const due = onlyTime ? time : dueLabel(task.dueDate, editable ? null : task.dueTime, app.reference, app.timeFormat);
   const meta = (
     <span className={`t-meta p${task.priority}`}>
@@ -130,8 +130,8 @@ export function TaskContent({ task, actions, showOrigin, timeOnly, preview, show
           label: t("Prazo: {0}", [text]) + (deadlineLate ? t(" (vencido)") : ""),
         });
       })()}
-      {task.recurrence && item("repeat", <><IconRepeat className="ic-repeat" />{t(FREQUENCY_LABEL[task.recurrence.frequency])}</>, {
-        field: editable ? "repeat" : undefined, label: t("Repetir: {0}", [t(FREQUENCY_LABEL[task.recurrence.frequency])]),
+      {task.recurrence && item("repeat", <><IconRepeat className="ic-repeat" />{recurrenceLabel(task.recurrence)}</>, {
+        field: editable ? "repeat" : undefined, label: t("Repetir: {0}", [recurrenceLabel(task.recurrence)]),
       })}
       {showParent && parentId && origin?.parentTitle && item("parent", <><IconSub />{t("em")}{" "}{origin.parentTitle}</>, {
         label: desktop ? t("Tarefa-pai: {0}", [origin.parentTitle]) : undefined,
@@ -180,25 +180,17 @@ function TaskFieldPicker({ field, task, actions, close }: {
   const t = useT();
   const app = useApp();
   switch (field) {
+    // Time and repetition are at the foot of the date picker.
     case "date":
-      return <DatePicker value={task.dueDate} reference={app.reference} onClose={close}
-        allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />;
     case "time":
-      return <TimePicker value={task.dueTime} onPick={(time) => { close(); void actions.reschedule(task, task.dueDate, time); }} />;
+    case "repeat":
+      return <DatePicker value={task.dueDate} reference={app.reference} onClose={close} schedule={taskSchedule(app, task)}
+        allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />;
     case "deadline":
       return <DatePicker value={task.deadline} reference={app.reference} onClose={close} clearLabel={t("Sem prazo")}
         onPick={(deadline) => void app.run(() => editTask(app.taskContext, task, { deadline }), {
           success: deadline ? t("Prazo: {0}", [dateInSentence(dateLabel(deadline, app.reference))]) : t("Prazo removido"),
         })} />;
-    case "repeat":
-      return <RepeatMenu value={task.recurrence?.frequency ?? null} date={task.dueDate ?? app.reference} onPick={(frequency) => {
-        close();
-        if (frequency === task.recurrence?.frequency) return;
-        void app.run(() => editTask(app.taskContext, task, {
-          recurrence: frequency ? { frequency, anchorDate: task.dueDate ?? app.reference, time: task.dueTime } : null,
-        }),
-        { success: frequency ? t("Repete: {0}", [inSentence(t(FREQUENCY_LABEL[frequency]))]) : t("Repetição removida") });
-      }} />;
     case "labels":
       return <TaskLabels task={task} onSave={async (labelIds, revision) => {
         if (await app.run(() => editTask(app.taskContext, task, { labelIds }, revision))) close();

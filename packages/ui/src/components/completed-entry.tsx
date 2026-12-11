@@ -2,7 +2,7 @@
 
 import type { CompletedEntry, HistoryProject } from "@feito/core/types";
 import { tagColor } from "../client/colors";
-import { formatInstantTime, FREQUENCY_LABEL } from "../client/dates";
+import { formatInstantTime, recurrenceLabel } from "../client/dates";
 import { useApp } from "./app";
 import { IconCheck, IconInbox, IconRepeat } from "./icons";
 import { useT } from "./language";
@@ -37,7 +37,7 @@ export function CompletedEntryRow({ entry, project, timezone }: { entry: Complet
         </span>
         <span className="t-meta">
           <span>{time}</span>
-          {entry.recurrence && <span><IconRepeat className="ic-repeat" />{t(FREQUENCY_LABEL[entry.recurrence.frequency])}</span>}
+          {entry.recurrence && <span><IconRepeat className="ic-repeat" />{recurrenceLabel(entry.recurrence)}</span>}
           {entry.postponed > 0 && <span className="done-entry-late">
             {entry.postponed === 1 ? t("Adiada 1 vez") : t("Adiada {0} vezes", [entry.postponed])}
           </span>}

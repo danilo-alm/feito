@@ -4,6 +4,7 @@ import {
 } from "../domain/product";
 import { walkTaskTree } from "../domain/task-tree";
 import { taskDescriptionExcerpt } from "../domain/task-description";
+import { recurrenceSummary } from "../domain/recurrence";
 
 export function inboxProject(product: Pick<Product, "projects">) {
   const inbox = [...product.projects.values()].find((project) => project.isInbox);
@@ -105,10 +106,12 @@ export function taskItem(
     completedAt: data.completedAt,
     dueDate: data.dueDate,
     dueTime: data.dueTime,
+    durationMinutes: data.durationMinutes,
     deadline: data.deadline,
     overdue: isOverdue(task, product.referenceDate),
-    recurrence: data.recurrenceRule ? { frequency: data.recurrenceRule.frequency } : null,
-    recurrenceRule: data.recurrenceRule,
+    // A series that ended keeps its rule only to undo the last completion.
+    recurrence: occurrenceId && data.recurrenceRule ? recurrenceSummary(data.recurrenceRule) : null,
+    recurrenceRule: occurrenceId ? data.recurrenceRule : null,
     childIds: children.filter((child) => options.includeCompletedChildren !== false || isActive(child))
       .map((child) => child.id),
     subtasks: { total: children.length, completed: children.filter((child) => !isActive(child)).length },

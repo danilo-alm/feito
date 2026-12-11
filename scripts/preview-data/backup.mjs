@@ -157,6 +157,9 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
     ...PROJECTS.map(([id, icon, color, layout, ...names], position) => ({
       id, isInbox: false, name: names[l], description: "", color, icon, archived: false, view: view(layout), createdAt, position,
     })),
+    // Um projeto que já terminou, para a página Projetos arquivados.
+    { id: "festa", isInbox: false, name: ["Festa da Bia", "Bia’s party"][l], description: "", color: "rosa", icon: "balloon",
+      archived: true, view: view("list"), createdAt: at(-140, 9), position: PROJECTS.length },
   ];
   const sections = SECTIONS.map(([id, projectId, ...names], position) => ({ id, projectId, name: names[l], description: "", position }));
   const labels = LABELS.map(([id, ...names], position) => ({ id, name: names[l], position }));
@@ -193,6 +196,11 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
         completedAt: at(offset, offset === 0 ? between(8, 10) : between(8, 21), between(0, 60)), dueDate: null, dueTime: null, recurrenceRule: null });
     }
   }
+
+  [["Encomendar o bolo", "Order the cake"], ["Mandar os convites", "Send the invitations"], ["Comprar os balões", "Buy the balloons"]]
+    .forEach((names, index) => tasks.push({ id: `f${index + 1}`, projectId: "festa", sectionId: null, parentId: null, occurrenceId: null,
+      title: names[l], description: "", priority: 4, position: 2000 + index, createdAt: at(-140, 9), status: "completed",
+      completedAt: at(-120 + index * 3, 19, 0), dueDate: null, dueTime: null, recurrenceRule: null }));
 
   const comments = [
     { taskId: "c14", body: ["As portas vêm em outra caixa, entrega na quinta.", "The doors come in a separate box, delivered Thursday."][l], createdAt: at(-2, 18, 12), editedAt: null },

@@ -1,6 +1,5 @@
 "use client";
 import { ScheduleSkeleton, ScreenSkeleton } from "../screens/skeletons";
-import { Skeleton, SkeletonBlock } from "./skeleton";
 import { useT } from "./language";
 import { inSentence } from "../client/locale";
 
@@ -24,6 +23,7 @@ import {
 import { isTemporaryTask, moveTask } from "../client/task-mutations";
 import { expandTasks, toggleCollapsed, useCollapsedTasks } from "../client/collapsed-tasks";
 import type { NamedDetails, ProjectDetails, ProjectPage, ProjectStyle, Section, TaskItem } from "@feito/core/types";
+import { PROJECT_DESCRIPTION_LIMIT, projectDescription } from "@feito/core/validation/product";
 import { filterProjectPage } from "../client/page-filter";
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
@@ -637,7 +637,6 @@ function openTaskMenu(taskId: string) {
 function PublicBadge({ projectId, origin }: { projectId: string; origin?: string }) {
   const t = useT();
   const share = useProjectShare(projectId, true, origin);
-  if (!share.data && !share.error) return <Skeleton><SkeletonBlock width={60} height={18} /></Skeleton>;
   if (!share.data?.enabled) return null;
   return <span className="pub-badge"><IconGlobe />{t("Público")}</span>;
 }
@@ -779,6 +778,8 @@ function ProjectHeading({ project, titleRef }: { project: ProjectPage["project"]
   const app = useApp();
   const [editing, setEditing] = useState<{ field: ProjectHeadingField; initial: string; value: string } | null>(null);
   const descriptionInput = useAutoGrow(editing?.field === "description" ? editing.value : "");
+  const invalidDescription = editing?.field === "description" && editing.value !== editing.initial
+    && !projectDescription.safeParse(editing.value).success;
   const [pending, setPending] = useState<Partial<Record<ProjectHeadingField, { value: string }>>>({});
   const queue = useRef(Promise.resolve(project.revision));
   const titleButton = useRef<HTMLButtonElement>(null);
@@ -821,7 +822,7 @@ function ProjectHeading({ project, titleRef }: { project: ProjectPage["project"]
     return queue.current;
   };
   const commit = () => {
-    if (!editing) return;
+    if (!editing || invalidDescription) return;
     setEditing(null);
     const { field, initial } = editing;
     const value = field === "name" ? editing.value.trim() : editing.value;
@@ -847,8 +848,9 @@ function ProjectHeading({ project, titleRef }: { project: ProjectPage["project"]
         event.stopPropagation();
         returnFocus.current = editing.field;
         setEditing(null);
-      } else if (event.key === "Enter" && editing.field === "name") {
+      } else if (event.key === "Enter" && (editing.field === "name" || !event.shiftKey)) {
         event.preventDefault();
+        if (invalidDescription) return;
         returnFocus.current = editing.field;
         event.currentTarget.blur();
       }
@@ -874,8 +876,12 @@ function ProjectHeading({ project, titleRef }: { project: ProjectPage["project"]
         </div>
       </div>
       {editing?.field === "description" ? (
-        <textarea {...editorProps} ref={descriptionInput} className="project-heading-field project-heading-input project-description"
-          aria-label={t("Descrição do projeto")} placeholder={t("Adicionar uma descrição")} rows={1} maxLength={10_000} />
+        <>
+          <textarea {...editorProps} ref={descriptionInput} className="project-heading-field project-heading-input project-description"
+            aria-label={t("Descrição do projeto")} aria-invalid={invalidDescription || undefined}
+            placeholder={t("Adicionar uma descrição")} enterKeyHint="done" rows={1} />
+          {invalidDescription && <p className="hint" role="status">{t("A descrição atingiu o limite de {0} caracteres.", [PROJECT_DESCRIPTION_LIMIT])}</p>}
+        </>
       ) : (
         <button type="button" className="project-heading-field project-description" ref={descriptionButton}
           onClick={() => openEditor("description")} aria-label={description ? t("Editar descrição do projeto") : undefined}>

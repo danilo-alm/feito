@@ -78,13 +78,13 @@ ON CONFLICT (space_id, layer, id) DO UPDATE SET
     position = excluded.position;
 
 INSERT INTO tasks (space_id, layer, id, project_id, section_id, parent_id, revision, occurrence_id,
-    title, description, priority, position, created_at, completed_at, due_date, due_time, deadline, recurrence_rule, postponements)
+    title, description, priority, position, created_at, completed_at, due_date, due_time, duration_minutes, deadline, recurrence_rule, postponements)
 SELECT ?1, ?2, value ->> '$.id', value ->> '$.projectId',
     value ->> '$.sectionId', value ->> '$.parentId', value ->> '$.revision',
     value ->> '$.occurrenceId', value ->> '$.data.title', value ->> '$.data.description',
     value ->> '$.data.priority', value ->> '$.data.position', value ->> '$.data.createdAt',
     value ->> '$.data.completedAt', value ->> '$.data.dueDate', value ->> '$.data.dueTime',
-    value ->> '$.data.deadline', value ->> '$.data.recurrenceRule', value -> '$.data.postponements'
+    value ->> '$.data.durationMinutes', value ->> '$.data.deadline', value ->> '$.data.recurrenceRule', value -> '$.data.postponements'
 FROM json_each(?3, '$.tasks.upsert')
 WHERE true
 ON CONFLICT (space_id, layer, id) DO UPDATE SET
@@ -101,6 +101,7 @@ ON CONFLICT (space_id, layer, id) DO UPDATE SET
     completed_at = excluded.completed_at,
     due_date = excluded.due_date,
     due_time = excluded.due_time,
+    duration_minutes = excluded.duration_minutes,
     deadline = excluded.deadline,
     recurrence_rule = excluded.recurrence_rule,
     postponements = excluded.postponements;

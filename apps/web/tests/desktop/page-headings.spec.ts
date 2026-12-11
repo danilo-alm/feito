@@ -33,4 +33,40 @@ for (const width of [1180, 390]) {
       await expect(header.getByText(/\b\d+\+? tarefas?\b|\bFalta(?:m)?\b.*\btarefas?\b/)).toHaveCount(0);
     }
   });
+
+  test(`Enter salva a descrição do projeto mesmo com um caractere (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const result = await handleLocal(newPortugueseWorkspace(), {
+      method: "POST", path: "/projects", body: { name: "Casa" },
+    });
+    const { id } = result.body as { id: string };
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: result.workspace } },
+      false, undefined, true);
+    await page.goto(`/#/projects/${id}`);
+    await page.getByRole("button", { name: "Adicionar uma descrição" }).click();
+    const description = page.getByRole("textbox", { name: "Descrição do projeto" });
+    await description.fill("A");
+    await description.press("Enter");
+    const edit = page.getByRole("button", { name: "Editar descrição do projeto" });
+    await expect(edit).toHaveText("A");
+    await expect(edit).toBeFocused();
+    await page.reload();
+    await expect(edit).toHaveText("A");
+
+    await edit.click();
+    await expect(description).toHaveValue("A");
+    await description.fill("a".repeat(501));
+    await description.press("Enter");
+    await expect(page.getByText("A descrição atingiu o limite de 500 caracteres.")).toBeVisible();
+    await expect(description).toBeFocused();
+
+    await description.fill("A");
+    await description.press("Shift+Enter");
+    await description.press("B");
+    await description.press("Enter");
+    await expect(edit).toHaveText("A B");
+    await page.reload();
+    await edit.click();
+    await expect(description).toHaveValue("A\nB");
+  });
 }

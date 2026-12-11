@@ -11,6 +11,29 @@ import { handleLocal, newWorkspace, type LocalRequest } from "./local";
 const merge = { mode: "merge", preferences: "backup" } as const;
 
 describe("espaço local do Feito", () => {
+  it("limita novas descrições de projeto a 500 caracteres Unicode e preserva as já gravadas", async () => {
+    const workspace = newWorkspace();
+    const limit = "😀".repeat(500);
+    const overLimit = limit + "a";
+    const create = (description: string) => handleLocal(workspace, {
+      method: "POST", path: "/projects", body: { name: "Casa", description },
+    });
+    expect((await create(overLimit)).status).toBe(422);
+    const created = await create(limit);
+    expect(created).toMatchObject({ status: 201, body: { description: limit } });
+    const { id, revision } = created.body as ProjectPage["project"];
+    const path = `/projects/${id}`;
+    const edit = (body: object) => handleLocal(created.workspace, { method: "PATCH", path, body: { revision, ...body } });
+    expect((await edit({ description: overLimit })).status).toBe(422);
+    const saved = await edit({ description: "A" });
+    expect(saved).toMatchObject({ status: 200, body: { description: "A" } });
+
+    const stored = created.workspace.projects.find((project) => project.id === id)!;
+    stored.data.description = overLimit;
+    const renamed = await edit({ name: "Reforma" });
+    expect(renamed).toMatchObject({ status: 200, body: { name: "Reforma", description: overLimit } });
+  });
+
   it("grava subtarefas e etiquetas com os mesmos DTOs das telas", async () => {
     let workspace = newWorkspace();
     async function run<T>(request: LocalRequest) {

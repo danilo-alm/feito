@@ -55,7 +55,7 @@ export function starterContent(
         id, projectId, sectionId, parentId, revision: 1, occurrenceId: task.daily ? allocateId() : null,
         data: {
           title: task.title, description: task.description ?? "", priority: task.priority ?? 4, position,
-          createdAt, completedAt: null, dueDate, dueTime: null, deadline: null,
+          createdAt, completedAt: null, dueDate, dueTime: null, durationMinutes: null, deadline: null,
           recurrenceRule: task.daily && dueDate
             ? { frequency: "daily", anchorDate: dueDate, nominalDate: dueDate, time: null } : null,
         },

@@ -6,7 +6,7 @@ import type {
 } from "../types";
 import {
   civilDate, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, editNamedDetailsInput, editProjectInput,
-  editTaskInput, entityId, nameInput, searchInput, taskMoveInput,
+  editTaskInput, entityId, nameInput, PROJECT_DESCRIPTION_LIMIT, searchInput, taskMoveInput,
   type CompleteTaskInput, type CreateTaskInput, type EditTaskInput, type SearchInput, type TaskMoveInput,
 } from "../validation/product";
 
@@ -78,15 +78,20 @@ function tool<Input extends z.ZodObject>(definition: Omit<Tool, "input" | "run">
 const taskId = entityId.describe("Task id returned by another tool.");
 const includeCompleted = z.boolean().optional().describe("Also return completed tasks. Defaults to false.");
 
-const { title, description, priority, dueDate, dueTime, deadline, labelIds, projectId, sectionId, parentId, recurrence } = createTaskInput.shape;
+const { title, description, priority, dueDate, dueTime, durationMinutes, deadline, labelIds, projectId, sectionId, parentId, recurrence } = createTaskInput.shape;
 const taskFields = {
   description: description.describe("Markdown text. Replaces the whole description when editing."),
   priority: priority.describe("1 is the highest priority and 4 means no priority."),
   dueDate: dueDate.describe("Due date as YYYY-MM-DD, or null for none. Resolve relative dates from referenceDate."),
   dueTime: dueTime.describe("Local time as HH:MM. Requires a due date."),
+  durationMinutes: durationMinutes.describe("Minutes the task takes from its time, up to 1440, or null for none. Requires a time; removing the time removes it."),
   deadline: deadline.describe("Last day to finish the task as YYYY-MM-DD, or null for none. The due date is the day it is planned for; Today and Upcoming list the task by the earlier of the two."),
   labelIds: labelIds.describe("Label ids from list_projects or create_label. Replaces the current labels when editing."),
 };
+
+const recurrenceHelp = "weekdays repeats Monday to Friday. interval repeats every N days, weeks, months or years. "
+  + "basis completion counts the next date from the day the task is completed instead of the scheduled date. "
+  + "endsAtDeadline stops the series after the last date on or before the task's deadline.";
 
 const maxBatch = 50;
 const maxCompletedDays = 31;
@@ -149,7 +154,7 @@ async function withDescriptions(port: ToolPort, page: ProjectPage) {
 const taskEdit = z.strictObject({
   taskId, title: editTaskInput.shape.title, ...taskFields,
   recurrence: editTaskInput.shape.recurrence
-    .describe("Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating."),
+    .describe("Repeats the task from anchorDate, as YYYY-MM-DD, or null to stop repeating. " + recurrenceHelp),
   destination: editTaskInput.shape.destination.describe("Moves the task to a project, and to one of its sections or null."),
 });
 
@@ -314,7 +319,7 @@ export const tools: Record<string, Tool> = {
       projectId: projectId.describe("Project id from list_projects. Defaults to the Inbox."),
       sectionId: sectionId.describe("Section id from get_project."),
       parentId: parentId.describe("Parent task id, to create a subtask."),
-      recurrence: recurrence.describe("Repeats the task. anchorDate is the first date, as YYYY-MM-DD."),
+      recurrence: recurrence.describe("Repeats the task. anchorDate is the first date, as YYYY-MM-DD. " + recurrenceHelp),
     }),
     readOnly: false,
     run: (port, input) => port.createTask(input),
@@ -408,7 +413,7 @@ export const tools: Record<string, Tool> = {
     description: "Creates a project. Create sections in it with create_section.",
     input: z.strictObject({
       name: createProjectInput.shape.name,
-      description: createProjectInput.shape.description.describe("Markdown text."),
+      description: createProjectInput.shape.description.describe(`Plain text, up to ${PROJECT_DESCRIPTION_LIMIT} characters.`),
       color: createProjectInput.shape.color,
       icon: createProjectInput.shape.icon,
       parentId: createProjectInput.shape.parentId.describe("Project id from list_projects, to nest the new project under it."),
@@ -422,7 +427,7 @@ export const tools: Record<string, Tool> = {
     input: z.strictObject({
       projectId: entityId.describe("Project id from list_projects."),
       name: editProjectInput.shape.name,
-      description: editProjectInput.shape.description.describe("Markdown text. Replaces the whole description."),
+      description: editProjectInput.shape.description.describe(`Plain text, up to ${PROJECT_DESCRIPTION_LIMIT} characters. Replaces the whole description.`),
       defaultSectionName: editProjectInput.shape.defaultSectionName
         .describe("Name shown for the tasks outside any section, or null for the default name."),
       color: editProjectInput.shape.color,

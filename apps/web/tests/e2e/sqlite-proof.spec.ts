@@ -43,7 +43,7 @@ test("opens the SQLite proof from the Next.js build after going offline", async 
         tasks: {
           upsert: [{
             id: "task", projectId: "project", sectionId: null, parentId: null, occurrenceId: null, revision: 2,
-            data: { title, description: "", priority: 4, position: 0, createdAt: "2026-11-22T00:00:00Z", completedAt: null, dueDate: null, dueTime: null, deadline: null, recurrenceRule: null },
+            data: { title, description: "", priority: 4, position: 0, createdAt: "2026-11-22T00:00:00Z", completedAt: null, dueDate: null, dueTime: null, durationMinutes: null, deadline: null, recurrenceRule: null },
           }],
           remove: [],
         },

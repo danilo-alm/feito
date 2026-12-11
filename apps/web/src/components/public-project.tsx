@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiFailure } from "@feito/ui/client/api";
 import { tagColor } from "@feito/ui/client/colors";
-import { completedLabel, dateLabel, dayOfMonth, dueLabel, dueTone, FREQUENCY_LABEL } from "@feito/ui/client/dates";
+import { completedLabel, dateLabel, dayOfMonth, dueLabel, dueTone, recurrenceLabel } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { maxOverviewDepth, taskBranch, unnamedColumnTitle } from "@feito/ui/client/tree";
 import type { Layout, PublicProjectPage, PublicTask, TaskItem } from "@feito/core/types";
@@ -256,7 +256,7 @@ function PublicMeta({ task, reference, showMoreSubtasks, showPriority }: {
           <IconDeadline />{dateLabel(task.deadline, reference)}
         </span>
       )}
-      {task.recurrence && <span><IconRepeat />{t(FREQUENCY_LABEL[task.recurrence.frequency])}</span>}
+      {task.recurrence && <span><IconRepeat />{recurrenceLabel(task.recurrence)}</span>}
       {showMoreSubtasks ? <span className="m-task-details"><IconSub />{t("Ver subtarefas")}</span> : task.subtasks.total > 0 && (
         <span aria-label={t("{0} de {1} subtarefas concluídas", [task.subtasks.completed, task.subtasks.total])}>
           <IconSub />{task.subtasks.completed}/{task.subtasks.total}

@@ -1,7 +1,7 @@
 "use client";
 
 import { agendaDate } from "@feito/core/domain/product";
-import { nextOccurrenceDate } from "@feito/core/domain/recurrence";
+import { nextOccurrenceDate, recurrenceSummary, ruleOptions, seriesContinues, startRule } from "@feito/core/domain/recurrence";
 import { taskDescriptionExcerpt } from "@feito/core/domain/task-description";
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { ApiFailure, taskWrites } from "./api";
@@ -176,20 +176,21 @@ function predictCreate(draft: TaskDraft, id: string, input: CreateTask) {
   const sectionId = parent ? parent.sectionId : input.sectionId ?? null;
   const parentId = input.parentId ?? null;
   const anchorDate = input.recurrence?.anchorDate ?? input.dueDate ?? null;
-  const dueDate = input.dueDate ?? (input.recurrence ? anchorDate : null);
   const dueTime = input.dueTime === undefined ? input.recurrence?.time ?? null : input.dueTime;
-  const recurrenceRule = input.recurrence && anchorDate ? {
-    frequency: input.recurrence.frequency, anchorDate, nominalDate: anchorDate,
-    time: input.recurrence.time === undefined ? dueTime : input.recurrence.time,
-  } : null;
+  const recurrenceRule = input.recurrence && anchorDate
+    ? startRule(input.recurrence, anchorDate, input.recurrence.time === undefined ? dueTime : input.recurrence.time)
+    : null;
+  const dueDate = recurrenceRule && (input.dueDate ?? anchorDate) === anchorDate
+    ? recurrenceRule.anchorDate : input.dueDate ?? null;
   const description = input.description ?? "";
   const page = draft.data.get(`project:${projectId}`) as ProjectPage | undefined;
   const anchor = !page || page.project.view.sortMode === "manual" ? input : undefined;
   draft.put({
     id, revision: 0, projectId, sectionId, parentId, title: input.title, description,
     descriptionExcerpt: taskDescriptionExcerpt(description), priority: input.priority ?? 4, status: "active",
-    completedAt: null, dueDate, dueTime, deadline: input.deadline ?? null, overdue: false, recurrenceRule,
-    recurrence: recurrenceRule ? { frequency: recurrenceRule.frequency } : null,
+    completedAt: null, dueDate, dueTime, durationMinutes: dueTime === null ? null : input.durationMinutes ?? null,
+    deadline: input.deadline ?? null, overdue: false, recurrenceRule,
+    recurrence: recurrenceRule ? recurrenceSummary(recurrenceRule) : null,
     occurrenceId: null, childIds: [], subtasks: { total: 0, completed: 0 }, labels: selectLabels(draft.data, input.labelIds ?? []),
     attachmentCount: 0,
   }, anchor);
@@ -211,11 +212,16 @@ function predictEdit(draft: TaskDraft, id: string, patch: Edit) {
     next.recurrenceRule = null;
     next.occurrenceId = null;
   } else if (recurrence) {
-    next.dueDate = recurrence.anchorDate;
-    next.dueTime = recurrence.time ?? null;
-    next.recurrence = { frequency: recurrence.frequency };
-    next.recurrenceRule = { ...next.recurrence, anchorDate: next.dueDate, nominalDate: next.dueDate, time: next.dueTime };
+    const rule = startRule(recurrence, recurrence.anchorDate, recurrence.time ?? null);
+    next.dueDate = rule.anchorDate;
+    next.dueTime = rule.time;
+    next.recurrence = recurrenceSummary(rule);
+    next.recurrenceRule = rule;
   }
+  // The time of the current occurrence is the time of the series.
+  if (!recurrence && next.recurrenceRule && fields.dueTime !== undefined) next.recurrenceRule = { ...next.recurrenceRule, time: next.dueTime };
+  // Removing the time removes the duration that counted from it.
+  if (next.dueTime === null && fields.durationMinutes === undefined) next.durationMinutes = null;
   draft.set(next);
   if (destination && !sameGroup(task, { ...destination, parentId: null })) {
     draft.move(id, { type: "position", ...destination, parentId: null });
@@ -230,6 +236,10 @@ function predictComplete(draft: TaskDraft, id: string, completedAt: string, incl
       ...task.recurrence, anchorDate: task.dueDate, nominalDate: task.dueDate, time: task.dueTime,
     };
     const dueDate = nextOccurrenceDate(rule, task.dueDate, draft.context.reference);
+    if (!seriesContinues(rule, dueDate, task.deadline)) {
+      draft.set({ ...task, status: "completed", completedAt, occurrenceId: null, recurrence: null, recurrenceRule: null });
+      return;
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return;
     draft.set({ ...task, dueDate, dueTime: rule.time, recurrenceRule: { ...rule, nominalDate: dueDate } });
   } else {
@@ -348,7 +358,10 @@ export function duplicateTask(context: MutationContext, task: TaskItem) {
     const source: TaskState = draft.tasks.get(task.id) ?? task;
     predictCreate(draft, id, {
       ...source, description: source.description ?? source.descriptionExcerpt ?? "",
-      labelIds: source.labels.map((label) => label.id), recurrence: source.recurrence ?? undefined, afterId: task.id,
+      labelIds: source.labels.map((label) => label.id), afterId: task.id,
+      recurrence: source.recurrenceRule && source.dueDate
+        ? { frequency: source.recurrenceRule.frequency, anchorDate: source.dueDate, time: source.recurrenceRule.time, ...ruleOptions(source.recurrenceRule) }
+        : source.recurrence ? { frequency: source.recurrence.frequency } : undefined,
     });
   }, () => taskWrites.duplicate(task.id));
 }

@@ -88,11 +88,12 @@ function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, initi
 const dialogStack: object[] = [];
 
 export function Dialog({
-  open, onClose, title, children, className, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown, onPaste,
+  open, onClose, title, closeLabel, children, className, footer, wide, labelledBy, initialFocus, hideHeader, width, expandable, panelRef, onKeyDown, onPaste,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  closeLabel?: string;
   children: ReactNode;
   className?: string;
   footer?: ReactNode;
@@ -168,7 +169,7 @@ export function Dialog({
         {!view.hideHeader && (
           <div className="dialog-h">
             <h2>{view.title}</h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")}><IconX /></button>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={closeLabel ?? t("Fechar (Esc)")}><IconX /></button>
           </div>
         )}
         {view.children}

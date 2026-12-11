@@ -88,6 +88,22 @@
    },
    "createdAt": "2026-09-25T12:00:00Z",
    "position": 3
+  },
+  {
+   "id": "festa",
+   "isInbox": false,
+   "name": "Bia’s party",
+   "description": "",
+   "color": "rosa",
+   "icon": "balloon",
+   "archived": true,
+   "view": {
+    "layout": "list",
+    "sortMode": "manual",
+    "showCompleted": false
+   },
+   "createdAt": "2026-07-27T12:00:00Z",
+   "position": 4
   }
  ],
  "sections": [
@@ -238,7 +254,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-15",
-   "dueTime": null,
+   "dueTime": "08:00",
    "recurrenceRule": null
   },
   {
@@ -341,7 +357,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-17",
-   "dueTime": null,
+   "dueTime": "11:00",
    "recurrenceRule": null
   },
   {
@@ -427,7 +443,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-19",
-   "dueTime": null,
+   "dueTime": "09:00",
    "recurrenceRule": null
   },
   {
@@ -444,7 +460,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-20",
-   "dueTime": null,
+   "dueTime": "08:30",
    "recurrenceRule": null
   },
   {
@@ -512,7 +528,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-20",
-   "dueTime": null,
+   "dueTime": "07:30",
    "recurrenceRule": null
   },
   {
@@ -529,7 +545,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-27",
-   "dueTime": null,
+   "dueTime": "08:30",
    "recurrenceRule": null
   },
   {
@@ -546,7 +562,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-16",
-   "dueTime": null,
+   "dueTime": "09:00",
    "recurrenceRule": null,
    "deadline": "2026-12-20"
   },
@@ -615,7 +631,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-15",
-   "dueTime": "15:00",
+   "dueTime": "13:00",
    "recurrenceRule": null
   },
   {
@@ -632,7 +648,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-21",
-   "dueTime": null,
+   "dueTime": "10:00",
    "recurrenceRule": null
   },
   {
@@ -683,7 +699,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-18",
-   "dueTime": null,
+   "dueTime": "08:00",
    "recurrenceRule": null
   },
   {
@@ -700,7 +716,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-15",
-   "dueTime": null,
+   "dueTime": "10:00",
    "recurrenceRule": null
   },
   {
@@ -752,7 +768,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-28",
-   "dueTime": null,
+   "dueTime": "14:00",
    "recurrenceRule": null
   },
   {
@@ -820,7 +836,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-14",
-   "dueTime": null,
+   "dueTime": "12:00",
    "recurrenceRule": null,
    "deadline": "2026-12-18"
   },
@@ -855,7 +871,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-23",
-   "dueTime": null,
+   "dueTime": "12:00",
    "recurrenceRule": null
   },
   {
@@ -975,7 +991,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-17",
-   "dueTime": null,
+   "dueTime": "10:00",
    "recurrenceRule": null,
    "deadline": "2026-12-18"
   },
@@ -1010,7 +1026,7 @@
    "status": "active",
    "completedAt": null,
    "dueDate": "2026-12-16",
-   "dueTime": null,
+   "dueTime": "09:30",
    "recurrenceRule": null
   },
   {
@@ -3028,6 +3044,57 @@
    "createdAt": "2026-12-12T12:00:00Z",
    "status": "completed",
    "completedAt": "2026-12-14T12:54:00Z",
+   "dueDate": null,
+   "dueTime": null,
+   "recurrenceRule": null
+  },
+  {
+   "id": "f1",
+   "projectId": "festa",
+   "sectionId": null,
+   "parentId": null,
+   "occurrenceId": null,
+   "title": "Order the cake",
+   "description": "",
+   "priority": 4,
+   "position": 2000,
+   "createdAt": "2026-07-27T12:00:00Z",
+   "status": "completed",
+   "completedAt": "2026-08-16T22:00:00Z",
+   "dueDate": null,
+   "dueTime": null,
+   "recurrenceRule": null
+  },
+  {
+   "id": "f2",
+   "projectId": "festa",
+   "sectionId": null,
+   "parentId": null,
+   "occurrenceId": null,
+   "title": "Send the invitations",
+   "description": "",
+   "priority": 4,
+   "position": 2001,
+   "createdAt": "2026-07-27T12:00:00Z",
+   "status": "completed",
+   "completedAt": "2026-08-19T22:00:00Z",
+   "dueDate": null,
+   "dueTime": null,
+   "recurrenceRule": null
+  },
+  {
+   "id": "f3",
+   "projectId": "festa",
+   "sectionId": null,
+   "parentId": null,
+   "occurrenceId": null,
+   "title": "Buy the balloons",
+   "description": "",
+   "priority": 4,
+   "position": 2002,
+   "createdAt": "2026-07-27T12:00:00Z",
+   "status": "completed",
+   "completedAt": "2026-08-22T22:00:00Z",
    "dueDate": null,
    "dueTime": null,
    "recurrenceRule": null

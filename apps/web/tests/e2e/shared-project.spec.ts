@@ -87,3 +87,29 @@ test("a página pública abre no layout salvo no projeto", async ({ api, browser
     await page.close();
   }
 });
+
+test("o selo Público não reserva espaço enquanto o status do link carrega", async ({ api, page }) => {
+  const seed = await seedProject(api, `Selo ${Date.now()}`);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/api/v1/projects/${seed.id}/share`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto(`/projects/${seed.id}`);
+    const section = page.locator(".section-title").filter({ hasText: "Planejar" }).first();
+    await expect(section).toBeVisible();
+    // Antes, um skeleton surgia sob o título e a primeira seção pulava quando ele sumia.
+    await expect(page.locator(".page-h .skeleton")).toHaveCount(0);
+    const before = (await section.boundingBox())!.y;
+    const response = page.waitForResponse((res) => res.url().endsWith(`/projects/${seed.id}/share`));
+    release();
+    await response;
+    await expect(page.locator(".pub-badge")).toHaveCount(0);
+    expect((await section.boundingBox())!.y).toBe(before);
+  } finally {
+    release();
+  }
+});
