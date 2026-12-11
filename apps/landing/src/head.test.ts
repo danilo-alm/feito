@@ -29,8 +29,8 @@ it("pré-carrega a foto principal com as mesmas variantes usadas na página", ()
     "/feito/shots/pt-cozy-light-today.webp 1600w, /feito/shots/pt-cozy-light-today-full.webp 2560w",
   ]);
   expect(preloads).toMatchObject([
-    { as: "image", imageSrcset: images[1].srcset, imageSizes: "min(calc(100vw - 80px), 1180px)" },
-    { as: "image", href: images[0].srcset },
+    { as: "image", media: "not all and (max-width: 760px)", imageSrcset: images[1].srcset, imageSizes: "min(calc(100vw - 80px), 1100px)" },
+    { as: "image", media: "(max-width: 760px)", href: images[0].srcset },
   ]);
 
   document.documentElement.dataset.theme = "feito-light";

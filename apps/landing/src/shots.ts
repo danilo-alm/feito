@@ -19,8 +19,8 @@ export const SHOT_FULL_WIDTH = {
 } as const;
 
 export const MOBILE_SHOT_MEDIA = "(max-width: 760px)";
-// A imagem ocupa o conteúdo de .lp-wrap, com 40 px de margem interna de cada lado no desktop.
-export const WIDE_SHOT_SIZES = "min(calc(100vw - 80px), 1180px)";
+// O .lp-wrap mede até 1180 px, incluindo 40 px de margem interna de cada lado no desktop.
+export const WIDE_SHOT_SIZES = "min(calc(100vw - 80px), 1100px)";
 
 export const SHOT_SIZE = {
   screen: { width: 1600, height: 1000 },

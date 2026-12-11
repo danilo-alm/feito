@@ -2,7 +2,7 @@
 
 A static page, published to GitHub Pages by the [landing workflow](../../.github/workflows/landing.yml). It has no analytics and no cookies, and the visitor's browser never calls the GitHub API.
 
-- **HTML.** `scripts/prerender.mjs` renders [`src/page.tsx`](src/page.tsx) once per language with React on the server. The browser gets no React for the page itself; [`src/main.ts`](src/main.ts) wires up the controls.
+- **HTML.** `scripts/prerender.mjs` renders [`src/page.tsx`](src/page.tsx) once per language with React on the server. [`src/main.ts`](src/main.ts) wires up the controls and loads React for the app's shared language picker as the footer approaches the viewport.
 - **Before first paint.** A short script in `<head>` ([`src/head.ts`](src/head.ts)) applies the saved theme, or the system one (`prefers-color-scheme`, light as the fallback); the style (cozy by default); and the detected system for the Download button. On the root page, which is in English, it also sends visitors to the page in their browser's language when one exists. Choices stay in `localStorage` only.
 - **Styles.** [`src/landing.css`](src/landing.css) uses only the tokens of `packages/ui/src/globals.css`. The page loads the Feito Light and Dark themes, the mascot and the wallpaper from that same file through `app-css.ts`, not the whole app stylesheet.
 - **Mascot.** The hero uses the app's shared [mascot controller](../../packages/ui/src/client/mascot-motion.ts) for walking, dragging and throwing. It walks faster across the wider landing lane, which also bounds throws horizontally. Reduced motion disables autonomous walking.

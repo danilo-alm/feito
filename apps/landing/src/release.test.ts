@@ -41,7 +41,7 @@ describe("página estática", () => {
   it("aponta cada sistema para o instalador da versão e mostra a versão", () => {
     const html = renderLanding(template, { ...options, locale: "pt-BR", release: parseRelease(github) });
     expect(html).toContain('<html lang="pt-BR"');
-    expect(html).toContain("Um lugar calmo para as suas tarefas.");
+    expect(html).toContain('Seu dia, <span class="lp-mark">Feito</span>.');
     expect(html).toContain('href="https://github.com/danilo-alm/feito/releases/download/v1.2.0/Feito-1.2.0-macos-arm64.dmg"');
     expect(html).toContain("Versão 1.2.0");
     expect(html).toContain('hreflang="en" href="https://feito.example/"');
@@ -49,6 +49,7 @@ describe("página estática", () => {
 
   it("sem a versão, cai na página de versões do GitHub", () => {
     const html = renderLanding(template, { ...options, locale: "en", release: null });
+    expect(html).toContain('Your day, <span class="lp-mark">done</span>.');
     expect(html).toContain("We couldn’t check the latest version.");
     expect(html).toContain('href="https://github.com/danilo-alm/feito/releases"');
     expect(html).not.toContain("/releases/download/");

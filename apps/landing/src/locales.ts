@@ -10,7 +10,6 @@ export type Copy = typeof ptBR;
 export const PAGES = { en, "pt-BR": ptBR } satisfies Record<string, Copy>;
 export type PageLocale = keyof typeof PAGES;
 export const PAGE_LOCALES = Object.keys(PAGES) as PageLocale[];
-export const LANGUAGE_NAMES: Record<PageLocale, string> = { en: "English", "pt-BR": "Português (Brasil)" };
 
 export const pagePath = (base: string, locale: PageLocale) => locale === "en" ? base : `${base}${locale}/`;
 /** Prefixo dos nomes das fotos de cada idioma. */

@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { MascotArt } from "@feito/ui/components/mascot";
 import { WallpaperLayer } from "@feito/ui/components/wallpaper";
 import * as I from "./icons";
-import { LANGUAGE_NAMES, PAGE_LOCALES, PAGES, pagePath, type Copy, type PageLocale } from "./locales";
+import { PAGE_LOCALES, PAGES, pagePath, type Copy, type PageLocale } from "./locales";
+import { LandingLanguagePicker } from "./language-picker";
 import { RELEASES_URL, REPOSITORY, type Installer, type InstallerKind, type Release } from "./release";
 import { MOBILE_SHOT_MEDIA, SHOT_SIZE, WIDE_SHOT_SIZES } from "./shots";
 
@@ -25,6 +26,7 @@ function Shot({ view, alt, width = SHOT_SIZE.screen.width, height = SHOT_SIZE.sc
 
 export function Page({ locale, release, base, demoSize }: PageProps) {
   const t = PAGES[locale];
+  const pages = Object.fromEntries(PAGE_LOCALES.map((page) => [page, pagePath(base, page)]));
   return (
     <>
       <a className="lp-skip" href="#topo">{t.skip}</a>
@@ -32,8 +34,8 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
         <div className="lp-wrap lp-nav-in">
           <a className="lp-brand lp-word" href="#topo" aria-label="Feito"><I.Mark />Feito</a>
           <nav className="lp-links" aria-label={t.navLabel}>
-            <a href="#recursos">{t.navFeatures}</a><a href="#jeitos">{t.navModes}</a><a href="#privacidade">{t.navPrivacy}</a>
-            <a href="#perguntas">{t.navFaq}</a><a href="#demo" data-demo-link="">{t.navDemo}</a>
+            <a href="#demo">{t.navDemo}</a><a href="#recursos">{t.navFeatures}</a><a href="#jeitos">{t.navModes}</a>
+            <a href="#privacidade">{t.navPrivacy}</a><a href="#perguntas">{t.navFaq}</a>
           </nav>
           <div className="lp-nav-ctl">
             <div className="lp-seg lp-seg-sm lp-face" role="group" aria-label={t.faceLabel}>
@@ -41,7 +43,7 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
               <button type="button" data-face-pick="classic" aria-pressed="false" title={t.classicHint}><I.List /><span className="lp-seg-txt">{t.classic}</span></button>
             </div>
             <button type="button" className="lp-icon-btn" data-theme-toggle="" aria-pressed="false" aria-label={t.darkTheme} title={t.darkTheme}><I.Moon /></button>
-            <a className="lp-btn lp-btn-primary lp-nav-dl" href="#baixar">{t.download}</a>
+            <a className="lp-icon-btn lp-icon-btn-primary" href="#baixar" aria-label={t.download} title={t.download}><I.Download /></a>
           </div>
         </div>
       </header>
@@ -50,6 +52,7 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
         <Hero t={t} release={release} />
         <AppPreview t={t} />
         <Trust t={t} />
+        <Demo t={t} demoSize={demoSize} />
         <Features t={t} />
         <Modes t={t} />
         <Privacy t={t} />
@@ -67,7 +70,6 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
           </div>
         </section>
         <SelfHosting t={t} />
-        <Demo t={t} demoSize={demoSize} />
       </main>
 
       <footer className="lp-foot">
@@ -81,9 +83,9 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
           <div className="lp-foot-ctl">
             <div className="lp-field">
               <label htmlFor="lp-lang">{t.langLabel}</label>
-              <select id="lp-lang" className="lp-select" defaultValue={locale} data-pages={JSON.stringify(Object.fromEntries(PAGE_LOCALES.map((page) => [page, pagePath(base, page)])))}>
-                {PAGE_LOCALES.map((page) => <option key={page} value={page} lang={page}>{LANGUAGE_NAMES[page]}</option>)}
-              </select>
+              <div data-language-picker="" data-pages={JSON.stringify(pages)}>
+                <LandingLanguagePicker locale={locale} pages={pages} />
+              </div>
             </div>
           </div>
         </div>
@@ -98,7 +100,7 @@ function Hero({ t, release }: { t: Copy; release: Release | null }) {
     <section className="lp-hero" aria-labelledby="lp-h1">
       <WallpaperLayer pattern="folhas" intensity={40} />
       <div className="lp-wrap lp-hero-copy">
-        <h1 id="lp-h1" className="lp-display">{t.h1}</h1>
+        <h1 id="lp-h1" className="lp-display">{t.h1.split(t.h1Mark)[0]}<span className="lp-mark">{t.h1Mark}</span>{t.h1.split(t.h1Mark)[1]}</h1>
         <p className="lp-lead">{t.lead}</p>
         <DownloadHero t={t} release={release} />
       </div>
@@ -216,10 +218,6 @@ function ModeCard({ icon, tag, h, p, items, children }: { icon: ReactNode; tag: 
   );
 }
 
-function Node({ icon, b, s, className = "lp-node" }: { icon: ReactNode; b: string; s: string; className?: string }) {
-  return <div className={className}>{icon}<span><b>{b}</b><span>{s}</span></span></div>;
-}
-
 function Modes({ t }: { t: Copy }) {
   return (
     <section id="jeitos" className="lp-sec" aria-labelledby="lp-modes-h">
@@ -235,21 +233,6 @@ function Modes({ t }: { t: Copy }) {
             <a className="lp-card-link" href="#self-hosting">{t.m2link}</a>
           </ModeCard>
           <ModeCard icon={<I.Devices />} tag={t.m3tag} h={t.m3h} p={t.m3p} items={t.m3l} />
-        </div>
-        <div className="lp-map" role="group" aria-label={t.mapLabel}>
-          <div className="lp-map-col">
-            <Node icon={<I.Monitor />} b={t.n1} s={t.n1s} className="lp-node lp-map-alone" />
-            <p className="lp-muted" style={{ margin: 0, paddingLeft: 4 }}>{t.n1note}</p>
-          </div>
-          <div className="lp-map-mid">
-            <div className="lp-wire" aria-hidden="true"><span>HTTPS</span></div>
-            <Node icon={<I.Server />} b={t.n2} s={t.n2s} className="lp-node lp-node-srv" />
-            <div className="lp-wire" aria-hidden="true"><span>HTTPS</span></div>
-          </div>
-          <div className="lp-map-col">
-            <Node icon={<I.Globe />} b={t.n3} s={t.n3s} />
-            <Node icon={<I.Monitor />} b={t.n4} s={t.n4s} />
-          </div>
         </div>
       </div>
     </section>
@@ -349,8 +332,6 @@ function SelfHosting({ t }: { t: Copy }) {
   );
 }
 
-const DEMO_TABS = ["inbox", "today", "list", "board"] as const;
-
 function Demo({ t, demoSize }: { t: Copy; demoSize: string | null }) {
   const d = t.demo;
   return (
@@ -361,17 +342,12 @@ function Demo({ t, demoSize }: { t: Copy; demoSize: string | null }) {
           <h2 id="lp-demo-h" className="lp-display">{t.demoH}</h2>
           <p>{t.demoP}</p>
         </div>
-        <div className="lp-demo-bar" data-demo-bar="">
-          <div className="lp-seg" role="group" aria-label={d.viewLabel}>
-            {DEMO_TABS.map((tab) => <button key={tab} type="button" data-demo-go={tab} aria-pressed={tab === "today"}>{d[tab]}</button>)}
-          </div>
-          <button type="button" className="lp-btn lp-btn-ghost" data-demo-reset=""><I.Restart />{d.reset}</button>
-        </div>
-        <div id="demo-app" className="lp-frame" data-phase="idle" role="region" aria-label={d.region} aria-busy="false">
+        <div id="demo-app" className="lp-frame" data-section-start="" data-phase="idle" role="region" aria-label={d.region} aria-busy="false">
           <div className="lp-frame-app" aria-hidden="true">
             <picture>
               <source media={MOBILE_SHOT_MEDIA} data-shot="mobile" />
-              <img className="lp-poster" data-shot="today" alt="" {...SHOT_SIZE.screen} sizes={`max(1150px, ${WIDE_SHOT_SIZES})`} loading="lazy" decoding="async" />
+              {/* O poster cobre o quadro de 720 px de altura, mesmo quando recortado nas laterais. */}
+              <img className="lp-poster" data-shot="today" alt="" {...SHOT_SIZE.screen} sizes="1150px" loading="lazy" decoding="async" />
             </picture>
           </div>
           <div className="lp-gate" data-gate="idle">
@@ -383,6 +359,12 @@ function Demo({ t, demoSize }: { t: Copy; demoSize: string | null }) {
               {demoSize && <p className="lp-gate-size">{fill(d.size, { size: demoSize })}</p>}
             </div>
           </div>
+          <div className="lp-gate" data-gate="loading" aria-hidden="true">
+            <div className="lp-gate-card lp-gate-loading">
+              <span className="spinner" />
+              <p>{d.loadingTxt}</p>
+            </div>
+          </div>
           <div className="lp-gate" data-gate="error">
             <div className="lp-gate-card" role="alert">
               <h3>{d.errH}</h3>
@@ -392,7 +374,7 @@ function Demo({ t, demoSize }: { t: Copy; demoSize: string | null }) {
           </div>
         </div>
         <div className="lp-demo-status" role="status">
-          <span className="lp-when-loading"><span className="spinner" aria-hidden="true" /><span>{d.loadingTxt}</span></span>
+          <span className="lp-when-loading">{d.loadingTxt}</span>
           <span className="lp-when-ready">{d.hint}</span>
         </div>
         <div className="lp-steps">
@@ -435,7 +417,7 @@ function Big({ href, title, sub, ghost, icon }: { href: string; title: string; s
 function GitHubButton({ t }: { t: Copy }) {
   return (
     <a className="lp-btn lp-btn-primary lp-btn-big" href={RELEASES_URL}>
-      <span className="lp-btn-stack">{t.dl.dlGithub}<span className="lp-btn-sub">github.com/{REPOSITORY}/releases</span></span><I.External />
+      <span aria-hidden="true" className="lp-github-mark" />{t.dl.dlGithub}
     </a>
   );
 }

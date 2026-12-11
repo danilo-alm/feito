@@ -165,7 +165,8 @@
   "navModes": "Jeitos de usar",
   "navPrivacy": "Privacidade",
   "download": "Baixar",
-  "h1": "Um lugar calmo para as suas tarefas.",
+  "h1": "Seu dia, Feito.",
+  "h1Mark": "Feito",
   "lead": "Planeje o dia, organize projetos em lista ou painel e veja o quanto já fez. O Feito roda no seu computador, sem conta e sem internet, e pode sincronizar com um servidor seu.",
   "pokeMascot": "Cutucar o mascote",
   "faceLabel": "Estilo da página",
@@ -227,16 +228,6 @@
     "Troque de espaço quando quiser",
     "Nada se perde quando a internet cai"
   ],
-  "mapLabel": "Como os três jeitos se ligam",
-  "n1": "Só no computador",
-  "n1s": "Espaço local, sem servidor",
-  "n1note": "Não conversa com nenhum servidor.",
-  "n2": "Seu servidor",
-  "n2s": "Guarda as contas e as tarefas",
-  "n3": "Navegador",
-  "n3s": "Com uma cópia para usar offline",
-  "n4": "Computador conectado",
-  "n4s": "Com uma cópia que sincroniza",
   "privEyebrow": "Privacidade",
   "privH": "Seus dados ficam onde você colocar.",
   "privP": "Nada de nuvem de terceiros. No desktop local, tudo fica na sua máquina. No servidor, fica no seu banco, cifrado por conta.",
@@ -361,12 +352,6 @@
     "dlAll": "Ver os instaladores"
   },
   "demo": {
-    "viewLabel": "Tela",
-    "inbox": "Entrada",
-    "today": "Hoje",
-    "list": "Lista",
-    "board": "Painel",
-    "reset": "Recomeçar",
     "region": "Demo do Feito com dados de exemplo",
     "hint": "Dados de exemplo. Nada sai deste navegador e nada é salvo: recarregou, recomeçou.",
     "gateH": "Veja o Feito funcionando",
@@ -379,7 +364,7 @@
     "size": "Cerca de {size}"
   },
   "meta": {
-    "title": "Feito — um lugar calmo para as suas tarefas",
+    "title": "Feito — seu dia, feito",
     "description": "App de tarefas de código aberto para macOS, Windows e Linux. Funciona sem conta e sem internet, e pode sincronizar com um servidor seu.",
     "ogAlt": "O Feito, com o mascote e a tela Hoje"
   },

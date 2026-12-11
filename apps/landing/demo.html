@@ -7,7 +7,9 @@
 <title>Feito</title>
 <script>
 // Tema e estilo da página que abriu a demo, antes da primeira pintura do esqueleto.
-(function (q) { var d = document.documentElement; d.dataset.theme = q.get("theme") === "dark" ? "feito-dark" : "feito-light";
+(function (q) { var d = document.documentElement, dark = q.get("theme") === "dark"; d.dataset.theme = dark ? "feito-dark" : "feito-light";
+  // O fundo do tema antes do CSS do app, para o quadro nunca pintar branco no escuro.
+  d.style.colorScheme = dark ? "dark" : "light"; d.style.background = dark ? "#1B1A18" : "#F6F4EF";
   if (q.get("face") === "classic") d.dataset.face = "classic"; else d.dataset.titleFont = "cozy"; })(new URLSearchParams(location.search));
 </script>
 <script type="module" src="/src/demo/main.tsx"></script>

@@ -17,6 +17,15 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector);
 const $$ = <T extends Element>(selector: string) => [...document.querySelectorAll<T>(selector)];
 
+/** Tokens de movimento do globals.css, para as animações feitas por script. */
+const token = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
+/** Duração em milissegundos; a build minifica 260ms como .26s. */
+const ms = (name: string) => {
+  const value = token(name);
+  return (Number.parseFloat(value) || 0) * (value.endsWith("ms") ? 1 : value.endsWith("s") ? 1000 : 1);
+};
+const moving = () => !reduceMotion.matches;
+
 function remember(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* Sem armazenamento, a escolha vale até sair da página. */ }
 }
@@ -40,36 +49,82 @@ function showLook() {
   demo.look();
 }
 
-function setTheme(theme: "light" | "dark") {
-  root.dataset.theme = theme === "dark" ? "feito-dark" : "feito-light";
-  showLook();
+/** Fotos na tela que trocaram de endereço: a transição espera por elas, até um limite, para não piscar. */
+function visibleShotsLoaded(limit: number) {
+  const pending = $$<HTMLImageElement>("img[data-shot]").filter((image) => {
+    const box = image.getBoundingClientRect();
+    return box.bottom > 0 && box.top < innerHeight && box.width > 0 && !image.complete;
+  });
+  const loaded = pending.map((image) => new Promise((done) => {
+    image.addEventListener("load", done, { once: true });
+    image.addEventListener("error", done, { once: true });
+  }));
+  return Promise.race([Promise.all(loaded), new Promise((done) => setTimeout(done, limit))]);
 }
 
-$("[data-theme-toggle]")?.addEventListener("click", () => {
-  const next = look().theme === "dark" ? "light" : "dark";
-  remember("feito-theme", next);
-  setTheme(next);
-});
-systemDark.addEventListener("change", (event) => {
-  if (!recall("feito-theme")) setTheme(event.matches ? "dark" : "light");
-});
-for (const button of $$<HTMLButtonElement>("[data-face-pick]")) {
-  button.addEventListener("click", () => {
-    const face = button.dataset.facePick === "classic" ? "classic" : "cozy";
-    remember("feito-face", face);
+/** Tema e estilo trocam a página inteira: a nova aparece dissolvendo sobre a antiga. */
+function changeLook(apply: () => void) {
+  if (!moving() || !document.startViewTransition) {
+    apply();
+    return;
+  }
+  document.startViewTransition(async () => {
+    apply();
+    // A troca de fonte das fotos acontece numa tarefa depois desta; quadros de animação ficam parados durante a transição.
+    await new Promise((done) => setTimeout(done));
+    await visibleShotsLoaded(450);
+  });
+}
+
+function setTheme(theme: "light" | "dark") {
+  changeLook(() => {
+    root.dataset.theme = theme === "dark" ? "feito-dark" : "feito-light";
+    showLook();
+  });
+}
+
+function chooseTheme(theme: "light" | "dark") {
+  if (theme === look().theme) return;
+  remember("feito-theme", theme);
+  setTheme(theme);
+}
+
+function chooseFace(face: "cozy" | "classic") {
+  if (face === look().face) return;
+  remember("feito-face", face);
+  changeLook(() => {
     root.dataset.face = face;
     showLook();
   });
 }
 
+$("[data-theme-toggle]")?.addEventListener("click", () => chooseTheme(look().theme === "dark" ? "light" : "dark"));
+systemDark.addEventListener("change", (event) => {
+  if (!recall("feito-theme")) setTheme(event.matches ? "dark" : "light");
+});
+for (const button of $$<HTMLButtonElement>("[data-face-pick]")) {
+  button.addEventListener("click", () => chooseFace(button.dataset.facePick === "classic" ? "classic" : "cozy"));
+}
+
 /* Idioma: a escolha fica salva, e a raiz deixa de redirecionar. */
 
-const language = $<HTMLSelectElement>("#lp-lang");
-language?.addEventListener("change", () => {
-  const pages = JSON.parse(language.dataset.pages ?? "{}") as Record<string, string>;
-  remember("feito-locale", language.value);
-  if (pages[language.value]) location.assign(pages[language.value] + location.hash);
-});
+const languagePicker = $<HTMLElement>("[data-language-picker]");
+if (languagePicker) {
+  let mounting: Promise<void> | undefined;
+  const mount = () => {
+    nearby.disconnect();
+    return mounting ??= import("./language-picker").then(({ mountLanguagePicker }) => {
+      languagePicker.removeEventListener("click", activate);
+      mountLanguagePicker(languagePicker);
+    });
+  };
+  // O rodapé carrega o picker compartilhado quando se aproxima da tela ou recebe foco.
+  const nearby = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) void mount(); }, { rootMargin: "600px" });
+  const activate = () => { void mount().then(() => languagePicker.querySelector("button")?.click()); };
+  languagePicker.addEventListener("click", activate);
+  languagePicker.addEventListener("focusin", mount, { once: true });
+  nearby.observe(languagePicker);
+}
 
 /* O passeio e a física são os do app. Aqui, o topo da abertura limita o arremesso. */
 
@@ -101,7 +156,11 @@ function selectTab(next: HTMLButtonElement, focus = false) {
     tab.setAttribute("aria-selected", String(on));
     tab.tabIndex = on ? 0 : -1;
     const panel = document.getElementById(tab.getAttribute("aria-controls") ?? "");
-    if (panel) panel.hidden = !on;
+    if (!panel || panel.hidden === !on) continue;
+    panel.hidden = !on;
+    if (on && moving()) {
+      panel.animate([{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 0" }], { duration: ms("--dur-slow"), easing: token("--ease-out") });
+    }
   }
   if (focus) next.focus();
 }
@@ -114,6 +173,69 @@ for (const [index, tab] of tabs.entries()) {
     selectTab(tabs[(target + tabs.length) % tabs.length], true);
   });
 }
+
+/* Seletores e abas: a marca do escolhido desliza até ele, como o SegmentedControl do app.
+   Sem script, o botão escolhido tem o próprio fundo. */
+
+function slide(group: HTMLElement) {
+  const marker = document.createElement("span");
+  marker.className = "lp-slide-mark";
+  marker.setAttribute("aria-hidden", "true");
+  group.prepend(marker);
+  group.classList.add("lp-slide");
+  const place = () => {
+    const on = group.querySelector<HTMLElement>("[aria-pressed=true], [aria-selected=true]");
+    marker.hidden = !on || !on.offsetWidth;
+    if (!on || marker.hidden) return;
+    marker.style.cssText = `left:${on.offsetLeft}px;top:${on.offsetTop}px;width:${on.offsetWidth}px;height:${on.offsetHeight}px`;
+  };
+  place();
+  // A primeira posição e as mudanças de tamanho não animam; só a troca de escolha.
+  requestAnimationFrame(() => group.setAttribute("data-slide-ready", ""));
+  new MutationObserver(place).observe(group, { subtree: true, attributeFilter: ["aria-pressed", "aria-selected"] });
+  new ResizeObserver(() => {
+    group.removeAttribute("data-slide-ready");
+    place();
+    requestAnimationFrame(() => group.setAttribute("data-slide-ready", ""));
+  }).observe(group);
+}
+for (const group of $$<HTMLElement>(".lp-seg, .lp-tabs")) slide(group);
+
+/* Perguntas e blocos recolhíveis: abrem e fecham animando a altura. Enter e Espaço no resumo também passam por aqui. */
+
+function unfold(details: HTMLDetailsElement) {
+  const summary = details.querySelector<HTMLElement>(":scope > summary");
+  let running: Animation | undefined;
+  summary?.addEventListener("click", (event) => {
+    if (!moving()) return;
+    event.preventDefault();
+    const from = details.offsetHeight;
+    running?.cancel();
+    const closing = details.open && !details.hasAttribute("data-closing");
+    if (closing) details.setAttribute("data-closing", "");
+    else {
+      details.removeAttribute("data-closing");
+      details.open = true;
+    }
+    const box = getComputedStyle(details);
+    const frame = ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((sum, key) => sum + Number.parseFloat(box[key as "paddingTop"]), 0);
+    const to = closing ? summary.offsetHeight + frame : details.scrollHeight + frame - Number.parseFloat(box.paddingTop) - Number.parseFloat(box.paddingBottom);
+    details.style.overflow = "clip";
+    details.style.boxSizing = "border-box";
+    running = details.animate({ height: [`${from}px`, `${to}px`] }, {
+      duration: ms(closing ? "--dur-base" : "--dur-slow"),
+      easing: token(closing ? "--ease-in-out" : "--ease-out"),
+    });
+    running.onfinish = () => {
+      if (closing) details.open = false;
+      details.removeAttribute("data-closing");
+      details.style.overflow = "";
+      details.style.boxSizing = "";
+      running = undefined;
+    };
+  });
+}
+for (const details of $$<HTMLDetailsElement>("details")) unfold(details);
 
 /* Baixar: sem sistema detectado, a lista completa já vem aberta; o SHA-256 pode ser copiado. */
 
@@ -136,7 +258,6 @@ for (const button of $$<HTMLButtonElement>("[data-copy]")) {
 const demo = (() => {
   const frame = $<HTMLElement>("#demo-app");
   const holder = frame?.querySelector<HTMLElement>(".lp-frame-app");
-  const bar = $<HTMLElement>("[data-demo-bar]");
   let iframe: HTMLIFrameElement | undefined;
   let timeout = 0;
   const send = (message: Record<string, unknown>) => iframe?.contentWindow?.postMessage({ feito: "demo", ...message }, location.origin);
@@ -146,9 +267,10 @@ const demo = (() => {
     frame.dataset.phase = next;
     frame.setAttribute("aria-busy", String(next === "loading"));
     holder.toggleAttribute("aria-hidden", next !== "ready" && next !== "loading");
-    bar?.toggleAttribute("data-ready", next === "ready");
     window.clearTimeout(timeout);
     if (next === "loading") timeout = window.setTimeout(() => phase("error"), 30_000);
+    // Pronto, o app cobre o quadro: o poster sai. Até lá ele fica desfocado atrás do carregamento e do erro.
+    if (next === "ready") holder.querySelector("picture")?.remove();
   }
 
   function load() {
@@ -160,16 +282,18 @@ const demo = (() => {
     iframe = document.createElement("iframe");
     iframe.title = frame?.getAttribute("aria-label") ?? "Feito";
     iframe.src = url.href;
-    holder.replaceChildren(iframe);
+    holder.append(iframe);
     phase("loading");
   }
 
-  addEventListener("message", (event: MessageEvent<{ feito?: string; type?: string; tab?: string | null }>) => {
+  addEventListener("message", (event: MessageEvent<{ feito?: string; type?: string; theme?: string; face?: string }>) => {
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== location.origin || event.data?.feito !== "demo") return;
     if (event.data.type === "ready") phase("ready");
     if (event.data.type === "error") phase("error");
-    if (event.data.type === "route") {
-      for (const button of $$("[data-demo-go]")) button.setAttribute("aria-pressed", String(button.getAttribute("data-demo-go") === event.data.tab));
+    // Tema ou estilo trocados nos Ajustes da demo: a página troca junto, como pelos próprios botões.
+    if (event.data.type === "look") {
+      chooseTheme(event.data.theme === "dark" ? "dark" : "light");
+      chooseFace(event.data.face === "classic" ? "classic" : "cozy");
     }
   });
 
@@ -177,24 +301,79 @@ const demo = (() => {
     if (frame?.dataset.phase === "error") phase("idle");
     load();
   });
-  for (const button of $$<HTMLButtonElement>("[data-demo-go]")) {
-    button.addEventListener("click", () => send({ type: "go", to: button.dataset.demoGo }));
-  }
-  $("[data-demo-reset]")?.addEventListener("click", () => {
-    if (!iframe) return;
-    phase("loading");
-    iframe.contentWindow?.location.reload();
-  });
 
-  const scrollToDemo = (event: Event) => {
-    event.preventDefault();
-    $("#demo")?.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
-    history.replaceState(null, "", "#demo");
-  };
-  for (const link of $$("[data-demo-link]")) link.addEventListener("click", scrollToDemo);
-  for (const link of $$("[data-demo-start]")) link.addEventListener("click", (event) => { scrollToDemo(event); load(); });
-
-  return { look: () => send({ type: "look", ...look() }) };
+  return { load, look: () => send({ type: "look", ...look() }) };
 })();
+
+/* Links de seção: a duração acompanha a distância, inclusive no salto até a demo. */
+
+let scrollFrame = 0;
+/** Topo na página pelo layout, sem a transformação da animação de entrada que o quadro da demo tem durante o scroll. */
+function layoutTop(element: HTMLElement) {
+  let top = 0;
+  for (let node: HTMLElement | null = element; node; node = node.offsetParent as HTMLElement | null) top += node.offsetTop;
+  return top;
+}
+function cancelSectionScroll() {
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+}
+window.addEventListener("wheel", cancelSectionScroll, { passive: true });
+window.addEventListener("touchstart", cancelSectionScroll, { passive: true });
+window.addEventListener("pointerdown", cancelSectionScroll, { passive: true });
+window.addEventListener("keydown", cancelSectionScroll);
+window.addEventListener("popstate", cancelSectionScroll);
+
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]:not(.lp-skip)');
+  if (!link?.hash) return;
+  const section = document.getElementById(link.hash.slice(1));
+  const scroller = document.scrollingElement;
+  if (!section || !scroller) return;
+
+  event.preventDefault();
+  cancelSectionScroll();
+  if (location.hash !== link.hash) {
+    if (link.hash === "#demo") history.replaceState(null, "", link.hash);
+    else history.pushState(null, "", link.hash);
+  }
+  if (link.hasAttribute("data-demo-start")) demo.load();
+
+  const target = section.querySelector<HTMLElement>("[data-section-start]") ?? section;
+  const start = window.scrollY;
+  const padding = Number.parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+  const margin = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+  const destination = () => {
+    const offset = layoutTop(target) - padding - margin;
+    return Math.max(0, Math.min(offset, scroller.scrollHeight - scroller.clientHeight));
+  };
+  const end = destination();
+  const duration = Math.min(2500, 400 + Math.abs(end - start) * 0.18);
+  const started = performance.now();
+
+  const finish = () => {
+    scrollFrame = 0;
+    if (!section.hasAttribute("tabindex")) {
+      section.tabIndex = -1;
+      section.addEventListener("blur", () => section.removeAttribute("tabindex"), { once: true });
+    }
+    section.focus({ preventScroll: true });
+  };
+
+  function scroll(now: number) {
+    const progress = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (now - started) / duration));
+    const eased = (1 - Math.cos(progress * Math.PI)) / 2;
+    window.scrollTo(0, start + (destination() - start) * eased);
+    if (progress < 1) scrollFrame = requestAnimationFrame(scroll);
+    else finish();
+  }
+  if (reduceMotion.matches || Math.abs(end - start) < 1) {
+    window.scrollTo(0, end);
+    finish();
+  } else {
+    scrollFrame = requestAnimationFrame(scroll);
+  }
+});
 
 showLook();

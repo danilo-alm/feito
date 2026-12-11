@@ -165,7 +165,8 @@
   "navModes": "Ways to use it",
   "navPrivacy": "Privacy",
   "download": "Download",
-  "h1": "A calm place for your tasks.",
+  "h1": "Your day, done.",
+  "h1Mark": "done",
   "lead": "Plan your day, organize projects as a list or board and see how much you’ve done. Feito runs on your computer with no account and no internet, and can sync with your own server.",
   "pokeMascot": "Poke the mascot",
   "faceLabel": "Page style",
@@ -227,16 +228,6 @@
     "Switch workspaces whenever you like",
     "Nothing is lost when the internet drops"
   ],
-  "mapLabel": "How the three setups connect",
-  "n1": "Computer only",
-  "n1s": "Local workspace, no server",
-  "n1note": "Doesn’t talk to any server.",
-  "n2": "Your server",
-  "n2s": "Keeps the accounts and tasks",
-  "n3": "Browser",
-  "n3s": "With a copy for offline use",
-  "n4": "Connected computer",
-  "n4s": "With a copy that syncs",
   "privEyebrow": "Privacy",
   "privH": "Your data stays where you put it.",
   "privP": "No third-party cloud. On the local desktop, everything stays on your machine. On a server, it stays in your database, encrypted per account.",
@@ -361,12 +352,6 @@
     "dlAll": "See the installers"
   },
   "demo": {
-    "viewLabel": "Screen",
-    "inbox": "Inbox",
-    "today": "Today",
-    "list": "List",
-    "board": "Board",
-    "reset": "Start over",
     "region": "Feito demo with sample data",
     "hint": "Sample data. Nothing leaves this browser and nothing is saved: reload and it starts over.",
     "gateH": "See Feito in action",
@@ -379,7 +364,7 @@
     "size": "About {size}"
   },
   "meta": {
-    "title": "Feito — a calm place for your tasks",
+    "title": "Feito — your day, done",
     "description": "An open source task app for macOS, Windows and Linux. It works with no account and no internet, and can sync with your own server.",
     "ogAlt": "Feito, with its mascot and the Today screen"
   },
