@@ -90,6 +90,7 @@ export const IconInsertAbove = make(<><path d="M8 20V6M4 10l4-4 4 4" /><path d="
 export const IconInsertBelow = make(<><path d="M8 4v14M4 14l4 4 4-4" /><path d="M17 3v6M14 6h6" /></>);
 export const IconSofa = make(<><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" /><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z" /><path d="M6 18v2M18 18v2" /></>);
 export const IconNextWeek = make(<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 8h16M8.5 14h7M13 11.5l2.5 2.5-2.5 2.5" /></>);
+export const IconClipboardCopy = make(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>);
 export const IconCopy = make(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /><path d="M14 11v6M11 14h6" /></>);
 
 /** Calendário com o número do dia (o "Hoje" do menu de datas). */

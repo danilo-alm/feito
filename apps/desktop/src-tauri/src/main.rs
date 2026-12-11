@@ -3,6 +3,7 @@
 #[cfg(target_os = "linux")]
 mod button_layout;
 mod download;
+mod drag_out;
 mod focus_tray;
 #[cfg(target_os = "macos")]
 mod history_swipe;
@@ -49,6 +50,7 @@ fn main() {
             app.manage(updater::PendingUpdate::default());
             app.manage(server::ServerSessions::new(store));
             focus_tray::setup(app.handle());
+            drag_out::clear(app.handle());
 
             let window = &app.config().app.windows[0];
             let builder = WebviewWindowBuilder::from_config(app, window)?
@@ -113,6 +115,7 @@ fn main() {
             workspace::copies::read_attachment_copy,
             workspace::drafts::task_drafts,
             download::save_download,
+            drag_out::drag_attachment,
             mcp::start_mcp,
             mcp::stop_mcp,
             mcp::answer_mcp,

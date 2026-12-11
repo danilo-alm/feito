@@ -34,6 +34,8 @@ type Config = {
   onAuthFailure?: (code: "UNAUTHENTICATED" | "PASSWORD_CHANGE_REQUIRED") => void;
   /** Grava um download fora do navegador e informa o nome usado. Sem ele, o navegador baixa o arquivo. */
   saveFile?: (name: string, file: Blob) => Promise<string>;
+  /** Arrasta um arquivo para outro app pelo sistema e termina quando ele é solto. `preview` acompanha o cursor; vazio, o app escolhe. */
+  dragFile?: (name: string, file: Blob, preview: Uint8Array) => Promise<void>;
   /** Grava o backup do espaço aberto com os anexos dele. Devolve `undefined` quando não há um para gravar. */
   saveBackup?: () => Promise<string | undefined>;
   /** O espaço sem conta também guarda anexos, em arquivos deste computador. */
@@ -50,6 +52,12 @@ export function configureApi(next: Partial<Config>) {
 }
 
 export const hasLocalAttachments = () => config.localAttachments === true;
+
+/** O app arrasta arquivos para outros apps pelo sistema, em vez do arrasto da página. */
+export const canDragFiles = () => !!config.dragFile;
+
+export const dragFile = (name: string, file: Blob, preview: Uint8Array) =>
+  config.dragFile ? config.dragFile(name, file, preview) : Promise.resolve();
 
 const AUTH_PATHS = new Set(["/auth/login", "/auth/password", "/auth/session"]);
 

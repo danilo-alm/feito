@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Locale, TimeFormat } from "@feito/core/types";
 import type { Ambience, Mascot } from "./ambience";
 
-// O primeiro acesso é por aparelho: a conta guarda idioma, fuso, nome e avatar; este aparelho guarda que a pessoa
+// A conta guarda idioma, fuso, nome e avatar; este aparelho guarda que a pessoa
 // já passou pela apresentação, assim como guarda a aparência, o mascote e o papel de parede.
 const KEY = "feito:onboarded";
 

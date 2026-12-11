@@ -240,11 +240,40 @@ export function durationLabel(minutes: number) {
   return rest ? t("{0} h {1} min", [hours, rest]) : t("{0} h", [hours]);
 }
 
-/** "14:00" or, with a duration, "14:00 – 15:30". */
+export type DurationUnit = "minutes" | "hours";
+const DAY_MINUTES = 24 * 60;
+
+/** Minutes typed in the unit: null when empty, NaN when it is not a number or falls outside 1 min to 24 h. */
+export function parseDuration(text: string, unit: DurationUnit) {
+  const raw = text.trim().replace(",", ".");
+  if (!raw) return null;
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(raw)) return Number.NaN;
+  const minutes = Math.round(Number(raw) * (unit === "hours" ? 60 : 1));
+  return minutes >= 1 && minutes <= DAY_MINUTES ? minutes : Number.NaN;
+}
+
+/** The duration as a number in the unit, in the locale's notation: 90 min is "1,5" hours. */
+export function durationAmount(minutes: number, unit: DurationUnit, locale: Locale = getLocale()) {
+  const value = unit === "hours" ? minutes / 60 : minutes;
+  return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 2, useGrouping: false }).format(value);
+}
+
+/** Whole hours read in hours; anything else, in minutes. */
+export function durationUnit(minutes: number | null): DurationUnit {
+  return minutes === null || minutes % 60 === 0 ? "hours" : "minutes";
+}
+
+/** End of a task that starts at `time`, and whether it falls on a later day. */
+export function timeEnd(time: string, durationMinutes: number) {
+  const total = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + durationMinutes;
+  return { end: clockDigits(total % DAY_MINUTES), nextDay: total >= DAY_MINUTES };
+}
+
+/** "14:00" or, with a duration, "14:00 – 15:30"; "23:00 – 01:00 +1" when it ends the next day. */
 export function timeRange(time: string, durationMinutes: number | null, format?: TimeFormat) {
   if (!durationMinutes) return formatTime(time, format);
-  const end = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + durationMinutes) % (24 * 60);
-  return `${formatTime(time, format)} – ${formatTime(clockDigits(end), format)}`;
+  const { end, nextDay } = timeEnd(time, durationMinutes);
+  return `${formatTime(time, format)} – ${formatTime(end, format)}${nextDay ? " +1" : ""}`;
 }
 
 const MONTH_INDEX: Record<string, number> = Object.fromEntries(MONTHS.map((name, index) => [name, index + 1]));

@@ -6,16 +6,16 @@ import {
   useEffect, useRef, useState, type DragEvent, type ReactNode,
 } from "react";
 import type { TaskAttachment, TaskDetail } from "@feito/core/types";
-import { api, ApiFailure, errorMessage, hasLocalAttachments } from "../client/api";
+import { api, ApiFailure, canDragFiles, errorMessage, hasLocalAttachments } from "../client/api";
 import {
-  addMissingThumbnail, attachFiles, attachmentLimits, discardUpload, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, removeAttachment,
+  addMissingThumbnail, attachFiles, attachmentLimits, copyImage, discardUpload, dragAttachment, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, preloadAttachment, removeAttachment,
   retryUpload, useAttachmentContent, useAttachments, useUploads, type PendingFile, type Upload,
 } from "../client/attachments";
 import { useApp } from "./app";
 import { AudioPlayer } from "./audio-player";
 import { AudioRecorderDialog } from "./audio-recorder";
 import {
-  IconActualSize, IconCamera, IconChevronLeft, IconChevronRight, IconDownload, IconFile, IconFileUp, IconFitScreen, IconImage, IconMic, IconMore,
+  IconActualSize, IconCamera, IconChevronLeft, IconChevronRight, IconClipboardCopy, IconDownload, IconFile, IconFileUp, IconFitScreen, IconImage, IconMic, IconMore,
   IconTrash, IconUpload, IconX, IconZoomIn, IconZoomOut,
 } from "./icons";
 import { usePhotoZoom } from "./photo-zoom";
@@ -101,6 +101,24 @@ let draggingFromApp = false;
 if (typeof window !== "undefined") {
   window.addEventListener("dragstart", () => { draggingFromApp = true; }, true);
   window.addEventListener("dragend", () => { draggingFromApp = false; }, true);
+}
+
+/**
+ * Leva o arquivo original para outro app quando o app nativo arrasta pelo sistema. O arrasto da página
+ * entregaria só a URL da imagem, que chats colam como texto.
+ */
+function attachmentDrag(attachment: TaskAttachment, enabled = true) {
+  if (!enabled || !canDragFiles()) return {};
+  return {
+    draggable: true,
+    onPointerDown: (event: React.PointerEvent) => { if (event.button === 0) preloadAttachment(attachment); },
+    onDragStart: (event: DragEvent) => {
+      event.preventDefault();
+      // Sem o arrasto da página não há dragend: a área de soltar volta a aceitar quando o do sistema termina.
+      draggingFromApp = true;
+      void dragAttachment(attachment).catch(() => undefined).finally(() => { draggingFromApp = false; });
+    },
+  };
 }
 
 /** Uma imagem por item, com o nome que o Chromium dá a capturas coladas. */
@@ -254,12 +272,14 @@ function useAttachmentActions() {
 
 /** A lista nunca baixa a foto original: sem miniatura, mostra um ícone até ela ser aberta. */
 const Thumbnail = ({ photo: { thumbnail } }: { photo: TaskAttachment }) =>
-  thumbnail ? <img src={`data:image/jpeg;base64,${thumbnail}`} alt="" decoding="async" /> : <IconImage />;
+  // A miniatura em base64 não é arrastada: outros apps a colariam como texto.
+  thumbnail ? <img src={`data:image/jpeg;base64,${thumbnail}`} alt="" decoding="async" draggable={false} /> : <IconImage />;
 
 function PhotoTile({ photo, offline, onOpen }: { photo: TaskAttachment; offline?: boolean; onOpen: () => void }) {
   const t = useT();
   const actions = useAttachmentActions();
   const state = useCopyState(photo, offline);
+  const drag = attachmentDrag(photo, state?.tone !== "missing");
   const tile = state?.tone === "missing" ? (
     <div className={`at-photo${photo.thumbnail ? "" : " at-missing"}`} role="img" aria-label={`${photo.name}. ${state.text}`}
       data-tooltip={`${photo.name}. ${state.text}`}>
@@ -268,7 +288,7 @@ function PhotoTile({ photo, offline, onOpen }: { photo: TaskAttachment; offline?
     </div>
   ) : (
     <button type="button" className="at-photo" aria-label={state ? `${t("Abrir {0}", [photo.name])}. ${state.text}` : t("Abrir {0}", [photo.name])}
-      data-tooltip={state ? `${photo.name}. ${state.text}` : photo.name} onClick={onOpen}>
+      data-tooltip={state ? `${photo.name}. ${state.text}` : photo.name} onClick={onOpen} {...drag}>
       {state && <span className={`at-badge ${state.tone}`} aria-hidden="true"><IconUpload /></span>}
       <Thumbnail photo={photo} />
     </button>
@@ -325,7 +345,7 @@ function FileItem({ attachment, offline }: { attachment: TaskAttachment; offline
   const state = useCopyState(attachment, offline);
   const extension = /\.([a-z0-9]{1,5})$/i.exec(attachment.name)?.[1].toUpperCase();
   return (
-    <div className={`at-row${state?.tone === "bad" ? " at-bad" : ""}`}>
+    <div className={`at-row${state?.tone === "bad" ? " at-bad" : ""}`} {...attachmentDrag(attachment, state?.tone !== "missing")}>
       <span className="at-ic" aria-hidden="true"><IconFile /></span>
       <span className="at-text">
         <strong title={attachment.name}>{attachment.name}</strong>
@@ -394,12 +414,14 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
 }) {
   const t = useT();
   const actions = useAttachmentActions();
+  const toast = useToast();
   const { content, error, retry } = useAttachmentContent(photo);
   const [broken, setBroken] = useState<string | null>(null);
   const current = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const zoom = usePhotoZoom(canvas, image, photo.id);
+  const systemDrag = attachmentDrag(photo);
   useEffect(() => { if (content) void addMissingThumbnail(photo, content.blob); }, [photo.id, content]);
   // Navegadores recentes devolvem uma Promise, que o efeito não pode repassar como limpeza.
   useEffect(() => { void current.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [photo.id]);
@@ -408,11 +430,22 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
     if (await actions.remove(photo)) onChange(neighbor?.id ?? null);
   };
   const shown = content && !error && broken !== photo.id;
+  const copy = async () => {
+    if (!content) return;
+    try {
+      await copyImage(content.blob);
+      toast(t("Foto copiada"));
+    } catch {
+      toast(t("Não foi possível copiar a foto."), { bad: true });
+    }
+  };
   const { scale, x, y } = zoom.view;
   return (
     <div className="pv" onKeyDown={(event) => { if (event.currentTarget.contains(event.target as Node)) zoom.onKeyDown(event); }}>
       <div className="pv-h">
         <div className="at-text"><strong>{photo.name}</strong><span>{t("Foto {0} de {1}", [index + 1, photos.length])} · {formatBytes(photo.size)}</span></div>
+        <button type="button" className="icon-btn" aria-label={t("Copiar {0}", [photo.name])} data-tooltip={t("Copiar")}
+          disabled={!shown} onClick={() => void copy()}><IconClipboardCopy /></button>
         <button type="button" className="icon-btn" aria-label={t("Baixar {0}", [photo.name])} data-tooltip={t("Baixar")}
           onClick={() => void actions.download(photo)}><IconDownload /></button>
         <button type="button" className="icon-btn" aria-label={t("Excluir {0}", [photo.name])} data-tooltip={t("Excluir")}
@@ -426,6 +459,7 @@ function OpenPhoto({ photo, index, photos, onChange, step }: {
           {shown && <img ref={image} src={content.url} alt={photo.name} draggable={!zoom.zoomed} data-animate={zoom.animate || undefined}
             onDragStart={(event) => {
               if (zoom.zoomed) return event.preventDefault();
+              if (canDragFiles()) return systemDrag.onDragStart?.(event);
               // O Chromium entrega o arquivo com o nome original a quem aceita downloads, como o Finder.
               event.dataTransfer.setData("DownloadURL", `${content.blob.type || "application/octet-stream"}:${photo.name}:${content.url}`);
             }}

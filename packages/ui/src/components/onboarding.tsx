@@ -27,7 +27,7 @@ import { useRouter } from "../navigation";
 // Primeiro acesso, como no protótipo "Feito Cozy": idioma e região, você, aparência, companhia (só na aconchegante) e pronto.
 // O idioma é salvo na hora, para a tela já mudar de língua. A aparência e a companhia ficam neste aparelho e valem na hora.
 // Fuso, formato de hora, nome, apelido e avatar vão juntos para a conta no fim.
-// Num aparelho novo de uma conta que já tem nome, o passo do perfil é omitido.
+// Num aparelho novo de uma conta que já tem nome, a apresentação não aparece (veja app.tsx).
 
 type Step = "idioma" | "voce" | "estilo" | "companhia" | "pronto";
 const WALLPAPER_CHOICES: readonly Wallpaper[] = ["folhas", "estrelas", "xicaras", "nuvens", "patinhas", "livros"];
@@ -43,7 +43,7 @@ function browserZone() {
   }
 }
 
-export default function Onboarding({ askName, onDone }: { askName: boolean; onDone: () => void }) {
+export default function Onboarding({ onDone }: { onDone: () => void }) {
   const t = useT();
   const app = useApp();
   const toast = useToast();
@@ -57,7 +57,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
   const cozy = ambience.face === "cozy";
 
   const [locale, setLocale] = useState<Locale>(() => prefs.locale ?? knownLocale() ?? DEFAULT_LOCALE);
-  const [timezone, setTimezone] = useState(() => (askName && browserZone()) || prefs.timezone);
+  const [timezone, setTimezone] = useState(() => browserZone() || prefs.timezone);
   // Cada seleção de idioma volta a sugerir o formato usado nesse idioma.
   const [chosenFormat, setChosenFormat] = useState<TimeFormat>();
   const timeFormat = chosenFormat ?? likelyTimeFormat(locale);
@@ -67,8 +67,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
   const [tried, setTried] = useState(false);
   const [finishing, setFinishing] = useState(false);
 
-  // O idioma vem sempre primeiro; o nome, só enquanto a conta não tem um.
-  const steps: Step[] = ["idioma", ...(askName ? ["voce"] as const : []), "estilo", ...(cozy ? ["companhia"] as const : []), "pronto"];
+  const steps: Step[] = ["idioma", "voce", "estilo", ...(cozy ? ["companhia"] as const : []), "pronto"];
   const [current, setCurrent] = useState<Step>(steps[0]);
   const step = steps.includes(current) ? current : "pronto";
   const index = steps.indexOf(step);
@@ -95,7 +94,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
   }, [step]);
 
   const named = name.trim();
-  const called = greetingName({ displayName: askName ? named : prefs.displayName, nickname: askName ? nickname : prefs.nickname });
+  const called = greetingName({ displayName: named, nickname });
   const blocked = step === "voce" && !named;
   const invalid = blocked && tried;
 
@@ -114,11 +113,8 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
     if (finishing) return;
     setFinishing(true);
     const scope = cacheScope();
-    const patch: Partial<Preferences> = { locale, timezone, timeFormat };
-    if (askName) {
-      Object.assign(patch, { displayName: named, avatar });
-      if (nickname.trim() || prefs.nickname) patch.nickname = nickname.trim();
-    }
+    const patch: Partial<Preferences> = { locale, timezone, timeFormat, displayName: named, avatar };
+    if (nickname.trim() || prefs.nickname) patch.nickname = nickname.trim();
     try {
       if (!await save(patch) || scope !== cacheScope()) return;
       try {
@@ -175,7 +171,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
     { key: t("Idioma"), value: languages.find((language) => language.value === locale)?.label ?? locale, step: "idioma" },
     { key: t("Fuso"), value: zoneLabel(timezone), step: "idioma" },
     { key: t("Hora"), value: timeFormat === "12h" ? t("12 horas") : t("24 horas"), step: "idioma" },
-    ...(askName ? [{ key: t("Nome"), value: named + (nickname.trim() ? ` · ${nickname.trim()}` : ""), step: "voce" as const }] : []),
+    { key: t("Nome"), value: named + (nickname.trim() ? ` · ${nickname.trim()}` : ""), step: "voce" },
     { key: t("Aparência"), value: `${cozy ? t("Aconchegante") : t("Clássica")} · ${modeName}`, step: "estilo" },
     ...(cozy ? [{
       key: t("Companhia"),
@@ -353,7 +349,7 @@ export default function Onboarding({ askName, onDone }: { askName: boolean; onDo
             {step === "pronto" ? t("Abrir o Hoje") : t("Continuar")}
           </button>
         </div>
-        <Collapse open={step === "pronto" && askName} className="onb-foot-wrap">
+        <Collapse open={step === "pronto"} className="onb-foot-wrap">
           <p className="onb-foot">{t("Vindo de outro app?")} <button type="button" className="onb-link" disabled={finishing} onClick={() => void finish(`${app.account.href}#dados`)}>{t("Importar tarefas")}</button></p>
         </Collapse>
         </div>

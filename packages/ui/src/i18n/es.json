@@ -1779,5 +1779,14 @@
   "{0} h": "{0} h",
   "{0} h {1} min": "{0} h {1} min",
   "{0} min": "{0} min",
-  "{0}, após concluir": "{0}, tras completar"
+  "{0}, após concluir": "{0}, tras completar",
+  "Copiar {0}": "Copiar {0}",
+  "Foto copiada": "Foto copiada",
+  "Não foi possível copiar a foto.": "No se pudo copiar la foto.",
+  "Minutos": "Minutos",
+  "Horas": "Horas",
+  "Defina a hora primeiro": "Define primero la hora",
+  "Digite de 1 min a 24 h.": "Escribe de 1 min a 24 h.",
+  "Termina às {0} · {1}": "Termina a las {0} · {1}",
+  "Termina amanhã às {0} · {1}": "Termina mañana a las {0} · {1}"
 }

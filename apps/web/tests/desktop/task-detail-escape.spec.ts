@@ -83,8 +83,9 @@ test("uma janela estreita com mouse continua usando digitação para a hora", as
   await page.getByRole("option", { name: "21:05", exact: true }).click();
   await picker.getByRole("button", { name: "Salvar", exact: true }).click();
   await date.getByRole("button", { name: "Hora: 21:05", exact: true }).click();
+  // Clicar no campo não abre a lista: ela espera um número digitado.
   await field.click();
-  await expect(page.getByRole("option", { name: "21:05", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("listbox", { name: "Sugestões de horário", exact: true })).toHaveCount(0);
   await field.fill("905");
   await field.press("Enter");
   await field.press("Enter");

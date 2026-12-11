@@ -365,7 +365,7 @@ export function useSheet() {
 }
 
 export function Popover({
-  anchor, point, open, onClose, children, align = "start", width, label, role = "dialog", sheet = false,
+  anchor, point, open, onClose, children, align = "start", side = "below", width, label, role = "dialog", sheet = false, id, clickThrough = false,
 }: {
   anchor: HTMLElement | null;
   point?: MenuPoint;
@@ -373,11 +373,16 @@ export function Popover({
   onClose: () => void;
   children: ReactNode;
   align?: "start" | "end";
+  /** "beside" abre à direita ou à esquerda da âncora, subindo o necessário para caber inteiro; sem espaço lateral, abre abaixo. */
+  side?: "below" | "beside";
   width?: number;
   label: string;
   role?: "dialog" | "menu" | "listbox";
   /** Na largura de celular, abre como folha presa à base da tela, com título e fundo escurecido. */
   sheet?: boolean;
+  id?: string;
+  /** Um clique fora fecha e ainda aciona o que foi clicado, como nas sugestões de um campo. */
+  clickThrough?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
@@ -428,6 +433,22 @@ export function Popover({
       const visible = view && view.scale <= 1.01 ? view : null;
       const minTop = (visible?.offsetTop ?? 0) + margin;
       const maxBottom = (visible ? visible.offsetTop + visible.height : window.innerHeight) - margin;
+      if (side === "beside" && !point) {
+        // Ao lado: começa na altura da âncora e sobe o necessário para caber, sem cobrir a âncora.
+        const right = rect.right + gap;
+        const leftSide = rect.left - gap - boxWidth;
+        const fitsRight = right + boxWidth <= window.innerWidth - margin;
+        if (fitsRight || leftSide >= margin) {
+          const room = maxBottom - minTop;
+          const height = Math.min(boxHeight, room);
+          const top = Math.max(minTop, Math.min(rect.top, maxBottom - height));
+          const left = fitsRight ? right : leftSide;
+          node.style.setProperty("--pop-max", `${Math.floor(boxHeight > room ? room : maxBottom - top)}px`);
+          Object.assign(node.style, { top: `${top}px`, left: `${left}px`, visibility: "" });
+          setStyle({ top, left, width, transformOrigin: `${fitsRight ? "left" : "right"} top` });
+          return;
+        }
+      }
       let left = align === "end" ? rect.right - boxWidth : rect.left;
       left = Math.max(margin, Math.min(left, window.innerWidth - boxWidth - margin));
       // Abre abaixo da âncora; senão acima; senão no lado com mais espaço, sem cobrir a âncora.
@@ -462,7 +483,7 @@ export function Popover({
       view?.removeEventListener("resize", place);
       view?.removeEventListener("scroll", place);
     };
-  }, [open, mounted, anchor, point, align, width, asSheet]);
+  }, [open, mounted, anchor, point, align, side, width, asSheet]);
 
   useEffect(() => {
     const node = ref.current;
@@ -477,7 +498,7 @@ export function Popover({
       if (above().some((child) => child.contains(target))) return;
       // Clique num popover de baixo (ex.: o menu sob o calendário) só fecha este: o clique não aciona nada lá.
       const below = popoverStack.slice(0, popoverStack.indexOf(node));
-      if (below.some((parent) => parent.contains(target))) swallowNextClick();
+      if (!clickThrough && below.some((parent) => parent.contains(target))) swallowNextClick();
       close();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -505,13 +526,13 @@ export function Popover({
       document.removeEventListener("keydown", onKey, true);
       popoverStack.splice(popoverStack.indexOf(node), 1);
     };
-  }, [open, anchor, role]);
+  }, [open, anchor, role, clickThrough]);
 
   if (!mounted) return null;
   return createPortal(
     <>
       {asSheet && <div className="pop-scrim" aria-hidden="true" data-state={state} />}
-      <div ref={ref} className={`pop popover${asSheet ? " pop-sheet" : ""}`} style={style} role={role} aria-label={label}
+      <div ref={ref} id={id} className={`pop popover${asSheet ? " pop-sheet" : ""}`} style={style} role={role} aria-label={label}
         aria-modal={asSheet || undefined} data-state={state} {...exitingProps(state)}>
         {asSheet && <div className="pop-sheet-head" aria-hidden="true">{label}</div>}
         {asSheet ? <SheetClose.Provider value={onClose}>{content}</SheetClose.Provider> : content}

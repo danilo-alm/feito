@@ -1779,5 +1779,14 @@
   "{0} h": "{0} h",
   "{0} h {1} min": "{0} h {1} min",
   "{0} min": "{0} min",
-  "{0}, após concluir": "{0}, after completion"
+  "{0}, após concluir": "{0}, after completion",
+  "Copiar {0}": "Copy {0}",
+  "Foto copiada": "Photo copied",
+  "Não foi possível copiar a foto.": "Couldn't copy the photo.",
+  "Minutos": "Minutes",
+  "Horas": "Hours",
+  "Defina a hora primeiro": "Set the time first",
+  "Digite de 1 min a 24 h.": "Enter 1 min to 24 h.",
+  "Termina às {0} · {1}": "Ends at {0} · {1}",
+  "Termina amanhã às {0} · {1}": "Ends tomorrow at {0} · {1}"
 }

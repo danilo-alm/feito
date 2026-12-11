@@ -5,7 +5,7 @@ import type { ProjectPage, TaskAttachment, TaskAttachments, TaskDetail, TaskItem
 import { configureApi } from "@feito/ui/client/api";
 import { recorderFailure } from "@feito/ui/client/audio-recorder";
 import {
-  attachFiles, attachmentFileName, attachmentLimits, attachmentsKey, discardUpload, formatDuration, hasActiveUploads,
+  attachFiles, attachmentFileName, attachmentLimits, attachmentsKey, discardUpload, dragAttachment, formatDuration, hasActiveUploads,
   loadAttachments, onUploadFailure, removeAttachment, retryUpload, type Upload,
 } from "@feito/ui/client/attachments";
 import { clearCache, getQueryData, setQueryData, useQuery } from "@feito/ui/client/store";
@@ -198,6 +198,27 @@ describe("lista de anexos", () => {
     answer(failure("ATTACHMENTS_UNAVAILABLE"), 503);
     await expect(loadAttachments(taskId)).rejects.toMatchObject({ status: 503 });
   });
+});
+
+it("arrasta o arquivo original, com a miniatura junto ao cursor, para outro app", async () => {
+  const dragged: { name: string; bytes: number[]; preview: number[] }[] = [];
+  configureApi({
+    fetch: async () => new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/png" } }),
+    dragFile: async (name, file, preview) => {
+      dragged.push({ name, bytes: [...new Uint8Array(await file.arrayBuffer())], preview: [...preview] });
+    },
+  });
+  try {
+    const photo = { ...attachment("foto"), name: "Foto do quadro.png", kind: "image", thumbnail: btoa("\x09\x08") } as TaskAttachment;
+    await dragAttachment(photo);
+    await dragAttachment({ ...attachment("ata"), name: "ata.pdf" });
+    expect(dragged).toEqual([
+      { name: "Foto do quadro.png", bytes: [1, 2, 3], preview: [9, 8] },
+      { name: "ata.pdf", bytes: [1, 2, 3], preview: [] },
+    ]);
+  } finally {
+    configureApi({ dragFile: undefined });
+  }
 });
 
 it("ajusta nomes ao que o servidor aceita e preserva a extensão", () => {

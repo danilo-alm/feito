@@ -84,6 +84,21 @@ export const saveDownload = isTauri() ? async (name: string, file: Blob) =>
   await invoke<string>("save_download", new Uint8Array(await file.arrayBuffer()), { headers: { "x-file-name": encodeURIComponent(name) } })
   : undefined;
 
+/**
+ * Arrasta o arquivo para outro app pelo sistema. No macOS, a WebView entregaria só a URL da imagem.
+ * O Windows e o Linux ficam com o arrasto da WebView, que já leva o arquivo.
+ */
+export const dragFile = isTauri() && navigator.userAgent.includes("Macintosh")
+  ? async (name: string, file: Blob, preview: Uint8Array) => {
+    const body = new Uint8Array(preview.length + file.size);
+    body.set(preview);
+    body.set(new Uint8Array(await file.arrayBuffer()), preview.length);
+    await invoke<void>("drag_attachment", body, {
+      headers: { "x-file-name": encodeURIComponent(name), "x-preview-length": String(preview.length) },
+    });
+  }
+  : undefined;
+
 /** Grava em Downloads o backup do espaço local, com os anexos. */
 export async function saveLocalBackup() {
   try {

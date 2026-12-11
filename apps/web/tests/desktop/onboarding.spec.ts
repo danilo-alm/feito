@@ -212,3 +212,14 @@ for (const width of [1180, 390]) {
     expect(dy).toBeCloseTo(0);
   });
 }
+
+test("num aparelho novo de uma conta que já tem nome, o app abre sem a apresentação", async ({ page }) => {
+  const local = newPortugueseWorkspace();
+  local.preferences.displayName = "Ana Souza";
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local } });
+  await page.goto("/#/today");
+
+  await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
+  await expect(page.locator(".onb-card")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("feito:onboarded"))).toBe("1");
+});

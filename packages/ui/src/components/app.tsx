@@ -376,12 +376,20 @@ export function AppShell({
     prompt,
     run,
   } : null, [me.data, account, nav.data, nav.error, nav.loading, showProjectShortcuts, shortcutKey, browserTools, confirm, prompt, run, advancedSearchText, router]);
-  // Primeira vez neste aparelho: a apresentação vem antes do app. Sem nome na conta, ela pergunta também o que vai com a conta.
+  // Primeira vez neste aparelho com uma conta ainda sem nome: a apresentação vem antes do app.
+  // Num aparelho novo de uma conta que já tem nome, ela é pulada: a conta já traz idioma, fuso e perfil,
+  // e a aparência deste aparelho fica no padrão até ser mudada nos ajustes.
   const [onboarding, setOnboarding] = useState(() => !deviceOnboarded());
   const finishOnboarding = useCallback(() => {
     markDeviceOnboarded();
     setOnboarding(false);
   }, []);
+  // Depois de aberta, a apresentação vai até o fim, mesmo quando o nome chega à conta no último passo.
+  const onboardingOpened = useRef(false);
+  const skipOnboarding = onboarding && !onboardingOpened.current && !!value?.me.preferences.displayName?.trim();
+  useEffect(() => {
+    if (skipOnboarding) finishOnboarding();
+  }, [skipOnboarding, finishOnboarding]);
 
   const shellReady = !!value && (languageInitialized.current || locale === workspaceLocale);
   const revealShell = useReadReveal<HTMLDivElement>(shellReady ? true : me.error || languageError ? undefined : false, {
@@ -407,9 +415,10 @@ export function AppShell({
     languageInitialized.current = true;
   }
 
-  if (onboarding) return (
+  if (onboarding && !skipOnboarding) onboardingOpened.current = true;
+  if (onboardingOpened.current && onboarding) return (
     <AppContext.Provider value={value}>
-      <Onboarding askName={!value.me.preferences.displayName?.trim()} onDone={finishOnboarding} />
+      <Onboarding onDone={finishOnboarding} />
       <ConfirmDialog state={confirmState} onDone={(result) => { confirmState?.resolve(result); setConfirmState(null); }} />
     </AppContext.Provider>
   );

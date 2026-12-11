@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysInMonth, monthStart, parseDueInput } from "@feito/ui/client/dates";
+import { daysInMonth, durationAmount, durationUnit, monthStart, parseDueInput, parseDuration, timeEnd, timeRange } from "@feito/ui/client/dates";
 
 // Quinta-feira, 19 de novembro de 2026.
 const REF = "2026-11-19";
@@ -35,5 +35,36 @@ describe("month helpers", () => {
     expect(monthStart(REF, 2)).toBe("2027-01-01");
     expect(monthStart(REF, -11)).toBe("2025-12-01");
     expect(daysInMonth("2028-02-01")).toBe(29);
+  });
+});
+
+describe("duration helpers", () => {
+  it("reads the typed amount in the unit", () => {
+    expect(parseDuration("", "hours")).toBeNull();
+    expect(parseDuration("90", "minutes")).toBe(90);
+    expect(parseDuration("1,5", "hours")).toBe(90);
+    expect(parseDuration("0.25", "hours")).toBe(15);
+    expect(parseDuration("24", "hours")).toBe(1440);
+  });
+
+  it.each([["0", "minutes"], ["25", "hours"], ["1441", "minutes"], ["1,2,3", "hours"], ["abc", "minutes"]] as const)("rejeita %j em %s", (text, unit) => {
+    expect(parseDuration(text, unit)).toBeNaN();
+  });
+
+  it("shows the same duration in either unit", () => {
+    expect(durationAmount(90, "hours", "pt-BR")).toBe("1,5");
+    expect(durationAmount(90, "hours", "en")).toBe("1.5");
+    expect(durationAmount(90, "minutes")).toBe("90");
+    expect(durationAmount(1440, "minutes")).toBe("1440");
+    expect(durationUnit(120)).toBe("hours");
+    expect(durationUnit(45)).toBe("minutes");
+    expect(durationUnit(null)).toBe("hours");
+  });
+
+  it("marks a range that ends the next day", () => {
+    expect(timeEnd("14:30", 60)).toEqual({ end: "15:30", nextDay: false });
+    expect(timeEnd("23:00", 60)).toEqual({ end: "00:00", nextDay: true });
+    expect(timeRange("14:30", 60, "24h")).toBe("14:30 – 15:30");
+    expect(timeRange("23:00", 120, "24h")).toBe("23:00 – 01:00 +1");
   });
 });

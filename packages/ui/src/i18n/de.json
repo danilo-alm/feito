@@ -1779,5 +1779,14 @@
   "{0} h": "{0} Std.",
   "{0} h {1} min": "{0} Std. {1} Min.",
   "{0} min": "{0} Min.",
-  "{0}, após concluir": "{0}, nach Erledigung"
+  "{0}, após concluir": "{0}, nach Erledigung",
+  "Copiar {0}": "{0} kopieren",
+  "Foto copiada": "Foto kopiert",
+  "Não foi possível copiar a foto.": "Das Foto konnte nicht kopiert werden.",
+  "Minutos": "Minuten",
+  "Horas": "Stunden",
+  "Defina a hora primeiro": "Lege zuerst die Uhrzeit fest",
+  "Digite de 1 min a 24 h.": "Gib 1 Min. bis 24 Std. ein.",
+  "Termina às {0} · {1}": "Endet um {0} · {1}",
+  "Termina amanhã às {0} · {1}": "Endet morgen um {0} · {1}"
 }

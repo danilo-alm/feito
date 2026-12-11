@@ -2,7 +2,7 @@
 // Anexos das tarefas. Os envios e os arquivos abertos ficam só na memória e pertencem ao espaço aberto.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TaskAttachment, TaskAttachments } from "@feito/core/types";
-import { ApiFailure, api } from "./api";
+import { ApiFailure, api, dragFile } from "./api";
 import { intlLocale } from "./locale";
 import { beginProjection, cacheScope, getQueryData, onCacheClear, setQueryData, updateQueryData, useQuery, type QueryData } from "./store";
 import { patchTaskFields } from "./task-projections";
@@ -297,6 +297,51 @@ export function useAttachmentContent(attachment: TaskAttachment, enabled = true)
     retry: () => { setState({ id }); setAttempt((value) => value + 1); },
   };
 }
+
+/** Lê o anexo e o mantém por um tempo, como quem o mostra. */
+async function holdContent<T>(attachment: TaskAttachment, use: (content: Content) => T | Promise<T>) {
+  const entry = openContent(attachment);
+  clearTimeout(entry.release);
+  entry.refs += 1;
+  try {
+    return await use(await entry.promise);
+  } finally {
+    entry.refs -= 1;
+    if (!entry.refs) entry.release = setTimeout(() => dropContent(attachment.id, entry), KEEP_MS);
+  }
+}
+
+/** Começa a ler o anexo ao pressionar, para o arquivo estar pronto quando o arrasto começar. */
+export const preloadAttachment = (attachment: TaskAttachment) => void holdContent(attachment, () => undefined).catch(() => undefined);
+
+const base64Bytes = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+
+/** Arrasta o arquivo original para outro app, com a miniatura junto ao cursor. Termina quando ele é solto. */
+export const dragAttachment = (attachment: TaskAttachment) => holdContent(attachment, ({ blob }) =>
+  dragFile(attachment.name, blob, attachment.thumbnail ? base64Bytes(attachment.thumbnail) : new Uint8Array()));
+
+/** PNG da imagem, o único formato de imagem que a área de transferência aceita em todos os navegadores. */
+async function pngImage(image: Blob) {
+  if (image.type === "image/png") return image;
+  const bitmap = await createImageBitmap(image);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((png) => png ? resolve(png) : reject(new Error("PNG")), "image/png"));
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * Copia a foto para a área de transferência do sistema. O PNG entra como promessa para o Safari e o
+ * WKWebView aceitarem a escrita ainda dentro do clique.
+ */
+export const copyImage = (image: Blob) =>
+  navigator.clipboard.write([new ClipboardItem({ "image/png": pngImage(image) })]);
 
 onCacheClear(() => {
   for (const controller of controllers.values()) controller.abort();

@@ -19,7 +19,7 @@ import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
-import { desktop, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
+import { desktop, dragFile, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import { historySwipeEntrance, listenForHistorySwipe } from "./platform/history-swipe";
 import Link from "./platform/link";
@@ -198,7 +198,7 @@ if (titlebar) {
   document.documentElement.classList.add("desktop-overlay");
   document.documentElement.dataset.titlebar = titlebar;
 }
-configureApi({ fetch: desktop.fetch, saveFile: saveDownload, saveBackup: saveOpenBackup, localAttachments: true });
+configureApi({ fetch: desktop.fetch, saveFile: saveDownload, dragFile, saveBackup: saveOpenBackup, localAttachments: true });
 configureDrafts(desktop.drafts);
 restoreMcp();
 // O WebView não entrega a API Notification da web: os avisos do foco e o resumo do dia passam pelo sistema.

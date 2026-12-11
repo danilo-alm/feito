@@ -57,8 +57,11 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
       await expect(page.getByRole("spinbutton", { name: "Hora", exact: true })).toHaveCount(0);
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("12:15 PM");
+      // Clicar não abre a lista; ela espera um número digitado.
       await field.click();
-      await expect(page.getByRole("option", { name: "12:15 PM", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("listbox", { name: "Sugestões de horário", exact: true })).toHaveCount(0);
+      await field.fill("12");
+      await expect(page.getByRole("option", { name: "12:15 PM", exact: true })).toBeVisible();
       await page.screenshot({ path: test.info().outputPath("time-picker.png") });
       await field.fill("13 AM");
       await expect(field).toHaveAttribute("aria-invalid", "true");

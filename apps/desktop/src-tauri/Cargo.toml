@@ -37,7 +37,8 @@ rusqlite = { version = "0.37", features = ["bundled-sqlcipher"] }
 block2 = "0.6"
 keyring = { version = "3.6.3", features = ["apple-native"] }
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["block2", "NSAccessibility", "NSAnimation", "NSAnimationContext", "NSEvent", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["block2", "NSAccessibility", "NSAnimation", "NSAnimationContext", "NSApplication", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphicsContext", "NSImage", "NSPasteboard", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = "0.3"
 tauri = { version = "2", features = ["tray-icon"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

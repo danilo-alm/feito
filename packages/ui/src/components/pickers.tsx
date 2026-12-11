@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   addDays, dateLabel, dayMonth, dayMonthLong, dayOfMonth, daysBetween, daysInMonth, dueTone, durationLabel, formatTime, longDate, monthHeading,
   monthShort, monthStart, nextWeek, parseDueInput, recurrenceLabel, shortDate, timeRange, timeSuggestions, clockNow,
+  durationAmount, durationUnit, parseDuration, timeEnd, type DurationUnit,
   weekday, weekdayLong, weekdayShort, weekend, weekHead,
 } from "../client/dates";
 import { moveFocus } from "../client/focus-modality";
@@ -263,13 +264,11 @@ function TimeWheel({ label, options, value, onChange, format, loop = false }: {
 
 const clockMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const clockText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-const HALF_HOURS = Array.from({ length: 48 }, (_, index) => clockText(index * 30));
 const HOURS_24 = Array.from({ length: 24 }, (_, hour) => hour);
 const HOURS_12 = Array.from({ length: 12 }, (_, hour) => hour);
 const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
 const PERIODS = [0, 1];
 const timeDigits = (value: number) => String(value).padStart(2, "0");
-const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
 
 /** Roleta de hora e minuto para telas de toque. */
 function ClockWheels({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
@@ -297,30 +296,28 @@ function ClockWheels({ minutes, onChange }: { minutes: number; onChange: (minute
 }
 
 /**
- * Campo de horário com sugestões, para teclado e mouse: a lista abre ao digitar, ao clicar ou com as setas.
+ * Campo de horário com sugestões, para teclado e mouse: a lista abre quando o texto tem um número,
+ * por cima do formulário, abaixo do campo ou acima dele quando falta espaço.
  * Um texto que não é horário fica marcado como inválido.
  */
 function TimeInput({ id, value, onChange }: { id: string; value: string | null; onChange: (time: string | null, valid: boolean) => void }) {
   const t = useT();
-  const { timeFormat, timezone } = useApp();
+  const { timeFormat } = useApp();
+  const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(value ? formatTime(value, timeFormat) : "");
   const [open, setOpen] = useState(false);
-  const typed = text.trim() !== "" && text !== (value && formatTime(value, timeFormat));
-  const options = typed ? timeSuggestions(text) : value && !HALF_HOURS.includes(value) ? [...HALF_HOURS, value].sort() : HALF_HOURS;
-  const initial = () => {
-    if (value) return Math.max(0, options.indexOf(value));
-    const next = options.findIndex((time) => clockMinutes(time) > clockMinutes(clockNow(timezone)));
-    return next < 0 ? 0 : next;
-  };
-  const [active, setActive] = useState(initial);
+  const typed = /\d/.test(text) && text !== (value && formatTime(value, timeFormat));
+  const options = typed ? timeSuggestions(text) : [];
+  const [active, setActive] = useState(0);
   const current = Math.min(active, options.length - 1);
+  const showList = open && options.length > 0;
   const invalid = text.trim() !== "" && timeSuggestions(text).length === 0 && text !== (value && formatTime(value, timeFormat));
   const example = formatTime("14:30", timeFormat);
 
   useEffect(() => {
-    if (open) list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: typed ? "nearest" : "center" });
-  }, [open, current, typed]);
+    if (showList) list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: "nearest" });
+  }, [showList, current]);
 
   const pick = (time: string) => {
     setText(formatTime(time, timeFormat));
@@ -329,14 +326,12 @@ function TimeInput({ id, value, onChange }: { id: string; value: string | null; 
   };
   return (
     <div className="time-input">
-      <input id={id} className="inline-input" type="text" role="combobox" spellCheck={false} autoComplete="off" data-autofocus
+      <input ref={input} id={id} className="inline-input" type="text" role="combobox" spellCheck={false} autoComplete="off" data-autofocus
         inputMode={timeFormat === "12h" ? "text" : "numeric"} placeholder={example}
-        aria-expanded={open && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
-        aria-activedescendant={open && options.length ? `${id}-${current}` : undefined}
+        aria-expanded={showList} aria-controls={`${id}-list`} aria-autocomplete="list"
+        aria-activedescendant={showList ? `${id}-${current}` : undefined}
         aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
         value={text}
-        // The list opens on demand, so the field and the duration stay in view.
-        onClick={() => setOpen((state) => !state)}
         onBlur={() => {
           setOpen(false);
           if (!text.trim()) return onChange(null, true);
@@ -357,15 +352,16 @@ function TimeInput({ id, value, onChange }: { id: string; value: string | null; 
             event.preventDefault();
             setOpen(true);
             setActive(Math.max(0, Math.min(options.length - 1, current + move)));
-          } else if (event.key === "Enter" && open && options[current] && !event.nativeEvent.isComposing) {
+          } else if (event.key === "Enter" && showList && options[current] && !event.nativeEvent.isComposing) {
             // Com a lista aberta, Enter escolhe a sugestão; o próximo Enter salva.
             event.preventDefault();
             pick(options[current]);
           }
         }} />
       {invalid && <div id={`${id}-error`} role="alert" className="field-error">{t("Digite um horário como {0}.", [example])}</div>}
-      {open && options.length > 0 && (
-        <div ref={list} id={`${id}-list`} className="time-list" role="listbox" aria-label={t("Sugestões de horário")}>
+      <Popover anchor={input.current} open={showList} onClose={() => setOpen(false)} label={t("Sugestões de horário")}
+        role="listbox" id={`${id}-list`} width={input.current?.offsetWidth} clickThrough>
+        <div ref={list} className="time-list">
           {options.map((time, index) => (
             <div key={time} id={`${id}-${index}`} role="option" className="time-option" aria-selected={index === current}
               onMouseDown={(event) => event.preventDefault()} onMouseMove={() => index !== current && setActive(index)}
@@ -375,10 +371,14 @@ function TimeInput({ id, value, onChange }: { id: string; value: string | null; 
             </div>
           ))}
         </div>
-      )}
+      </Popover>
     </div>
   );
 }
+
+const DURATION_UNITS: Record<DurationUnit, [one: string, many: string]> = { minutes: ["Minuto", "Minutos"], hours: ["Hora", "Horas"] };
+/** Quanto as setas somam ou tiram em cada unidade. */
+const DURATION_STEP: Record<DurationUnit, number> = { minutes: 15, hours: 30 };
 
 /** Horário e duração da tarefa. Sem horário, a tarefa também fica sem duração. */
 function TimeForm({ time, durationMinutes, onSave, onCancel }: {
@@ -386,13 +386,27 @@ function TimeForm({ time, durationMinutes, onSave, onCancel }: {
   onSave: (time: string | null, durationMinutes: number | null) => void; onCancel: () => void;
 }) {
   const t = useT();
-  const { timezone } = useApp();
+  const { timezone, timeFormat } = useApp();
   const id = useId();
   const roulette = useIsMobile() && useIsTouch();
   const [value, setValue] = useState(() => time ?? (roulette ? clockText((Math.floor(clockMinutes(clockNow(timezone)) / 60) + 1) % 24 * 60) : null));
   const [valid, setValid] = useState(true);
-  const [duration, setDuration] = useState(durationMinutes);
-  const durations = duration && !DURATIONS.includes(duration) ? [...DURATIONS, duration].sort((a, b) => a - b) : DURATIONS;
+  const [unit, setUnit] = useState(() => durationUnit(durationMinutes));
+  const [amount, setAmount] = useState(() => durationMinutes ? durationAmount(durationMinutes, unit) : "");
+  const duration = parseDuration(amount, unit);
+  const durationValid = !Number.isNaN(duration);
+  const count = Number(amount.replace(",", "."));
+  const changeUnit = (next: DurationUnit) => {
+    // A duração continua a mesma: 90 minutos viram 1,5 hora.
+    if (duration && durationValid) setAmount(durationAmount(duration, next));
+    setUnit(next);
+  };
+  const end = value && duration && durationValid ? timeEnd(value, duration) : null;
+  // Sempre ativa: o horário só vale ao sair do campo, e um campo desativado sairia da ordem do Tab.
+  const hint = !value ? t("Defina a hora primeiro")
+    : !durationValid ? t("Digite de 1 min a 24 h.")
+    : end ? t(end.nextDay ? "Termina amanhã às {0} · {1}" : "Termina às {0} · {1}", [formatTime(end.end, timeFormat), durationLabel(duration!)])
+    : t("Sem duração");
   return (
     <form className="time-form" data-roulette={roulette || undefined} noValidate
       onKeyDown={(event) => event.stopPropagation()}
@@ -400,7 +414,7 @@ function TimeForm({ time, durationMinutes, onSave, onCancel }: {
         // Portal: o envio ainda sobe até o formulário do editor de tarefa.
         event.preventDefault();
         event.stopPropagation();
-        if (valid) onSave(value, value ? duration : null);
+        if (valid && (!value || durationValid)) onSave(value, value ? duration : null);
       }}>
       <div className="time-form-row">
         <label className="lbl" htmlFor={`${id}-time`}>{t("Hora")}</label>
@@ -410,13 +424,32 @@ function TimeForm({ time, durationMinutes, onSave, onCancel }: {
       </div>
       <div className="time-form-row">
         <label className="lbl" htmlFor={`${id}-duration`}>{t("Duração")}</label>
-        <SelectMenu id={`${id}-duration`} label={t("Duração")} value={duration ? String(duration) : "none"} nested fill disabled={!value}
-          options={[{ value: "none", label: t("Sem duração") }, ...durations.map((minutes) => ({ value: String(minutes), label: durationLabel(minutes) }))]}
-          onChange={(next) => setDuration(next === "none" ? null : Number(next))} />
+        <div className="time-duration">
+          <div className="repeat-every">
+            {/* Texto, não number: aceita vírgula decimal ("1,5") em qualquer navegador. */}
+            <input id={`${id}-duration`} className="inline-input" type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
+              placeholder="—" value={amount} aria-invalid={(value && !durationValid) || undefined}
+              aria-describedby={`${id}-duration-hint`}
+              onChange={(event) => setAmount(event.target.value.replace(/[^\d.,]/g, ""))}
+              onKeyDown={(event) => {
+                const move = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+                if (move === undefined) return;
+                event.preventDefault();
+                const step = DURATION_STEP[unit];
+                const current = duration && durationValid ? duration : 0;
+                const next = Math.min(24 * 60, Math.max(0, (Math.round(current / step) + move) * step));
+                setAmount(next ? durationAmount(next, unit) : "");
+              }} />
+            <SelectMenu id={`${id}-unit`} label={t("Unidade")} value={unit} nested
+              options={(Object.keys(DURATION_UNITS) as DurationUnit[]).map((option) => ({ value: option, label: t(DURATION_UNITS[option][count > 0 && count <= 1 ? 0 : 1]) }))}
+              onChange={changeUnit} />
+          </div>
+          <p id={`${id}-duration-hint`} className={value && !durationValid ? "field-error" : "hint"} role={value && !durationValid ? "alert" : undefined}>{hint}</p>
+        </div>
       </div>
       <div className="time-actions">
         <button type="button" className="btn ghost" onClick={onCancel}>{t("Cancelar")}</button>
-        <button type="submit" className="btn primary" disabled={!valid}>{t("Salvar")}</button>
+        <button type="submit" className="btn primary" disabled={!valid || (!!value && !durationValid)}>{t("Salvar")}</button>
       </div>
     </form>
   );

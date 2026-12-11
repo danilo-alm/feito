@@ -32,6 +32,7 @@ fn main() {
             "open_support_page",
             "update_focus_tray",
             "save_download",
+            "drag_attachment",
             "save_local_backup",
             "start_mcp",
             "stop_mcp",

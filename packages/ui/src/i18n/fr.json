@@ -1779,5 +1779,14 @@
   "{0} h": "{0} h",
   "{0} h {1} min": "{0} h {1} min",
   "{0} min": "{0} min",
-  "{0}, após concluir": "{0}, après achèvement"
+  "{0}, após concluir": "{0}, après achèvement",
+  "Copiar {0}": "Copier {0}",
+  "Foto copiada": "Photo copiée",
+  "Não foi possível copiar a foto.": "Impossible de copier la photo.",
+  "Minutos": "Minutes",
+  "Horas": "Heures",
+  "Defina a hora primeiro": "Définissez d’abord l’heure",
+  "Digite de 1 min a 24 h.": "Saisissez de 1 min à 24 h.",
+  "Termina às {0} · {1}": "Se termine à {0} · {1}",
+  "Termina amanhã às {0} · {1}": "Se termine demain à {0} · {1}"
 }
