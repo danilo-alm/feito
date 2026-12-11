@@ -3626,6 +3626,9 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 /* Seis mascotes em quatro colunas: o "Nenhum" deita e ocupa o que sobra da última linha. */
 .onb-pets .pet-none{grid-column:span 2;flex-direction:row;justify-content:center;gap:10px}
 .onb-pets .pet-none .opt-pet{height:auto}
+/* Em janelas baixas, a grade rola sozinha para a barra de ações não cobrir avatares. --onb-rest é o resto do passo, com as margens da tela.
+   A margem negativa com o preenchimento mantém o desenho e deixa o anel de foco inteiro dentro da rolagem. */
+.onb-avatars{--onb-rest:560px;max-height:max(92px,calc(100dvh - var(--onb-rest) - env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain;margin:-4px;padding:4px}
 .onb-pets .pet-none .opt-empty{width:36px;height:36px;margin:0}
 .onb-walls{grid-template-columns:repeat(6,minmax(0,1fr))}
 .onb-walls .opt{padding:5px}
@@ -3673,6 +3676,11 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .onb-h h1{font-size:1.5rem}
   .onb-pets,.onb-walls{grid-template-columns:repeat(3,minmax(0,1fr))}
   .onb-pets .pet-none{grid-column:1/-1;padding:8px}
+/* Janela baixa: a margem de cima fica só com o espaço do mascote, e a de baixo encolhe. Sobra mais altura para os avatares. */
+@media (min-width:600px) and (max-height:720px){
+  .onb-screen{padding-top:76px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .onb-avatars{--onb-rest:508px}
+}
   .onb-pets .pet-none .opt-empty{width:28px;height:28px}
   .onb-sum-k{width:84px}
   /* Sem largura para três colunas: os pontos sobem para uma linha própria, e os botões dividem a de baixo. */
