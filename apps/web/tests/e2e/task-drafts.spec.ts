@@ -2,8 +2,10 @@ import type { Page } from "@playwright/test";
 import { expect, freshTest as test, openPortugueseLocalWorkspace } from "./fixtures";
 
 async function openQuickAdd(page: Page, isMobile: boolean) {
-  if (isMobile) await page.locator("button[aria-label='Adicionar tarefa']").click();
-  else await page.keyboard.press("q");
+  await page.getByRole("button", {
+    name: isMobile ? "Adicionar tarefa" : "Adicionar tarefa Q",
+    exact: true,
+  }).click();
   const editor = page.getByRole("dialog", { name: "Adicionar tarefa" });
   await expect(editor.getByLabel("Título da tarefa")).toBeFocused();
   return editor;
