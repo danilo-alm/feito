@@ -20,6 +20,8 @@ pnpm install --frozen-lockfile
 pnpm dev:desktop
 ```
 
+Na raiz do repositório, rode `pnpm dev:landing` e acesse a landing page em [http://127.0.0.1:1440](http://127.0.0.1:1440). O [guia da landing page](apps/landing/README.md) explica como gerar as capturas do app e testar a build de produção.
+
 `pnpm typecheck`, `pnpm test` e `pnpm build` verificam os dois apps. O web em modo de desenvolvimento, os testes e as releases estão em [Operação e manutenção](docs/03-operations.md).
 
 ## Documentação

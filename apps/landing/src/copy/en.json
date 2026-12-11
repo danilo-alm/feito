@@ -1,0 +1,393 @@
+{
+  "navFeatures": "Features",
+  "navFaq": "Questions",
+  "heroAlt": "Feito’s Today screen: the day’s agenda with times, one overdue task and tasks without a time.",
+  "trustLabel": "At a glance",
+  "trust": [
+    {
+      "b": "Open source",
+      "p": "GPL-3.0 license"
+    },
+    {
+      "b": "No account, no email",
+      "p": "In the desktop app"
+    },
+    {
+      "b": "Works offline",
+      "p": "On the desktop and in the browser"
+    },
+    {
+      "b": "macOS, Windows and Linux",
+      "p": "And on the web, on your own server"
+    },
+    {
+      "b": "Languages",
+      "p": "English, Português, Español, Français, Deutsch and Italiano"
+    }
+  ],
+  "featEyebrow": "Features",
+  "featH": "One project, four ways to look at it.",
+  "featP": "Board, list, calendar or table: the same tasks and sections, arranged for what you need right now. Switch anytime, nothing gets lost.",
+  "viewsLabel": "Project layouts",
+  "views": [
+    {
+      "label": "Board",
+      "cap": "One column per section, to see the whole project’s progress at once. Drag tasks between columns.",
+      "alt": "The New home project as a Board, with the Plan, Buy, Painting and Assembly columns."
+    },
+    {
+      "label": "List",
+      "cap": "Sections one below the other, with subtasks, descriptions and everything each task holds in view.",
+      "alt": "The New home project as a List, with the Plan and Buy sections and open subtasks."
+    },
+    {
+      "label": "Calendar",
+      "cap": "Tasks laid out by their planned date, with timed ones on the week grid.",
+      "alt": "The New home project in the week Calendar, with tasks on each day and one at 09:30."
+    },
+    {
+      "label": "Table",
+      "cap": "One row per task, with date, priority, labels and subtasks in columns you choose.",
+      "alt": "The New home project as a Table, with Task, Date, Priority, Labels and Subtasks columns."
+    }
+  ],
+  "rows": [
+    {
+      "shot": "detail",
+      "eyebrow": "Tasks",
+      "h": "Every task holds what matters.",
+      "p": "Write descriptions in Markdown, with checklists and links. Keep the day you plan to do it apart from the deadline, and break the work into subtasks.",
+      "l": [
+        "Date, time and deadline",
+        "Daily, weekly or monthly repeats",
+        "Priority from P1 to P4, and labels",
+        "Subtasks and comments",
+        "Attachments: files, photos and audio recorded right in the app"
+      ],
+      "alt": "An open task with a Markdown description, a checklist, subtasks, comments, date, deadline and priority."
+    },
+    {
+      "shot": "focus",
+      "eyebrow": "Focus",
+      "h": "A pomodoro that knows what you’re working on.",
+      "p": "Pick the tasks for the session and let the clock run: 25 minutes of focus, short breaks and a long one every four rounds. All of it adjustable.",
+      "l": [
+        "A session plan with the tasks you chose",
+        "Time left always in view",
+        "Weekly history of minutes and pomodoros"
+      ],
+      "alt": "The Focus screen with a session in progress, 16 minutes left, two tasks in the plan and the week’s history."
+    },
+    {
+      "shot": "completed",
+      "eyebrow": "Completed",
+      "h": "Look back and see how much you’ve done.",
+      "p": "Every completed task is kept. Compare the week or month with the previous one, see each project’s total and the last few months on an activity map.",
+      "l": [
+        "Week and month, with comparison",
+        "Totals per project",
+        "What keeps getting postponed, so you can decide what to do about it"
+      ],
+      "alt": "The Completed screen with 37 tasks this month, a daily chart and totals per project."
+    }
+  ],
+  "styleEyebrow": "Your way",
+  "styleH": "Cozy or classic. Light or dark.",
+  "styleP": "The cozy face has a wallpaper, a mascot and a greeting. The classic one is plain and direct. Both come with plenty of color themes.",
+  "styleL": [
+    "Themes like Catppuccin, Nord, Dracula and Gruvbox",
+    "Six mascots to pick from",
+    "Accent color and wallpaper",
+    "OpenDyslexic, a typeface designed for dyslexia"
+  ],
+  "facesAlt": "The Today screen in the cozy face with the light theme, and a project Board in the classic face with the dark theme.",
+  "moreH": "And also",
+  "more": [
+    {
+      "b": "Upcoming",
+      "p": "The next few days, to see what’s ahead."
+    },
+    {
+      "b": "Search and shortcuts",
+      "p": "Q adds a task and / opens search, from any screen."
+    },
+    {
+      "b": "Labels",
+      "p": "Group tasks across projects: shopping, calls, weekend."
+    },
+    {
+      "b": "Public link",
+      "p": "Share a read-only project with people who don’t use Feito."
+    },
+    {
+      "b": "Importer",
+      "p": "Bring your tasks from another app. For now, it supports Todoist."
+    },
+    {
+      "b": "AI assistants",
+      "p": "Connect Claude, Codex and others through MCP, on the desktop or on a server."
+    }
+  ],
+  "m2link": "How to install it on a server →",
+  "faqEyebrow": "Questions",
+  "faqH": "Before you download.",
+  "by": "Made by one person for their own use, and open to anyone who wants it.",
+  "faq": [
+    {
+      "q": "Is it free?",
+      "a": "Yes. Feito is open source under the GPL-3.0 license, and there’s no paid version. If you like, you can support the project from the app."
+    },
+    {
+      "q": "Do I need a server?",
+      "a": "No. Download the app, open it and start: your tasks stay on your computer, with no account and nothing to set up. A server only comes in if you want Feito in the browser or on several devices."
+    },
+    {
+      "q": "Is there a phone app?",
+      "a": "Not yet. With Feito installed on a server, it opens in your phone’s browser, with screens made for touch."
+    },
+    {
+      "q": "Can I bring my tasks from another app?",
+      "a": "Yes, Feito has an importer. For now, it accepts the file exported by Todoist. Feito’s own backups can be restored too."
+    },
+    {
+      "q": "What if I want to stop using it?",
+      "a": "Export a backup whenever you want: tasks go in a JSON file and, if there are attachments, everything goes together in a ZIP. Your data is yours."
+    },
+    {
+      "q": "Who makes Feito?",
+      "a": "One person, who made Feito to organize their own life and opened the code for anyone who wants to use it too."
+    }
+  ],
+  "hostCalm": "No server? That’s fine. The desktop app works on its own; this part is only for people who want Feito in the browser or on several devices.",
+  "hostShow": "Show the installation commands",
+  "navLabel": "Sections",
+  "navDemo": "Demo",
+  "navModes": "Ways to use it",
+  "navPrivacy": "Privacy",
+  "download": "Download",
+  "h1": "A calm place for your tasks.",
+  "lead": "Plan your day, organize projects as a list or board and see how much you’ve done. Feito runs on your computer with no account and no internet, and can sync with your own server.",
+  "pause": "Pause the mascot",
+  "play": "Let the mascot walk",
+  "pokeMascot": "Poke the mascot",
+  "faceLabel": "Page style",
+  "cozy": "Cozy",
+  "classic": "Classic",
+  "cozyHint": "Wallpaper, mascot and Fraunces titles",
+  "classicHint": "Plain background, no mascot and Inter Tight titles",
+  "darkTheme": "Dark theme",
+  "step4Classic": " a task in Today and watch the counts change.",
+  "demoEyebrow": "Demo",
+  "demoH": "Try the app right here.",
+  "demoP": "The app’s own screens, with sample tasks, running in your browser. The demo only loads when you ask.",
+  "steps": [
+    {
+      "n": "1",
+      "b": "Inbox",
+      "p": " holds what comes in, to organize later."
+    },
+    {
+      "n": "2",
+      "b": "Today",
+      "p": " gathers what’s due today, scheduled or not."
+    },
+    {
+      "n": "3",
+      "b": "Projects",
+      "p": " as List or Board, with sections and subtasks."
+    },
+    {
+      "n": "4",
+      "b": "Complete",
+      "p": " a task in Today and watch the mascot cheer."
+    }
+  ],
+  "modesEyebrow": "Three ways to use it",
+  "modesH": "Start on your computer. A server is optional.",
+  "modesP": "The simplest way needs nothing but the app. If you ever want Feito in the browser or on several devices, the same app runs on a server of yours.",
+  "m1tag": "Simplest",
+  "m1h": "On your computer",
+  "m1p": "Download, open and start. No account, no email and nothing to set up. Your tasks are stored on your computer, encrypted.",
+  "m1l": [
+    "macOS, Windows and Linux",
+    "Works without internet",
+    "Attachments kept on your computer"
+  ],
+  "m2tag": "If you have a server",
+  "m2h": "In the browser, from your server",
+  "m2p": "If you, or someone you trust, looks after a server, install Feito there and use it in the browser, on your phone too.",
+  "m2l": [
+    "One account for each person at home",
+    "Opens even without a connection",
+    "Your tasks stay on your server"
+  ],
+  "m3tag": "Both together",
+  "m3h": "Computer and server together",
+  "m3p": "Connect the app to your server: it keeps a copy, works offline and syncs when you’re back online.",
+  "m3l": [
+    "The same tasks in the browser and on your computer",
+    "Switch workspaces whenever you like",
+    "Nothing is lost when the internet drops"
+  ],
+  "mapLabel": "How the three setups connect",
+  "n1": "Computer only",
+  "n1s": "Local workspace, no server",
+  "n1note": "Doesn’t talk to any server.",
+  "n2": "Your server",
+  "n2s": "Keeps the accounts and tasks",
+  "n3": "Browser",
+  "n3s": "With a copy for offline use",
+  "n4": "Connected computer",
+  "n4s": "With a copy that syncs",
+  "privEyebrow": "Privacy",
+  "privH": "Your data stays where you put it.",
+  "privP": "No third-party cloud. On the local desktop, everything stays on your machine. On a server, it stays in your database, encrypted per account.",
+  "facts": [
+    {
+      "h": "One key per account",
+      "p": "Each account has its own data key (AES-256-GCM). It’s stored encrypted by a master key that lives on the server, outside the database."
+    },
+    {
+      "h": "Encrypted content in the database",
+      "p": "Titles, descriptions, project, section and label names, dates, priorities and preferences reach PostgreSQL encrypted."
+    },
+    {
+      "h": "Accounts isolated in the database",
+      "p": "Each account is a separate tenant under Row-Level Security. Without the account’s context, the database refuses the read."
+    },
+    {
+      "h": "Closed sign-up",
+      "p": "Nobody creates an account on their own. Whoever runs the server creates each account from the command line."
+    },
+    {
+      "h": "Encrypted desktop database",
+      "p": "In the local workspace, tasks live in SQLCipher, with the key kept in the system vault."
+    },
+    {
+      "h": "No analytics",
+      "p": "The app ships no telemetry or trackers, and the server image turns off Next.js telemetry. The desktop only contacts GitHub to look for updates."
+    }
+  ],
+  "limitB": "An honest limit:",
+  "limitP": "the server decrypts tasks to search and build lists, so whoever controls the server controls the keys. That’s why the server is yours.",
+  "offEyebrow": "Offline, no lock-in",
+  "offH": "Works without internet. And your tasks leave whenever you want.",
+  "off": [
+    {
+      "h": "Offline web",
+      "p": "The browser keeps a copy of your tasks in SQLite on OPFS. Offline, Feito opens and records changes, which upload when the network is back.",
+      "chips": [
+        "SQLite",
+        "OPFS"
+      ]
+    },
+    {
+      "h": "Local desktop",
+      "p": "The local workspace needs no network at all. The desktop connected to a server also works offline and syncs later.",
+      "chips": [
+        "SQLCipher",
+        "macOS · Windows · Linux"
+      ]
+    },
+    {
+      "h": "Import and export",
+      "p": "Export a backup of the whole workspace whenever you want, with attachments in a ZIP. To come in, there’s an importer: for now, it supports Todoist.",
+      "chips": [
+        "JSON backup",
+        "Importer"
+      ]
+    }
+  ],
+  "dlEyebrow": "Download",
+  "dlH": "Feito for desktop.",
+  "dlP": "Start with a local workspace and connect to a server later, if you want. The app tells you when a new version is out.",
+  "dlSmall": "For macOS (Apple Silicon and Intel), Windows (x64 and ARM64) and Linux (x86_64 and aarch64).",
+  "hostH": "Install it on your server.",
+  "hostP": "Docker Compose brings up PostgreSQL, Garage for attachments, the app and Caddy with HTTPS.",
+  "req": [
+    "Docker with the Compose plugin, Git and OpenSSL",
+    "A linux/amd64 host",
+    "For a public server: a domain and ports 80 and 443 open",
+    "A safe place for the key file, outside the repository"
+  ],
+  "hostLink": "Full installation guide →",
+  "codeLabel": "Installation commands",
+  "c1": "# Install",
+  "c2": "# Create the first account",
+  "repo": "Code on GitHub",
+  "license": "GPL-3.0 license",
+  "releases": "Releases",
+  "langLabel": "Language",
+  "themeLabel": "Theme",
+  "light": "Light",
+  "dark": "Dark",
+  "dl": {
+    "dlMac": "Download for macOS",
+    "dlWin": "Download for Windows",
+    "dlLinux": "Download for Linux",
+    "dlGithub": "Download on GitHub",
+    "installer": "installer",
+    "tryDemo": "Try the demo",
+    "others": "Other versions",
+    "eleven": "11 installers",
+    "detected": "We detected your system",
+    "macArm": "Mac with Apple Silicon",
+    "macArmSub": "M1 or newer · .dmg",
+    "macIntel": "Mac with Intel",
+    "macIntelSub": "x64 · .dmg",
+    "macUnknown": "This browser doesn’t tell which chip your Mac has. Pick yours:",
+    "macHow": "To check: Apple menu › About This Mac. If it lists “Chip”, it’s Apple Silicon.",
+    "winArm": "ARM PC, or prefer MSI?",
+    "errTitle": "We couldn’t check the latest version.",
+    "errBody": "The installers are still on the GitHub releases page.",
+    "version": "Version",
+    "notes": "Release notes",
+    "thOs": "System",
+    "thArch": "Architecture",
+    "thFile": "File",
+    "noteMac": "The app is signed but not notarized by Apple. On first launch, go to System Settings › Privacy & Security and click Open Anyway.",
+    "noteWin": "The installers aren’t signed. If SmartScreen warns you, click More info › Run anyway.",
+    "noteLinux": "Make the AppImage executable (chmod +x), or install the .deb or .rpm with your package manager.",
+    "shaNote": "Check a file with shasum -a 256 (macOS and Linux) or Get-FileHash (Windows).",
+    "mac": "macOS · Apple Silicon",
+    "macUnknownT": "macOS",
+    "win": "Windows · x64",
+    "linux": "Linux · x86_64",
+    "err": "Latest version",
+    "copy": "Copy SHA-256 of",
+    "copied": "SHA-256 copied",
+    "published": "Released {date}",
+    "macIntelT": "macOS · Intel",
+    "linuxArm": "Linux · aarch64",
+    "pick": "All installers",
+    "dlAll": "See the installers"
+  },
+  "demo": {
+    "viewLabel": "Screen",
+    "inbox": "Inbox",
+    "today": "Today",
+    "list": "List",
+    "board": "Board",
+    "reset": "Start over",
+    "region": "Feito demo with sample data",
+    "hint": "Sample data. Nothing leaves this browser and nothing is saved: reload and it starts over.",
+    "gateH": "See Feito in action",
+    "gateP": "Loads the app with sample tasks. Nothing is saved and nothing leaves your browser.",
+    "load": "Load the demo",
+    "loadingTxt": "Loading the demo…",
+    "errH": "Could not load the demo.",
+    "errP": "Check your connection and try again.",
+    "retry": "Try again",
+    "size": "About {size}"
+  },
+  "meta": {
+    "title": "Feito — a calm place for your tasks",
+    "description": "An open source task app for macOS, Windows and Linux. It works with no account and no internet, and can sync with your own server.",
+    "ogAlt": "Feito, with its mascot and the Today screen"
+  },
+  "skip": "Skip to content",
+  "og": {
+    "h": "Your tasks, on your computer or your own server.",
+    "p": "Desktop · Web · Your server"
+  }
+}

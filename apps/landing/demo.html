@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Feito</title>
+<script>
+// Tema e estilo da página que abriu a demo, antes da primeira pintura do esqueleto.
+(function (q) { var d = document.documentElement; d.dataset.theme = q.get("theme") === "dark" ? "feito-dark" : "feito-light";
+  if (q.get("face") === "classic") d.dataset.face = "classic"; else d.dataset.titleFont = "cozy"; })(new URLSearchParams(location.search));
+</script>
+<script type="module" src="/src/demo/main.tsx"></script>
+</head>
+<body>
+<div id="root"><!--skeleton--></div>
+</body>
+</html>

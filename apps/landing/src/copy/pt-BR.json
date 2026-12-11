@@ -1,0 +1,393 @@
+{
+  "navFeatures": "Recursos",
+  "navFaq": "Perguntas",
+  "heroAlt": "A tela Hoje do Feito: a agenda do dia com horários, uma tarefa atrasada e tarefas sem horário.",
+  "trustLabel": "Em resumo",
+  "trust": [
+    {
+      "b": "Código aberto",
+      "p": "Licença GPL-3.0"
+    },
+    {
+      "b": "Sem conta e sem e-mail",
+      "p": "No app para computador"
+    },
+    {
+      "b": "Funciona sem internet",
+      "p": "No computador e no navegador"
+    },
+    {
+      "b": "macOS, Windows e Linux",
+      "p": "E na web, num servidor seu"
+    },
+    {
+      "b": "Idiomas",
+      "p": "Português, English, Español, Français, Deutsch e Italiano"
+    }
+  ],
+  "featEyebrow": "Recursos",
+  "featH": "Um projeto, quatro jeitos de olhar.",
+  "featP": "Painel, lista, calendário ou tabela: as mesmas tarefas e seções, arrumadas do jeito que o momento pede. Troque quando quiser, nada se perde.",
+  "viewsLabel": "Layouts de projeto",
+  "views": [
+    {
+      "label": "Painel",
+      "cap": "Uma coluna por seção, para ver o andamento do projeto inteiro de uma vez. Arraste as tarefas entre as colunas.",
+      "alt": "O projeto Casa nova em Painel, com as colunas Planejar, Comprar, Pintura e Montagem."
+    },
+    {
+      "label": "Lista",
+      "cap": "As seções uma embaixo da outra, com subtarefas, descrições e tudo o que cada tarefa tem à vista.",
+      "alt": "O projeto Casa nova em Lista, com as seções Planejar e Comprar e subtarefas abertas."
+    },
+    {
+      "label": "Calendário",
+      "cap": "As tarefas distribuídas pela data planejada, com as que têm horário na grade da semana.",
+      "alt": "O projeto Casa nova no Calendário da semana, com tarefas em cada dia e uma às 09:30."
+    },
+    {
+      "label": "Tabela",
+      "cap": "Uma linha por tarefa, com data, prioridade, etiquetas e subtarefas em colunas que você escolhe.",
+      "alt": "O projeto Casa nova em Tabela, com as colunas Tarefa, Data, Prioridade, Etiquetas e Subtarefas."
+    }
+  ],
+  "rows": [
+    {
+      "shot": "detail",
+      "eyebrow": "Tarefas",
+      "h": "Cada tarefa guarda o que importa.",
+      "p": "Escreva a descrição em Markdown, com listas de verificação e links. Separe o dia em que você quer fazer do prazo final, e quebre o trabalho em subtarefas.",
+      "l": [
+        "Data, horário e prazo",
+        "Repetição diária, semanal ou mensal",
+        "Prioridade de P1 a P4 e etiquetas",
+        "Subtarefas e comentários",
+        "Anexos: arquivos, fotos e áudios gravados no próprio app"
+      ],
+      "alt": "Uma tarefa aberta, com descrição em Markdown, lista de verificação, subtarefas, comentários, data, prazo e prioridade."
+    },
+    {
+      "shot": "focus",
+      "eyebrow": "Foco",
+      "h": "Um pomodoro que sabe no que você está trabalhando.",
+      "p": "Escolha as tarefas da sessão e deixe o tempo correr: 25 minutos de foco, pausas curtas e uma pausa longa a cada quatro ciclos. Dá para ajustar tudo.",
+      "l": [
+        "Plano da sessão com as tarefas escolhidas",
+        "O tempo restante sempre à vista",
+        "Histórico de minutos e pomodoros por semana"
+      ],
+      "alt": "A tela Foco com uma sessão em andamento, 16 minutos restantes, duas tarefas no plano e o histórico da semana."
+    },
+    {
+      "shot": "completed",
+      "eyebrow": "Concluídas",
+      "h": "Olhe para trás e veja o quanto já fez.",
+      "p": "Cada tarefa concluída fica registrada. Compare a semana ou o mês com o anterior, veja o total de cada projeto e os últimos meses num mapa de atividade.",
+      "l": [
+        "Semana e mês, com comparação",
+        "Totais por projeto",
+        "O que vem sendo adiado, para decidir o que fazer com isso"
+      ],
+      "alt": "A tela Concluídas com 37 tarefas no mês, um gráfico por dia e os totais por projeto."
+    }
+  ],
+  "styleEyebrow": "Do seu jeito",
+  "styleH": "Aconchegante ou clássico. Claro ou escuro.",
+  "styleP": "A cara aconchegante tem papel de parede, mascote e uma saudação. A clássica é lisa e direta. Os dois jeitos vêm com vários temas de cor.",
+  "styleL": [
+    "Temas como Catppuccin, Nord, Dracula e Gruvbox",
+    "Seis mascotes para escolher",
+    "Cor de destaque e papel de parede",
+    "Fonte OpenDyslexic, pensada para dislexia"
+  ],
+  "facesAlt": "A tela Hoje na cara aconchegante, em tema claro, e um projeto em Painel na cara clássica, em tema escuro.",
+  "moreH": "E também",
+  "more": [
+    {
+      "b": "Em breve",
+      "p": "Os próximos dias, para ver o que vem pela frente."
+    },
+    {
+      "b": "Busca e atalhos",
+      "p": "Q adiciona uma tarefa e / abre a busca, de qualquer tela."
+    },
+    {
+      "b": "Etiquetas",
+      "p": "Junte tarefas de projetos diferentes: compras, ligações, fim de semana."
+    },
+    {
+      "b": "Link público",
+      "p": "Compartilhe um projeto só para leitura, com quem não usa o Feito."
+    },
+    {
+      "b": "Importador",
+      "p": "Traga suas tarefas de outro app. No momento, ele aceita o Todoist."
+    },
+    {
+      "b": "Assistentes de IA",
+      "p": "Conecte o Claude, o Codex e outros pelo MCP, no computador ou no servidor."
+    }
+  ],
+  "m2link": "Como instalar num servidor →",
+  "faqEyebrow": "Perguntas",
+  "faqH": "Antes de baixar.",
+  "by": "Feito por uma pessoa, para uso próprio, e aberto para quem quiser usar.",
+  "faq": [
+    {
+      "q": "É de graça?",
+      "a": "Sim. O Feito é código aberto, sob a licença GPL-3.0, e não tem versão paga. Se quiser, dá para apoiar o projeto pelo app."
+    },
+    {
+      "q": "Preciso de um servidor?",
+      "a": "Não. Baixe o app, abra e comece: as tarefas ficam no seu computador, sem conta e sem configurar nada. Um servidor só entra se você quiser usar o Feito no navegador ou em vários aparelhos."
+    },
+    {
+      "q": "Tem app para celular?",
+      "a": "Ainda não. Com o Feito instalado num servidor, ele abre no navegador do celular, com telas feitas para o toque."
+    },
+    {
+      "q": "Consigo trazer minhas tarefas de outro app?",
+      "a": "Sim, o Feito tem um importador. No momento, ele aceita o arquivo exportado pelo Todoist. Backups do próprio Feito também podem ser restaurados."
+    },
+    {
+      "q": "E se eu quiser parar de usar?",
+      "a": "Exporte um backup quando quiser: as tarefas vão num arquivo JSON e, se houver anexos, tudo vai junto num ZIP. Os dados são seus."
+    },
+    {
+      "q": "Quem faz o Feito?",
+      "a": "Uma pessoa, que fez o Feito para organizar a própria vida e abriu o código para quem quiser usar também."
+    }
+  ],
+  "hostCalm": "Não tem servidor? Tudo bem. O app para computador funciona sozinho, e esta parte é só para quem quer usar o Feito no navegador ou em vários aparelhos.",
+  "hostShow": "Ver os comandos de instalação",
+  "navLabel": "Seções",
+  "navDemo": "Demo",
+  "navModes": "Jeitos de usar",
+  "navPrivacy": "Privacidade",
+  "download": "Baixar",
+  "h1": "Um lugar calmo para as suas tarefas.",
+  "lead": "Planeje o dia, organize projetos em lista ou painel e veja o quanto já fez. O Feito roda no seu computador, sem conta e sem internet, e pode sincronizar com um servidor seu.",
+  "pause": "Pausar o mascote",
+  "play": "Soltar o mascote",
+  "pokeMascot": "Cutucar o mascote",
+  "faceLabel": "Estilo da página",
+  "cozy": "Aconchegante",
+  "classic": "Clássica",
+  "cozyHint": "Papel de parede, mascote e Fraunces nos títulos",
+  "classicHint": "Fundo liso, sem mascote e Inter Tight nos títulos",
+  "darkTheme": "Tema escuro",
+  "step4Classic": " uma tarefa em Hoje e veja as contagens mudarem.",
+  "demoEyebrow": "Demo",
+  "demoH": "Experimente o app aqui mesmo.",
+  "demoP": "As telas do app, com tarefas de exemplo, rodando no seu navegador. A demo só carrega quando você pedir.",
+  "steps": [
+    {
+      "n": "1",
+      "b": "Entrada",
+      "p": " guarda o que chega, para organizar depois."
+    },
+    {
+      "n": "2",
+      "b": "Hoje",
+      "p": " junta o que tem data para hoje, com e sem horário."
+    },
+    {
+      "n": "3",
+      "b": "Projetos",
+      "p": " em Lista ou em Painel, com seções e subtarefas."
+    },
+    {
+      "n": "4",
+      "b": "Conclua",
+      "p": " uma tarefa em Hoje e veja o mascote comemorar."
+    }
+  ],
+  "modesEyebrow": "Três jeitos de usar",
+  "modesH": "Comece no computador. O servidor é opcional.",
+  "modesP": "O jeito mais simples não precisa de nada além do app. Se um dia quiser usar no navegador ou em vários aparelhos, o mesmo Feito roda num servidor seu.",
+  "m1tag": "O mais simples",
+  "m1h": "No seu computador",
+  "m1p": "Baixe, abra e comece. Sem conta, sem e-mail e nada para configurar. As tarefas ficam guardadas no seu computador, cifradas.",
+  "m1l": [
+    "macOS, Windows e Linux",
+    "Funciona sem internet",
+    "Anexos guardados no próprio computador"
+  ],
+  "m2tag": "Para quem tem servidor",
+  "m2h": "No navegador, de um servidor seu",
+  "m2p": "Se você, ou alguém de confiança, cuida de um servidor, instale o Feito nele e use pelo navegador, inclusive no celular.",
+  "m2l": [
+    "Uma conta para cada pessoa da casa",
+    "Abre mesmo sem conexão",
+    "As tarefas ficam no seu servidor"
+  ],
+  "m3tag": "Os dois juntos",
+  "m3h": "Computador e servidor juntos",
+  "m3p": "Conecte o app ao servidor: ele guarda uma cópia, funciona sem internet e sincroniza quando a conexão volta.",
+  "m3l": [
+    "As mesmas tarefas no navegador e no computador",
+    "Troque de espaço quando quiser",
+    "Nada se perde quando a internet cai"
+  ],
+  "mapLabel": "Como os três jeitos se ligam",
+  "n1": "Só no computador",
+  "n1s": "Espaço local, sem servidor",
+  "n1note": "Não conversa com nenhum servidor.",
+  "n2": "Seu servidor",
+  "n2s": "Guarda as contas e as tarefas",
+  "n3": "Navegador",
+  "n3s": "Com uma cópia para usar offline",
+  "n4": "Computador conectado",
+  "n4s": "Com uma cópia que sincroniza",
+  "privEyebrow": "Privacidade",
+  "privH": "Seus dados ficam onde você colocar.",
+  "privP": "Nada de nuvem de terceiros. No desktop local, tudo fica na sua máquina. No servidor, fica no seu banco, cifrado por conta.",
+  "facts": [
+    {
+      "h": "Uma chave por conta",
+      "p": "Cada conta tem a própria chave de dados (AES-256-GCM). Ela fica guardada cifrada por uma chave mestra que vive no servidor, fora do banco."
+    },
+    {
+      "h": "Conteúdo cifrado no banco",
+      "p": "Títulos, descrições, nomes de projetos, seções e etiquetas, datas, prioridades e preferências chegam cifrados ao PostgreSQL."
+    },
+    {
+      "h": "Contas isoladas no banco",
+      "p": "Cada conta é um tenant separado por Row-Level Security. Sem o contexto da conta, o banco nega a leitura."
+    },
+    {
+      "h": "Cadastro fechado",
+      "p": "Ninguém cria conta sozinho. Quem administra o servidor cria cada conta pela linha de comando."
+    },
+    {
+      "h": "Desktop com banco cifrado",
+      "p": "No espaço local, as tarefas ficam em SQLCipher, com a chave guardada no cofre do sistema."
+    },
+    {
+      "h": "Sem analytics",
+      "p": "O app não traz telemetria nem rastreadores, e a imagem do servidor desliga a telemetria do Next.js. O desktop só consulta o GitHub para procurar atualizações."
+    }
+  ],
+  "limitB": "Um limite honesto:",
+  "limitP": "o servidor decifra as tarefas para buscar e montar as listas, então quem controla o servidor controla as chaves. É por isso que o servidor é seu.",
+  "offEyebrow": "Offline e sem prisão",
+  "offH": "Funciona sem internet. E as tarefas saem quando você quiser.",
+  "off": [
+    {
+      "h": "Web offline",
+      "p": "O navegador guarda uma cópia das tarefas em SQLite no OPFS. Sem conexão, o Feito abre e anota as mudanças, que sobem quando a rede volta.",
+      "chips": [
+        "SQLite",
+        "OPFS"
+      ]
+    },
+    {
+      "h": "Desktop local",
+      "p": "O espaço local não depende de rede nenhuma. O desktop conectado ao servidor também trabalha offline e sincroniza depois.",
+      "chips": [
+        "SQLCipher",
+        "macOS · Windows · Linux"
+      ]
+    },
+    {
+      "h": "Importar e exportar",
+      "p": "Exporte um backup do espaço inteiro quando quiser, com os anexos num ZIP. Para chegar, há um importador: no momento, ele aceita o Todoist.",
+      "chips": [
+        "Backup JSON",
+        "Importador"
+      ]
+    }
+  ],
+  "dlEyebrow": "Baixar",
+  "dlH": "Feito para desktop.",
+  "dlP": "Comece com um espaço local e conecte a um servidor depois, se quiser. O app avisa quando sai uma versão nova.",
+  "dlSmall": "Para macOS (Apple Silicon e Intel), Windows (x64 e ARM64) e Linux (x86_64 e aarch64).",
+  "hostH": "Instale no seu servidor.",
+  "hostP": "Docker Compose sobe o PostgreSQL, o Garage para anexos, o app e o Caddy com HTTPS.",
+  "req": [
+    "Docker com o plugin Compose, Git e OpenSSL",
+    "Um host linux/amd64",
+    "Para um servidor público: um domínio e as portas 80 e 443 abertas",
+    "Um lugar seguro para o arquivo de chaves, fora do repositório"
+  ],
+  "hostLink": "Guia de instalação completo →",
+  "codeLabel": "Comandos de instalação",
+  "c1": "# Instalar",
+  "c2": "# Criar a primeira conta",
+  "repo": "Código no GitHub",
+  "license": "Licença GPL-3.0",
+  "releases": "Versões",
+  "langLabel": "Idioma",
+  "themeLabel": "Tema",
+  "light": "Claro",
+  "dark": "Escuro",
+  "dl": {
+    "dlMac": "Baixar para macOS",
+    "dlWin": "Baixar para Windows",
+    "dlLinux": "Baixar para Linux",
+    "dlGithub": "Baixar no GitHub",
+    "installer": "instalador",
+    "tryDemo": "Ver a demo",
+    "others": "Outras versões",
+    "eleven": "11 instaladores",
+    "detected": "Detectamos o seu sistema",
+    "macArm": "Mac com Apple Silicon",
+    "macArmSub": "M1 ou mais novo · .dmg",
+    "macIntel": "Mac com Intel",
+    "macIntelSub": "x64 · .dmg",
+    "macUnknown": "Este navegador não informa o chip do Mac. Escolha o seu:",
+    "macHow": "Para conferir: menu Apple › Sobre Este Mac. Se aparecer “Chip”, é Apple Silicon.",
+    "winArm": "PC com ARM ou prefere MSI?",
+    "errTitle": "Não deu para consultar a última versão.",
+    "errBody": "Os instaladores continuam na página de versões do GitHub.",
+    "version": "Versão",
+    "notes": "Notas da versão",
+    "thOs": "Sistema",
+    "thArch": "Arquitetura",
+    "thFile": "Arquivo",
+    "noteMac": "O app é assinado, mas sem notarização da Apple. Na primeira abertura, vá em Ajustes do Sistema › Privacidade e Segurança e clique em Abrir Mesmo Assim.",
+    "noteWin": "Os instaladores não são assinados. Se o SmartScreen avisar, clique em Mais informações › Executar assim mesmo.",
+    "noteLinux": "Dê permissão de execução ao AppImage (chmod +x) ou instale o .deb ou o .rpm pelo gerenciador de pacotes.",
+    "shaNote": "Confira o arquivo com shasum -a 256 (macOS e Linux) ou Get-FileHash (Windows).",
+    "mac": "macOS · Apple Silicon",
+    "macUnknownT": "macOS",
+    "win": "Windows · x64",
+    "linux": "Linux · x86_64",
+    "err": "Última versão",
+    "copy": "Copiar SHA-256 de",
+    "copied": "SHA-256 copiado",
+    "published": "Publicada em {date}",
+    "macIntelT": "macOS · Intel",
+    "linuxArm": "Linux · aarch64",
+    "pick": "Todos os instaladores",
+    "dlAll": "Ver os instaladores"
+  },
+  "demo": {
+    "viewLabel": "Tela",
+    "inbox": "Entrada",
+    "today": "Hoje",
+    "list": "Lista",
+    "board": "Painel",
+    "reset": "Recomeçar",
+    "region": "Demo do Feito com dados de exemplo",
+    "hint": "Dados de exemplo. Nada sai deste navegador e nada é salvo: recarregou, recomeçou.",
+    "gateH": "Veja o Feito funcionando",
+    "gateP": "Carrega o app com tarefas de exemplo. Nada é salvo e nada sai do seu navegador.",
+    "load": "Carregar a demo",
+    "loadingTxt": "Carregando a demo…",
+    "errH": "Não foi possível carregar a demo.",
+    "errP": "Confira a conexão e tente de novo.",
+    "retry": "Tentar de novo",
+    "size": "Cerca de {size}"
+  },
+  "meta": {
+    "title": "Feito — um lugar calmo para as suas tarefas",
+    "description": "App de tarefas de código aberto para macOS, Windows e Linux. Funciona sem conta e sem internet, e pode sincronizar com um servidor seu.",
+    "ogAlt": "O Feito, com o mascote e a tela Hoje"
+  },
+  "skip": "Pular para o conteúdo",
+  "og": {
+    "h": "Suas tarefas, no seu computador ou no seu servidor.",
+    "p": "Desktop · Web · Seu servidor"
+  }
+}

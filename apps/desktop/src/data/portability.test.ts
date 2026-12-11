@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { ImportPreview, Navigation, RestoreOptions, SourceImportPreview } from "@feito/core/types";
 import { createDesktop, type Bridge, type ImportUpload } from "./desktop";
@@ -81,6 +82,19 @@ describe("importação e exportação no espaço local", () => {
     expect((await upload(destination, "/confirm", backup, third, replace.previewToken,
       { mode: "replace", preferences: "backup" })).status).toBe(200);
     expect((await projectNames(destination)).filter((name) => name === "Viagem")).toHaveLength(1);
+  });
+});
+
+describe("dados de exemplo das capturas", () => {
+  it.each(["pt-BR", "en"])("restaura docs/preview-data/feito-%s.json num espaço novo", async (locale) => {
+    const file = new URL(`../../../../docs/preview-data/feito-${locale}.json`, import.meta.url);
+    const backup = new Blob([readFileSync(file)], { type: "application/json" });
+    const client = createDesktop(memoryBridge(), vi.fn());
+    const id = crypto.randomUUID();
+    const preview = await (await upload(client, "/preview", backup, id)).json() as ImportPreview;
+    expect(preview).toMatchObject({ destination: { empty: true }, errors: [] });
+    expect((await upload(client, "/confirm", backup, id, preview.previewToken, { mode: "replace", preferences: "backup" })).status).toBe(200);
+    expect(await projectNames(client)).toContain(locale === "en" ? "New home" : "Casa nova");
   });
 });
 

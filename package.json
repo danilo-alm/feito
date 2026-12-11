@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "pnpm --filter @feito/web dev",
     "dev:desktop": "pnpm --filter @feito/desktop tauri dev --config src-tauri/tauri.dev.conf.json",
+    "dev:landing": "pnpm --filter @feito/landing dev",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",

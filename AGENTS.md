@@ -6,7 +6,7 @@
 
 Feito is a self-hosted personal task web app. Its interface follows the browser or system language, falls back to English, and includes Inbox, Today, Upcoming, projects in List and Board views, subtasks, labels, search, recurring tasks, and import and export. Registration is closed, and each account has its own database tenant.
 
-The monorepo contains the web app in [apps/web](apps/web) and the Tauri desktop app in [apps/desktop](apps/desktop). The desktop app works with a local workspace or syncs with a Feito installation over HTTPS. The [@feito/core](packages/core) and [@feito/ui](packages/ui) packages are the shared source. Read the [desktop AGENTS.md](apps/desktop/AGENTS.md) when working on Tauri or workspaces.
+The monorepo contains the web app in [apps/web](apps/web) and the Tauri desktop app in [apps/desktop](apps/desktop). The desktop app works with a local workspace or syncs with a Feito installation over HTTPS. The [@feito/core](packages/core) and [@feito/ui](packages/ui) packages are the shared source. Read the [desktop AGENTS.md](apps/desktop/AGENTS.md) when working on Tauri or workspaces. The public landing page in [apps/landing](apps/landing) is static and reuses the desktop app's screens for its demo.
 
 Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App Router, React, and TypeScript. The API uses Zod, Better Auth, and Drizzle, with server-side envelope encryption. Tests use Vitest and Playwright. See `package.json`, `.node-version`, and `pnpm-lock.yaml` for the versions in use.
 
@@ -19,7 +19,7 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 | HTTP client, cache, and optimistic mutations | [Shared client](packages/ui/src/client), [shared types](packages/core/src/types.ts) |
 | Scheduling, recurrence, and hierarchy | [Domain](packages/core/src/domain), [validation](packages/core/src/validation), [product services](packages/core/src/product) |
 | HTTP routes, sessions, encryption, and web persistence | [API](apps/web/src/app/api), [server](apps/web/src/server), [migrations](apps/web/drizzle) |
-| Tests, CI, and administrative tools | [Web tests](apps/web/tests), [web CI](.github/workflows/web.yml), [desktop CI](.github/workflows/desktop.yml), [scripts](scripts) |
+| Tests, CI, and administrative tools | [Web tests](apps/web/tests), [web CI](.github/workflows/web.yml), [desktop CI](.github/workflows/desktop.yml), [landing](.github/workflows/landing.yml), [scripts](scripts) |
 
 - Before editing, trace the flow from the screen or route through the implementation and tests. Reuse existing components, rules, and contracts. When historical documentation differs from the implementation, confirm current behavior in the code and tests.
 - Keep changes within the requested scope and preserve changes already in the checkout. Prefer simple code, precise types, and clear names. Justify new dependencies with a concrete need.
@@ -67,6 +67,7 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 - For every Feito version bump, advance web and desktop together to the same `X.Y.Z`; never update only one app. Update `apps/web/package.json` and `apps/desktop/src-tauri/tauri.conf.json`, keep `apps/desktop/package.json` aligned, and confirm that the release tag `vX.Y.Z` matches the versions declared in all three files.
 - The [web workflow](.github/workflows/web.yml) checks types, builds, Compose, unit and integration tests with PostgreSQL 18, and Playwright over HTTPS. It publishes web and tooling images to GHCR after checks pass. Pushes to `main` and `dev` use the `latest` and `dev` image tags, respectively. Pushes of `vX.Y.Z` tags publish images with version `X.Y.Z`.
 - The [desktop workflow](.github/workflows/desktop.yml) checks TypeScript and Rust across six targets. Pushes of `vX.Y.Z` tags and manual runs generate all 11 installers and store them in run artifacts. These tag pushes also publish the installers to GitHub Releases after the matrix passes, along with the signed update packages and the `latest.json` that the app's updater reads from the fixed `updater` release. [Installer matrix](apps/desktop/README.md#ci-and-releases)
+- The [landing workflow](.github/workflows/landing.yml) publishes [apps/landing](apps/landing/README.md) to GitHub Pages on pushes to `main` and after each stable desktop release. It captures the app photos and reads the latest version at build time.
 - Both workflows check pull requests and pushes to `main` and `dev`, including changes to shared packages. For an official release, both use the same tag, which must match the version in `apps/desktop/src-tauri/tauri.conf.json`. [Release instructions](docs/03-operations.md#releases)
 
 ## Skills

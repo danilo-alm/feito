@@ -1,0 +1,97 @@
+name: Landing page
+
+# Publica a landing estática no GitHub Pages. A versão do Feito é lida na build, então a página é refeita
+# depois de cada release estável do desktop, além de quando o código da landing ou das telas muda em main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/landing/**
+      - packages/ui/**
+      - packages/core/**
+      - apps/desktop/src/**
+      - scripts/preview-data/**
+      - docs/brand/**
+      - .github/workflows/landing.yml
+  workflow_run:
+    workflows: [Desktop CI and Release]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: landing
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Depois do desktop, só quando ele publicou uma release estável (tag vX.Y.Z, sem -beta).
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch, 'v') &&
+        !contains(github.event.workflow_run.head_branch, '-'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out Feito
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm --filter @feito/landing... --filter @feito/desktop install --frozen-lockfile
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Check types
+        working-directory: apps/landing
+        run: pnpm typecheck
+
+      # As fotos saem do app desta mesma versão do código, com os dados de exemplo.
+      - name: Capture app screenshots
+        working-directory: apps/landing
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm shots
+
+      - name: Build
+        working-directory: apps/landing
+        env:
+          LANDING_URL: ${{ steps.pages.outputs.origin }}
+          LANDING_BASE: ${{ steps.pages.outputs.base_path }}/
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm build
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/landing/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

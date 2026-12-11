@@ -6,7 +6,7 @@
 
 O Feito é um aplicativo web de tarefas pessoais para auto-hospedagem. A interface segue o idioma do navegador ou do sistema e usa inglês quando ele não é oferecido. Ela reúne Caixa de entrada, Hoje, Em breve, projetos em Lista e Painel, subtarefas, etiquetas, busca, recorrência e importação e exportação. O cadastro é fechado e cada conta tem seu próprio tenant no banco.
 
-O monorepo reúne o web em [apps/web](apps/web) e o desktop Tauri em [apps/desktop](apps/desktop). O desktop funciona com um espaço local ou sincroniza com uma instalação Feito por HTTPS. Os pacotes [@feito/core](packages/core) e [@feito/ui](packages/ui) são a fonte comum. Leia o [AGENTS.md do desktop](apps/desktop/AGENTS.pt-br.md) ao trabalhar em Tauri ou nos espaços.
+O monorepo reúne o web em [apps/web](apps/web) e o desktop Tauri em [apps/desktop](apps/desktop). O desktop funciona com um espaço local ou sincroniza com uma instalação Feito por HTTPS. Os pacotes [@feito/core](packages/core) e [@feito/ui](packages/ui) são a fonte comum. Leia o [AGENTS.md do desktop](apps/desktop/AGENTS.pt-br.md) ao trabalhar em Tauri ou nos espaços. A landing page pública, em [apps/landing](apps/landing), é estática e usa as telas do desktop na demo.
 
 Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Router, React e TypeScript. A API usa Zod, Better Auth e Drizzle, com criptografia de envelope no servidor. Os testes usam Vitest e Playwright. Consulte `package.json`, `.node-version` e `pnpm-lock.yaml` para as versões adotadas.
 
@@ -19,7 +19,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 | Cliente HTTP, cache e mutações otimistas | [Cliente compartilhado](packages/ui/src/client), [tipos compartilhados](packages/core/src/types.ts) |
 | Agenda, recorrência e hierarquia | [Domínio](packages/core/src/domain), [validação](packages/core/src/validation), [serviços de produto](packages/core/src/product) |
 | Rotas HTTP, sessão, criptografia e persistência web | [API](apps/web/src/app/api), [servidor](apps/web/src/server), [migrações](apps/web/drizzle) |
-| Testes, CI e ferramentas administrativas | [Testes web](apps/web/tests), [CI web](.github/workflows/web.yml), [CI desktop](.github/workflows/desktop.yml), [scripts](scripts) |
+| Testes, CI e ferramentas administrativas | [Testes web](apps/web/tests), [CI web](.github/workflows/web.yml), [CI desktop](.github/workflows/desktop.yml), [landing](.github/workflows/landing.yml), [scripts](scripts) |
 
 - Antes de editar, siga o fluxo desde a tela ou rota até a implementação e os testes. Reaproveite os componentes, regras e contratos existentes. Quando a documentação histórica divergir da implementação, confirme o comportamento atual no código e nos testes.
 - Mantenha a mudança no escopo pedido e preserve alterações já presentes no checkout. Prefira código simples, tipos precisos e nomes claros. Justifique dependências novas com uma necessidade concreta.
@@ -65,6 +65,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 - Em todo bump da versão do Feito, avance web e desktop juntos para o mesmo `X.Y.Z`; nunca atualize apenas um dos apps. Atualize `apps/web/package.json` e `apps/desktop/src-tauri/tauri.conf.json`, mantenha `apps/desktop/package.json` alinhado e confirme que a tag de release `vX.Y.Z` corresponde às versões declaradas nos três arquivos.
 - O [workflow web](.github/workflows/web.yml) verifica tipos, build, Compose, testes unitários e de integração com PostgreSQL 18, e Playwright em HTTPS. Publica as imagens web e de ferramentas no GHCR após as verificações. Em pushes para `main` e `dev`, usa as tags de imagem `latest` e `dev`, respectivamente. Em pushes de tags `vX.Y.Z`, publica as imagens com a versão `X.Y.Z`.
 - O [workflow desktop](.github/workflows/desktop.yml) verifica TypeScript e Rust em seis alvos. Pushes de tags `vX.Y.Z` e execuções manuais geram os 11 instaladores e os guardam nos artefatos da execução. Pushes dessas tags também publicam os instaladores no GitHub Releases após a matriz passar, junto com os pacotes de atualização assinados e o `latest.json` que o atualizador do app lê da release fixa `updater`. [Matriz de instaladores](apps/desktop/README.pt-br.md#ci-e-releases)
+- O [workflow da landing](.github/workflows/landing.yml) publica [apps/landing](apps/landing/README.md) no GitHub Pages em pushes para `main` e depois de cada release estável do desktop. Ele captura as fotos do app e lê a versão mais recente na build.
 - Os dois workflows verificam pull requests e pushes para `main` e `dev`, inclusive alterações nos pacotes compartilhados. Para uma release oficial, ambos usam a mesma tag, que deve corresponder à versão em `apps/desktop/src-tauri/tauri.conf.json`. [Instruções de release](docs/03-operations.md#releases)
 
 ## Skills

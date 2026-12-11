@@ -20,6 +20,8 @@ pnpm install --frozen-lockfile
 pnpm dev:desktop
 ```
 
+Run `pnpm dev:landing` from the repository root to open the landing page at [http://127.0.0.1:1440](http://127.0.0.1:1440). See the [landing page guide](apps/landing/README.md) for generating the app screenshots and testing the production build.
+
 `pnpm typecheck`, `pnpm test`, and `pnpm build` check both apps. See [Operations and maintenance](docs/03-operations.md) for web development mode, tests, and releases.
 
 ## Documentation
