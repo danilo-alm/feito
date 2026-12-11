@@ -29,7 +29,10 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
     await expect(task).toContainText("12:15 PM");
     await task.getByText(title, { exact: true }).click();
     await page.getByRole("button", { name: "Hora: 12:15 PM", exact: true }).click();
-    const field = page.getByRole("combobox", { name: "Horário", exact: true });
+    const date = page.getByRole("dialog", { name: "Data", exact: true });
+    await date.getByRole("button", { name: "Hora: 12:15 PM", exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "Hora", exact: true });
+    const field = picker.getByRole("combobox", { name: "Hora", exact: true });
     if (isMobile) {
       await expect(field).toHaveCount(0);
       const hours = page.getByRole("spinbutton", { name: "Hora", exact: true });
@@ -49,11 +52,12 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
       await period.press("ArrowDown");
       await expect(hours).toHaveAttribute("aria-valuetext", "12");
       await expect(period).toHaveAttribute("aria-valuetext", "AM");
-      await page.getByRole("button", { name: "Salvar 12:58 AM", exact: true }).click();
+      await picker.getByRole("button", { name: "Salvar", exact: true }).click();
     } else {
       await expect(page.getByRole("spinbutton", { name: "Hora", exact: true })).toHaveCount(0);
       await expect(field).toBeFocused();
-      await expect(field).toHaveAttribute("placeholder", "12:15 PM");
+      await expect(field).toHaveValue("12:15 PM");
+      await field.click();
       await expect(page.getByRole("option", { name: "12:15 PM", exact: true })).toHaveAttribute("aria-selected", "true");
       await page.screenshot({ path: test.info().outputPath("time-picker.png") });
       await field.fill("13 AM");
@@ -65,8 +69,9 @@ test("Ajustes aplica o formato de hora à tarefa e o seletor distingue meio-dia 
       await expect(field).not.toHaveAttribute("aria-invalid");
       await expect(page.getByRole("option", { name: "12:58 AM", exact: true })).toHaveAttribute("aria-selected", "true");
       await field.press("Enter");
+      await field.press("Enter");
     }
-    await expect(page.getByRole("button", { name: "Hora: 12:58 AM", exact: true })).toBeVisible();
+    await expect(date.getByRole("button", { name: "Hora: 12:58 AM", exact: true })).toBeVisible();
     await expect.poll(async () => api("GET", `/tasks/${id}`)).toMatchObject({ dueTime: "00:58" });
   } finally {
     await page.goto("/settings");

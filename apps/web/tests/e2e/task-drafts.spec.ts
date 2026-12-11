@@ -68,7 +68,7 @@ test("a edição não salva volta com a opção de descartar", async ({ page, is
 
   await page.getByRole("button", { name: /^Concluir “Regar as plantas”/ }).hover();
   await edit.click();
-  await expect(form.getByRole("status")).toHaveText(/Rascunho restaurado/);
+  await expect(form.getByRole("status").filter({ hasText: "Rascunho restaurado" })).toBeVisible();
   await expect(title).toHaveValue("Regar as plantas da varanda");
   await form.getByRole("button", { name: "Descartar rascunho" }).click();
   await expect(title).toHaveValue("Regar as plantas");

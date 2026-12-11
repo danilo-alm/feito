@@ -251,7 +251,7 @@ test("conclusão recorrente adianta a data e Desfazer restaura a ocorrência ant
     await complete.received;
     await expect(taskRow).toBeHidden();
     await page.getByRole("link", { name: "Em breve", exact: true }).click();
-    await expect(tomorrow.locator(taskRow)).toContainText("09:30");
+    await expect(tomorrow.locator(taskRow)).toContainText("06:00");
     expect(await api("GET", `/tasks/${task.id}`)).toMatchObject({ occurrenceId: task.occurrenceId });
 
     await undoButton.click();
@@ -263,6 +263,7 @@ test("conclusão recorrente adianta a data e Desfazer restaura a ocorrência ant
     const advanced = await api<TaskDetail>("GET", `/tasks/${task.id}`);
     expect(advanced.occurrenceId).not.toBe(task.occurrenceId);
     expect(advanced.dueDate).not.toBe(referenceDate);
+    expect(advanced.dueTime).toBe("06:00");
     undo.release();
     await expect.poll(() => api("GET", `/tasks/${task.id}`)).toMatchObject({
       dueDate: referenceDate, dueTime: "06:00", occurrenceId: task.occurrenceId,
