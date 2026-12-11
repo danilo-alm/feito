@@ -1,17 +1,25 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { request } from "@playwright/test";
+import { promisify } from "node:util";
+import { request, type FullConfig, type TestInfo } from "@playwright/test";
 
 // Contas e sessões de teste ficam fora do Git e são recriadas a cada execução.
 export const AUTH_DIR = join(process.cwd(), "tests", "e2e", ".auth");
 export const ACCOUNTS_FILE = join(AUTH_DIR, "accounts.json");
 export const sessionFile = (name: string) => join(AUTH_DIR, `state-${name}.json`);
 
-function create(email: string, password: string) {
-  execFileSync(process.execPath, ["--conditions=react-server", "--import=tsx", "tests/e2e/create-account.ts", email], {
-    env: { ...process.env, FEITO_E2E_PASSWORD: password }, stdio: ["ignore", "ignore", "inherit"],
+// Cada worker de cada perfil tem a própria conta, para que os arquivos rodem em paralelo sem dividir dados.
+const accountKey = (project: string, worker: number) => `${project}-${worker}`;
+export const workerAccount = (info: Pick<TestInfo, "project" | "parallelIndex">) =>
+  accountKey(info.project.name, info.parallelIndex);
+
+const run = promisify(execFile);
+
+async function create(email: string, password: string) {
+  await run(process.execPath, ["--conditions=react-server", "--import=tsx", "tests/e2e/create-account.ts", email], {
+    env: { ...process.env, FEITO_E2E_PASSWORD: password },
   });
 }
 
@@ -35,19 +43,20 @@ async function activate(base: string, name: string, email: string, provisional: 
   }
 }
 
-export default async function globalSetup() {
+export default async function globalSetup(config: FullConfig) {
   const base = process.env.FEITO_E2E_URL ?? "https://127.0.0.1:3100";
   const secret = () => randomBytes(18).toString("base64url");
   const fresh = { email: `novo-${randomUUID()}@feito.test`, password: secret() };
-  create(fresh.email, fresh.password);
+  const pending = config.projects.flatMap(({ name }) => Array.from({ length: config.workers }, (_, worker) => ({
+    name: accountKey(name, worker), email: `${name}-${randomUUID()}@feito.test`, provisional: secret(), password: secret(),
+  })));
   rmSync(AUTH_DIR, { recursive: true, force: true });
   mkdirSync(AUTH_DIR, { recursive: true, mode: 0o700 });
+  await Promise.all([fresh, ...pending.map(({ email, provisional: password }) => ({ email, password }))]
+    .map(({ email, password }) => create(email, password)));
+  // O servidor aceita poucos logins simultâneos, então a ativação segue uma conta por vez.
   const active: Record<string, { email: string; password: string }> = {};
-  for (const name of ["desktop", "celular"]) {
-    const email = `${name}-${randomUUID()}@feito.test`;
-    const provisional = secret();
-    create(email, provisional);
-    const password = secret();
+  for (const { name, email, provisional, password } of pending) {
     await activate(base, name, email, provisional, password);
     active[name] = { email, password };
   }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, freshTest as test } from "./fixtures";
 import { openPortugueseLocalWorkspace, login, row, openAccountMenu } from "./fixtures";
-import { ACCOUNTS_FILE } from "./global-setup";
+import { ACCOUNTS_FILE, workerAccount } from "./global-setup";
 
 async function add(page: Page, isMobile: boolean, title: string) {
   if (isMobile) await page.locator("button[aria-label='Adicionar tarefa']").click();
@@ -44,7 +44,7 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await add(page, isMobile, "Só neste navegador");
   await expect(row(page, "Só neste navegador")).toBeVisible();
 
-  await login(page, active[info.project.name], "/sign-in?next=%2Finbox");
+  await login(page, active[workerAccount(info)], "/sign-in?next=%2Finbox");
   await expect(page.getByRole("heading", { name: "Entrada", level: 1 })).toBeVisible();
   await expect(row(page, "Só neste navegador")).toHaveCount(0);
   const settings = await context.newPage();

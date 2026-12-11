@@ -15,10 +15,11 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  # Os três jobs abaixo rodam em paralelo; o tempo total é o do mais lento, o e2e.
+  checks:
+    name: unit, integração e imagens
     runs-on: ubuntu-latest
-    # O job leva cerca de 15 minutos; a margem cobre runners lentos, como pushes simultâneos de main e tag.
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -37,8 +38,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm --filter @feito/web typecheck
-
-      - run: pnpm --filter @feito/web build
 
       # PostgreSQL 18 e Garage descartáveis, com segredos gerados nesta execução.
       - name: Subir PostgreSQL e Garage e migrar
@@ -112,11 +111,74 @@ jobs:
           docker build -f docker/backup/Dockerfile -t feito-backup:ci .
           docker/backup/roundtrip.sh "$RUNNER_TEMP/test.env" feito-backup:ci feito-test
 
+      - name: Logs do PostgreSQL e do Garage em caso de falha
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/test.env" ]; then
+            docker compose -p feito-test --env-file "$RUNNER_TEMP/test.env" logs postgres garage
+          fi
+
+  desktop-ui:
+    name: interface do desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # O runner já traz as bibliotecas do Chrome; --with-deps passava minutos baixando pacotes do apt.
       - name: Instalar Chromium headless
-        run: pnpm --filter @feito/web exec playwright install --with-deps --only-shell chromium
+        run: pnpm --filter @feito/web exec playwright install --only-shell chromium
 
       - name: Testes de interface do desktop em Chromium
         run: pnpm --filter @feito/web exec playwright test --config playwright.desktop.config.ts
+
+      - name: Guardar diagnóstico do Playwright em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-desktop-failure
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e:
+    name: ponta a ponta
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @feito/web build
+
+      # PostgreSQL 18 e Garage descartáveis, com segredos gerados nesta execução.
+      - name: Subir PostgreSQL e Garage e migrar
+        run: |
+          scripts/new-env.sh "$RUNNER_TEMP/test.env" https://127.0.0.1:3100
+          docker compose -p feito-test --env-file "$RUNNER_TEMP/test.env" up -d --wait postgres garage
+          set -a; . "$RUNNER_TEMP/test.env"; set +a
+          pnpm db:migrate
+
+      # O runner já traz as bibliotecas do Chrome; --with-deps passava minutos baixando pacotes do apt.
+      - name: Instalar Chromium headless
+        run: pnpm --filter @feito/web exec playwright install --only-shell chromium
 
       - name: Testes ponta a ponta em HTTPS
         run: |
@@ -140,10 +202,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: playwright-failure
+          name: playwright-e2e-failure
           path: apps/web/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Mantém o check "test" exigido nos PRs, agora como resumo dos jobs acima.
+  test:
+    if: always()
+    needs: [checks, desktop-ui, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir os jobs de teste
+        run: |
+          [[ "${{ needs.checks.result }}" == success && "${{ needs.desktop-ui.result }}" == success && "${{ needs.e2e.result }}" == success ]]
 
   publish:
     # Os pushes de main, dev e tags de versão passam pelos testes antes de publicar.

@@ -23,8 +23,9 @@ export default defineConfig({
   outputDir: "test-results/web",
   testMatch: /.*\.spec\.ts/,
   globalSetup: "./tests/e2e/global-setup.ts",
+  // Os testes de um arquivo seguem em ordem; cada worker usa contas próprias (tests/e2e/global-setup.ts).
   fullyParallel: false,
-  workers: 1,
+  workers: 3,
   timeout: 45_000,
   expect: { timeout: 8_000 },
   reporter: [["list"]],
