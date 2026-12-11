@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskItem } from "@feito/core/types";
-import { CALENDAR_HOUR, calendarDrop, calendarDropTime, calendarOrder, calendarWeekStart } from "@feito/ui/components/calendar";
+import { CALENDAR_HOUR, calendarBlocks, calendarDrop, calendarDropTime, calendarOrder, calendarWeekStart } from "@feito/ui/components/calendar";
 import { sortSiblings, tableRows } from "@feito/ui/components/project-table";
 
 function task(id: string, extra: Partial<TaskItem> = {}): TaskItem {
@@ -41,6 +41,20 @@ describe("calendário do projeto", () => {
     // Fora da grade, o horário fica no primeiro ou no último passo do dia.
     expect(calendarDropTime(-40)).toBe("00:00");
     expect(calendarDropTime(25 * CALENDAR_HOUR)).toBe("23:45");
+  });
+
+  it("dimensiona blocos pela duração e divide a largura somente quando eles se sobrepõem", () => {
+    const [long, overlapping, after, overnight] = calendarBlocks([
+      task("long", { dueTime: "09:00", durationMinutes: 120 }),
+      task("overlapping", { dueTime: "10:00", durationMinutes: 15 }),
+      task("after", { dueTime: "11:00" }),
+      task("overnight", { dueTime: "23:30", durationMinutes: 90 }),
+    ], 7).map(({ style }) => style);
+
+    expect(long).toMatchObject({ top: 2 * CALENDAR_HOUR, height: 2 * CALENDAR_HOUR, width: "calc(100% / 2 - 6px)" });
+    expect(overlapping).toMatchObject({ height: CALENDAR_HOUR / 2, width: long.width, left: "calc(100% * 1 / 2 + 3px)" });
+    expect(after).toMatchObject({ height: CALENDAR_HOUR / 2, width: "calc(100% / 1 - 6px)" });
+    expect(overnight.height).toBe(CALENDAR_HOUR / 2);
   });
 });
 

@@ -43,7 +43,7 @@ function useNow(timezone: string) {
 type Placed = { task: TaskItem; start: number; lane: number; lanes: number };
 
 /** Distribui as tarefas em faixas: as que se sobrepõem no tempo ficam lado a lado. */
-export function placeByTime(tasks: TaskItem[], span = SPAN): Placed[] {
+export function placeByTime(tasks: TaskItem[], spanFor: (task: TaskItem) => number = () => SPAN): Placed[] {
   const sorted = tasks.map((task) => ({ task, start: minutesOf(task.dueTime!) })).sort((a, b) => a.start - b.start);
   const placed: Placed[] = [];
   let cluster: Placed[] = [];
@@ -56,14 +56,15 @@ export function placeByTime(tasks: TaskItem[], span = SPAN): Placed[] {
     laneEnds = [];
   };
   for (const { task, start } of sorted) {
+    const end = start + spanFor(task);
     if (start >= clusterEnd) close();
     let lane = laneEnds.findIndex((end) => end <= start);
     if (lane < 0) lane = laneEnds.length;
-    laneEnds[lane] = start + span;
+    laneEnds[lane] = end;
     const item = { task, start, lane, lanes: 1 };
     cluster.push(item);
     placed.push(item);
-    clusterEnd = Math.max(clusterEnd, start + span);
+    clusterEnd = Math.max(clusterEnd, end);
   }
   close();
   return placed;

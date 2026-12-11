@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { createPortal } from "react-dom";
 import type { ProjectPage, TaskItem } from "@feito/core/types";
 import {
-  addDays, agendaTime, clockNow, formatTime, longDate, monthHeading, weekday, weekdayShort, weekHead,
+  addDays, agendaTime, clockNow, formatTime, longDate, monthHeading, timeRange, weekday, weekdayShort, weekHead,
 } from "../client/dates";
 import { agendaDate } from "@feito/core/domain/product";
 import { isTemporaryTask } from "../client/task-mutations";
@@ -50,6 +50,8 @@ const minutesOf = (time: string) => {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 };
+const blockMinutes = (task: TaskItem) => Math.max(CALENDAR_TASK_MINUTES, task.durationMinutes ?? 0);
+const blockEnd = (start: number, task: TaskItem) => Math.min(start + blockMinutes(task), 24 * 60);
 
 function stored(key: string) {
   try {
@@ -242,11 +244,15 @@ function StaticChip({ task }: { task: TaskItem }) {
 function BlockBody({ task }: { task: TaskItem }) {
   const { timeFormat } = useTaskView();
   const t = useT();
+  const time = agendaTime(task);
+  const wraps = (task.durationMinutes ?? 0) >= 45;
   return (
     <>
-      <span className="pcal-block-head"><span className="pcal-ring" aria-hidden="true" /><span className="pcal-name">{task.title}</span></span>
+      <span className="pcal-block-head" data-wrap={wraps || undefined}>
+        <span className="pcal-ring" aria-hidden="true" /><span className="pcal-name">{task.title}</span>
+      </span>
       <span className="pcal-block-meta">
-        {agendaTime(task) && formatTime(agendaTime(task)!, timeFormat)}
+        {time && timeRange(time, task.durationMinutes, timeFormat)}
         {task.recurrence && <IconRepeat className="sm" label={t("Recorrente")} />}
       </span>
     </>
@@ -276,12 +282,12 @@ function StaticBlock({ task, style }: { task: TaskItem; style: CSSProperties }) 
 }
 
 /** Posição de cada tarefa com horário na coluna, a partir de `first` horas. */
-function blocks(tasks: TaskItem[], first = 0) {
-  return placeByTime(tasks, CALENDAR_TASK_MINUTES).map(({ task, start, lane, lanes }) => ({
+export function calendarBlocks(tasks: TaskItem[], first = 0) {
+  return placeByTime(tasks, blockMinutes).map(({ task, start, lane, lanes }) => ({
     task,
     style: {
       top: (start - first * 60) / 60 * CALENDAR_HOUR,
-      height: Math.min(CALENDAR_TASK_HEIGHT, (24 * 60 - start) / 60 * CALENDAR_HOUR),
+      height: hourOffset(blockEnd(start, task) - start),
       left: `calc(100% * ${lane} / ${lanes} + 3px)`,
       width: `calc(100% / ${lanes} - 6px)`,
     } satisfies CSSProperties,
@@ -421,10 +427,13 @@ function WeekGrid({ dates, reference, byDate, chip, block, preview, dragging, on
         {dates.map((date) => (
           <DayColumn key={date} date={date} label={longDate(date)} weekend={weekday(date) % 6 === 0}>
             {loading && <PlaceholderBlocks index={dates.indexOf(date)} />}
-            {blocks(timed(date)).map(({ task, style }) => block(task, style))}
+            {calendarBlocks(timed(date)).map(({ task, style }) => block(task, style))}
             {preview?.date === date && dragging && (
-              <div className="pcal-drop" style={{ top: minutesOf(preview.time) / 60 * CALENDAR_HOUR, height: CALENDAR_TASK_HEIGHT }} aria-hidden="true">
-                <span className="pcal-time">{formatTime(preview.time, timeFormat)}</span>
+              <div className="pcal-drop" style={{
+                top: hourOffset(minutesOf(preview.time)),
+                height: hourOffset(blockEnd(minutesOf(preview.time), dragging) - minutesOf(preview.time)),
+              }} aria-hidden="true">
+                <span className="pcal-time">{timeRange(preview.time, dragging.durationMinutes, timeFormat)}</span>
                 <span className="pcal-name">{dragging.title}</span>
               </div>
             )}
@@ -624,7 +633,7 @@ function MobileCalendar({ dates, byDate, onAdd, loading = false }: {
   const hours = timed.map((task) => Math.floor(minutesOf(task.dueTime!) / 60));
   const clockHour = clockMinutes === null ? null : Math.floor(clockMinutes / 60);
   const first = Math.min(7, ...hours, clockHour ?? 24);
-  const last = Math.max(20, ...hours, clockHour ?? 0);
+  const last = Math.max(20, ...timed.map((task) => Math.ceil(blockEnd(minutesOf(task.dueTime!), task) / 60) - 1), clockHour ?? 0);
   const nowTop = clockMinutes === null ? null : hourOffset(clockMinutes - first * 60);
   const heads = weekHead();
   return (
@@ -660,7 +669,7 @@ function MobileCalendar({ dates, byDate, onAdd, loading = false }: {
           </div>
           <div className="pcal-col" role="group" aria-label={longDate(selected)} style={{ height: (last - first + 1) * CALENDAR_HOUR }}>
             {loading && <PlaceholderBlocks index={0} first={first} />}
-            {blocks(timed, first).map(({ task, style }) => <StaticBlock key={task.id} task={task} style={style} />)}
+            {calendarBlocks(timed, first).map(({ task, style }) => <StaticBlock key={task.id} task={task} style={style} />)}
             {nowTop !== null && <span className="pcal-now" style={{ top: nowTop }} aria-hidden="true" />}
           </div>
         </div>

@@ -2742,6 +2742,9 @@ svg.ic-repeat{color:var(--accent-text)}
 .pcal-block{position:absolute;z-index:1;box-sizing:border-box;padding:1px 7px;border:1px solid transparent;border-radius:7px;background:var(--pcs);color:var(--text);
   font-size:.75rem;line-height:.8125rem;text-align:left;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation}
 .pcal-block-head{display:flex;align-items:center;gap:6px;min-width:0}
+.pcal-block-head[data-wrap]{align-items:flex-start}
+.pcal-block-head[data-wrap] .pcal-ring{margin-top:1px}
+.pcal-block-head[data-wrap] .pcal-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 .pcal-block-meta{display:flex;align-items:center;gap:4px;min-width:0;padding-left:18px;font-size:.6875rem;line-height:.6875rem;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pcal-block-meta svg{width:11px;height:11px;flex:none}
 .pcal-drop{position:absolute;z-index:2;left:3px;right:3px;box-sizing:border-box;padding:1px 8px;border:1.5px dashed var(--accent);border-radius:7px;
