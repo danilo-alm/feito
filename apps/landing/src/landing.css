@@ -21,13 +21,13 @@
 .lp-links a:hover { color: var(--text); }
 
 /* Botões */
-.lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; text-decoration: none; transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.lp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent; font: inherit; font-weight: 500; font-size: 14.5px; cursor: pointer; text-decoration: none; transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
 .lp a.lp-btn-primary, .lp-btn-primary { background: var(--accent); color: var(--on-accent); }
 .lp a.lp-btn-primary:hover, .lp-btn-primary:hover { background: var(--accent-hover); color: var(--on-accent); }
 .lp a.lp-btn-ghost, .lp-btn-ghost { background: var(--surface); color: var(--text); border-color: var(--line-strong); }
 .lp a.lp-btn-ghost:hover, .lp-btn-ghost:hover { background: var(--hover); color: var(--text); }
-.lp-btn-big { min-height: 56px; padding: 0 24px; font-size: 17px; border-radius: 12px; }
-.lp-btn svg { width: 20px; height: 20px; flex: none; }
+.lp-btn-big { min-height: 46px; padding: 0 20px; font-size: 15.5px; border-radius: 11px; }
+.lp-btn svg { width: 18px; height: 18px; flex: none; }
 /* Invertocat oficial do kit de marca do GitHub (https://brand.github.com/foundations/logo). */
 .lp-github-mark { width: 20px; height: 20px; flex: none; background: center / contain no-repeat url("./assets/github-invertocat-white.svg"); }
 [data-theme="feito-dark"] .lp-github-mark { background-image: url("./assets/github-invertocat-black.svg"); }
