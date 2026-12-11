@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 test("the demo link lands at the demo content even if the previous section grows", async ({ page }) => {
   await page.clock.install();
   await page.goto("/pt-BR/");
+  // Measure where navigation lands independently of the frame's scroll-driven entrance.
+  await page.addStyleTag({ content: ".lp-frame { animation: none !important; }" });
   const section = page.locator("#demo");
   const intro = section.locator("[data-section-start]");
   const start = await intro.evaluate((target) => target.getBoundingClientRect().top);
