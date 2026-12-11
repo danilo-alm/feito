@@ -109,6 +109,8 @@ test("o campo de comentário fica centralizado na barra ao pé da folha", async 
 test("o toque gira a roleta sem arrastar a folha da tarefa", async ({ page }) => {
   const sheet = await openSheet(page);
   await sheet.getByRole("button", { name: "Adicionar horário", exact: true }).tap();
+  const date = page.getByRole("dialog", { name: "Data", exact: true });
+  await date.getByRole("button", { name: "Hora", exact: true }).tap();
   // No celular com toque, o horário abre como folha presa à base da tela.
   const picker = page.getByRole("dialog", { name: "Hora", exact: true });
   await expect(picker).toHaveClass(/\bpop-sheet\b/);
@@ -131,12 +133,11 @@ test("o toque gira a roleta sem arrastar a folha da tarefa", async ({ page }) =>
   await minutes.press("Home");
   await expect(minutes).toHaveAttribute("aria-valuetext", "00");
   const hour = await hours.getAttribute("aria-valuetext");
-  await page.getByRole("button", { name: `Salvar ${hour}:00`, exact: true }).tap();
+  await picker.getByRole("button", { name: "Salvar", exact: true }).tap();
 
-  await expect(sheet.getByRole("button", { name: `Hora: ${hour}:00`, exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: `Hora: ${hour}:00`, exact: true }).tap();
-  await page.getByRole("button", { name: "Sem horário", exact: true }).tap();
-  await expect(sheet.getByRole("button", { name: "Adicionar horário", exact: true })).toBeVisible();
+  await expect(date.getByRole("button", { name: `Hora: ${hour}:00`, exact: true })).toBeVisible();
+  await date.getByRole("button", { name: "Remover horário", exact: true }).tap();
+  await expect(date.getByRole("button", { name: "Hora", exact: true })).toBeVisible();
 });
 
 /** No celular com toque, o seletor abre como folha presa à base da tela, na largura toda. */
@@ -161,11 +162,14 @@ test("data, prioridade, repetição e etiquetas abrem como folhas presas à base
   await expect(sheet.getByRole("button", { name: "Prioridade: Prioridade 1", exact: true })).toBeVisible();
 
   await sheet.getByRole("button", { name: "Repetir: definir repetição", exact: true }).tap();
+  const schedule = await expectBottomSheet(page, "Data");
+  await schedule.getByRole("button", { name: "Repetir", exact: true }).tap();
   const repeat = await expectBottomSheet(page, "Repetir");
-  const weekly = repeat.getByRole("option", { name: /^Semanal/ });
-  await expect(weekly).toContainText("de cada semana");
+  const weekly = repeat.getByRole("option", { name: /^Toda semana/ });
   await weekly.tap();
   await expect(repeat).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(schedule).toBeHidden();
 
   await sheet.getByRole("button", { name: "Etiquetas: adicionar etiqueta", exact: true }).tap();
   const labels = await expectBottomSheet(page, "Etiquetas");

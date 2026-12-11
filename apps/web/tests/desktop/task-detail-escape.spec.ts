@@ -68,20 +68,25 @@ test("uma janela estreita com mouse continua usando digitação para a hora", as
   await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
   await page.goto(`/#/inbox?task=${task.id}`);
   await page.getByRole("button", { name: "Adicionar horário", exact: true }).click();
+  const date = page.getByRole("dialog", { name: "Data", exact: true });
+  await date.getByRole("button", { name: "Hora", exact: true }).click();
 
-  const field = page.getByRole("combobox", { name: "Horário", exact: true });
+  const picker = page.getByRole("dialog", { name: "Hora", exact: true });
+  const field = picker.getByRole("combobox", { name: "Hora", exact: true });
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("placeholder", "14:30");
   await expect(page.getByRole("spinbutton")).toHaveCount(0);
   // A janela estreita abre a folha, como no celular, mas sem roleta: com mouse, a hora é digitada.
-  await expect(page.getByRole("dialog", { name: "Hora", exact: true })).toHaveClass(/\bpop-sheet\b/);
+  await expect(picker).toHaveClass(/\bpop-sheet\b/);
   await field.fill("905");
   await expect(page.getByRole("option", { name: "09:05", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("option", { name: "21:05", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Hora: 21:05", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Hora: 21:05", exact: true }).click();
+  await picker.getByRole("button", { name: "Salvar", exact: true }).click();
+  await date.getByRole("button", { name: "Hora: 21:05", exact: true }).click();
+  await field.click();
   await expect(page.getByRole("option", { name: "21:05", exact: true })).toHaveAttribute("aria-selected", "true");
   await field.fill("905");
   await field.press("Enter");
-  await expect(page.getByRole("button", { name: "Hora: 09:05", exact: true })).toBeVisible();
+  await field.press("Enter");
+  await expect(date.getByRole("button", { name: "Hora: 09:05", exact: true })).toBeVisible();
 });
