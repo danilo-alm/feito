@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import type { ImportPreview, Navigation, RestoreOptions, SourceImportPreview } from "@feito/core/types";
+import type { ImportPreview, Navigation, ProjectPage, RestoreOptions, SourceImportPreview } from "@feito/core/types";
 import { createDesktop, type Bridge, type ImportUpload } from "./desktop";
 import { handleLocal, newWorkspace } from "./local";
 import { memoryDesktopBridge } from "./memory-bridge";
@@ -94,7 +94,16 @@ describe("dados de exemplo das capturas", () => {
     const preview = await (await upload(client, "/preview", backup, id)).json() as ImportPreview;
     expect(preview).toMatchObject({ destination: { empty: true }, errors: [] });
     expect((await upload(client, "/confirm", backup, id, preview.previewToken, { mode: "replace", preferences: "backup" })).status).toBe(200);
-    expect(await projectNames(client)).toContain(locale === "en" ? "New home" : "Casa nova");
+    const navigation = await client.fetch("/api/v1/navigation", { method: "GET" });
+    const { projects } = await navigation.json() as Navigation;
+    const home = projects.find(({ name }) => name === (locale === "en" ? "New home" : "Casa nova"));
+    expect(home).toBeDefined();
+    const page = await client.fetch(`/api/v1/projects/${home!.id}`, { method: "GET" });
+    const { tasks } = await page.json() as ProjectPage;
+    expect(tasks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: locale === "en" ? "Call the power company" : "Ligar para a companhia de luz", dueTime: "09:30", durationMinutes: 20 }),
+      expect.objectContaining({ title: locale === "en" ? "Fridge delivery" : "Entrega da geladeira", dueTime: "08:00", durationMinutes: 240 }),
+    ]));
   });
 });
 

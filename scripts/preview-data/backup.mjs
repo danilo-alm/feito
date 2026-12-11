@@ -88,46 +88,46 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
     description: ["Tomate-cereja, manjericão e alecrim. Ver vasos com **reserva de água**.", "Cherry tomatoes, basil and rosemary. Look for **self-watering** pots."] });
   task("in4", "inbox", null, ["Devolver o livro da biblioteca", "Return the library book"], { priority: 3, due: -2 });
 
-  task("c1", "casa", "s-plan", ["Medir as paredes da sala", "Measure the living room walls"], { priority: 3, due: 1, time: "08:00", labels: ["rapida"] });
+  task("c1", "casa", "s-plan", ["Medir as paredes da sala", "Measure the living room walls"], { priority: 3, due: 1, time: "08:00", durationMinutes: 30, labels: ["rapida"] });
   task("c2", "casa", "s-plan", ["Escolher as cores da pintura", "Pick the paint colors"], { priority: 2, due: 2,
     description: ["Sala em **areia clara**, quarto em verde-sálvia. Testar as amostras com luz da tarde.", "Living room in **light sand**, bedroom in sage green. Test the samples in afternoon light."] });
   task("c2a", "casa", "s-plan", ["Pedir as amostras", "Order the samples"], { parent: "c2" });
   task("c2b", "casa", "s-plan", ["Testar na parede do quarto", "Try them on the bedroom wall"], { parent: "c2" });
-  task("c3", "casa", "s-plan", ["Fechar o orçamento da reforma", "Settle the renovation budget"], { priority: 1, deadline: 4, labels: ["documentos"] });
+  task("c3", "casa", "s-plan", ["Fechar o orçamento da reforma", "Settle the renovation budget"], { priority: 1, due: 3, deadline: 4, labels: ["documentos"] });
   task("c4", "casa", "s-plan", ["Desenhar a planta dos móveis", "Sketch the furniture layout"]);
-  task("c5", "casa", "s-comprar", ["Cortinas da sala", "Living room curtains"], { priority: 3, due: 3, time: "11:00", labels: ["compras"] });
+  task("c5", "casa", "s-comprar", ["Cortinas da sala", "Living room curtains"], { priority: 3, due: 3, time: "11:00", durationMinutes: 60, labels: ["compras"] });
   task("c6", "casa", "s-comprar", ["Lâmpadas de luz quente", "Warm light bulbs"], { labels: ["compras", "rapida"] });
   task("c7", "casa", "s-comprar", ["Tapete para o corredor", "Hallway rug"], { labels: ["compras", "fds"] });
   task("c8", "casa", "s-comprar", ["Fogão novo", "New stove"], { priority: 2, deadline: 8, labels: ["compras"] });
   task("c9", "casa", "s-comprar", ["Organizadores da cozinha", "Kitchen organizers"], { labels: ["compras"] });
-  task("c10", "casa", "s-pintura", ["Comprar tinta e rolos", "Buy paint and rollers"], { priority: 2, due: 5, time: "09:00", labels: ["compras"] });
-  task("c11", "casa", "s-pintura", ["Pintar o quarto", "Paint the bedroom"], { priority: 2, due: 6, time: "08:30", labels: ["fds"] });
+  task("c10", "casa", "s-pintura", ["Comprar tinta e rolos", "Buy paint and rollers"], { priority: 2, due: 4, time: "13:00", durationMinutes: 60, labels: ["compras"] });
+  task("c11", "casa", "s-pintura", ["Pintar o quarto", "Paint the bedroom"], { priority: 2, due: 5, time: "09:00", durationMinutes: 240, labels: ["fds"] });
   task("c11a", "casa", "s-pintura", ["Primeira demão", "First coat"], { parent: "c11" });
   task("c11b", "casa", "s-pintura", ["Segunda demão", "Second coat"], { parent: "c11" });
   task("c11c", "casa", "s-pintura", ["Retocar os cantos", "Touch up the corners"], { parent: "c11" });
-  task("c12", "casa", "s-pintura", ["Proteger o piso com lona", "Cover the floor with a tarp"], { priority: 3, due: 6, time: "07:30" });
-  task("c13", "casa", "s-pintura", ["Pintar a sala", "Paint the living room"], { priority: 3, due: 13, time: "08:30", labels: ["fds"] });
-  task("c14", "casa", "s-montagem", ["Montar o guarda-roupa do quarto", "Assemble the bedroom wardrobe"], { priority: 2, due: 2, time: "09:00", deadline: 6, description: WARDROBE });
+  task("c12", "casa", "s-pintura", ["Proteger o piso com lona", "Cover the floor with a tarp"], { priority: 3, due: 5, time: "08:00", durationMinutes: 45 });
+  task("c13", "casa", "s-pintura", ["Pintar a sala", "Paint the living room"], { priority: 3, due: 13, time: "08:30", durationMinutes: 300, labels: ["fds"] });
+  task("c14", "casa", "s-montagem", ["Montar o guarda-roupa do quarto", "Assemble the bedroom wardrobe"], { priority: 2, due: 2, time: "09:00", durationMinutes: 150, deadline: 6, description: WARDROBE });
   task("c14a", "casa", "s-montagem", ["Separar as ferragens", "Sort the hardware"], { parent: "c14" });
   task("c14b", "casa", "s-montagem", ["Montar as portas", "Fit the doors"], { parent: "c14" });
   task("c14c", "casa", "s-montagem", ["Fixar na parede", "Anchor it to the wall"], { priority: 3, parent: "c14" });
-  task("c15", "casa", "s-montagem", ["Trocar o chuveiro", "Replace the shower head"], { priority: 1, due: 1, time: "13:00" });
-  task("c16", "casa", "s-montagem", ["Instalar as prateleiras do escritório", "Put up the office shelves"], { priority: 3, due: 7, time: "10:00" });
+  task("c15", "casa", "s-montagem", ["Trocar o chuveiro", "Replace the shower head"], { priority: 1, due: 1, time: "13:00", durationMinutes: 45 });
+  task("c16", "casa", "s-montagem", ["Instalar as prateleiras do escritório", "Put up the office shelves"], { priority: 3, due: 7, time: "10:00", durationMinutes: 90 });
   task("c17", "casa", "s-montagem", ["Pendurar os quadros", "Hang the pictures"], { labels: ["fds"] });
-  task("c18", "casa", "s-esperando", ["Ligar para a companhia de luz", "Call the power company"], { priority: 2, due: 0, time: "09:30", labels: ["ligacoes"] });
-  task("c19", "casa", "s-esperando", ["Entrega da geladeira", "Fridge delivery"], { priority: 3, due: 4, time: "08:00",
+  task("c18", "casa", "s-esperando", ["Ligar para a companhia de luz", "Call the power company"], { priority: 2, due: 0, time: "09:30", durationMinutes: 20, labels: ["ligacoes"] });
+  task("c19", "casa", "s-esperando", ["Entrega da geladeira", "Fridge delivery"], { priority: 3, due: 4, time: "08:00", durationMinutes: 240,
     description: ["Janela das 8h às 12h. Protocolo **48213**.", "Delivery window 8 am to noon. Order **48213**."] });
-  task("c20", "casa", "s-esperando", ["Orçamento do eletricista", "Electrician’s quote"], { priority: 2, due: 1, time: "10:00", labels: ["ligacoes"] });
+  task("c20", "casa", "s-esperando", ["Orçamento do eletricista", "Electrician’s quote"], { priority: 2, due: 1, time: "10:00", durationMinutes: 45, labels: ["ligacoes"] });
   task("c21", "casa", "s-esperando", ["Resposta do síndico sobre a mudança", "Building manager’s reply about the move"], { labels: ["documentos"] });
   task("c22", "casa", "s-mudanca", ["Reservar o caminhão de mudança", "Book the moving truck"], { priority: 1, deadline: 25, labels: ["ligacoes"] });
-  task("c23", "casa", "s-mudanca", ["Transferir a internet", "Transfer the internet service"], { priority: 2, due: 14, time: "14:00", labels: ["ligacoes"] });
+  task("c23", "casa", "s-mudanca", ["Transferir a internet", "Transfer the internet service"], { priority: 2, due: 14, time: "14:00", durationMinutes: 30, labels: ["ligacoes"] });
   task("c24", "casa", "s-mudanca", ["Encaixotar os livros", "Pack the books"], { priority: 3, due: 20, labels: ["fds"] });
   task("c25", "casa", "s-mudanca", ["Atualizar o endereço no banco", "Update the address at the bank"], { labels: ["documentos"] });
   task("c26", "casa", "s-mudanca", ["Avisar os vizinhos", "Let the neighbors know"]);
 
-  task("l1", "lisboa", "s-reservas", ["Reservar o hotel em Alfama", "Book the hotel in Alfama"], { priority: 1, due: 0, time: "12:00", deadline: 4 });
+  task("l1", "lisboa", "s-reservas", ["Reservar o hotel em Alfama", "Book the hotel in Alfama"], { priority: 1, due: 0, time: "12:00", durationMinutes: 45, deadline: 4 });
   task("l2", "lisboa", "s-reservas", ["Seguro viagem", "Travel insurance"], { priority: 2, due: 6, labels: ["documentos"] });
-  task("l3", "lisboa", "s-reservas", ["Mesa no restaurante de fado", "Table at the fado restaurant"], { priority: 3, due: 9, time: "12:00" });
+  task("l3", "lisboa", "s-reservas", ["Mesa no restaurante de fado", "Table at the fado restaurant"], { priority: 3, due: 9, time: "12:00", durationMinutes: 15 });
   task("l4", "lisboa", "s-antes", ["Renovar o passaporte", "Renew the passport"], { priority: 1, due: 2, deadline: 27, labels: ["documentos"] });
   task("l5", "lisboa", "s-antes", ["Trocar euros", "Exchange euros"], { priority: 3, due: 22 });
   task("l6", "lisboa", "s-antes", ["Pedir para regarem as plantas", "Ask someone to water the plants"]);
@@ -136,17 +136,17 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
     description: ["Trem do Rossio, sair **antes das 9h**. Pena e Quinta da Regaleira.", "Train from Rossio, leave **before 9 am**. Pena and Quinta da Regaleira."] });
   task("l9", "lisboa", "s-roteiro", ["LX Factory no domingo", "LX Factory on Sunday"]);
 
-  task("w1", "trabalho", null, ["Apresentação do trimestre", "Quarterly presentation"], { priority: 1, due: 3, time: "10:00", deadline: 4,
+  task("w1", "trabalho", null, ["Apresentação do trimestre", "Quarterly presentation"], { priority: 1, due: 3, time: "10:00", durationMinutes: 60, deadline: 4,
     description: ["Estrutura:\n\n1. Resultados\n2. O que mudou\n3. Próximos passos", "Outline:\n\n1. Results\n2. What changed\n3. Next steps"] });
-  task("w2", "trabalho", null, ["Responder a equipe de design", "Reply to the design team"], { priority: 3, due: 0, time: "14:00" });
-  task("w3", "trabalho", null, ["Atualizar a planilha de custos", "Update the cost spreadsheet"], { priority: 2, due: 2, time: "09:30" });
-  task("w4", "trabalho", null, ["Conversa individual com a Ana", "One-on-one with Ana"], { priority: 3, due: 1, time: "11:00", recurrence: weekly(1, "11:00") });
+  task("w2", "trabalho", null, ["Responder a equipe de design", "Reply to the design team"], { priority: 3, due: 0, time: "14:00", durationMinutes: 20 });
+  task("w3", "trabalho", null, ["Atualizar a planilha de custos", "Update the cost spreadsheet"], { priority: 2, due: 2, time: "09:30", durationMinutes: 45 });
+  task("w4", "trabalho", null, ["Conversa individual com a Ana", "One-on-one with Ana"], { priority: 3, due: 1, time: "11:00", durationMinutes: 30, recurrence: weekly(1, "11:00") });
 
-  task("r1", "rotina", null, ["Revisar a semana", "Weekly review"], { priority: 3, due: 0, time: "16:00", recurrence: weekly(0, "16:00") });
+  task("r1", "rotina", null, ["Revisar a semana", "Weekly review"], { priority: 3, due: 0, time: "16:00", durationMinutes: 45, recurrence: weekly(0, "16:00") });
   task("r2", "rotina", null, ["Pagar o aluguel", "Pay the rent"], { priority: 2, due: 0, recurrence: monthly(0) });
   task("r3", "rotina", null, ["Regar as plantas", "Water the plants"], { due: 0,
     recurrence: { frequency: "daily", anchorDate: day(-30), time: null, nominalDate: day(0) } });
-  task("r4", "rotina", null, ["Academia", "Gym"], { priority: 3, due: 1, time: "07:00", recurrence: weekly(1, "07:00") });
+  task("r4", "rotina", null, ["Academia", "Gym"], { priority: 3, due: 1, time: "07:00", durationMinutes: 75, recurrence: weekly(1, "07:00") });
   task("r5", "rotina", null, ["Backup das fotos", "Back up the photos"], { due: 14, recurrence: monthly(14) });
 
   const l = locale === "en" ? 1 : 0;
@@ -168,6 +168,7 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
     occurrenceId: item.recurrence ? `o-${item.id}` : null, title: item.title[l], description: item.description?.[l] ?? "",
     priority: item.priority, position, createdAt, status: "active", completedAt: null,
     dueDate: item.due === undefined ? null : day(item.due), dueTime: item.time ?? null, recurrenceRule: item.recurrence ?? null,
+    ...(item.durationMinutes !== undefined && { durationMinutes: item.durationMinutes }),
     ...(item.deadline !== undefined && { deadline: day(item.deadline) }),
   }));
   const taskLabels = TASKS.flatMap((item) => (item.labels ?? []).map((labelId) => ({ taskId: item.id, labelId })));
@@ -203,7 +204,7 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
       completedAt: at(-120 + index * 3, 19, 0), dueDate: null, dueTime: null, recurrenceRule: null }));
 
   const comments = [
-    { taskId: "c14", body: ["As portas vêm em outra caixa, entrega na quinta.", "The doors come in a separate box, delivered Thursday."][l], createdAt: at(-2, 18, 12), editedAt: null },
+    { taskId: "c14", body: ["As portas vêm em outra caixa, entrega na terça.", "The doors come in a separate box, delivered Tuesday."][l], createdAt: at(-2, 18, 12), editedAt: null },
     { taskId: "c14", body: ["Parafusos da fixação já comprados.", "Wall anchors already bought."][l], createdAt: at(-1, 20, 4), editedAt: null },
   ];
 

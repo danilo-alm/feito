@@ -3,7 +3,7 @@
 Backups sintéticos do Feito em pt-BR e en, para capturas de tela, prévias e a landing page. O conteúdo inclui:
 
 - **Projetos:** Casa nova, em Quadro com seis seções; Viagem a Lisboa; Trabalho; e Rotina, com tarefas que se repetem.
-- **Tarefas:** subtarefas, etiquetas, prioridades, datas, horários, prazos, descrições em Markdown e comentários.
+- **Tarefas:** subtarefas, etiquetas, prioridades, datas, horários com durações, prazos, descrições em Markdown e comentários.
 - **Histórico:** dez semanas de tarefas concluídas e sessões de foco, inclusive uma em andamento.
 
 Para carregar, use **Restaurar backup** num espaço novo (no desktop, fica em **Espaços de trabalho**) e escolha `feito-pt-BR.json` ou `feito-en.json`.
