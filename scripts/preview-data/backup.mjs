@@ -125,7 +125,7 @@ export function previewBackup(locale, { today: todayText, timeZone = "America/Sa
   task("c25", "casa", "s-mudanca", ["Atualizar o endereço no banco", "Update the address at the bank"], { labels: ["documentos"] });
   task("c26", "casa", "s-mudanca", ["Avisar os vizinhos", "Let the neighbors know"]);
 
-  task("l1", "lisboa", "s-reservas", ["Reservar o hotel em Alfama", "Book the hotel in Alfama"], { priority: 1, due: 0, deadline: 4 });
+  task("l1", "lisboa", "s-reservas", ["Reservar o hotel em Alfama", "Book the hotel in Alfama"], { priority: 1, due: 0, time: "12:00", deadline: 4 });
   task("l2", "lisboa", "s-reservas", ["Seguro viagem", "Travel insurance"], { priority: 2, due: 6, labels: ["documentos"] });
   task("l3", "lisboa", "s-reservas", ["Mesa no restaurante de fado", "Table at the fado restaurant"], { priority: 3, due: 9, time: "12:00" });
   task("l4", "lisboa", "s-antes", ["Renovar o passaporte", "Renew the passport"], { priority: 1, due: 2, deadline: 27, labels: ["documentos"] });
