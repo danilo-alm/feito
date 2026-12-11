@@ -266,33 +266,30 @@ As posições são inteiros não negativos e únicos por grupo de irmãos ou, pa
 
 ## 8. Organização do código e operação inicial
 
-Estrutura proposta para a implementação futura.
+Monorepo pnpm. Os apps dependem dos pacotes, e `@feito/ui` depende de `@feito/core`. Navegação, persistência e geração de IDs entram por adaptadores de cada app.
 
 ```text
+apps/
+  web/                         # Next.js: rotas, API /api/v1, servidor, migrações e testes
+    src/app/                   # Páginas e Route Handlers (api/v1, api/mcp, api/health)
+    src/server/                # auth, crypto, db (Drizzle, RLS, envelope, cache), services, http, importers, exporters
+    src/browser/               # Espaço local do navegador: worker SQLite, fila e sessão
+    src/offline/               # Service worker e entrada offline
+    drizzle/                   # Migrações PostgreSQL
+    tests/                     # unit, integration, e2e (Playwright), desktop, sqlite-proof
+  desktop/                     # Tauri: src/ (React, espaços, IPC) e src-tauri/ (Rust, SQLCipher, HTTPS, MCP)
+  landing/                     # Página pública estática com a demo do app
+packages/
+  core/                        # Sem React: tipos, domínio, validação Zod, regras de produto, portabilidade, MCP
+    sqlite/                    # Esquema e consultas SQLite compartilhados por navegador e desktop
+  ui/                          # React: telas, componentes, globals.css, i18n e cliente da API com cache
+scripts/                       # Ambiente, release, ícones, licenças e dados de exemplo
 docs/
-src/
-  app/
-    (public)/
-    (workspace)/               # Caixa de entrada, Hoje, Em breve, projetos, busca e portabilidade
-    api/                       # API JSON /api/v1 (docs/02-backend-endpoints.md)
-  components/                  # Listas, formulários, navegação e controles comuns; motion.tsx (presença e FLIP)
-  domain/                      # Datas, recorrência, invariantes e ordenação
-  server/
-    auth/                      # Better Auth, sessão e resolução de tenant
-    services/                  # Casos de uso, transações e autorização
-    db/                        # Schema, acesso transacional com RLS e repositórios cifrados
-    crypto/                    # Envelope, leitura de segredos e versões de chaves
-    portability/               # Schema do arquivo, compatibilidade, prévia e restauração
-  validation/                  # Schemas usados pelas fronteiras
-drizzle/                       # Migrações versionadas e revisadas, quando implementadas
-tests/
-  integration/
-  e2e/
 ```
 
-A rota adapta HTTP e o Server Component chama o caso de uso diretamente na carga inicial, com os mesmos DTOs da API. O serviço resolve visibilidade e orquestra a transação. O domínio calcula regras sem dependência de HTTP, SQL ou primitivas de armazenamento. A persistência define escopo do tenant, abre e cifra payloads e traduz linhas em valores do domínio. Marcar os módulos de servidor como `server-only`. Reutilizar os casos de uso em leituras do servidor e rotas. Extrair subpastas por assunto à medida que surgirem responsabilidades concretas.
+O Route Handler adapta HTTP e chama um serviço do servidor, que liga as regras de `@feito/core/product` ao adaptador PostgreSQL. As mesmas regras rodam no navegador e no desktop sobre SQLite; veja [Motor de produto](07-product-engine.md). O domínio calcula regras sem dependência de HTTP, SQL ou armazenamento. A persistência define o escopo do tenant, abre e cifra payloads e traduz linhas em valores do domínio. Os módulos de servidor usam `server-only`.
 
-Na interface, nada aparece ou some sem transição. Diálogos, popovers, menus, avisos, blocos recolhíveis e itens de lista usam o mecanismo de presença e os tokens de movimento de `src/components/motion.tsx` e `globals.css`. É padrão obrigatório para telas novas; veja [Movimento e interação](04-motion-and-interaction.md).
+Na interface, nada aparece ou some sem transição. Diálogos, popovers, menus, avisos, blocos recolhíveis e itens de lista usam o mecanismo de presença e os tokens de movimento de `packages/ui/src/components/motion.tsx` e `packages/ui/src/globals.css`. É padrão obrigatório para telas novas; veja [Movimento e interação](04-motion-and-interaction.md).
 
 ### Hospedagem e custos
 
@@ -330,10 +327,12 @@ Na interface, nada aparece ou some sem transição. Diálogos, popovers, menus, 
 
 ## Idiomas da interface
 
-Web e desktop usam a mesma camada de internacionalização em `packages/ui/src/client/locale.ts` e o hook `useT` de `packages/ui/src/components/language.tsx`. As chaves são textos em português, que também servem de fallback; o catálogo inglês fica em `packages/ui/src/i18n/en.json`. Parâmetros `{0}`, `{1}` recebem valores separados, preservando nomes e descrições criados pelo usuário. Os rótulos de catálogos estáticos são traduzidos na apresentação. Erros e avisos da API são traduzidos na interface, preservando os códigos e o contrato HTTP.
+Web e desktop usam a mesma camada de internacionalização em [locale.ts](../packages/ui/src/client/locale.ts) e o hook `useT` de [language.tsx](../packages/ui/src/components/language.tsx). Os idiomas são `pt-BR`, `pt-PT`, `en`, `es`, `fr`, `it` e `de` (`Locale` em [types.ts](../packages/core/src/types.ts) e `languages` em [languages.ts](../packages/core/src/domain/languages.ts)).
 
-O seletor em Aparência salva `preferences.locale` (`pt-BR` ou `en`) pelo cliente compartilhado. O campo é opcional para ler bancos, réplicas e backups anteriores; a ausência equivale a português. As preferências continuam no payload criptografado existente, sem migração de esquema. O idioma acompanha a fila offline e os relógios de sincronização por campo. O dispositivo guarda o último idioma para carregamento, login e páginas públicas; ao abrir um espaço, suas preferências prevalecem. A renderização no servidor começa em português, sem estado global por conta.
+- **Chaves.** As chaves são os próprios textos em português do Brasil, escritos no código. Por isso o pt-BR não tem catálogo, e uma chave sem tradução aparece em português. Os outros idiomas ficam em [packages/ui/src/i18n](../packages/ui/src/i18n), um JSON por idioma. Parâmetros `{0}`, `{1}` recebem valores separados, preservando nomes e descrições criados pelo usuário.
+- **Carregamento.** O catálogo inglês acompanha a entrada. Os demais carregam sob demanda e entram no pacote offline e no instalador desktop. A restauração espera o idioma salvo antes de montar a interface; uma troca carrega o catálogo antes de gravar a preferência e, se falhar, mantém o idioma anterior.
+- **Preferência.** O seletor de idioma grava `preferences.locale` no payload cifrado de preferências, que acompanha a fila offline. O dispositivo guarda o último idioma para a abertura, o login e as páginas públicas; sem ele, o app segue o idioma do navegador ou do sistema e cai para o inglês. Ao abrir um espaço, as preferências dele prevalecem.
+- **API.** Erros e avisos da API são traduzidos na interface, preservando os códigos e o contrato HTTP.
+- **Datas.** Os helpers de [dates.ts](../packages/ui/src/client/dates.ts) mantêm datas civis e o fuso do espaço, com os formatos e as expressões em linguagem natural de cada idioma (como `tomorrow` ou `in 3 days`).
 
-Os helpers de datas mantêm datas civis e o fuso do espaço. O inglês usa formatos britânicos e conserva a entrada numérica dia/mês, além de aceitar expressões como `tomorrow`, `next week`, `in 3 days` e `25 December`. Rotas e formatos de importação/exportação mantêm seus identificadores. O manifesto estático mantém português como idioma padrão; o documento aberto recebe o idioma ativo.
-
-Para acrescentar um idioma, amplie `Locale` e o esquema de preferências no core, registre o idioma em `languages`, acrescente seu catálogo e seus formatos e expressões de data. O teste `i18n.test.ts` verifica cobertura das chamadas de tradução e os parâmetros dos catálogos.
+Ao criar ou mudar um texto da interface, acrescente a tradução em todos os catálogos. O teste [i18n.test.ts](../apps/web/tests/unit/i18n.test.ts) confere que toda chamada de tradução tem entrada em cada catálogo e que os parâmetros batem. Para acrescentar um idioma, inclua-o no fim de `locales` em [validation/preferences.ts](../packages/core/src/validation/preferences.ts) e em `Locale`, registre-o em `languages` e nos carregadores de `locale.ts`, crie o catálogo e acrescente formatos e expressões de data.

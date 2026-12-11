@@ -31,3 +31,5 @@ Na raiz do repositório, rode `pnpm dev:landing` e acesse a landing page em [htt
 - [API](docs/02-backend-endpoints.md)
 - [Movimento e interação](docs/04-motion-and-interaction.md)
 - [Marca](docs/05-brand.md)
+- [Armazenamento local e sincronização](docs/06-local-first-and-sync.md)
+- [Motor de produto: campos e comandos novos](docs/07-product-engine.md)
