@@ -1128,6 +1128,8 @@ button.t-origin:hover{background:var(--hover)}
 /* celular */
 .phone{width:390px;height:844px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg)}
 .m-top{height:var(--mobile-header-height);display:flex;align-items:center;gap:4px;padding:0 8px;flex:none}
+.m-top-start{display:flex;align-items:center;gap:4px;flex:none;min-width:0}
+.m-top-start:empty{display:none}
 .m-top .icon-btn{width:44px;height:44px}
 .m-top .icon-btn svg{width:22px;height:22px}
 .m-scroll{flex:1;overflow:hidden;padding:0 16px 120px}

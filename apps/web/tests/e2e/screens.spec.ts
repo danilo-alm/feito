@@ -35,7 +35,17 @@ test.describe("telas do dia a dia", () => {
     await expect(compactTitle).toHaveText(name);
     await expect(compactTitle.locator("svg")).toHaveCSS("color", "rgb(110, 69, 201)");
     const center = (box: { x: number; width: number }) => box.x + box.width / 2;
-    expect(Math.abs(center((await compactTitle.boundingBox())!) - center((await toolbar.boundingBox())!))).toBeLessThan(2);
+    const bar = (await toolbar.boundingBox())!;
+    expect(Math.abs(center((await compactTitle.boundingBox())!) - center(bar))).toBeLessThan(2);
+    if (isMobile) {
+      // Título, ferramentas e bolinha numa linha só, dentro da barra; a bolinha fica à esquerda, não no meio.
+      for (const part of [compactTitle, toolbar.locator(".tools"), toolbar.locator(".sync-top")]) {
+        const box = (await part.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(bar.y);
+        expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
+      }
+      expect((await toolbar.locator(".sync-top").boundingBox())!.x).toBeLessThan(bar.x + bar.width / 3);
+    }
 
     await title.scrollIntoViewIfNeeded();
     await expect.poll(fadeDuration, { intervals: [16, 32, 50] }).toBe(500);

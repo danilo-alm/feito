@@ -469,8 +469,11 @@ export function PageHeader({
         <div className="tools">{sidebar && <FocusButton />}{tools}</div>
       </div>
       <div className={`m-top${scrolled ? " scrolled" : ""}${back ? "" : " no-back"}`}>
-        {back ? <BackButton to={back} label={backLabel} /> : !sidebar && crumb}
-        <SyncStatusTop />
+        {/* Voltar e bolinha ficam juntos: na grade do título compacto, ocupam só a primeira coluna. */}
+        <div className="m-top-start">
+          {back ? <BackButton to={back} label={backLabel} /> : !sidebar && crumb}
+          <SyncStatusTop />
+        </div>
         {compactTitle ? <>
           {compactTitle}
           <div className="tools">{mobileTools ?? tools}</div>
