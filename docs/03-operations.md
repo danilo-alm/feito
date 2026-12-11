@@ -133,7 +133,7 @@ FEITO_COMPOSE=(-f compose.prod.tunnel.yaml)
 docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait --remove-orphans
 ```
 
-Versões anteriores deste arquivo usavam um banco externo e o projeto `feito-external`. O arquivo atual ignora as `*_DATABASE_URL` e inicia um banco interno vazio: transfira os dados com [backup e restauração](#backup-e-restauração-isolada) antes de trocar. Encerre também o projeto antigo com `docker compose -p feito-external down`, para que o conector dele não continue recebendo requisições do túnel.
+Versões anteriores deste arquivo usavam um banco externo e o projeto `feito-external`. O arquivo atual ignora as `*_DATABASE_URL` e inicia um banco interno vazio: transfira os dados com um `pg_dump` e um `pg_restore` antes de trocar. Encerre também o projeto antigo com `docker compose -p feito-external down`, para que o conector dele não continue recebendo requisições do túnel.
 
 O serviço `migrate` aplica as migrações antes de iniciar o app, e o `cloudflared` só sobe depois que o healthcheck do app passa. Para criar contas e operar as chaves, use os comandos da seção a seguir com o mesmo arquivo Compose usado para subir o app.
 
@@ -160,7 +160,7 @@ O migrador informa se a falha ocorreu na conexão ou na aplicação das migraç�
 
 ### Anexos no Garage
 
-O serviço `garage` guarda os anexos, já cifrados pelo app, nos volumes `garage-meta` e `garage-data`. Ele roda com um nó e sem réplica, então o backup é a única segunda cópia. Em produção, só a rede interna do Compose o alcança. A configuração está em [`docker/garage.toml`](../docker/garage.toml).
+O serviço `garage` guarda os anexos, já cifrados pelo app, nos volumes `garage-meta` e `garage-data`. Ele roda com um nó e sem réplica, então o [backup no R2](#backup-no-cloudflare-r2) é a única segunda cópia. Em produção, só a rede interna do Compose o alcança. A configuração está em [`docker/garage.toml`](../docker/garage.toml).
 
 O Garage é obrigatório. O `new-env.sh` grava as credenciais, o Compose recusa subir sem elas, e o app espera o Garage ficar saudável para iniciar.
 
@@ -175,11 +175,11 @@ Se o arquivo de ambiente ainda não as tem, acrescente as variáveis uma única 
 docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" up -d --wait --remove-orphans
 ```
 
-Se você usa `feito_backup` ou `feito_keys`, execute `scripts/postgres-maintenance.sql` de novo depois da migração para incluir as tabelas novas.
+Se você usa `feito_keys`, execute `scripts/postgres-maintenance.sql` de novo depois da migração para incluir as tabelas novas.
 
 - **Tamanho.** `ATTACHMENT_MAX_BYTES` aceita até 200 MiB. O envio também precisa caber em 4min45s, o que exige cerca de 1,5 Mbit/s para 50 MiB e 6 Mbit/s para 200 MiB. Com o Tunnel vale ainda o limite de corpo da Cloudflare, de 100 MB nos planos Free e Pro. [Limites da Cloudflare](https://developers.cloudflare.com/workers/platform/limits/#request-and-response-limits)
 - **Limpeza.** O app remove os objetos de anexos excluídos a cada 5 minutos. Para executar na hora, use `docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" run --rm attachments-cli`. Falhas aparecem no log como `ATTACHMENT_CLEANUP_FAILED` e são repetidas.
-- **Versão.** A imagem tem versão fixa. Leia as notas do Garage e faça backup antes de trocá-la: algumas versões migram os metadados sem volta.
+- **Versão.** A imagem tem versão fixa. Leia as notas do Garage e faça backup antes de trocá-la: algumas versões migram os metadados sem volta. O [backup no R2](#backup-no-cloudflare-r2) copia os objetos pela API S3 e não depende do formato desses metadados.
 
 ### CLIs
 
@@ -221,9 +221,9 @@ Com o mesmo ambiente de integração carregado, `pnpm test:coverage` executa Vit
 
 ### CI e imagens
 
-O workflow roda em pull requests e em pushes na `main` e na `dev`. Ele executa typecheck, build, testes unitários e de integração com cobertura e Playwright headless. O workflow usa PostgreSQL 18 e Garage descartáveis e gera os segredos e o certificado HTTPS a cada execução. [Workflow do GitHub Actions](../.github/workflows/web.yml)
+O workflow roda em pull requests e em pushes na `main` e na `dev`. Ele executa typecheck, build, testes unitários e de integração com cobertura e Playwright headless. O workflow usa PostgreSQL 18 e Garage descartáveis e gera os segredos e o certificado HTTPS a cada execução. O [`docker/backup/roundtrip.sh`](../docker/backup/roundtrip.sh) ensaia dois backups e uma restauração em volumes vazios, com um segundo bucket do Garage no lugar do R2. Para repeti-lo localmente, passe o arquivo de ambiente de teste, a imagem construída de `docker/backup/Dockerfile` e o projeto Compose já migrado. [Workflow do GitHub Actions](../.github/workflows/web.yml)
 
-Em push na `main` ou na `dev`, com os testes aprovados, o workflow publica no GitHub Container Registry as imagens `ghcr.io/danilo-alm/feito` (alvo `prod`) e `ghcr.io/danilo-alm/feito-tools` (alvo `tools`), com as tags `sha-<commit>` e, conforme a branch, `latest` (`main`) ou `dev` (`dev`).
+Em push na `main` ou na `dev`, com os testes aprovados, o workflow publica no GitHub Container Registry as imagens `ghcr.io/danilo-alm/feito` (alvo `prod`), `ghcr.io/danilo-alm/feito-tools` (alvo `tools`) e `ghcr.io/danilo-alm/feito-backup` ([`docker/backup/Dockerfile`](../docker/backup/Dockerfile)), com as tags `sha-<commit>` e, conforme a branch, `latest` (`main`) ou `dev` (`dev`).
 
 ### Releases
 
@@ -240,52 +240,125 @@ O workflow web publica `feito:0.2.0` e `feito-tools:0.2.0` no GHCR. O workflow d
 
 ## Backup e chaves
 
-A portabilidade exporta um JSON legível com os dados de uma conta. Os anexos não entram nesse JSON. O backup PostgreSQL contém também identidades, hashes de senha e chaves de dados encapsuladas. Mantenha o backup cifrado e as versões da KEK em armazenamento recuperável separado.
+A portabilidade exporta um JSON legível com os dados de uma conta, sem os anexos. O backup do servidor é outra coisa: cobre a instalação inteira, com o banco de todas as contas e todos os anexos, e só se restaura por inteiro. Ele contém identidades, hashes de senha e as DEKs encapsuladas, mas não as KEKs. Guarde as versões da KEK, o arquivo de ambiente e a senha do Restic fora do host e fora do bucket de backup: sem eles, o backup não pode ser decifrado.
 
-Após a migração, execute [`scripts/postgres-maintenance.sql`](../scripts/postgres-maintenance.sql) com `psql` como DBA no banco do Feito. O script concede leitura global a `feito_backup` e operações de manutenção cifrada a `feito_keys`. Crie logins separados como membros dessas roles, com senha definida pelo prompt `\password` do `psql`. Use o login de manutenção somente na configuração privada de `KEY_MAINTENANCE_DATABASE_URL`.
+O [`scripts/postgres-maintenance.sql`](../scripts/postgres-maintenance.sql) concede as operações de manutenção cifrada a `feito_keys`. Execute-o com `psql` como DBA depois das migrações, crie um login membro de `feito_keys` com senha definida pelo prompt `\password` do `psql` e use-o somente em `KEY_MAINTENANCE_DATABASE_URL`.
 
-### Backup e restauração isolada
+### Backup no Cloudflare R2
 
-Com o PostgreSQL 18, configure os parâmetros `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSFILE` para o login de backup. O Restic pode receber o dump diretamente e cancelar o snapshot se o comando falhar. [PostgreSQL pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html), [Restic e saída de comandos](https://restic.readthedocs.io/en/stable/040_backup.html#reading-data-from-a-command)
+O serviço `backup` do `compose.prod.yaml` (e do `compose.prod.tunnel.yaml`) é opcional e fica no perfil `backup`. Uma vez por dia, no horário de `BACKUP_TIME`:
+
+1. Copia para o bucket os anexos novos do Garage.
+2. Envia o `pg_dump` do banco inteiro para um repositório [Restic](https://restic.readthedocs.io/) cifrado em `restic/`. O dump é um snapshot consistente, e o app continua no ar. Ele sai sem compressão para o Restic comprimir e guardar uma vez só os trechos iguais aos de dias anteriores. A economia depende de quantas linhas mudaram e de quão espalhadas estão: um dump quase igual ao anterior quase não ocupa espaço, e mudanças espalhadas pelo banco inteiro fazem o dia ocupar o dump todo.
+3. Espelha o Garage em `attachments/current/`. Um objeto que saiu do Garage, porque o anexo foi excluído, vai para `attachments/deleted/AAAA-MM-DD/`, com a data UTC da execução, em vez de ser apagado.
+4. Aplica a retenção do Restic. Aos domingos, também remove os dados sem uso (`prune`) e lê 5% do repositório para conferir a integridade (`check`).
+
+Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no banco, e por isso vão ao bucket como estão. O bucket expõe o mesmo que o Garage: a quantidade, o tamanho e a data dos objetos. O serviço lê o banco como `feito_backup`, que tem `BYPASSRLS` e só leitura, e o Garage com uma chave própria, só de leitura. Ele não recebe as KEKs nem a chave de escrita do app.
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `COMPOSE_PROFILES` | | `backup` liga o serviço. |
+| `BACKUP_S3_ENDPOINT` | | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
+| `BACKUP_S3_BUCKET` | | Nome do bucket no R2. |
+| `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | | Credenciais S3 do token do R2. |
+| `RESTIC_PASSWORD` | gerada pelo `new-env.sh` | Chave do repositório Restic. Sem ela, o dump não abre. |
+| `GARAGE_BACKUP_ACCESS_KEY`, `GARAGE_BACKUP_SECRET_KEY` | geradas pelo `new-env.sh` | Chave de leitura do Garage. |
+| `POSTGRES_BACKUP_PASSWORD` | gerada pelo `new-env.sh` | Senha de `feito_backup`. |
+| `BACKUP_TIME`, `BACKUP_TZ` | `03:00`, `UTC` | Horário diário, no fuso IANA indicado, como `America/Sao_Paulo`. |
+| `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY` | `7`, `4`, `2` | Snapshots do banco mantidos: os dos últimos 7 dias, um por semana nas últimas 4 semanas e o último de cada um dos 2 meses mais recentes. O Restic conta o mês corrente, então `2` mantém o fim do mês anterior, e o snapshot mais antigo tem no máximo 31 dias. |
+
+#### Ativar
+
+1. No painel da Cloudflare, crie um bucket R2, por exemplo `feito-backup`. Em **Settings → Object lifecycle rules**, acrescente uma regra que apague os objetos com prefixo `attachments/deleted/` depois de 45 dias. O prazo conta a partir da exclusão e precisa passar da idade do snapshot mais antigo, 31 dias com a retenção padrão: esse snapshot ainda cita os anexos excluídos depois dele. Se aumentar a retenção, aumente a regra na mesma medida.
+2. Em **R2 → Manage API tokens**, crie um token com **Object Read & Write** restrito a esse bucket. Copie o Access Key ID e o Secret Access Key e anote o Account ID, que forma o endpoint.
+3. Acrescente ao arquivo de ambiente `COMPOSE_PROFILES=backup` e preencha as variáveis `BACKUP_S3_*`. Guarde `RESTIC_PASSWORD` junto das KEKs, fora do host.
+4. Registre no Garage a chave de leitura do backup. As chaves ficam nos metadados do Garage: repita este passo depois de restaurar em volumes novos.
+
+   ```sh
+   set -a; . "$FEITO_ENV"; set +a
+   FEITO_COMPOSE=(-f compose.prod.yaml)
+   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec garage \
+     /garage key import --yes -n backup "$GARAGE_BACKUP_ACCESS_KEY" "$GARAGE_BACKUP_SECRET_KEY"
+   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec garage \
+     /garage bucket allow --read feito-attachments --key backup
+   ```
+
+5. Suba os serviços. O primeiro backup começa assim que o serviço inicia; os seguintes seguem `BACKUP_TIME`.
+
+   ```sh
+   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait --remove-orphans
+   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" logs -f backup
+   ```
+
+Com o Tunnel, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml`, como nos outros comandos.
+
+#### Acompanhar
+
+O healthcheck do serviço fica `unhealthy` quando o último backup concluído tem mais de 26 horas; `docker compose ps` mostra o estado. Uma falha aparece no log e é repetida no próximo horário. Para executar ou consultar agora, use o contêiner em execução, que impede dois backups ao mesmo tempo:
 
 ```sh
-restic backup --stdin-from-command --stdin-filename feito.dump -- \
-  pg_dump --format=custom --role=feito_backup
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup run
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup snapshots
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup check
 ```
 
-Para recuperar, use um banco vazio e isolado com os nomes de role do [bootstrap](../scripts/postgres-init.sql) e execute `scripts/postgres-maintenance.sql` com `psql -v roles_only=1` para criar as roles operacionais antes do dump ser restaurado. A restauração usa uma conexão de DBA e preserva as permissões do snapshot. Aponte os parâmetros `PG*` para esse destino antes de executar. [PostgreSQL pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html), [Restic dump](https://restic.readthedocs.io/en/stable/050_restore.html#printing-files-to-stdout)
+O R2 não cobra a transferência de saída, e os primeiros 10 GB armazenados por mês são gratuitos. [Preços do R2](https://developers.cloudflare.com/r2/pricing/)
+
+O token do R2 fica no host. Quem obtiver o host pode apagar o bucket. Para se proteger disso, mantenha também uma cópia que o host não alcance.
+
+#### Restaurar
+
+A restauração parte de uma instalação com volumes vazios, antes do primeiro `up`, e usa o mesmo arquivo de ambiente, com as KEKs da época do snapshot. O serviço `backup-restore`, do perfil `restore`, usa o superusuário do bootstrap e a chave de escrita do app. Ele recusa um banco que já tenha tabelas do Feito ou um bucket de anexos com objetos.
 
 ```sh
-set -o pipefail
-restic dump "$SNAPSHOT_ID" feito.dump | pg_restore --exit-on-error --single-transaction
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" run --rm backup-restore snapshots
+docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" run --rm backup-restore restore latest
 ```
 
-Invalide as sessões recuperadas com `DELETE FROM identity.session;` no banco isolado e verifique leitura com as KEKs originais. Se o snapshot reverteu contadores de cifragem, abra uma versão nova de KEK e ative uma nova DEK **para cada tenant antes de retomar escritas**. Confirme login e leitura e gravação de produto antes de abrir o acesso.
+Em vez de `latest`, informe o ID de um snapshot da lista. O comando:
 
-#### Backup dos anexos
+1. Cria as roles de manutenção e restaura o dump numa única transação, preservando as permissões.
+2. Apaga as sessões restauradas: todos entram de novo.
+3. Copia `attachments/current/` e as pastas `attachments/deleted/` do dia do snapshot em diante. Objetos excluídos antes do snapshot não voltam. Objetos que sobram ficam no Garage sem uso, e a limpeza não os conhece.
 
-O dump tem os metadados e as chaves dos arquivos. Os arquivos cifrados ficam nos volumes do Garage e precisam de uma cópia junto do dump: um não serve sem o outro. Pare o app entre as duas cópias para que correspondam ao mesmo momento. Com o `compose.prod.yaml`, cujo projeto se chama `feito`:
+Depois:
 
-```sh
-FEITO_COMPOSE=(-f compose.prod.yaml)
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" stop app
-# Faça aqui o pg_dump da seção anterior.
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" stop garage
-docker run --rm -v feito_garage-meta:/garage/meta:ro -v feito_garage-data:/garage/data:ro \
-  postgres:18 tar -cf - -C /garage meta data > garage.tar
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait
-```
+1. Repita o passo 4 de [Ativar](#ativar) e suba com `up -d --wait`. A migração só aplica o que o snapshot ainda não tinha.
+2. Confirme login, leitura e gravação antes de abrir o acesso. Se o snapshot reverteu contadores de cifragem, abra uma versão nova de KEK e ative uma nova DEK para cada tenant **antes de retomar escritas**, como em [Rotação local](#rotação-local).
+3. Um anexo criado e excluído nos poucos segundos entre o dump e o espelhamento fica na lista sem o arquivo e responde `503` ao abrir.
 
-Guarde `garage.tar` com o dump. Para restaurar, use o mesmo arquivo de ambiente e volumes vazios, e preencha-os antes de iniciar o Garage:
+Em `revision` e em `single-process`, reinicie o app depois de restaurar, como descrito no [cache de leituras](#cache-interno-de-leituras-do-produto).
 
-```sh
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" create garage
-docker run --rm -i -v feito_garage-meta:/garage/meta -v feito_garage-data:/garage/data \
-  postgres:18 tar -xf - -C /garage < garage.tar
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait
-```
+#### Atualizar uma instalação existente
 
-Se o banco restaurado for mais antigo que o Garage, os objetos enviados depois do dump ficam no storage sem uso, e a limpeza não os conhece. Se for mais novo, os anexos sem objeto aparecem na lista e respondem `503` ao abrir.
+As instalações anteriores não têm `feito_backup` como login, e a migração `0006_backup_role` falha sem ele. Antes de atualizar a imagem:
+
+1. Acrescente ao arquivo de ambiente `POSTGRES_BACKUP_PASSWORD`, `GARAGE_BACKUP_ACCESS_KEY`, `GARAGE_BACKUP_SECRET_KEY` e `RESTIC_PASSWORD`, gerados como no `new-env.sh`:
+
+   ```sh
+   {
+     echo "POSTGRES_BACKUP_PASSWORD=$(openssl rand -hex 32)"
+     echo "GARAGE_BACKUP_ACCESS_KEY=GK$(openssl rand -hex 16)"
+     echo "GARAGE_BACKUP_SECRET_KEY=$(openssl rand -hex 32)"
+     echo "RESTIC_PASSWORD=$(openssl rand -hex 32)"
+   } >> "$FEITO_ENV"
+   ```
+
+2. Crie ou ajuste a role como superusuário. A senha vai pelo `psql`, sem passar pela linha de comando:
+
+   ```sh
+   set -a; . "$FEITO_ENV"; set +a
+   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec -T -e POSTGRES_BACKUP_PASSWORD \
+     postgres psql -X -U postgres -d feito -v ON_ERROR_STOP=1 <<'SQL'
+   \getenv backup_password POSTGRES_BACKUP_PASSWORD
+   SELECT format('CREATE ROLE feito_backup NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS')
+   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'feito_backup') \gexec
+   ALTER ROLE feito_backup LOGIN PASSWORD :'backup_password' BYPASSRLS;
+   GRANT CONNECT ON DATABASE feito TO feito_backup;
+   SQL
+   ```
+
+3. Atualize com o `up` de sempre. A migração concede a leitura de todas as tabelas, inclusive as que migrações futuras criarem, e o `postgres-maintenance.sql` não trata mais de `feito_backup`.
 
 ### Rotação local
 

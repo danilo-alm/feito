@@ -24,7 +24,7 @@ describe("init-external-db.sh", () => {
     writeFileSync(certificate, "test certificate");
     writeFileSync(join(directory, "docker"), `#!/bin/sh
 printf '%s\n' "$@" "$PGSSLMODE" "$POSTGRES_MIGRATOR_PASSWORD" "$POSTGRES_APP_PASSWORD" \\
-  "$POSTGRES_AUTH_PASSWORD" "$POSTGRES_IDENTITY_ADMIN_PASSWORD"
+  "$POSTGRES_AUTH_PASSWORD" "$POSTGRES_IDENTITY_ADMIN_PASSWORD" "$POSTGRES_BACKUP_PASSWORD"
 `, { mode: 0o700 });
   });
 
@@ -58,7 +58,8 @@ printf '%s\n' "$@" "$PGSSLMODE" "$POSTGRES_MIGRATOR_PASSWORD" "$POSTGRES_APP_PAS
     expect(result.stdout.trimEnd().split("\n")).toEqual([
       "run", "--rm", "-it",
       "-e", "POSTGRES_MIGRATOR_PASSWORD", "-e", "POSTGRES_APP_PASSWORD",
-      "-e", "POSTGRES_AUTH_PASSWORD", "-e", "POSTGRES_IDENTITY_ADMIN_PASSWORD", "-e", "PGSSLMODE",
+      "-e", "POSTGRES_AUTH_PASSWORD", "-e", "POSTGRES_IDENTITY_ADMIN_PASSWORD", "-e", "POSTGRES_BACKUP_PASSWORD",
+      "-e", "PGSSLMODE",
       "--volume", `${sqlFile}:/postgres-init.sql:ro`,
       "--mount", `type=bind,source=${certificate},target=/run/config/feito-postgres-ca.crt,readonly`,
       "postgres:18", "psql", "-X", "-W",
@@ -66,7 +67,7 @@ printf '%s\n' "$@" "$PGSSLMODE" "$POSTGRES_MIGRATOR_PASSWORD" "$POSTGRES_APP_PAS
       `--dbname=postgresql://${host}:5432/postgres?sslmode=verify-full&sslrootcert=/run/config/feito-postgres-ca.crt`,
       "--file=/postgres-init.sql",
       "require", env.POSTGRES_MIGRATOR_PASSWORD, env.POSTGRES_APP_PASSWORD,
-      env.POSTGRES_AUTH_PASSWORD, env.POSTGRES_IDENTITY_ADMIN_PASSWORD,
+      env.POSTGRES_AUTH_PASSWORD, env.POSTGRES_IDENTITY_ADMIN_PASSWORD, env.POSTGRES_BACKUP_PASSWORD,
     ]);
   });
 

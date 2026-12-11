@@ -53,11 +53,15 @@ The interface follows your browser's language, falling back to English; change i
 
 Attachments are stored encrypted in a [Garage](https://garagehq.deuxfleurs.fr/) container reachable only from the internal network. `new-env.sh` already writes its credentials. Each file can have up to 50 MiB by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
 
-Attachments are not part of the JSON backup, offline copies, or desktop sync. Back up the Garage volumes [together with the database](../../docs/03-operations.md#backup-dos-anexos).
+Attachments are not part of the JSON backup, offline copies, or desktop sync. The server backup below covers them.
+
+## Server backup
+
+The optional `backup` service copies the whole database, covering every account, and all attachments to a Cloudflare R2 bucket once a day. The database dump goes to an encrypted Restic repository, and the attachments, already encrypted by the app, are mirrored as they are. Restoring brings back the whole installation, never a single account. To turn it on, create the bucket and an R2 token, add `COMPOSE_PROFILES=backup` and the `BACKUP_S3_*` variables to the environment file, and follow [Backup on Cloudflare R2](../../docs/03-operations.md#backup-no-cloudflare-r2). That section also covers restoring and upgrading an existing installation.
 
 ## Update and stop
 
-Before updating, create a [backup](../../docs/03-operations.md#backup-e-restauração-isolada). Then:
+Before updating, make sure there is a recent [backup](../../docs/03-operations.md#backup-no-cloudflare-r2), for example with `docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup run`. Then:
 
 ```sh
 git pull

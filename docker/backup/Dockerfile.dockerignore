@@ -1,0 +1,4 @@
+# A imagem de backup só precisa destes dois arquivos.
+*
+!docker/backup/feito-backup.sh
+!scripts/postgres-maintenance.sql

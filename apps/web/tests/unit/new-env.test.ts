@@ -60,7 +60,12 @@ describe("new-env.sh", () => {
       [
         "# PostgreSQL e credenciais das roles", "POSTGRES_PORT", "POSTGRES_BOOTSTRAP_PASSWORD",
         "POSTGRES_MIGRATOR_PASSWORD", "POSTGRES_APP_PASSWORD", "POSTGRES_AUTH_PASSWORD",
-        "POSTGRES_IDENTITY_ADMIN_PASSWORD",
+        "POSTGRES_IDENTITY_ADMIN_PASSWORD", "POSTGRES_BACKUP_PASSWORD",
+      ].join("\n"),
+      [
+        "# Backup no R2: ative com COMPOSE_PROFILES=backup e preencha o destino",
+        "GARAGE_BACKUP_ACCESS_KEY", "GARAGE_BACKUP_SECRET_KEY", "RESTIC_PASSWORD",
+        "BACKUP_S3_ENDPOINT", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY", "BACKUP_S3_SECRET_KEY",
       ].join("\n"),
       ["# Endereço do Garage para execução sem Docker", "GARAGE_PORT", "ATTACHMENT_STORAGE_URL"].join("\n"),
       [
@@ -77,6 +82,10 @@ describe("new-env.sh", () => {
     expect(env.ATTACHMENT_SECRET_KEY).toMatch(/^[0-9a-f]{64}$/);
     expect(env.GARAGE_RPC_SECRET).toMatch(/^[0-9a-f]{64}$/);
     expect(env.GARAGE_RPC_SECRET).not.toBe(env.ATTACHMENT_SECRET_KEY);
+    // O backup lê o Garage com uma chave própria, que só recebe permissão de leitura.
+    expect(env.GARAGE_BACKUP_ACCESS_KEY).toMatch(/^GK[0-9a-f]{32}$/);
+    expect(env.GARAGE_BACKUP_ACCESS_KEY).not.toBe(env.ATTACHMENT_ACCESS_KEY);
+    expect(env.GARAGE_BACKUP_SECRET_KEY).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("generates the four direct URLs from a project reference", () => {

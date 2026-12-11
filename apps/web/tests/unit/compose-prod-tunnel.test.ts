@@ -11,6 +11,7 @@ const origin = "https://feito.example.org";
 type Volume = { type: string; source: string; target: string };
 type Service = {
   image: string;
+  read_only?: boolean;
   platform?: string;
   ports?: unknown[];
   networks?: Record<string, unknown>;
@@ -44,6 +45,7 @@ describe("compose.prod.tunnel.yaml", () => {
       POSTGRES_APP_PASSWORD: "senha-app",
       POSTGRES_AUTH_PASSWORD: "senha-auth",
       POSTGRES_IDENTITY_ADMIN_PASSWORD: "senha-admin",
+      POSTGRES_BACKUP_PASSWORD: "senha-backup",
       GARAGE_RPC_SECRET: "segredo-rpc",
       ATTACHMENT_ACCESS_KEY: "GK1",
       ATTACHMENT_SECRET_KEY: "segredo-s3",
@@ -142,6 +144,59 @@ describe("compose.prod.tunnel.yaml", () => {
     });
     expect(garage.environment.GARAGE_DEFAULT_SECRET_KEY).toBe("segredo-s3");
     expect(migrate.environment.ATTACHMENT_SECRET_KEY).toBeUndefined();
+  });
+
+  it("deixa o backup desligado sem o perfil e sem exigir o destino", () => {
+    writeEnv();
+    const { backup, "backup-restore": restore } = project([]).services;
+
+    expect(backup).toBeUndefined();
+    expect(restore).toBeUndefined();
+  });
+
+  it("liga o backup pelo perfil no arquivo de ambiente, com credenciais só de leitura", () => {
+    writeEnv({
+      COMPOSE_PROFILES: "backup",
+      GARAGE_BACKUP_ACCESS_KEY: "GK2",
+      GARAGE_BACKUP_SECRET_KEY: "segredo-leitura",
+      RESTIC_PASSWORD: "senha-restic",
+      BACKUP_S3_ENDPOINT: "https://conta.r2.cloudflarestorage.com",
+      BACKUP_S3_BUCKET: "feito-backup",
+      BACKUP_S3_ACCESS_KEY: "chave-r2",
+      BACKUP_S3_SECRET_KEY: "segredo-r2",
+    });
+    const { backup, app } = project([]).services;
+
+    expect(backup.image).toBe("ghcr.io/danilo-alm/feito-backup:latest");
+    expect(backup.platform).toBe("linux/amd64");
+    expect(backup.read_only).toBe(true);
+    expect(backup.ports ?? []).toEqual([]);
+    expect(Object.keys(backup.networks ?? {})).toEqual(Object.keys(app.networks ?? {}));
+    expect(backup.environment).toMatchObject({
+      PGHOST: "postgres", PGUSER: "feito_backup", PGPASSWORD: "senha-backup",
+      GARAGE_URL: "http://garage:3900/feito-attachments", GARAGE_ACCESS_KEY: "GK2", GARAGE_SECRET_KEY: "segredo-leitura",
+      BACKUP_S3_BUCKET: "feito-backup", RESTIC_PASSWORD: "senha-restic", BACKUP_TIME: "03:00", TZ: "UTC",
+      // No máximo um mês: 7 dias, 4 semanas e o fim do mês anterior.
+      BACKUP_KEEP_DAILY: "7", BACKUP_KEEP_WEEKLY: "4", BACKUP_KEEP_MONTHLY: "2",
+    });
+    // A chave de escrita do app e as KEKs não chegam ao backup.
+    expect(Object.values(backup.environment)).not.toContain("segredo-s3");
+    expect(backup.environment.DATA_KEK_V1).toBeUndefined();
+    expect(backup.depends_on).toEqual({
+      migrate: expect.objectContaining({ condition: "service_completed_successfully" }),
+      garage: expect.objectContaining({ condition: "service_healthy" }),
+    });
+  });
+
+  it("restaura com o superusuário do bootstrap e a chave de escrita, sem esperar a migração", () => {
+    writeEnv();
+    const restore = project(["restore"]).services["backup-restore"];
+
+    expect(restore.image).toBe("ghcr.io/danilo-alm/feito-backup:latest");
+    expect(restore.environment).toMatchObject({
+      PGUSER: "postgres", PGPASSWORD: "senha-bootstrap", GARAGE_ACCESS_KEY: "GK1", GARAGE_SECRET_KEY: "segredo-s3",
+    });
+    expect(Object.keys(restore.depends_on ?? {}).sort()).toEqual(["garage", "postgres"]);
   });
 
   it.each([

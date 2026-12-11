@@ -6,6 +6,7 @@
 # obtém certificado via ACME nas portas 80/443; localhost ou IP usa a CA interna.
 # O Next.js e o PostgreSQL não publicam portas no host.
 # O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
+# O backup no R2 é opcional: COMPOSE_PROFILES=backup no arquivo de ambiente sobe o serviço `backup`.
 name: feito
 
 x-runtime-env: &runtime-env
@@ -26,6 +27,26 @@ x-attachment-env: &attachment-env
   ATTACHMENT_STORAGE_URL: http://garage:3900/feito-attachments
   ATTACHMENT_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:?Defina ATTACHMENT_ACCESS_KEY}
   ATTACHMENT_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:?Defina ATTACHMENT_SECRET_KEY}
+
+# Destino do backup e chave do repositório Restic. Sem `:?`: o Compose interpola até os serviços
+# de perfis desligados, e o próprio serviço recusa rodar sem estes valores.
+x-backup-env: &backup-env
+  BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+  BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+  BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
+  BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
+  BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
+  RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+  GARAGE_URL: http://garage:3900/feito-attachments
+  PGHOST: postgres
+  PGDATABASE: feito
+
+x-backup-image: &backup-image
+  image: ghcr.io/danilo-alm/feito-backup:latest
+  platform: *image-platform
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 services:
   postgres:
@@ -123,9 +144,64 @@ services:
       garage:
         condition: service_healthy
 
+  # Backup diário do banco inteiro e dos anexos de todas as contas (perfil `backup`).
+  # Lê o banco como feito_backup e o Garage com uma chave só de leitura.
+  #   docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" exec backup feito-backup run
+  backup:
+    <<: *backup-image
+    profiles: ["backup"]
+    environment:
+      <<: *backup-env
+      BACKUP_TIME: ${BACKUP_TIME:-03:00}
+      TZ: ${BACKUP_TZ:-UTC}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-2}
+      GARAGE_ACCESS_KEY: ${GARAGE_BACKUP_ACCESS_KEY:-}
+      GARAGE_SECRET_KEY: ${GARAGE_BACKUP_SECRET_KEY:-}
+      PGUSER: feito_backup
+      PGPASSWORD: ${POSTGRES_BACKUP_PASSWORD:-}
+    volumes:
+      - backup-state:/var/lib/feito-backup
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "feito-backup", "health"]
+      interval: 5m
+      timeout: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      garage:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Restauração numa instalação com volumes vazios, antes do primeiro `up`:
+  #   docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" run --rm backup-restore restore latest
+  # Usa o superusuário do bootstrap e a chave de escrita do app, que o serviço `backup` não recebe.
+  backup-restore:
+    <<: *backup-image
+    profiles: ["restore"]
+    command: ["snapshots"]
+    environment:
+      <<: *backup-env
+      GARAGE_ACCESS_KEY: ${ATTACHMENT_ACCESS_KEY:?Defina ATTACHMENT_ACCESS_KEY}
+      GARAGE_SECRET_KEY: ${ATTACHMENT_SECRET_KEY:?Defina ATTACHMENT_SECRET_KEY}
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_BOOTSTRAP_PASSWORD:?Defina POSTGRES_BOOTSTRAP_PASSWORD}
+    tmpfs:
+      - /tmp
+      - /var/lib/feito-backup:uid=999,gid=999,mode=0700
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+
 volumes:
   pgdata:
   garage-meta:
   garage-data:
   caddy-data:
   caddy-config:
+  backup-state:

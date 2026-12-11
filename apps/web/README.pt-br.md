@@ -53,11 +53,15 @@ A interface segue o idioma do navegador e usa inglês quando ele não é ofereci
 
 Os anexos ficam guardados, cifrados, em um contêiner do [Garage](https://garagehq.deuxfleurs.fr/) que só a rede interna alcança. O `new-env.sh` já grava as credenciais. Cada arquivo pode ter até 50 MiB por padrão (`ATTACHMENT_MAX_BYTES`, em bytes, até 200 MiB).
 
-Os anexos não entram no backup em JSON, nas cópias offline nem na sincronização do desktop. Faça o backup dos volumes do Garage [junto com o banco](../../docs/03-operations.md#backup-dos-anexos).
+Os anexos não entram no backup em JSON, nas cópias offline nem na sincronização do desktop. O backup do servidor, abaixo, inclui os anexos.
+
+## Backup do servidor
+
+O serviço opcional `backup` copia uma vez por dia o banco inteiro, de todas as contas, e todos os anexos para um bucket do Cloudflare R2. O dump do banco vai para um repositório Restic cifrado, e os anexos, já cifrados pelo app, são espelhados como estão. A restauração traz de volta a instalação inteira, nunca uma conta isolada. Para ligar, crie o bucket e um token do R2, acrescente `COMPOSE_PROFILES=backup` e as variáveis `BACKUP_S3_*` ao arquivo de ambiente e siga [Backup no Cloudflare R2](../../docs/03-operations.md#backup-no-cloudflare-r2). A mesma seção explica como restaurar e como atualizar uma instalação existente.
 
 ## Atualizar e parar
 
-Antes de atualizar, faça um [backup](../../docs/03-operations.md#backup-e-restauração-isolada). Depois:
+Antes de atualizar, confira que há um [backup](../../docs/03-operations.md#backup-no-cloudflare-r2) recente, por exemplo com `docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup run`. Depois:
 
 ```sh
 git pull

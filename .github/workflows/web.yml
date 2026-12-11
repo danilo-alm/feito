@@ -65,9 +65,12 @@ jobs:
         run: |
           for file in compose.prod.yaml; do
             echo "Validando $file"
-            docker compose -f "$file" --env-file "$RUNNER_TEMP/test.env" --profile tools config --format json |
+            docker compose -f "$file" --env-file "$RUNNER_TEMP/test.env" \
+              --profile tools --profile backup --profile restore config --format json |
               jq -e '.services |
                 .app.image == "ghcr.io/danilo-alm/feito:latest" and
+                .backup.image == "ghcr.io/danilo-alm/feito-backup:latest" and
+                ."backup-restore".image == .backup.image and
                 .migrate.image == "ghcr.io/danilo-alm/feito-tools:latest" and
                 .cli.image == .migrate.image and
                 ."attachments-cli".image == .migrate.image and
@@ -102,6 +105,12 @@ jobs:
         run: |
           set -a; . "$RUNNER_TEMP/test.env"; set +a
           pnpm test:coverage
+
+      # O bucket do R2 é substituído por um segundo bucket no Garage descartável.
+      - name: Ensaiar backup e restauração
+        run: |
+          docker build -f docker/backup/Dockerfile -t feito-backup:ci .
+          docker/backup/roundtrip.sh "$RUNNER_TEMP/test.env" feito-backup:ci feito-test
 
       - name: Instalar Chromium headless
         run: pnpm --filter @feito/web exec playwright install --with-deps --only-shell chromium
@@ -151,8 +160,12 @@ jobs:
         include:
           - image: feito
             target: prod
+            file: Dockerfile
           - image: feito-tools
             target: tools
+            file: Dockerfile
+          - image: feito-backup
+            file: docker/backup/Dockerfile
     steps:
       - uses: actions/checkout@v4
 
@@ -178,6 +191,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}

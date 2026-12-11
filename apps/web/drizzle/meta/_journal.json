@@ -43,6 +43,13 @@
       "when": 1796871093864,
       "tag": "0005_attachment_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797008399316,
+      "tag": "0006_backup_role",
+      "breakpoints": true
     }
   ]
 }

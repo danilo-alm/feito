@@ -21,13 +21,14 @@ esac
 [ -f "$env_file" ] && [ -r "$env_file" ] || fail "Não foi possível ler $env_file."
 
 unset MIGRATION_DATABASE_URL POSTGRES_MIGRATOR_PASSWORD POSTGRES_APP_PASSWORD \
-  POSTGRES_AUTH_PASSWORD POSTGRES_IDENTITY_ADMIN_PASSWORD
+  POSTGRES_AUTH_PASSWORD POSTGRES_IDENTITY_ADMIN_PASSWORD POSTGRES_BACKUP_PASSWORD
 # Carrega o arquivo privado gerado por new-env.sh e repassa apenas as senhas das roles.
 . "$env_file"
 : "${POSTGRES_MIGRATOR_PASSWORD:?Defina POSTGRES_MIGRATOR_PASSWORD no arquivo.}"
 : "${POSTGRES_APP_PASSWORD:?Defina POSTGRES_APP_PASSWORD no arquivo.}"
 : "${POSTGRES_AUTH_PASSWORD:?Defina POSTGRES_AUTH_PASSWORD no arquivo.}"
 : "${POSTGRES_IDENTITY_ADMIN_PASSWORD:?Defina POSTGRES_IDENTITY_ADMIN_PASSWORD no arquivo.}"
+: "${POSTGRES_BACKUP_PASSWORD:?Defina POSTGRES_BACKUP_PASSWORD no arquivo.}"
 
 case ${MIGRATION_DATABASE_URL-} in
   postgres://*|postgresql://*) migration_url=${MIGRATION_DATABASE_URL#*://} ;;
@@ -66,7 +67,7 @@ fi
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 export POSTGRES_MIGRATOR_PASSWORD POSTGRES_APP_PASSWORD \
-  POSTGRES_AUTH_PASSWORD POSTGRES_IDENTITY_ADMIN_PASSWORD
+  POSTGRES_AUTH_PASSWORD POSTGRES_IDENTITY_ADMIN_PASSWORD POSTGRES_BACKUP_PASSWORD
 PGSSLMODE=require
 export PGSSLMODE
 
@@ -86,7 +87,7 @@ esac
 
 exec docker run --rm -it \
   -e POSTGRES_MIGRATOR_PASSWORD -e POSTGRES_APP_PASSWORD \
-  -e POSTGRES_AUTH_PASSWORD -e POSTGRES_IDENTITY_ADMIN_PASSWORD -e PGSSLMODE \
+  -e POSTGRES_AUTH_PASSWORD -e POSTGRES_IDENTITY_ADMIN_PASSWORD -e POSTGRES_BACKUP_PASSWORD -e PGSSLMODE \
   --volume "$script_dir/postgres-init.sql:/postgres-init.sql:ro" "$@" \
   postgres:18 \
   psql -X -W --single-transaction --set=feito_external=1 \
