@@ -165,7 +165,7 @@ describe("portable export and restoration", () => {
     const next = await payload<{ task: Task }>(await target("POST", `/tasks/${restored.id}/complete`, {
       revision: restored.revision, occurrenceId: restored.occurrenceId,
     }));
-    expect(next.task).toMatchObject({ dueDate: "2027-03-31", dueTime: "08:00" });
+    expect(next.task).toMatchObject({ dueDate: "2027-03-31", dueTime: "10:00" });
 
     const now = Date.now();
     vi.spyOn(Date, "now").mockReturnValue(now + 16 * 60 * 1000);

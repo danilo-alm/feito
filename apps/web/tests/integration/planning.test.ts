@@ -89,7 +89,7 @@ describe("recurring occurrences", () => {
     expect((await payload<Today>(await call("GET", "/views/today?includeCompleted=true"))).completedToday).toEqual([]);
   });
 
-  it("preserves the nominal date and ID on a one-off reschedule and restores the weekly rule time", async () => {
+  it("preserves the nominal date and ID on reschedule and updates the weekly rule time", async () => {
     now("2026-11-15T18:30:00Z");
     const call = await accountFixture();
     const root = await newTask(call, "Semanal");
@@ -99,12 +99,12 @@ describe("recurring occurrences", () => {
     }));
     expect(shifted).toMatchObject({
       occurrenceId: series.occurrenceId, dueDate: "2026-11-15", dueTime: "06:00",
-      recurrenceRule: { nominalDate: "2026-11-16", time: "14:30" },
+      recurrenceRule: { nominalDate: "2026-11-16", time: "06:00" },
     });
     await failure(await call("PATCH", `/tasks/${root.id}`, { revision: shifted.revision, dueDate: null }),
       422, "VALIDATION_FAILED");
     const advanced = await completeOccurrence(call, shifted);
-    expect(advanced.task).toMatchObject({ dueDate: "2026-11-23", dueTime: "14:30" });
+    expect(advanced.task).toMatchObject({ dueDate: "2026-11-23", dueTime: "06:00" });
     expect((await getTaskById(call, root.id)).recurrenceRule?.nominalDate).toBe("2026-11-23");
   });
 
@@ -128,7 +128,7 @@ describe("recurring occurrences", () => {
     await payload(await call("POST", path, input));
     expect(await getTaskById(call, series.id)).toMatchObject({
       occurrenceId: shifted.occurrenceId, dueDate: shifted.dueDate, dueTime: "06:00",
-      recurrenceRule: { nominalDate: shifted.recurrenceRule!.nominalDate, time: "09:30" },
+      recurrenceRule: { nominalDate: shifted.recurrenceRule!.nominalDate, time: "06:00" },
     });
     expect(await historyRows(call, series.id)).toHaveLength(0);
     const reopened = await getTaskById(call, series.id);
