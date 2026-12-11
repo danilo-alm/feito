@@ -10,12 +10,12 @@ import {
 import { flushSync } from "react-dom";
 import { useRouter } from "../navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { api, ApiFailure, errorMessage } from "../client/api";
+import { api, ApiFailure } from "../client/api";
 import { tagColor } from "../client/colors";
 import { applySavedProject, restyleProject } from "../client/project-mutations";
 import { editKey, insertKey, useEditorOpen } from "../client/editor-store";
 import { sidewaysScroll } from "../client/sideways-scroll";
-import { getQueryData, invalidate, setQueryData, useQuery } from "../client/store";
+import { getQueryData, setQueryData, useQuery } from "../client/store";
 import {
   boardColumns, keyboardPlan, maxOverviewDepth, menuActions, originSlot, resolveSlot, sectionName, slotRows, taskBranch, taskMap,
   unnamedColumnTitle, type KeyAction, type Plan, type Slot,
@@ -34,6 +34,7 @@ import { BoardFrame } from "./board-frame";
 import { Collapse, flipFrom, motionMs, refreshFlip, useReadReveal } from "./motion";
 import { IconArchive, IconBan, IconEdit, IconGlobe, IconGrip, IconInbox, IconMore, IconPlus, IconDownload, IconTrash, IconUpload } from "./icons";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
+import { useDeleteProject } from "./project-delete";
 import { NamedDetailsForm, useProjectDetailsDialog } from "./named-details";
 import { usePageFilter } from "./page-filter";
 import { ProjectEmptyState } from "./project-empty-state";
@@ -127,6 +128,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
   const [importDialog, openImport] = useImportDialog();
   const [exportDialog, openExport] = useExportDialog();
+  const deleteProject = useDeleteProject();
 
   useEffect(() => {
     // A transição de altura move as linhas sem alterar o DOM que o FLIP observa.
@@ -482,23 +484,8 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
         if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects })) router.push("/today");
       } },
     "separator",
-    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
-      const ok = await app.confirm({
-        title: t("Excluir “{0}”?", [project.name]),
-        body: t("Só projetos sem tarefas, ativas ou concluídas, podem ser excluídos. Seções vazias vão junto."),
-        confirmLabel: t("Excluir projeto"), danger: true,
-      });
-      if (!ok) return;
-      try {
-        await api.projects.remove(project.id, project.revision);
-        toast(t("Projeto excluído"));
-        await invalidate(refreshProjects);
-        router.push("/today");
-      } catch (error) {
-        toast(error instanceof ApiFailure && error.code === "PROJECT_NOT_EMPTY"
-          ? t("O projeto ainda tem tarefas. Arquive-o ou mova as tarefas antes.") : errorMessage(error), { bad: true });
-      }
-    } },
+    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove,
+      onSelect: () => deleteProject(project, { leave: true }) },
   ];
 
   const renderTask = (task: TaskItem, variant: "row" | "card", depth: number) => (

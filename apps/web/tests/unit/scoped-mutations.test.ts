@@ -343,6 +343,42 @@ describe("gravações por escopo: teste diferencial", () => {
     await diffCall("DELETE", `/projects/${active.id}?revision=${projectRevision(active.id)}`);
   });
 
+  it("exclui projeto que só tem tarefas concluídas, junto com elas", async () => {
+    const project = await create("/projects", { name: "Concluído" });
+    const section = await create(`/projects/${project.id}/sections`, { name: "Seção" });
+    const label = await create("/labels", { name: "feita" });
+    const done = await create("/tasks", { title: "Feita", projectId: project.id, sectionId: section.id, labelIds: [label.id] });
+    const child = await create("/tasks", { title: "Filha feita", parentId: done.id });
+    await create(`/tasks/${child.id}/comments`, { body: "Comentário" });
+    const other = await create("/tasks", { title: "Fica", labelIds: [label.id] });
+    await diffCall("POST", `/tasks/${done.id}/complete`, { revision: taskRevision(done.id), includeChildren: true });
+
+    const deleted = await diffCall("DELETE", `/projects/${project.id}?revision=${projectRevision(project.id)}`);
+    expect(deleted.status).toBe(204);
+    expect(workspace.projects.some((record) => record.id === project.id)).toBe(false);
+    expect(workspace.tasks.map((task) => task.id)).not.toContain(done.id);
+    expect(workspace.tasks.map((task) => task.id)).not.toContain(child.id);
+    expect(workspace.tasks.map((task) => task.id)).toContain(other.id);
+    expect(workspace.comments.some((comment) => comment.taskId === child.id)).toBe(false);
+  });
+
+  it("exclui projeto com tarefas abertas só com withTasks", async () => {
+    const project = await create("/projects", { name: "Aberto" });
+    const label = await create("/labels", { name: "aberta" });
+    const open = await create("/tasks", { title: "Aberta", projectId: project.id, labelIds: [label.id] });
+    const child = await create("/tasks", { title: "Filha aberta", parentId: open.id });
+    await create(`/tasks/${child.id}/comments`, { body: "Comentário" });
+    const other = await create("/tasks", { title: "Fica", labelIds: [label.id] });
+
+    expect(errorCode(await diffCall("DELETE", `/projects/${project.id}?revision=${projectRevision(project.id)}`))).toBe("PROJECT_NOT_EMPTY");
+    const deleted = await diffCall("DELETE", `/projects/${project.id}?revision=${projectRevision(project.id)}&withTasks=true`);
+    expect(deleted.status).toBe(204);
+    expect(workspace.tasks.map((task) => task.id)).toEqual(expect.not.arrayContaining([open.id, child.id]));
+    expect(workspace.tasks.map((task) => task.id)).toContain(other.id);
+    expect(workspace.taskLabels.some(([taskId]) => taskId === open.id)).toBe(false);
+    expect(workspace.comments.some((comment) => comment.taskId === child.id)).toBe(false);
+  });
+
   it("rejeita ID gerado já existente em tarefas, projetos, seções e etiquetas", async () => {
     const project = await create("/projects", { name: "Base" });
     const section = await create(`/projects/${project.id}/sections`, { name: "S1" });

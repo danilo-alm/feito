@@ -104,6 +104,11 @@ selected_task_ids(id) AS (
     FROM json_each(?3, '$.tasks') AS s
     JOIN tasks AS t ON t.space_id = ?1 AND t.layer = ?2 AND t.section_id = s.value ->> '$.section'
     WHERE json_type(s.value, '$.section') = 'text'
+    UNION
+    SELECT t.id
+    FROM json_each(?3, '$.tasks') AS s
+    JOIN tasks AS t ON t.space_id = ?1 AND t.layer = ?2 AND t.project_id = s.value ->> '$.project'
+    WHERE json_type(s.value, '$.project') = 'text'
 ),
 loaded_tasks AS (
     SELECT t.* FROM tasks AS t

@@ -179,7 +179,8 @@ export const api = {
     unarchive: (id: string, revision: number) =>
       request<ProjectSummary>("POST", `/projects/${enc(id)}/unarchive`, { revision }),
     move: (id: string, move: ProjectMove) => request<{ projectIds: string[] }>("POST", `/projects/${enc(id)}/move`, move),
-    remove: (id: string, revision: number) => request<void>("DELETE", `/projects/${enc(id)}${query({ revision })}`),
+    remove: (id: string, revision: number, withTasks = false) =>
+      request<void>("DELETE", `/projects/${enc(id)}${query({ revision, withTasks: withTasks || undefined })}`),
     share: (id: string) => request<ProjectShare>("GET", `/projects/${enc(id)}/share`),
     enableShare: (id: string) => request<ProjectShare>("PUT", `/projects/${enc(id)}/share`),
     disableShare: (id: string) => request<void>("DELETE", `/projects/${enc(id)}/share`),

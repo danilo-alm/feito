@@ -57,6 +57,17 @@ describe("projects and navigation", () => {
     expect((await page(call, first.id, "?includeCompleted=true")).tasks).toEqual(expectedTasks);
     const notEmpty = await failure(await call("DELETE", `/projects/${first.id}?revision=${restored.revision}`), 409, "PROJECT_NOT_EMPTY");
     expect(notEmpty.details).toEqual({ activeCount: 1, completedCount: 1 });
+    // Concluídas não impedem a exclusão: saem junto com o projeto.
+    await completeTaskById(call, await getTaskById(call, active.id));
+    const current = (await page(call, first.id)).project;
+    expect((await call("DELETE", `/projects/${first.id}?revision=${current.revision}`)).status).toBe(204);
+    await failure(await call("GET", `/projects/${first.id}`), 404, "NOT_FOUND");
+    // Abertas só saem com withTasks.
+    const second = projects[1];
+    const open = await newTask(call, "Aberta", { projectId: second.id });
+    await failure(await call("DELETE", `/projects/${second.id}?revision=${second.revision}`), 409, "PROJECT_NOT_EMPTY");
+    expect((await call("DELETE", `/projects/${second.id}?revision=${second.revision}&withTasks=true`)).status).toBe(204);
+    await failure(await call("GET", `/tasks/${open.id}`), 404, "NOT_FOUND");
   });
 
   it("protects Inbox and applies project revisions and view preferences", async () => {

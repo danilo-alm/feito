@@ -168,6 +168,7 @@ export const projectListQuery = z.strictObject({ status: z.enum(["active", "arch
 export const projectPageQuery = z.strictObject({ includeCompleted: queryBool.optional() });
 export const deleteQuery = z.strictObject({ revision: revisionQuery });
 export const taskDeleteQuery = deleteQuery.extend({ withChildren: queryBool.optional() });
+export const projectDeleteQuery = deleteQuery.extend({ withTasks: queryBool.optional() });
 
 const sectionAnchor = { afterSectionId: entityId.optional(), beforeSectionId: entityId.optional() };
 const atMostOneSectionAnchor = (input: { afterSectionId?: string; beforeSectionId?: string }) =>

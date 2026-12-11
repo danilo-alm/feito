@@ -11,7 +11,7 @@ import { validation } from "./product-rules";
 import { preferencesPatch } from "../validation/preferences";
 import { editFocusInput, focusCommandInput, focusHistoryQuery, nextFocusInput, startFocusInput } from "../validation/focus";
 import {
-  completedQuery, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
+  completedQuery, completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput, projectDeleteQuery,
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, labelTasksQuery, nameInput, projectListQuery,
   orderMoveInput, projectMoveInput, projectPageQuery, projectViewPatch, revisionInput, searchInput, sectionMoveInput, setRecurrenceInput,
   taskDeleteQuery, taskMoveInput, todayQuery, undoTaskCompletionInput, upcomingQuery,
@@ -223,7 +223,8 @@ async function projectRoute({ access, method, url, body }: RouteRequest, idText?
       return json(await editProject(access, id, revision, patch));
     }
     if (method === "DELETE") {
-      await deleteProject(access, id, parse(deleteQuery, query).revision);
+      const { revision, withTasks } = parse(projectDeleteQuery, query);
+      await deleteProject(access, id, revision, withTasks);
       return json(null, 204);
     }
   }

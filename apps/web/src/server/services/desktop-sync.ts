@@ -8,7 +8,7 @@ import { ApiError } from "@/server/errors";
 import { preferencesPatch } from "@feito/core/validation/preferences";
 import { starterInput } from "@feito/core/product/starter";
 import {
-  completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput,
+  completeTaskInput, createCommentInput, createProjectInput, createSectionInput, createTaskInput, deleteQuery, editNameInput, projectDeleteQuery,
   editCommentInput, editNamedDetailsInput, editProjectInput, editTaskInput, entityId, instant, nameInput, orderMoveInput, projectMoveInput, projectViewPatch,
   revisionInput, sectionMoveInput, setRecurrenceInput, taskDeleteQuery, taskMoveInput, undoTaskCompletionInput,
 } from "@feito/core/validation/product";
@@ -191,8 +191,10 @@ function dispatch(access: ProductAccess, operation: DesktopOperation, input: Inp
           const { revision, ...patch } = validate(input.body, editProjectInput);
           return editProject(bind(), id, revision, patch);
         }
-        case "DELETE":
-          return deleteProject(bind(), id, validate(query, deleteQuery).revision);
+        case "DELETE": {
+          const { revision, withTasks } = validate(query, projectDeleteQuery);
+          return deleteProject(bind(), id, revision, withTasks);
+        }
         case "PATCH view":
           return updateProjectView(bind(), id, validate(input.body, projectViewPatch));
         case "POST archive":

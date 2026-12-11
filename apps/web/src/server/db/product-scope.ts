@@ -65,6 +65,7 @@ export async function loadScopedProduct(
     subtrees: new Set<string>(),
     sections: new Set<string>(),
     sectionTasks: new Set<string>(),
+    projectTasks: new Set<string>(),
     labelLinks: new Set<string>(),
     ids: new Set<string>(),
   };
@@ -177,6 +178,12 @@ export async function loadScopedProduct(
         ));
         for (const row of rows) taskRows.set(row.id, row);
       }
+    } else if ("project" in selector) {
+      coverage.projectTasks.add(selector.project);
+      const rows = await tx.select().from(tasks).where(and(
+        eq(tasks.tenantId, tenantId), eq(tasks.projectId, selector.project),
+      ));
+      for (const row of rows) taskRows.set(row.id, row);
     }
   }
 

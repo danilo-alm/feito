@@ -36,6 +36,8 @@ export type Coverage = {
   sections: ReadonlySet<string>;
   /** Sections with every task loaded, at any depth. */
   sectionTasks: ReadonlySet<string>;
+  /** Projects with every task loaded, at any depth and in any section. */
+  projectTasks: ReadonlySet<string>;
   /** Labels with every task link loaded. */
   labelLinks: ReadonlySet<string>;
   /** Generated IDs checked against stored records. The ones found are in `existing`. */
@@ -77,7 +79,7 @@ const noCounts = new Map<string, number>();
 /** Scope fields of a product read in full: helpers walk the maps and compute the counts from them. */
 export const fullScope: Pick<Product, "coverage" | "counts" | "existing"> = {
   coverage: {
-    all: true, groups: none, children: none, subtrees: none, sections: none, sectionTasks: none, labelLinks: none, ids: none,
+    all: true, groups: none, children: none, subtrees: none, sections: none, sectionTasks: none, projectTasks: none, labelLinks: none, ids: none,
   },
   counts: { activeByProject: noCounts, totalByProject: noCounts, bySection: noCounts, activeByLabel: noCounts },
   existing: none,

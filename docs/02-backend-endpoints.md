@@ -48,7 +48,7 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 409 | `REVISION_CONFLICT` | Revisão desatualizada. |
 | 409 | `TASK_COMPLETED` | Edição ou movimento de tarefa concluída sem reabrir. |
 | 409 | `PROJECT_ARCHIVED` | Mutação em projeto arquivado ou em suas seções e tarefas. |
-| 409 | `PROJECT_NOT_EMPTY` | Exclusão de projeto com tarefas ativas ou concluídas. |
+| 409 | `PROJECT_NOT_EMPTY` | Exclusão de projeto com tarefas abertas sem `withTasks=true`. |
 | 409 | `HAS_ACTIVE_CHILDREN` | Conclusão de uma tarefa com descendentes ativos sem `includeChildren`. |
 | 409 | `HAS_CHILDREN` | Exclusão de pai sem `withChildren=true`. |
 | 409 | `SORT_NOT_MANUAL` | Reordenação por posição com o projeto em ordenação automática. |
@@ -218,7 +218,7 @@ A descrição do projeto é opcional e aceita até 500 caracteres Unicode na cri
 | `POST /api/v1/projects/{id}/move` | 2 | `{ beforeId? \| afterId?, parentId? }`. A âncora é outro projeto com o mesmo principal; sem âncora, vai para o fim dos irmãos. `parentId` troca o projeto principal (`null` leva ao topo); ausente, mantém o atual. Os subprojetos acompanham o projeto. | `200 { projectIds }` com a nova ordem em árvore dos projetos ativos. Sem `revision`: vale a última escrita. Caixa de entrada: `422 INBOX_PROTECTED`; arquivado: `409 PROJECT_ARCHIVED`; âncora fora dos irmãos: `422 INVALID_ANCHOR`; principal inválido, como em `PATCH`: `422 INVALID_PARENT`. |
 | `POST /api/v1/projects/{id}/archive` | 2 | `{ revision }` | `200 ProjectSummary`. Caixa de entrada: `422 INBOX_PROTECTED`. |
 | `POST /api/v1/projects/{id}/unarchive` | 2 | `{ revision }` | `200 ProjectSummary`. Tarefas voltam com os mesmos estados, datas e posições. |
-| `DELETE /api/v1/projects/{id}?revision=N` | 2 | Vazio. | `204`. Só sem tarefas ativas ou concluídas; seções vazias vão junto, e os subprojetos sobem para o topo. Senão `409 PROJECT_NOT_EMPTY` com `{ activeCount, completedCount }`. |
+| `DELETE /api/v1/projects/{id}?revision=N&withTasks=true` | 2 | Vazio. | `204`. As tarefas concluídas e as seções vão junto, com comentários e anexos, e os subprojetos sobem para o topo. Tarefas abertas também vão junto só com `withTasks=true`; sem ele, `409 PROJECT_NOT_EMPTY` com `{ activeCount, completedCount }`. |
 
 ```ts
 type ProjectPage = {
