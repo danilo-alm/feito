@@ -12,7 +12,9 @@ for (const mobile of [false, true]) {
       : { viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
     test("the hero mascot waits and bounces off the side when thrown", async ({ page }) => {
-      await page.clock.install();
+      const clockStart = new Date("2026-01-01T12:00:00Z");
+      await page.clock.install({ time: clockStart });
+      await page.clock.pauseAt(new Date(clockStart.getTime() + 100));
       await page.addInitScript(() => { Math.random = () => 0.5; });
       await page.goto("/pt-BR/");
       const track = page.locator(".lp-lane-track");
