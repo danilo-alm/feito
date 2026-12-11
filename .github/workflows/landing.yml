@@ -17,6 +17,11 @@ on:
     workflows: [Desktop CI and Release]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag dos instaladores a exibir, incluindo versões beta
+        type: string
+        required: false
 
 concurrency:
   group: landing
@@ -75,6 +80,7 @@ jobs:
           LANDING_URL: ${{ steps.pages.outputs.origin }}
           LANDING_BASE: ${{ steps.pages.outputs.base_path }}/
           GITHUB_TOKEN: ${{ github.token }}
+          FEITO_RELEASE_TAG: ${{ inputs.release_tag }}
         run: pnpm build
 
       - name: Upload the site
