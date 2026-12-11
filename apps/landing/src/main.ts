@@ -36,7 +36,7 @@ function showLook() {
   $("[data-theme-toggle]")?.setAttribute("aria-pressed", String(theme === "dark"));
   for (const button of $$("[data-face-pick]")) button.setAttribute("aria-pressed", String(button.getAttribute("data-face-pick") === face));
   window.feitoShots?.(document);
-  syncMascot();
+  motion?.setPaused(face === "classic");
   demo.look();
 }
 
@@ -73,42 +73,24 @@ language?.addEventListener("change", () => {
 
 /* O passeio e a física são os do app. Aqui, o topo da abertura limita o arremesso. */
 
-const pause = $<HTMLButtonElement>("[data-pause]");
 const track = $<HTMLElement>(".lp-lane-track");
 const position = track?.querySelector<HTMLElement>(".mascot-pos");
 const grab = track?.querySelector<HTMLButtonElement>(".mascot-grab");
 const mascot = grab?.querySelector<HTMLElement>(".mascot");
 let mood: MascotMood = "idle";
-let paused = false;
 const motion = track && position && grab && mascot && mountMascotMotion({
   area: track,
   pos: position,
   button: grab,
   ceiling: track.closest<HTMLElement>(".lp-hero") ?? undefined,
   size: mascot.offsetWidth || Number.parseFloat(mascot.style.width),
+  walkSpeedMultiplier: 1.5,
   showPose(next, facing) {
     if (mood !== next) mascot.classList.replace(`mc-${mood}`, `mc-${next}`);
     mood = next;
     mascot.classList.toggle("mc-left", facing === "left");
   },
 });
-const [pauseLabel, playLabel] = JSON.parse(pause?.dataset.labels ?? "[]") as string[];
-function syncMascot() {
-  if (!pause || !track || !grab) return;
-  pause.hidden = reduceMotion.matches;
-  pause.setAttribute("aria-pressed", String(paused));
-  const label = pause.querySelector("[data-pause-label]");
-  if (label) label.textContent = paused ? playLabel : pauseLabel;
-  const stopped = paused && !reduceMotion.matches;
-  track.classList.toggle("is-paused", stopped);
-  grab.disabled = stopped;
-  motion?.setPaused(stopped || look().face === "classic");
-}
-pause?.addEventListener("click", () => {
-  paused = !paused;
-  syncMascot();
-});
-reduceMotion.addEventListener("change", syncMascot);
 
 /* Abas dos layouts de projeto, com setas, Home e End. */
 

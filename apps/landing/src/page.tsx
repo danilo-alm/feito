@@ -110,10 +110,6 @@ function Hero({ t, release }: { t: Copy; release: Release | null }) {
             </button>
           </div>
         </div>
-        <button type="button" className="lp-pause" aria-pressed="false" data-pause="" data-labels={JSON.stringify([t.pause, t.play])}>
-          <span className="lp-pause-on"><I.Pause /></span><span className="lp-pause-off"><I.Play /></span>
-          <span data-pause-label="">{t.pause}</span>
-        </button>
       </div>
     </section>
   );

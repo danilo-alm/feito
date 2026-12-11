@@ -50,13 +50,14 @@ type MascotMotionOptions = {
   button: HTMLButtonElement;
   ceiling?: HTMLElement;
   size: number;
+  walkSpeedMultiplier?: number;
   showPose: (mood: MascotMood, facing: Facing) => void;
   isNight?: () => boolean;
   onPoke?: () => void;
 };
 
 /** Passeio, reações e física compartilhados pelo app e pela landing estática. */
-export function mountMascotMotion({ area, pos, button, ceiling, size, showPose, isNight, onPoke }: MascotMotionOptions) {
+export function mountMascotMotion({ area, pos, button, ceiling, size, walkSpeedMultiplier = 1, showPose, isNight, onPoke }: MascotMotionOptions) {
   const state: Walk = { x: 24, y: 0, vx: 0, vy: 0, tilt: 0, target: 24, speed: 0, mood: "idle", facing: "right", wait: ticks(2, 5), until: 0 };
   let grab: Grab | null = null;
   let taps: number[] = [];
@@ -239,7 +240,7 @@ export function mountMascotMotion({ area, pos, button, ceiling, size, showPose, 
     }
     if (state.mood === "sleep" || Math.random() >= 0.12) {
       state.target = Math.round(between(0, max));
-      state.speed = between(1.2, 3);
+      state.speed = between(1.2, 3) * walkSpeedMultiplier;
       state.mood = Math.abs(state.target - state.x) > 4 ? "walk" : "idle";
       state.wait = state.mood === "idle" ? ticks(2, 5) : 0;
     } else {

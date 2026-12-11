@@ -42,17 +42,11 @@
 .lp-ver { font-size: 13.5px; color: var(--text-3); margin: 0; }
 .lp-ver a { font-weight: 600; }
 
-/* A faixa define o chão. Só o mascote e o botão de pausa recebem cliques. */
-.lp-lane { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 44px; height: 82px; padding: 0 var(--lp-pad); }
+/* A faixa define o chão. Só o mascote recebe cliques. */
+.lp-lane { display: grid; align-items: end; margin-top: 44px; height: 82px; padding: 0 var(--lp-pad); }
 .lp .lp-lane-track { position: relative; inset: auto; height: 72px; margin: 0; }
 .lp-lane-track .mascot-pos { --mascot-x: 24px; }
 .lp-lane-track .mascot { display: block; }
-.lp-lane-track.is-paused .mascot-pos, .lp-lane-track.is-paused .mascot * { animation: none; transition: none; }
-.lp-lane-track.is-paused .mascot-grab { pointer-events: none; }
-.lp-pause { position: relative; z-index: 6; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.lp-pause svg { width: 16px; height: 16px; }
-.lp-pause:hover { background: var(--hover); }
-.lp-pause[hidden] { display: none; }
 
 /* Seções */
 .lp-sec { padding: 112px 0; }
@@ -267,8 +261,6 @@
   .lp-hero h1 { font-size: 46px; }
   .lp-lead { font-size: 17px; }
   .lp-cta { flex-direction: column; align-items: stretch; width: 100%; }
-  .lp-pause { padding: 0; width: 44px; justify-content: center; }
-  .lp-pause span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .lp-sec { padding: 72px 0; }
   .lp-sec-h h2 { font-size: 34px; }
   .lp-sec-h { margin-bottom: 32px; }
@@ -330,8 +322,6 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
 /* A cara clássica tira o papel de parede e o mascote, como no app. */
 .lp[data-face="classic"] :is(.lp-hero > .wallpaper, .lp-lane, .lp-gate-mascot, .lp-cozy-only) { display: none; }
 .lp:not([data-face="classic"]) .lp-classic-only { display: none; }
-.lp-pause[aria-pressed="true"] .lp-pause-on, .lp-pause[aria-pressed="false"] .lp-pause-off { display: none; }
-.lp-pause > span:not([data-pause-label]) { display: contents; }
 
 /* Demo: o quadro tem altura fixa em todos os estados; a barra das telas só aparece com a demo pronta. */
 .lp-frame:not([data-phase="ready"]) ~ .lp-demo-status .lp-when-ready,
