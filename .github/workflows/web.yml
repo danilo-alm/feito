@@ -271,13 +271,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # latest acompanha a release mais nova publicada no GitHub, como a landing: a estável, ou a
+      # beta enquanto não houver estável. Tags sem release, uma tag antiga reenviada ou uma beta
+      # depois da primeira estável não movem latest.
+      - id: channel
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 \
+            --json tagName,isPrerelease \
+            --jq '.[] | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-beta)?$")) | "\(.isPrerelease) \(.tagName)"')
+          stable=$(printf '%s\n' "$releases" | awk '$1 == "false" { print $2 }')
+          all=$(printf '%s\n' "$releases" | awk 'NF { print $2 }')
+          newest=$(printf '%s\n' "${stable:-$all}" | sort -V | tail -n 1)
+          if [ "$TAG" = "$newest" ]; then latest=true; else latest=false; fi
+          echo "latest=$latest (mais nova: ${newest:-nenhuma})"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
       - id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           flavor: latest=false
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest,enable=${{ steps.channel.outputs.latest == 'true' }}
             type=semver,pattern={{version}},enable=${{ github.ref_type == 'tag' }}
             type=sha,format=long
 
