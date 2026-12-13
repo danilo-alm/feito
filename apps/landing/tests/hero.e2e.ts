@@ -21,21 +21,27 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("feature shots reveal with the scroll and stay still with reduced motion", async ({ page }) => {
+test("feature shots reveal once and stay still with reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/pt-BR/");
   const shot = page.locator(".lp-shot-crop").first();
+  const opacity = () => shot.evaluate((element) => Number(getComputedStyle(element).opacity));
   const placeAt = (top: number) => shot.evaluate((element, top) => {
     scrollTo({ top: scrollY + element.getBoundingClientRect().top - top, behavior: "instant" });
   }, top);
 
-  await placeAt(880);
-  await expect.poll(() => shot.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(0.2);
+  await placeAt(1200);
+  expect(await opacity()).toBeLessThan(0.2);
   await placeAt(120);
-  await expect.poll(() => shot.evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
+  await expect.poll(opacity).toBe(1);
+  // Voltar acima da foto não desfaz a entrada.
+  await placeAt(1200);
+  await page.waitForTimeout(100);
+  expect(await opacity()).toBe(1);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await placeAt(880);
+  await page.reload();
+  await placeAt(1200);
   await expect(shot).toHaveCSS("animation-name", "none");
   await expect(shot).toHaveCSS("opacity", "1");
 });

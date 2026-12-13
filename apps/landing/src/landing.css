@@ -353,36 +353,35 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
 .lp-og p { margin: 0; font-size: 26px; color: var(--text-2); font-weight: 500; }
 .lp-og-mascot { flex: none; width: 280px; height: 280px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, #8CD1AB 35%, transparent); }
 
-/* Fotos em cena: cada foto entra ligada ao scroll, como um plano de cinema, e volta ao subir.
-   Sem suporte a linhas do tempo de scroll ou com movimento reduzido, as fotos ficam paradas no lugar. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* A linha do tempo fica na moldura: a foto dentro dela não tem o próprio scroll como referência. */
-    .lp-shot, .lp-frame { view-timeline: --lp-shot block; }
-    :where(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame),
-    :where(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img {
-      animation-duration: auto; animation-fill-mode: both; animation-timing-function: var(--ease-in-out);
-      animation-timeline: --lp-shot; animation-range: cover 0% cover 48%;
-    }
-    :where(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img { animation-name: lp-shot-zoom; transform-origin: 50% 0; }
+/* Fotos em cena: cada foto entra uma vez, como um plano de cinema, quando chega à tela (main.ts marca
+   [data-shown]). Depois fica parada: subir ou continuar o scroll não mexe nela.
+   Sem JavaScript ou com movimento reduzido, as fotos ficam paradas no lugar. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame),
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img {
+    animation-duration: 1100ms; animation-fill-mode: both; animation-timing-function: var(--ease-out);
+    animation-play-state: paused;
+  }
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame)[data-shown],
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot)[data-shown] img { animation-play-state: running; }
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img { animation-name: lp-shot-zoom; transform-origin: 50% 0; }
 
-    /* Recursos: a foto sobe do lado em que fica, e o recorte se abre até a moldura. */
-    .lp-shot-crop, .lp-view-panel .lp-shot { animation-name: lp-shot-rise; }
-    .lp-row .lp-shot-crop { --lp-from-x: 72px; }
-    .lp-row-rev .lp-shot-crop { --lp-from-x: -72px; }
-    .lp-faces .lp-shot { animation-name: lp-shot-drift; }
-    .lp-faces-a { --lp-from: -64px, 96px; --lp-turn: -4deg; }
-    .lp-faces-b { --lp-from: 64px, 200px; --lp-turn: 3deg; animation-range: cover 8% cover 56%; }
-    .lp-faces-b img { animation-range: cover 8% cover 56%; }
+  /* Recursos: a foto sobe do lado em que fica, e o recorte se abre até a moldura. */
+  html[data-reveal] :is(.lp-shot-crop, .lp-view-panel .lp-shot) { animation-name: lp-shot-rise; }
+  .lp-row .lp-shot-crop { --lp-from-x: 72px; }
+  .lp-row-rev .lp-shot-crop { --lp-from-x: -72px; }
+  html[data-reveal] .lp-faces .lp-shot { animation-name: lp-shot-drift; }
+  .lp-faces-a { --lp-from: -64px, 96px; --lp-turn: -4deg; }
+  .lp-faces-b { --lp-from: 64px, 200px; --lp-turn: 3deg; }
+  html[data-reveal] .lp-faces-b, html[data-reveal] .lp-faces-b img { animation-delay: 160ms; }
 
-    /* Demo: o quadro chega de longe, como a abertura. */
-    .lp-frame { animation-name: lp-frame-in; transform-origin: 50% 0; animation-range: cover 0% cover 42%; }
+  /* Demo: o quadro chega de longe, como a abertura. */
+  html[data-reveal] .lp-frame { animation-name: lp-frame-in; transform-origin: 50% 0; }
 
-    @media (max-width: 760px) {
-      .lp-row .lp-shot-crop, .lp-row-rev .lp-shot-crop { --lp-from-x: 0px; }
-      .lp-faces-a { --lp-from: -32px, 64px; }
-      .lp-faces-b { --lp-from: 32px, 120px; }
-    }
+  @media (max-width: 760px) {
+    .lp-row .lp-shot-crop, .lp-row-rev .lp-shot-crop { --lp-from-x: 0px; }
+    .lp-faces-a { --lp-from: -32px, 64px; }
+    .lp-faces-b { --lp-from: 32px, 120px; }
   }
 }
 /* Abertura: a foto já pode estar inteira na tela ao abrir, então entra por tempo, não pelo scroll.
@@ -423,13 +422,12 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
 /* Tema e estilo (main.ts): a página nova dissolve sobre a antiga. */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 420ms; animation-timing-function: var(--ease-in-out); }
 
-/* Títulos e cartões sobem de leve ao entrar na tela, ligados ao scroll. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt) {
-      animation: lp-rise-in linear both; animation-timeline: view(); animation-range: entry 0% entry 90%;
-    }
+/* Títulos e cartões sobem de leve uma vez, quando chegam à tela (main.ts marca [data-shown]). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt) {
+    animation: lp-rise-in 600ms var(--ease-out) both paused;
   }
+  html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt)[data-shown] { animation-play-state: running; }
 }
 @keyframes lp-rise-in {
   from { opacity: 0; translate: 0 28px; }

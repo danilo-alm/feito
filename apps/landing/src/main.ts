@@ -26,6 +26,22 @@ const ms = (name: string) => {
 };
 const moving = () => !reduceMotion.matches;
 
+/* Entradas: fotos, títulos e cartões animam uma vez quando chegam à tela e depois ficam parados.
+   O que já passou para cima da tela (ao abrir num link de seção) aparece sem esperar. */
+{
+  const reveal = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const box = entry.boundingClientRect;
+      // Fora da tela abaixo, ou escondido numa aba ainda fechada: espera a vez.
+      if (box.height === 0 || (!entry.isIntersecting && box.top > 0)) continue;
+      (entry.target as HTMLElement).dataset.shown = "";
+      reveal.unobserve(entry.target);
+    }
+  }, { rootMargin: "0px 0px -12% 0px" });
+  for (const element of $$(".lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame, .lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt")) reveal.observe(element);
+  root.dataset.reveal = "";
+}
+
 function remember(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* Sem armazenamento, a escolha vale até sair da página. */ }
 }
@@ -308,7 +324,7 @@ const demo = (() => {
 /* Links de seção: a duração acompanha a distância, inclusive no salto até a demo. */
 
 let scrollFrame = 0;
-/** Topo na página pelo layout, sem a transformação da animação de entrada que o quadro da demo tem durante o scroll. */
+/** Topo na página pelo layout, sem a transformação da animação de entrada do quadro da demo. */
 function layoutTop(element: HTMLElement) {
   let top = 0;
   for (let node: HTMLElement | null = element; node; node = node.offsetParent as HTMLElement | null) top += node.offsetTop;
