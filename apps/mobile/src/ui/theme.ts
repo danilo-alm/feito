@@ -1,31 +1,75 @@
 import { useColorScheme } from "react-native";
 import type { ProjectColor } from "@feito/core/validation/project-style";
+import { isHexAccent, type Accent } from "@feito/core/types";
+import { customAccentTokens } from "@feito/ui/client/accent-colors";
 import type { DueTone } from "@feito/ui/client/dates";
+import { chosenAccent, chosenDark, chosenLight, isFeitoTheme, isLightTheme, type ThemeName } from "@feito/ui/client/themes";
+import { useDeviceSettings } from "../data/device-settings";
+import { ACCENT_TOKENS, THEMES, type AccentTokens } from "./themes.generated";
 
-// The default light and dark themes of packages/ui/src/globals.css (`:root` and the dark block).
-const light = {
-  bg: "#F6F4EF", surface: "#FFFEFB", surfaceSunken: "#F1EEE8", overlay: "#FFFEFB", overlayLine: "#DBD6CC",
-  hover: "#E8E4DC", line: "#E4E0D8", lineStrong: "#CBC5BA",
-  text: "#2A2926", text2: "#5E5A53", text3: "#67625A",
-  surfaceRaised: "#FFFEFB", violet: "#6E45C9", accent: "#1E6B4E", accentText: "#1E6449", onAccent: "#FFFFFF", accentSoft: "rgba(30,107,78,.12)",
-  late: "#C42D26", warn: "#B05E00", p1: "#D3332B", p2: "#B05E00", p3: "#2563D9", p4: "#85857E",
-  scrim: "rgba(20,20,15,.32)", tabbar: "rgba(255,254,251,.92)", toast: "#2A2926", onToast: "#F6F4EF",
+/**
+ * The app's colors: the tokens of the theme in use, from the same table as the web (`themes.generated.ts`,
+ * made from packages/ui/src/globals.css), with the chosen accent on the Feito themes.
+ */
+export type Colors = {
+  bg: string; sidebar: string; surface: string; surfaceRaised: string; surfaceSunken: string;
+  overlay: string; overlayLine: string; hover: string; line: string; lineStrong: string;
+  text: string; text2: string; text3: string;
+  accent: string; accentHover: string; accentText: string; onAccent: string; accentSoft: string; focus: string;
+  late: string; warn: string; ok: string; p1: string; p2: string; p3: string; p4: string; violet: string;
+  scrim: string; tabbar: string; toast: string; onToast: string;
+  project: Record<ProjectTone, string>;
 };
 
-const dark: typeof light = {
-  bg: "#1B1A18", surface: "#242320", surfaceSunken: "#191816", overlay: "#2D2B28", overlayLine: "#403D38",
-  hover: "#2E2C29", line: "#312F2B", lineStrong: "#46433D",
-  text: "#EDE9E2", text2: "#B0AA9F", text3: "#9C968C",
-  surfaceRaised: "#282724", violet: "#B39BFF", accent: "#6CCB98", accentText: "#8CD1AB", onAccent: "#10241A", accentSoft: "rgba(108,203,152,.16)",
-  late: "#FF6B63", warn: "#FFAA3B", p1: "#FF6B63", p2: "#FFAA3B", p3: "#70A9FF", p4: "#8F939B",
-  scrim: "rgba(0,0,0,.58)", tabbar: "rgba(40,39,36,.92)", toast: "#EDE9E2", onToast: "#1B1A18",
-};
+export type ProjectTone = "cereja" | "vermelho" | "coral" | "salmao" | "laranja" | "terracota" | "ambar" | "amarelo"
+  | "oliva" | "limao" | "verde" | "floresta" | "menta" | "turquesa" | "petroleo" | "ceu" | "azul" | "marinho"
+  | "indigo" | "uva" | "violeta" | "lavanda" | "magenta" | "rosa" | "marrom" | "taupe" | "grafite" | "cinza";
 
-export type Colors = typeof light;
+/** `color-mix(in srgb, color pct%, transparent)` of globals.css, for a `#RRGGBB` color. */
+export const withAlpha = (color: string, percent: number) =>
+  color.slice(0, 7) + Math.round(percent / 100 * 255).toString(16).padStart(2, "0");
 
-// The `--proj-*` tones of the default light and dark themes, for projects and labels.
-const projectLight = { cereja: "#B8325E", vermelho: "#C63F35", coral: "#C4473A", salmao: "#B05A50", laranja: "#BD5A10", terracota: "#B0562E", ambar: "#A86400", amarelo: "#8C7000", oliva: "#6B7F1F", limao: "#4E8A1F", verde: "#2B7A58", floresta: "#2F5D3A", menta: "#1E8069", turquesa: "#13797F", petroleo: "#1E6A8A", ceu: "#1F7DB5", azul: "#2E6BD0", marinho: "#2B4A8C", indigo: "#4B4FC2", uva: "#5B3A9E", violeta: "#6E45C9", lavanda: "#7A5FC0", magenta: "#A63C9E", rosa: "#B8487A", marrom: "#7A5235", taupe: "#7D6B58", grafite: "#4A4740", cinza: "#75716A" };
-const projectDark: typeof projectLight = { cereja: "#F0779E", vermelho: "#FF7B6E", coral: "#FF9580", salmao: "#F2A69E", laranja: "#F59A4E", terracota: "#EE9A70", ambar: "#F2AA3E", amarelo: "#E8C547", oliva: "#B5C76A", limao: "#A3D86A", verde: "#8CD1AB", floresta: "#7FB58C", menta: "#7FDCC3", turquesa: "#6CC9CF", petroleo: "#6BB4D6", ceu: "#7CC4F2", azul: "#74AAFF", marinho: "#8EA6E6", indigo: "#9A9DFF", uva: "#A88BE8", violeta: "#B39BFF", lavanda: "#C9B6F2", magenta: "#E58AD9", rosa: "#F08DB6", marrom: "#C9A07E", taupe: "#BBA893", grafite: "#CFC9BE", cinza: "#A09A90" };
+/** The accent tokens a theme gets for an accent: its own, a preset's, or ones derived from a custom color. */
+function accentTokens(theme: ThemeName, accent: Accent): AccentTokens {
+  const own = THEMES[theme];
+  if (!isFeitoTheme(theme)) return own;
+  if (isHexAccent(accent)) {
+    const custom = customAccentTokens(accent, !isLightTheme(theme));
+    return { accent: custom.accent, accentHover: custom.hover, accentText: custom.accent, onAccent: custom.foreground, focus: custom.accent };
+  }
+  return ACCENT_TOKENS[accent]?.[theme] ?? own;
+}
+
+const cache = new Map<string, Colors>();
+
+export function themeColors(theme: ThemeName, accent: Accent): Colors {
+  const key = `${theme}|${accent}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const tokens = THEMES[theme];
+  const { accent: accentColor, accentHover, accentText, onAccent, focus } = accentTokens(theme, accent);
+  const project = Object.fromEntries(Object.entries(tokens)
+    .filter(([name]) => name.startsWith("proj"))
+    .map(([name, value]) => [name.slice(4).toLowerCase(), value])) as Record<ProjectTone, string>;
+  const colors: Colors = {
+    bg: tokens.bg, sidebar: tokens.sidebar, surface: tokens.surface, surfaceRaised: tokens.surfaceRaised, surfaceSunken: tokens.surfaceSunken,
+    overlay: tokens.overlay, overlayLine: tokens.overlayLine, hover: tokens.hover, line: tokens.line, lineStrong: tokens.lineStrong,
+    text: tokens.text, text2: tokens.text2, text3: tokens.text3,
+    accent: accentColor, accentHover, accentText, onAccent, focus, accentSoft: withAlpha(accentColor, tokens.tint),
+    late: tokens.late, warn: tokens.warn, ok: tokens.ok, p1: tokens.p1, p2: tokens.p2, p3: tokens.p3, p4: tokens.p4,
+    violet: project.violeta, scrim: tokens.scrim, tabbar: withAlpha(tokens.surface, 92), toast: tokens.toast, onToast: tokens.onToast,
+    project,
+  };
+  cache.set(key, colors);
+  return colors;
+}
+
+/** The theme in use: the light or dark one chosen on this device, by the color scheme the app is showing. */
+export function useThemeName(): ThemeName {
+  const settings = useDeviceSettings();
+  return useColorScheme() === "dark" ? chosenDark(settings) : chosenLight(settings);
+}
+
 const TAGS = ["verde", "azul", "violeta", "ambar", "turquesa", "rosa", "oliva", "terracota"] as const;
 
 /**
@@ -33,9 +77,8 @@ const TAGS = ["verde", "azul", "violeta", "ambar", "turquesa", "rosa", "oliva", 
  * navigation, as `packages/ui/src/client/colors.ts` gives it on the web.
  */
 export function useProjectColor() {
-  const dark = useColorScheme() === "dark";
-  const tones = dark ? projectDark : projectLight;
-  return (color: ProjectColor | null, index: number) => tones[color ?? TAGS[index % TAGS.length]!];
+  const { project } = useColors();
+  return (color: ProjectColor | null, index: number) => project[color ?? TAGS[index % TAGS.length]!];
 }
 
 export const fonts = {
@@ -48,7 +91,7 @@ export const fonts = {
 };
 
 export function useColors(): Colors {
-  return useColorScheme() === "dark" ? dark : light;
+  return themeColors(useThemeName(), chosenAccent(useDeviceSettings()));
 }
 
 export const priorityColor = (colors: Colors, priority: 1 | 2 | 3 | 4) =>
@@ -57,8 +100,8 @@ export const priorityColor = (colors: Colors, priority: 1 | 2 | 3 | 4) =>
 /** `.tone-*` of globals.css: the color of a date by how far it is, and its soft background. */
 export function useDueTone() {
   const colors = useColors();
-  const dark = useColorScheme() === "dark";
-  const soft = (color: string) => color + (dark ? "29" : "1F");
+  const tint = THEMES[useThemeName()].tint;
+  const soft = (color: string) => withAlpha(color, tint);
   return (tone: DueTone) => {
     const color = { late: colors.late, today: colors.accentText, tomorrow: colors.p2, weekend: colors.p3, later: colors.violet, past: colors.text2 }[tone];
     return { color, soft: tone === "past" ? colors.surfaceSunken : tone === "today" ? colors.accentSoft : soft(color) };

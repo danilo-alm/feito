@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Button, Image } from "@expo/ui/swift-ui";
 import { accessibilityLabel, buttonBorderShape, buttonStyle, controlSize, frame, tint } from "@expo/ui/swift-ui/modifiers";
-import { useRef, type ReactNode } from "react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs, type TabsScreenIconIOS } from "react-native-screens";
@@ -57,6 +57,23 @@ export function TabBar({ tab, onTab, children }: Props) {
       ))}
     </Tabs.Host>
   );
+}
+
+// The screen on top of each tab's stack, so the add button can leave the screens it has nothing to do with.
+const topRoutes = new Map<Tab, string>();
+const routeListeners = new Set<() => void>();
+
+export function setTopRoute(tab: Tab, route: string) {
+  if (topRoutes.get(tab) === route) return;
+  topRoutes.set(tab, route);
+  routeListeners.forEach((listener) => listener());
+}
+
+export function useTopRoute(tab: Tab) {
+  return useSyncExternalStore((listener) => {
+    routeListeners.add(listener);
+    return () => routeListeners.delete(listener);
+  }, () => topRoutes.get(tab));
 }
 
 /** The system's prominent glass button that opens the task sheet, in the bottom right corner above the tab bar. */

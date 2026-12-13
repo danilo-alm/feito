@@ -2,22 +2,24 @@ import { Button, HStack, Image, Menu, Picker, Text as SwiftText } from "@expo/ui
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { getCalendars } from "expo-localization";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Linking, StyleSheet, Switch, Text, TextInput, useColorScheme, View } from "react-native";
+import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Locale, Me, Preferences, TimeFormat } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { greetingName } from "@feito/ui/client/greeting";
 import { languages, loadLocale } from "@feito/ui/client/locale";
 import { setQueryData } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { setDeviceSettings, useDeviceSettings, type DeviceSettings } from "../data/device-settings";
+import { setDeviceSettings, useDeviceSettings } from "../data/device-settings";
 import { workspace } from "../data/workspace";
 import { useStack, type SettingsSection } from "../navigation";
 import zones from "../platform/time-zones.json";
 import { useT } from "../ui/i18n";
 import { NativeHost } from "../ui/native-host";
 import { Page } from "../ui/page";
-import { SettingsGroup, SettingsLinkRow, SettingsRow } from "../ui/settings-rows";
-import { fonts, useColors } from "../ui/theme";
+import { ThemeSettings } from "../ui/appearance-settings";
+import { SettingsGroup, SettingsLinkRow, SettingsRow, Toggle } from "../ui/settings-rows";
+import { fonts, useColors, useThemeName } from "../ui/theme";
+import { themeName } from "@feito/ui/client/themes";
 import { version } from "../../package.json";
 import { refreshProjects } from "./project";
 
@@ -50,7 +52,7 @@ export function SettingsScreen({ route }: { route: { params?: { section?: Settin
   const section = route.params?.section;
   return (
     <Page>
-      <View style={styles.page}>
+      <View style={[styles.page, section && styles.panel]}>
         {section === "geral" ? <GeneralSettings />
           : section === "aparencia" ? <AppearanceSettings />
           : section === "ambiente" ? <AmbienceSettings />
@@ -66,7 +68,7 @@ function SettingsIndex() {
   const app = useApp();
   const stack = useStack();
   const colors = useColors();
-  const { theme, greeting } = useDeviceSettings();
+  const theme = themeName(useThemeName(), t);
   const locale = app.me.preferences.locale ?? "pt-BR";
   const open = (section: SettingsSection) => stack.push("Settings", { section });
   const name = app.me.preferences.nickname || app.me.preferences.displayName;
@@ -77,8 +79,8 @@ function SettingsIndex() {
         <SettingsLinkRow icon="slider.horizontal.3" label={t("Geral")} value={languages.find((item) => item.value === locale)?.label}
           onPress={() => open("geral")} />
         <SettingsLinkRow icon="sun.max" label={t("Aparência")}
-          value={theme === "system" ? t("Seguir o sistema") : theme === "light" ? t("Claro") : t("Escuro")} onPress={() => open("aparencia")} />
-        <SettingsLinkRow icon="sofa" label={t("Ambiente")} value={greeting ? t("Saudação no Hoje") : undefined} onPress={() => open("ambiente")} />
+          value={theme} onPress={() => open("aparencia")} />
+        <SettingsLinkRow icon="sofa" label={t("Ambiente")} onPress={() => open("ambiente")} />
       </SettingsGroup>
       <SettingsGroup>
         <SettingsLinkRow first external icon="cup.and.saucer" tone="brand" label={t("Apoie o Feito")} onPress={() => void Linking.openURL(SUPPORT_URL)} />
@@ -100,8 +102,8 @@ function GeneralSettings() {
   const space = status.space;
   return (
     <>
-      <SettingsGroup title={t("Idioma")}>
-        <SettingsRow first icon="globe" label={t("Idioma")} hint={t("Idioma da interface neste espaço.")} control={(
+      <SettingsGroup>
+        <SettingsRow first label={t("Idioma")} hint={t("Idioma da interface neste espaço.")} control={(
           <NativeHost matchContents>
             <Picker selection={preferences.locale ?? "pt-BR"} modifiers={[pickerStyle("menu")]}
               onSelectionChange={(locale: Locale) => void save({ locale })}>
@@ -111,7 +113,7 @@ function GeneralSettings() {
         )} />
       </SettingsGroup>
       <SettingsGroup title={t("Data e hora")}>
-        <SettingsRow first icon="globe.americas" label={t("Fuso horário do perfil")} hint={t("Define o que é “Hoje” e quando uma tarefa fica atrasada.")}
+        <SettingsRow first label={t("Fuso horário do perfil")} hint={t("Define o que é “Hoje” e quando uma tarefa fica atrasada.")}
           control={(
             <NativeHost matchContents>
               <Menu label={(
@@ -136,7 +138,7 @@ function GeneralSettings() {
               </Menu>
             </NativeHost>
           )} />
-        <SettingsRow icon="clock" label={t("Formato de hora")} control={(
+        <SettingsRow label={t("Formato de hora")} control={(
           <NativeHost matchContents>
             <Picker selection={preferences.timeFormat ?? "24h"} modifiers={[pickerStyle("menu")]}
               onSelectionChange={(timeFormat: TimeFormat) => void save({ timeFormat })}>
@@ -146,39 +148,17 @@ function GeneralSettings() {
           </NativeHost>
         )} />
       </SettingsGroup>
-      <SettingsGroup title={t("Espaço")} footer={t("As tarefas ficam neste aparelho, num banco cifrado.")}>
-        <SettingsRow first icon="internaldrive" label={t("Espaço atual")}
+      <SettingsGroup title={t("Espaço")}>
+        <SettingsRow first label={t("Espaço atual")}
           control={<Value>{space.kind === "local" ? t("Local") : space.kind === "account" ? space.user.email : "—"}</Value>} />
       </SettingsGroup>
     </>
   );
 }
 
-/** Aparência: the theme, on this device only, as on the web. */
+/** Aparência: the theme and the accent, on this device only, as on the web. */
 function AppearanceSettings() {
-  const t = useT();
-  const { theme } = useDeviceSettings();
-  const dark = useColorScheme() === "dark";
-  const follow = theme === "system";
-  return (
-    <SettingsGroup title={t("Tema")} footer={t("Estas escolhas ficam só neste aparelho e não são sincronizadas, como o tema.")}>
-      <SettingsRow first icon="circle.lefthalf.filled" label={t("Seguir o sistema")}
-        hint={t("Usa um tema quando o sistema estiver claro e outro quando estiver escuro.")}
-        control={<Toggle on={follow} label={t("Seguir o sistema")}
-          onChange={(on) => setDeviceSettings({ theme: on ? "system" : dark ? "dark" : "light" })} />} />
-      {!follow && (
-        <SettingsRow icon="paintpalette" label={t("Tema")} control={(
-          <NativeHost matchContents>
-            <Picker selection={theme} modifiers={[pickerStyle("menu")]}
-              onSelectionChange={(value: DeviceSettings["theme"]) => setDeviceSettings({ theme: value })}>
-              <SwiftText modifiers={[tag("light")]}>{t("Claro")}</SwiftText>
-              <SwiftText modifiers={[tag("dark")]}>{t("Escuro")}</SwiftText>
-            </Picker>
-          </NativeHost>
-        )} />
-      )}
-    </SettingsGroup>
-  );
+  return <SettingsGroup><ThemeSettings /></SettingsGroup>;
 }
 
 /** Ambiente: what of the web's ambience the app shows, on this device only. */
@@ -186,8 +166,8 @@ function AmbienceSettings() {
   const t = useT();
   const { greeting } = useDeviceSettings();
   return (
-    <SettingsGroup title={t("Estilo")} footer={t("Estas escolhas ficam só neste aparelho e não são sincronizadas, como o tema.")}>
-      <SettingsRow first icon="moon" label={t("Saudação no Hoje")} hint={t("Cumprimenta pelo nome.")}
+    <SettingsGroup>
+      <SettingsRow first label={t("Saudação no Hoje")} hint={t("Cumprimenta pelo nome.")}
         control={<Toggle on={greeting} label={t("Saudação no Hoje")} onChange={(on) => setDeviceSettings({ greeting: on })} />} />
     </SettingsGroup>
   );
@@ -200,10 +180,10 @@ function ProfileSettings() {
   const save = useSavePreferences();
   const { displayName = "", nickname = "" } = app.me.preferences;
   return (
-    <SettingsGroup title={t("Você")} footer={t("O perfil vai com a sua conta e aparece em todos os aparelhos.")}>
-      <SettingsRow first icon="pencil" label={t("Nome")}
+    <SettingsGroup>
+      <SettingsRow first label={t("Nome")}
         extra={<ProfileField value={displayName} maxLength={80} label={t("Nome")} onSave={(value) => save({ displayName: value })} />} />
-      <SettingsRow icon="sofa" label={t("Como prefere ser chamado")} hint={t("Opcional. Sem ele, usamos o primeiro nome.")}
+      <SettingsRow label={t("Como prefere ser chamado")} hint={t("Opcional. Sem ele, usamos o primeiro nome.")}
         extra={<ProfileField value={nickname} maxLength={40} label={t("Como prefere ser chamado")}
           placeholder={greetingName({ displayName })} onSave={(value) => save({ nickname: value })} />} />
     </SettingsGroup>
@@ -230,11 +210,6 @@ function ProfileField({ value, maxLength, label, placeholder, onSave }: {
   );
 }
 
-function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
-  const colors = useColors();
-  return <Switch value={on} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.accent }} />;
-}
-
 function Value({ children }: { children: string }) {
   const colors = useColors();
   return <Text style={[styles.value, { color: colors.text2 }]} numberOfLines={1}>{children}</Text>;
@@ -242,6 +217,7 @@ function Value({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   page: { gap: 28, paddingTop: 8, paddingBottom: 48 },
+  panel: { gap: 20 },
   version: { textAlign: "center", fontFamily: fonts.text, fontSize: 13 },
   value: { fontFamily: fonts.text, fontSize: 14, maxWidth: 180 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40, fontFamily: fonts.text, fontSize: 15 },

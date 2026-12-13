@@ -1,6 +1,6 @@
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { fonts, useColors } from "./theme";
 
 /** `.set-group`: an uppercase heading over a card of rows, and an optional note below it. */
@@ -15,16 +15,19 @@ export function SettingsGroup({ title, footer, children }: { title?: string; foo
   );
 }
 
-type RowContent = { icon: SFSymbol; label: string; hint?: string; tone?: "brand" };
+/** Rows in the section pages have no icon, as `.set-panel .set-row>.set-icon` on a phone. */
+type RowContent = { icon?: SFSymbol; label: string; hint?: string; tone?: "brand" };
 
 /** `.set-icon` and `.set-text`: the icon in its tile, the label and the hint under it. */
 function RowText({ icon, label, hint, tone }: RowContent) {
   const colors = useColors();
   return (
     <>
-      <View style={[styles.icon, { backgroundColor: tone === "brand" ? colors.accentSoft : colors.surfaceSunken }]}>
-        <SymbolView name={icon} size={16} tintColor={tone === "brand" ? colors.accentText : colors.text2} />
-      </View>
+      {icon && (
+        <View style={[styles.icon, { backgroundColor: tone === "brand" ? colors.accentSoft : colors.surfaceSunken }]}>
+          <SymbolView name={icon} size={16} tintColor={tone === "brand" ? colors.accentText : colors.text2} />
+        </View>
+      )}
       <View style={styles.text}>
         <Text style={[styles.label, { color: tone === "brand" ? colors.accentText : colors.text }]}>{label}</Text>
         {hint && <Text style={[styles.hint, { color: colors.text2 }]}>{hint}</Text>}
@@ -36,11 +39,11 @@ function RowText({ icon, label, hint, tone }: RowContent) {
 /** `.set-row`: a setting with its control on the right, and anything wider below it. */
 export function SettingsRow({ control, extra, first, ...content }: RowContent & { control?: ReactNode; extra?: ReactNode; first?: boolean }) {
   const colors = useColors();
-  // As `.set-row`, the text keeps at least 200 points beside its icon, and the control drops to a line of
-  // its own when both do not fit. System controls report their width after the first layout, so it is measured.
+  // As `.set-panel .set-row` on a phone, the text keeps at least 120 points, and the control drops to a line
+  // of its own when both do not fit. System controls report their width after the first layout, so it is measured.
   const [width, setWidth] = useState(0);
   const [controlWidth, setControlWidth] = useState(0);
-  const stacked = width > 0 && ICON + GAP + TEXT_MIN + GAP + controlWidth > width;
+  const stacked = width > 0 && (content.icon ? ICON + GAP : 0) + TEXT_MIN + GAP + controlWidth > width;
   return (
     <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: colors.line }]}>
       <View style={[styles.line, stacked && styles.stacked]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
@@ -50,7 +53,7 @@ export function SettingsRow({ control, extra, first, ...content }: RowContent & 
             onLayout={({ nativeEvent }) => setControlWidth(nativeEvent.layout.width)}>{control}</View>
         )}
       </View>
-      {extra && <View style={styles.extra}>{extra}</View>}
+      {extra}
     </View>
   );
 }
@@ -62,7 +65,7 @@ export function SettingsLinkRow({ value, onPress, external, first, ...content }:
   const colors = useColors();
   return (
     <Pressable onPress={onPress} accessibilityRole={external ? "link" : "button"} accessibilityHint={value}
-      style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: colors.line }, pressed && { backgroundColor: colors.hover }]}>
+      style={({ pressed }) => [styles.row, styles.link, !first && { borderTopWidth: 1, borderTopColor: colors.line }, pressed && { backgroundColor: colors.hover }]}>
       <View style={styles.line}>
         <RowText {...content} />
         {value && <Text style={[styles.value, { color: colors.text2 }]} numberOfLines={1}>{value}</Text>}
@@ -72,9 +75,15 @@ export function SettingsLinkRow({ value, onPress, external, first, ...content }:
   );
 }
 
+/** `.switch`: the system switch in the accent color. */
+export function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  const colors = useColors();
+  return <Switch value={on} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.accent }} />;
+}
+
 const ICON = 32;
 const GAP = 14;
-const TEXT_MIN = 200;
+const TEXT_MIN = 120;
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
@@ -91,6 +100,6 @@ const styles = StyleSheet.create({
   hint: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18 },
   control: { flexShrink: 0, alignItems: "flex-end" },
   controlBelow: { alignSelf: "flex-end" },
-  extra: { paddingLeft: 46 },
+  link: { minHeight: 56, justifyContent: "center" },
   value: { fontFamily: fonts.text, fontSize: 14, maxWidth: 140 },
 });

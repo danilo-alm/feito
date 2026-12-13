@@ -41,7 +41,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "themes": "node scripts/themes.mjs"
   },
   "private": true
 }

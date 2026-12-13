@@ -16,7 +16,7 @@ import { TaskScreen } from "./screens/task";
 import { TodayScreen } from "./screens/today";
 import { UpcomingScreen } from "./screens/upcoming";
 import { useT } from "./ui/i18n";
-import type { Tab } from "./ui/tab-bar";
+import { setTopRoute, type Tab } from "./ui/tab-bar";
 import { fonts, useColors } from "./ui/theme";
 
 /** Screens each tab can push on top of its own root. */
@@ -106,7 +106,8 @@ export function TabStack({ tab }: { tab: Tab }) {
   });
   return (
     <NavigationIndependentTree>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer theme={theme}
+        onStateChange={(state) => { if (state) setTopRoute(tab, state.routes[state.index]!.name); }}>
         <Stack.Navigator screenOptions={header}>
           <Stack.Screen name="Root" component={root.component} options={inBar(t(root.title))} />
           <Stack.Screen name="Project" component={ProjectScreen} options={({ route }) => ({ title: route.params.name })} />
@@ -114,6 +115,8 @@ export function TabStack({ tab }: { tab: Tab }) {
           <Stack.Screen name="Completed" component={CompletedScreen} options={{ title: t("Concluídas") }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={({ route }) => ({
             title: t(route.params?.section ? SECTION_TITLES[route.params.section] : "Ajustes"),
+            // A section's title sits in the bar, beside the back button, rather than as a large title below it.
+            headerLargeTitle: !route.params?.section,
           })} />
           <Stack.Screen name="Task" component={TaskScreen} options={{
             // The screen draws its own sheet, as the web does: see `DetailSheet`.
