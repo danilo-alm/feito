@@ -22,9 +22,12 @@ services:
       - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "feito_migrator", "-d", "feito"]
-      interval: 2s
+      # Checa a cada segundo só na subida; depois, a cada 30s, para não gastar CPU à toa.
+      interval: 30s
       timeout: 3s
-      retries: 15
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
 
   # Object storage dos anexos.
   garage:
@@ -46,9 +49,11 @@ services:
     security_opt: ["no-new-privileges:true"]
     healthcheck:
       test: ["CMD", "/garage", "health"]
-      interval: 5s
+      interval: 30s
       timeout: 5s
-      retries: 12
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
 
 volumes:
   pgdata:
