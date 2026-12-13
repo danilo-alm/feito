@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { TodayView } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
@@ -6,7 +6,7 @@ import { agendaTime, shortDate } from "@feito/ui/client/dates";
 import { greetingName, greetingPeriod, hourIn } from "@feito/ui/client/greeting";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { useOpenTask } from "../navigation";
+import { useOpenTask, useStack } from "../navigation";
 import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { TaskGroup } from "../ui/task-group";
@@ -39,8 +39,23 @@ export function TodayScreen() {
   const colors = useColors();
   const t = useT();
   const greeting = useGreeting();
-  const query = useQuery<TodayView>("today:false", () => api.views.today(false));
-  const view = query.data;
+  const stack = useStack();
+  const [showDone, setShowDone] = useState(false);
+  const query = useQuery<TodayView>(`today:${showDone}`, () => api.views.today(showDone));
+  // Keeps the open tasks on screen while the read with the completed ones arrives.
+  const activeQuery = useQuery<TodayView>(showDone && !query.data ? "today:false" : null, () => api.views.today(false));
+  const view = query.data ?? activeQuery.data;
+  const done = showDone ? view?.completedToday ?? [] : [];
+
+  // As in the web's mobile header: the button that shows today's completed tasks.
+  useLayoutEffect(() => {
+    stack.setOptions({
+      unstable_headerRightItems: () => [{
+        type: "button", label: t("Mostrar concluídas de hoje"), icon: { type: "sfSymbol", name: showDone ? "checkmark.circle.fill" : "checkmark.circle" },
+        tintColor: showDone ? colors.accentText : colors.text, selected: showDone, onPress: () => setShowDone((value) => !value),
+      }],
+    });
+  }, [stack, showDone, colors, t]);
   const timed = (view?.today ?? []).filter((task) => agendaTime(task))
     .sort((a, b) => agendaTime(a)!.localeCompare(agendaTime(b)!));
   const untimed = (view?.today ?? []).filter((task) => !agendaTime(task));
@@ -59,7 +74,10 @@ export function TodayScreen() {
           )}
           <TaskGroup title={view.overdue.length || timed.length ? t("Sem horário") : t("Hoje · {0}", [shortDate(view.referenceDate)])}
             tasks={untimed} reference={view.referenceDate} showOrigin addLabel={t("Adicionar tarefa para hoje")} onAdd={add} onOpen={open} />
-          {!view.overdue.length && !view.today.length && (
+          {done.length > 0 && (
+            <TaskGroup title={t("Concluídas hoje")} tasks={done} reference={view.referenceDate} showOrigin onOpen={open} />
+          )}
+          {!view.overdue.length && !view.today.length && !done.length && (
             <EmptyState title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
           )}
         </View>

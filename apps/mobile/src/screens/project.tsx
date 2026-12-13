@@ -87,16 +87,17 @@ export function ProjectContent({ id }: { id: string }) {
   useLayoutEffect(() => {
     if (!project) return;
     const view = project.view;
-    const items: NativeStackHeaderItem[] = [{
-      type: "menu", label: t("Opções do projeto"), icon: { type: "sfSymbol", name: "ellipsis" },
+    // As in the web's project header: the view menu, then the project's own actions under ⋯.
+    const viewMenu: NativeStackHeaderItem = {
+      type: "menu", label: t("Visualização"), icon: { type: "sfSymbol", name: board ? "rectangle.split.3x1" : "list.bullet" },
       menu: {
         items: [
-          {
-            type: "submenu", label: t("Layout"), inline: true, items: [
-              { type: "action", label: t("Lista"), icon: { type: "sfSymbol", name: "list.bullet" }, state: board ? "off" : "on", onPress: () => void changeView({ layout: "list" }) },
-              { type: "action", label: t("Quadro"), icon: { type: "sfSymbol", name: "rectangle.split.3x1" }, state: board ? "on" : "off", onPress: () => void changeView({ layout: "board" }) },
+          ...project.isInbox ? [] : [{
+            type: "submenu" as const, label: t("Layout"), inline: true, items: [
+              { type: "action" as const, label: t("Lista"), icon: { type: "sfSymbol" as const, name: "list.bullet" as const }, state: board ? "off" as const : "on" as const, onPress: () => void changeView({ layout: "list" }) },
+              { type: "action" as const, label: t("Quadro"), icon: { type: "sfSymbol" as const, name: "rectangle.split.3x1" as const }, state: board ? "on" as const : "off" as const, onPress: () => void changeView({ layout: "board" }) },
             ],
-          },
+          }],
           {
             type: "submenu", label: t("Ordenar por"), icon: { type: "sfSymbol", name: "arrow.up.arrow.down" }, items: SORTS.map(({ mode, label, icon }) => ({
               type: "action" as const, label: t(label), icon: { type: "sfSymbol" as const, name: icon },
@@ -107,20 +108,29 @@ export function ProjectContent({ id }: { id: string }) {
             type: "action", label: t("Mostrar concluídas"), icon: { type: "sfSymbol", name: "checkmark.circle" },
             state: view.showCompleted ? "on" : "off", onPress: () => void changeView({ showCompleted: !view.showCompleted }),
           },
-          ...archived ? [] : [{ type: "action" as const, label: t("Nova seção"), icon: { type: "sfSymbol" as const, name: "rectangle.stack.badge.plus" as const }, onPress: () => void addSection() }],
-          ...project.isInbox ? [] : [{
-            type: "submenu" as const, label: t("Projeto"), inline: true, items: [
-              { type: "action" as const, label: t("Renomear projeto"), icon: { type: "sfSymbol" as const, name: "pencil" as const }, onPress: () => void rename() },
-              archived
-                ? { type: "action" as const, label: t("Reativar projeto"), icon: { type: "sfSymbol" as const, name: "archivebox" as const },
-                  onPress: () => void app.run(() => api.projects.unarchive(project.id, project.revision), { success: t("Projeto reativado"), revalidate: refreshProjects }) }
-                : { type: "action" as const, label: t("Arquivar projeto"), icon: { type: "sfSymbol" as const, name: "archivebox" as const }, onPress: () => void archive() },
-              { type: "action" as const, label: t("Excluir projeto"), icon: { type: "sfSymbol" as const, name: "trash" as const }, destructive: true, onPress: () => void remove() },
-            ],
-          }],
         ],
       },
-    }];
+    };
+    const moreMenu: NativeStackHeaderItem = {
+      type: "menu", label: t("Mais ações"), icon: { type: "sfSymbol", name: "ellipsis" },
+      menu: {
+        items: [
+          ...archived ? [] : [{ type: "action" as const, label: t("Nova seção"), icon: { type: "sfSymbol" as const, name: "rectangle.stack.badge.plus" as const }, onPress: () => void addSection() }],
+          { type: "action", label: t("Renomear projeto"), icon: { type: "sfSymbol", name: "pencil" }, onPress: () => void rename() },
+          archived
+            ? { type: "action", label: t("Reativar projeto"), icon: { type: "sfSymbol", name: "archivebox" },
+              onPress: () => void app.run(() => api.projects.unarchive(project.id, project.revision), { success: t("Projeto reativado"), revalidate: refreshProjects }) }
+            : { type: "action", label: t("Arquivar projeto"), icon: { type: "sfSymbol", name: "archivebox" }, onPress: () => void archive() },
+          { type: "action", label: t("Excluir projeto"), icon: { type: "sfSymbol", name: "trash" }, destructive: true, onPress: () => void remove() },
+        ],
+      },
+    };
+    // The inbox's ⋯ has only the new section, as the web shows no project actions there.
+    const inboxMore: NativeStackHeaderItem = {
+      type: "menu", label: t("Mais ações"), icon: { type: "sfSymbol", name: "ellipsis" },
+      menu: { items: [{ type: "action", label: t("Nova seção"), icon: { type: "sfSymbol", name: "rectangle.stack.badge.plus" }, onPress: () => void addSection() }] },
+    };
+    const items: NativeStackHeaderItem[] = project.isInbox ? [viewMenu, inboxMore] : archived ? [moreMenu] : [viewMenu, moreMenu];
     stack.setOptions({ unstable_headerRightItems: () => items });
   });
 

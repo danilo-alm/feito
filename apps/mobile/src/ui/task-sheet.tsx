@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator, Alert, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable,
-  StyleSheet, Text, TextInput, View, type KeyboardEvent,
+  StyleSheet, Text, TextInput, useColorScheme, View, type KeyboardEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, HStack, Menu, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
-import { buttonStyle, controlSize, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { BlurView } from "expo-blur";
+import { Button, HStack, Picker, ScrollView as SwiftScrollView, Text as SwiftText } from "@expo/ui/swift-ui";
+import { padding, tag } from "@expo/ui/swift-ui/modifiers";
 import type { CreateTask, Priority } from "@feito/core/types";
 import { errorMessage } from "@feito/ui/client/api";
-import { dueLabel } from "@feito/ui/client/dates";
+import { dueLabel, dueTone as dueToneOf } from "@feito/ui/client/dates";
 import { useTaskDraft } from "@feito/ui/client/task-drafts";
 import { useApp } from "../app-context";
 import { NativeHost } from "./native-host";
 import { useT } from "./i18n";
 import { PRIORITIES, usePriorityLabel, useQuickDates } from "./task-menu";
-import { fonts, useColors } from "./theme";
+import { PillMenu, soft } from "./pill";
+import { fonts, priorityColor, useColors, useDueTone } from "./theme";
 
 export type SheetRequest = { mode: "create"; defaults: Pick<CreateTask, "projectId" | "sectionId" | "dueDate"> };
 
@@ -34,6 +36,9 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const bottom = useKeyboardSpace(insets.bottom);
+  const presence = usePresence(!!request);
+  const dueTone = useDueTone();
+  const dark = useColorScheme() === "dark";
   const quickDates = useQuickDates();
   const priorityLabel = usePriorityLabel();
   const [title, setTitle] = useState("");
@@ -94,11 +99,16 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const project = projects.find((item) => item.id === projectId);
   const due = dueLabel(dueDate, null, app.reference);
   return (
-    <Modal visible={!!request} transparent animationType="slide" onRequestClose={() => close(false)} onShow={() => titleField.current?.focus()}>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} onPress={() => close(false)}
-        accessibilityRole="button" accessibilityLabel={t("Fechar")} />
+    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={() => close(false)} onShow={() => titleField.current?.focus()}>
+      {/* `.scrim` of globals.css: the scrim color over a 4px blur of the page. */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: presence.progress }]}>
+        <BlurView intensity={8} tint="default" style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => close(false)} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
+      </Animated.View>
       <View style={styles.anchor} pointerEvents="box-none">
-        <View style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine }]}>
+        <Animated.View style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine },
+          { transform: [{ translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get("window").height, 0] }) }] }]}>
           <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
           <TextInput ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
             placeholderTextColor={colors.text3} style={[styles.title, { color: colors.text, borderBottomColor: colors.accent }]}
@@ -106,21 +116,27 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
           <TextInput value={description} onChangeText={setDescription} multiline placeholder={t("Descrição")} placeholderTextColor={colors.text3}
             style={[styles.description, { color: colors.text }]} accessibilityLabel={t("Descrição")} />
           {Platform.OS === "ios" && (
-            <NativeHost matchContents={{ vertical: true }} style={styles.chips} seedColor={colors.accentText}>
-              <HStack spacing={8}>
-                <Menu label={due ?? t("Data")} systemImage="calendar" modifiers={[buttonStyle("bordered"), controlSize("small")]}>
-                  {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
-                  {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" onPress={() => setDueDate(null)} />}
-                </Menu>
-                <Picker label={priority < 4 ? `P${priority}` : t("Prioridade")} systemImage="flag" selection={priority}
-                  onSelectionChange={(value: Priority) => setPriority(value)} modifiers={[pickerStyle("menu"), buttonStyle("bordered"), controlSize("small")]}>
-                  {PRIORITIES.map((item) => <SwiftText key={item} modifiers={[tag(item)]}>{priorityLabel(item)}</SwiftText>)}
-                </Picker>
-                <Picker label={project?.name ?? t("Entrada")} systemImage="tray" selection={projectId}
-                  onSelectionChange={(value: string) => setProjectId(value)} modifiers={[pickerStyle("menu"), buttonStyle("bordered"), controlSize("small")]}>
-                  {projects.map((item) => <SwiftText key={item.id} modifiers={[tag(item.id)]}>{item.name}</SwiftText>)}
-                </Picker>
-              </HStack>
+            <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
+              <SwiftScrollView axes="horizontal" showsIndicators={false}>
+                <HStack spacing={8} modifiers={[padding({ vertical: 2 })]}>
+                  <PillMenu icon="calendar" text={due ?? t("Data")}
+                    tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined}>
+                    {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
+                    {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDueDate(null)} />}
+                  </PillMenu>
+                  <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
+                    tone={priority < 4 ? { color: priorityColor(colors, priority), soft: soft(priorityColor(colors, priority), dark) } : undefined}>
+                    <Picker selection={priority} onSelectionChange={(value: Priority) => setPriority(value)}>
+                      {PRIORITIES.map((item) => <SwiftText key={item} modifiers={[tag(item)]}>{priorityLabel(item)}</SwiftText>)}
+                    </Picker>
+                  </PillMenu>
+                  <PillMenu icon={projectId === app.me.inboxProjectId ? "tray" : "number"} text={project?.name ?? t("Entrada")}>
+                    <Picker selection={projectId} onSelectionChange={(value: string) => setProjectId(value)}>
+                      {projects.map((item) => <SwiftText key={item.id} modifiers={[tag(item.id)]}>{item.name}</SwiftText>)}
+                    </Picker>
+                  </PillMenu>
+                </HStack>
+              </SwiftScrollView>
             </NativeHost>
           )}
           <View style={[styles.actions, { borderTopColor: colors.line }]}>
@@ -135,10 +151,28 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
             </Pressable>
           </View>
           <Animated.View style={{ height: bottom }} />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
+}
+
+/**
+ * Keeps the sheet mounted while it leaves, and moves `progress` from 0 to 1 as it comes in:
+ * the scrim fades in place while only the sheet slides up, as system sheets do.
+ */
+function usePresence(visible: boolean) {
+  const progress = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(visible);
+  useEffect(() => {
+    if (visible) setMounted(true);
+    const animation = visible
+      ? Animated.spring(progress, { toValue: 1, damping: 26, stiffness: 260, mass: 1, useNativeDriver: true })
+      : Animated.timing(progress, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true });
+    animation.start(({ finished }) => { if (finished && !visible) setMounted(false); });
+    return () => animation.stop();
+  }, [visible, progress]);
+  return { mounted, progress };
 }
 
 /**
