@@ -357,6 +357,29 @@ const demo = (() => {
     load();
   });
 
+  /* Teclado na tela com o foco na demo: o app se prende à área visível acima do teclado, em vez de ficar solto na
+     página enquanto o navegador rola. O quadro guarda o lugar; o app volta a ele quando o teclado fecha.
+     Dentro do iframe o teclado não encolhe nada: o tamanho que ele recebe daqui é o que o app usa para caber. */
+  const view = window.visualViewport;
+  function pin() {
+    if (!frame || !holder || !view) return;
+    const covered = root.clientHeight - view.height;
+    const typing = frame.dataset.phase === "ready" && document.activeElement === iframe && view.scale <= 1.01 && covered > 120;
+    frame.toggleAttribute("data-pinned", typing);
+    if (!typing) {
+      holder.style.removeProperty("top");
+      holder.style.removeProperty("height");
+      return;
+    }
+    holder.style.top = `${view.offsetTop}px`;
+    holder.style.height = `${view.height}px`;
+  }
+  view?.addEventListener("resize", pin);
+  view?.addEventListener("scroll", pin);
+  // O foco entra no iframe pela janela: a página perde o foco, e o recebe de volta quando ele sai.
+  window.addEventListener("blur", () => requestAnimationFrame(pin));
+  window.addEventListener("focus", pin);
+
   return { load, look: () => send({ type: "look", ...look() }) };
 })();
 

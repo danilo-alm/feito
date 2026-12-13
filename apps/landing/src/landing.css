@@ -361,6 +361,10 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
 .lp-demo-status .lp-when-loading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lp-frame[data-phase="error"] .lp-frame-app { filter: blur(3px) saturate(.85); opacity: .45; }
 .lp-poster { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
+/* Teclado aberto na demo (main.ts): o app cobre a área visível acima do teclado, e o quadro guarda o lugar na página.
+   Sem transformação no quadro, o app se posiciona pela janela. */
+.lp-frame[data-pinned] { animation: none !important; transform: none; }
+.lp-frame[data-pinned] .lp-frame-app { position: fixed; left: 0; right: 0; z-index: 40; background: var(--bg); }
 .lp-frame iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
 @media (max-width: 760px) { .lp-poster { object-position: 18% 0; } }
 
