@@ -27,9 +27,10 @@
   --tb-lead: 4px;
 }
 
-/* Evita o efeito elástico horizontal do WebKit enquanto o gesto ainda é classificado. */
+/* A página inteira não estica: na horizontal, enquanto o WebKit ainda classifica o gesto de voltar;
+   na vertical, para não descer e mostrar o fundo da janela acima do app. As listas mantêm o próprio efeito elástico. */
 .desktop-overlay[data-titlebar="macos"] {
-  overscroll-behavior-x: none;
+  overscroll-behavior: none;
 }
 
 .tb {
