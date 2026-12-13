@@ -96,12 +96,11 @@ export function TabStack({ tab }: { tab: Tab }) {
           <Stack.Screen name="Completed" component={CompletedScreen} options={{ title: t("Concluídas") }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t("Configurações"), headerLargeTitle: false, headerTransparent: false }} />
           <Stack.Screen name="Task" component={TaskScreen} options={{
-            presentation: "formSheet",
+            // The screen draws its own sheet, as the web does: see `DetailSheet`.
+            presentation: "transparentModal",
+            animation: "none",
             headerShown: false,
-            sheetAllowedDetents: [1],
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: colors.overlay },
+            contentStyle: { backgroundColor: "transparent" },
           }} />
         </Stack.Navigator>
       </NavigationContainer>

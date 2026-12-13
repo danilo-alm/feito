@@ -3,7 +3,7 @@ import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize,
 import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ruleOptions } from "@feito/core/domain/recurrence";
 import type { EditTask, Frequency, ProjectPage, TaskDetail } from "@feito/core/types";
@@ -16,6 +16,7 @@ import { createTask, editTask } from "@feito/ui/client/task-mutations";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../navigation";
 import { civilDate, civilTime, fromCivil } from "../ui/civil-date";
+import { DetailSheet, useDetailSheet } from "../ui/detail-sheet";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
 import { Markdown } from "../ui/markdown";
@@ -54,15 +55,16 @@ export function TaskScreen({ route }: { route: { params: { id: string } } }) {
     }
   }, [query.error, app, stack, t]);
 
-  if (!task) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.overlay }]}>
-        {query.error ? <Text style={{ color: colors.text2, fontFamily: fonts.text }}>{t("Não foi possível carregar.")}</Text>
-          : <ActivityIndicator color={colors.text2} />}
-      </View>
-    );
-  }
-  return <Detail task={task} />;
+  return (
+    <DetailSheet>
+      {task ? <Detail task={task} /> : (
+        <View style={styles.center}>
+          {query.error ? <Text style={{ color: colors.text2, fontFamily: fonts.text }}>{t("Não foi possível carregar.")}</Text>
+            : <ActivityIndicator color={colors.text2} />}
+        </View>
+      )}
+    </DetailSheet>
+  );
 }
 
 function Detail({ task }: { task: TaskDetail }) {
@@ -70,7 +72,7 @@ function Detail({ task }: { task: TaskDetail }) {
   const t = useT();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const stack = useStack();
+  const sheet = useDetailSheet();
   const open = useOpenTask();
   const priorityLabel = usePriorityLabel();
   const quickDates = useQuickDates();
@@ -174,20 +176,19 @@ function Detail({ task }: { task: TaskDetail }) {
   const choose = (target: "date" | "deadline") => setPicking((current) => current === target ? null : target);
 
   return (
-    <ScrollView style={{ backgroundColor: colors.overlay }} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
-      keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <View style={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
       <View style={styles.top}>
         <NativeHost matchContents>
-          <Button onPress={() => stack.goBack()} modifiers={[buttonStyle("glass"), buttonBorderShape("circle"),
+          <Button onPress={() => sheet.close()} modifiers={[buttonStyle("glass"), buttonBorderShape("circle"),
             tint(colors.text2), accessibilityLabel(t("Fechar"))]}>
-            <Image systemName="xmark" size={15} modifiers={[frame({ width: 20, height: 20 })]} />
+            <Image systemName="xmark" size={17} modifiers={[frame({ width: 24, height: 24 })]} />
           </Button>
         </NativeHost>
         <Text style={[styles.crumb, { color: colors.text2 }]} numberOfLines={1}>{projectName}</Text>
         <NativeHost matchContents>
-          <Menu label={<Image systemName="ellipsis" size={15} modifiers={[frame({ width: 20, height: 20 })]} />}
+          <Menu label={<Image systemName="ellipsis" size={17} modifiers={[frame({ width: 24, height: 24 })]} />}
             modifiers={[buttonStyle("glass"), buttonBorderShape("circle"), tint(colors.text2), accessibilityLabel(t("Mais ações"))]}>
-            <TaskMenuItems task={task} onRemoved={() => stack.goBack()} />
+            <TaskMenuItems task={task} onRemoved={() => sheet.close()} />
           </Menu>
         </NativeHost>
       </View>
@@ -353,12 +354,12 @@ function Detail({ task }: { task: TaskDetail }) {
           {task.recurrence && <Text style={[styles.hint, { color: colors.text2 }]}>{t("Tarefas recorrentes não recebem subtarefas.")}</Text>}
         </View>
       )}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  center: { height: 160, alignItems: "center", justifyContent: "center" },
   body: { paddingHorizontal: 16, paddingTop: 12, gap: 20 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   crumb: { flex: 1, textAlign: "center", fontFamily: fonts.medium, fontSize: 13 },
