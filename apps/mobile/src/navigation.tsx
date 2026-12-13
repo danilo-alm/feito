@@ -120,11 +120,20 @@ function useTitleInBar() {
  */
 function SettingsSheet() {
   const t = useT();
+  const colors = useColors();
   const header = useHeaderOptions();
-  const inBar = useTitleInBar();
   return (
     <SettingsStack.Navigator screenOptions={header}>
-      <SettingsStack.Screen name="Index" component={SettingsScreen} options={inBar(t("Ajustes"))} />
+      {/* In the sheet the title sits centered in the bar, under the grabber, with nothing beside it. */}
+      <SettingsStack.Screen name="Index" component={SettingsScreen} options={{
+        title: t("Ajustes"),
+        headerLargeTitle: false,
+        headerTitle: () => (
+          <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: fonts.title, fontSize: 30, color: colors.text }}>
+            {t("Ajustes")}
+          </Text>
+        ),
+      }} />
       <SettingsStack.Screen name="Section" component={SettingsScreen} options={({ route }) => ({
         title: t(SECTION_TITLES[route.params.section]),
         // A section's title sits in the bar, beside the back button, rather than as a large title below it.
