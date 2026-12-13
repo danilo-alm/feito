@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.16.0-beta](https://github.com/danilo-alm/feito/compare/v0.15.0-beta...v0.16.0-beta) (2026-12-13)
+
+
+### What's New
+
+* **mobile:** add Expo iOS app and share client logic with web ([#26](https://github.com/danilo-alm/feito/issues/26)) ([b4c7465](https://github.com/danilo-alm/feito/commit/b4c746505fc1f598afad752ccbfe44ee006c4d7a))
+* **ui:** Literata for the cozy titles in place of Fraunces ([#24](https://github.com/danilo-alm/feito/issues/24)) ([476384f](https://github.com/danilo-alm/feito/commit/476384fa545fe0cd839a3c79fabcfb4d57d620c1))
+
+
+### Fixes
+
+* **ui:** let the mascot walk on the ground ([#21](https://github.com/danilo-alm/feito/issues/21)) ([46e6189](https://github.com/danilo-alm/feito/commit/46e618902fb03be40f766ec425d5e3d5cb3aaee1))
+* **ui:** mascot throw follows the release speed ([#25](https://github.com/danilo-alm/feito/issues/25)) ([385d1cb](https://github.com/danilo-alm/feito/commit/385d1cbc896dd4955b6b610f8cf74133904618e5))
+
 ## [0.15.0-beta](https://github.com/danilo-alm/feito/compare/v0.14.0-beta...v0.15.0-beta) (2026-12-13)
 
 
