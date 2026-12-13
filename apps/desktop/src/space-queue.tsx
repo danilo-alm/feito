@@ -53,7 +53,7 @@ export function SpaceQueue({ origin, status, confirm, open, onClose }: {
   }
   return (
     <SyncQueue {...shared} label={openSpaceLabel(status)} syncing={status.sync === "syncing"} blocked={status.blocked}
-      error={status.sync === "login" ? undefined : status.error} sending={status.sending}
+      error={status.sync === "login" ? undefined : status.error} offline={status.sync === "offline"} sending={status.sending}
       onSync={status.sync === "login" || status.server.syncPaused ? undefined : retry} onDiscard={discard} />
   );
 }

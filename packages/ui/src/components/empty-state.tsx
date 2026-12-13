@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import completed from "../assets/empty/completed.webp";
+import connection from "../assets/empty/connection.webp";
 import focus from "../assets/empty/focus.webp";
 import inbox from "../assets/empty/inbox.webp";
 import label from "../assets/empty/label.webp";
@@ -12,7 +13,7 @@ import today from "../assets/empty/today.webp";
 /** O Next importa imagens como objeto com `src`; o Vite, do desktop, como URL. */
 type Asset = string | { src: string };
 
-const art = { completed, focus, inbox, label, project, search, sync, today } satisfies Record<string, Asset>;
+const art = { completed, connection, focus, inbox, label, project, search, sync, today } satisfies Record<string, Asset>;
 
 export type EmptyArt = keyof typeof art;
 

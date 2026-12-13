@@ -56,6 +56,8 @@ type QueueProps = {
   /** Recusada pelo servidor. As seguintes esperam por ela. */
   blocked?: string;
   error?: string;
+  /** O servidor não responde, com ou sem alterações na fila. */
+  offline?: boolean;
   sending?: readonly string[];
   /** Envia a fila agora. Ausente quando o espaço não pode sincronizar. */
   onSync?: () => void;
@@ -96,7 +98,7 @@ function QueueRow({ entry, state, failure, onSync, onDiscard }: {
   );
 }
 
-function QueueList({ read, version, label, syncing, blocked, error, sending, onSync, onDiscard, action }: QueueProps) {
+function QueueList({ read, version, label, syncing, blocked, error, offline, sending, onSync, onDiscard, action }: QueueProps) {
   const t = useT();
   const list = useRef<HTMLDivElement>(null);
   const [entries, setEntries] = useState<QueueEntry[]>();
@@ -138,12 +140,15 @@ function QueueList({ read, version, label, syncing, blocked, error, sending, onS
         {action || (onSync && !failure && <button type="button" className="btn" aria-disabled={syncing} onClick={() => { if (!syncing) onSync(); }}>
           {error && !blocked ? t("Tentar de novo") : t("Sincronizar agora")}</button>)}
       </div>
-      {error && !blocked && <p className="queue-error" role="alert">{translateMessage(error)}</p>}
+      {error && !blocked && !offline && <p className="queue-error" role="alert">{translateMessage(error)}</p>}
+      {offline && !!entries && <EmptyState image="connection" title={<span role="alert">{t("Sem conexão com o servidor")}</span>}>
+        {entries.length === 0 && t("O que você muda sem conexão espera aqui até ser enviado.")}
+      </EmptyState>}
       {!entries
         ? <ReadFallback error={readError && new Error(t("Não foi possível ler a fila deste espaço."))} loading={false} skeleton={<ListSkeleton kind="detail" rows={3} />}
           onRetry={() => { setReadError(undefined); setAttempt((value) => value + 1); }} />
         : entries.length === 0
-          ? <EmptyState image="sync" title={t("Nenhuma alteração pendente.")}>{t("O que você muda sem conexão espera aqui até ser enviado.")}</EmptyState>
+          ? !offline && <EmptyState image="sync" title={t("Nenhuma alteração pendente.")}>{t("O que você muda sem conexão espera aqui até ser enviado.")}</EmptyState>
           : <ul className="queue-list" aria-label={t("Alterações pendentes")}>
             {entries.slice(0, maxRows).map((entry) => (
               <QueueRow key={entry.id} entry={entry} failure={failure?.id === entry.id ? failure : undefined}

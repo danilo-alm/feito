@@ -72,7 +72,9 @@ test("com a barra lateral recolhida, a bolinha volta ao canto da janela", async 
   await expect(corner).toHaveCSS("bottom", "8px");
   await corner.click();
   const queue = page.getByRole("dialog", { name: "Alterações pendentes", exact: true });
-  await expect(queue).toContainText("Nenhuma alteração pendente.");
+  // Sem conexão, a fila vazia mostra o aviso do servidor, não a de fila vazia.
+  await expect(queue.getByRole("alert").filter({ hasText: "Sem conexão com o servidor" })).toBeVisible();
+  await expect(queue).not.toContainText("Nenhuma alteração pendente.");
   await page.keyboard.press("Escape");
   await expect(corner).toBeFocused();
 });
