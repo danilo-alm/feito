@@ -18,14 +18,14 @@ export function SettingsGroup({ title, footer, children }: { title?: string; foo
 /** Rows in the section pages have no icon, as `.set-panel .set-row>.set-icon` on a phone. */
 type RowContent = { icon?: SFSymbol; label: string; hint?: string; tone?: "brand" };
 
-/** `.set-icon` and `.set-text`: the icon in its tile, the label and the hint under it. */
+/** `.set-icon` and `.set-text`: the icon, bare and larger than the web's tile, the label and the hint under it. */
 function RowText({ icon, label, hint, tone }: RowContent) {
   const colors = useColors();
   return (
     <>
       {icon && (
-        <View style={[styles.icon, { backgroundColor: tone === "brand" ? colors.accentSoft : colors.surfaceSunken }]}>
-          <SymbolView name={icon} size={16} tintColor={tone === "brand" ? colors.accentText : colors.text2} />
+        <View style={styles.icon}>
+          <SymbolView name={icon} size={22} tintColor={tone === "brand" ? colors.accentText : colors.text2} />
         </View>
       )}
       <View style={styles.text}>
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: 14 },
   stacked: { flexDirection: "column", alignItems: "stretch", gap: 10 },
   head: { flexDirection: "row", alignItems: "center", gap: GAP, flex: 1, minWidth: 0 },
-  icon: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  icon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
   label: { fontFamily: fonts.semibold, fontSize: 15 },
   hint: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18 },

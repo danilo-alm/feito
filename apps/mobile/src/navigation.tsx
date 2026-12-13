@@ -95,15 +95,36 @@ function useHeaderOptions(): NativeStackNavigationOptions {
 }
 
 /**
+ * The title of a stack's root screen, which has no back button: it sits in the bar itself, on the left,
+ * so no empty bar stands over a large title. The screens opened on top keep the large title below the
+ * bar, which holds their back button and menus.
+ */
+function useTitleInBar() {
+  const colors = useColors();
+  return (title: string): NativeStackNavigationOptions => ({
+    title,
+    headerLargeTitle: false,
+    headerTitle: "",
+    headerLeftBackgroundVisible: false,
+    headerLeft: () => (
+      <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: fonts.title, fontSize: 30, color: colors.text, maxWidth: 240 }}>
+        {title}
+      </Text>
+    ),
+  });
+}
+
+/**
  * Ajustes, in a sheet over the whole screen (tab bar and add button included), closed by dragging it
  * down by its grabber. The sections open inside it, with the back button to the list.
  */
 function SettingsSheet() {
   const t = useT();
   const header = useHeaderOptions();
+  const inBar = useTitleInBar();
   return (
     <SettingsStack.Navigator screenOptions={header}>
-      <SettingsStack.Screen name="Index" component={SettingsScreen} options={{ title: t("Ajustes") }} />
+      <SettingsStack.Screen name="Index" component={SettingsScreen} options={inBar(t("Ajustes"))} />
       <SettingsStack.Screen name="Section" component={SettingsScreen} options={({ route }) => ({
         title: t(SECTION_TITLES[route.params.section]),
         // A section's title sits in the bar, beside the back button, rather than as a large title below it.
@@ -124,19 +145,7 @@ export function TabStack({ tab }: { tab: Tab }) {
   const theme = useNavigationTheme();
   const root = ROOTS[tab];
   const header = useHeaderOptions();
-  // The tab roots have few buttons, so their title sits in the bar itself, on the left; the screens
-  // opened on top keep the large title below the bar, which holds their back button and menus.
-  const inBar = (title: string): NativeStackNavigationOptions => ({
-    title,
-    headerLargeTitle: false,
-    headerTitle: "",
-    headerLeftBackgroundVisible: false,
-    headerLeft: () => (
-      <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: fonts.title, fontSize: 30, color: colors.text, maxWidth: 240 }}>
-        {title}
-      </Text>
-    ),
-  });
+  const inBar = useTitleInBar();
   return (
     <NavigationIndependentTree>
       <NavigationContainer theme={theme}>
