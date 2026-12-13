@@ -33,6 +33,7 @@ test("junta as edições sem conexão em uma alteração e esvazia a fila ao rec
   await expect(items).toContainText("Revisar contrato do depósito");
   await expect(items).toContainText("Tarefa: título");
   await expect(items).toContainText("Pendente");
+  await expect(queue.getByRole("alert").filter({ hasText: "Sem conexão com o servidor" })).toBeVisible();
   await expect(queue.getByRole("button", { name: "Tentar de novo", exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("queue.png") });
 
@@ -40,6 +41,7 @@ test("junta as edições sem conexão em uma alteração e esvazia a fila ao rec
   await context.setOffline(false);
   await expect(items).toHaveCount(0);
   await expect(queue).toContainText("Nenhuma alteração pendente.");
+  await expect(queue).not.toContainText("Sem conexão com o servidor");
   await expect(queue.getByRole("button", { name: "Sincronizar agora", exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("empty.png") });
   await expect.poll(() => api<TaskDetail>("GET", `/tasks/${task.id}`)).toMatchObject({ title: "Revisar contrato do depósito" });

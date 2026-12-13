@@ -83,7 +83,8 @@ As telas vazias usam ilustrações pintadas à mão, com grão e textura de pinc
 | `label.webp` | Etiqueta de papel em branco com barbante | Etiqueta sem tarefas ativas |
 | `search.webp` | Lupa apoiada numa pedra | Busca e filtro sem resultados |
 | `completed.webp` | Prancheta com linhas em branco e lápis | Concluídas e adiadas sem resultados |
-| `sync.webp` | Avião de papel na grama | Fila de sincronização vazia |
+| `sync.webp` | Avião de papel na grama | Fila de sincronização vazia, com o servidor respondendo |
+| `connection.webp` | Telefone de latinha com o barbante solto na grama | Servidor sem responder, na fila (com ou sem alterações) e na abertura do web sem cópia no navegador |
 | `focus.webp` | Ampulheta com a areia toda embaixo | Foco sem sessão em andamento |
 
 ### Como gerar uma nova

@@ -12,6 +12,7 @@ import { markRestored, readRoute } from "@feito/ui/client/last-route";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
+import { EmptyState, type EmptyArt } from "@feito/ui/components/empty-state";
 import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
@@ -44,7 +45,7 @@ const titles: Partial<Record<string, string>> = {
   "/browse": "Navegar", "/settings": "Ajustes", "/profile": "Perfil", "/archived": "Projetos arquivados", "/account": "Conta", "/sign-in": "Entrar", "/change-password": "Senha",
 };
 
-function LoadingWorkspace({ children, path }: { children?: ReactNode; path?: string }) {
+function LoadingWorkspace({ children, path, image }: { children?: ReactNode; path?: string; image?: EmptyArt }) {
   if (path === "/sign-in" || path === "/change-password") return (
     <main id="conteudo" className="sk-auth">
       <Skeleton>
@@ -59,6 +60,9 @@ function LoadingWorkspace({ children, path }: { children?: ReactNode; path?: str
     </main>
   );
   if (path) return <WorkspaceSkeleton screen={<RouteSkeleton path={path} />} />;
+  if (image) return <main id="conteudo" style={{ paddingTop: "min(20vh, 120px)" }}>
+    <EmptyState image={image}>{children}</EmptyState>
+  </main>;
   return <main id="conteudo" className="empty" style={{ paddingTop: "min(20vh, 120px)" }}>
     {children}
   </main>;
@@ -121,7 +125,7 @@ function BrowserContent() {
   } else if (password) {
     page = <ChangePasswordForm />;
   } else if (!status.loaded) {
-    page = status.sync === "syncing" || status.space.kind === "local" ? <LoadingWorkspace path={pathname} /> : <LoadingWorkspace>
+    page = status.sync === "syncing" || status.space.kind === "local" ? <LoadingWorkspace path={pathname} /> : <LoadingWorkspace image={status.sync === "offline" ? "connection" : undefined}>
       <p role="alert">{status.error ? t(status.error) : t("Não foi possível abrir a cópia neste navegador.")}</p>
       {status.sync === "login"
         ? <BrowserLink className="btn" href="/sign-in?reauthenticate=1">{t("Entrar novamente")}</BrowserLink>

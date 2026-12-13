@@ -32,7 +32,7 @@ export function AccountQueue({ open, onClose }: { open: boolean; onClose: () => 
   const discard = useDiscardRejected();
   return (
     <SyncQueue open={open} onClose={onClose} read={workspace.queue} version={status} label={t(syncLabels[status.sync])}
-      syncing={status.sync === "syncing"} blocked={status.blocked} error={status.sync === "login" ? undefined : status.error} sending={status.sending}
+      syncing={status.sync === "syncing"} blocked={status.blocked} error={status.sync === "login" ? undefined : status.error} offline={status.sync === "offline"} sending={status.sending}
       onSync={retry} onDiscard={discard}
       action={status.sync === "login" && <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Faccount">{t("Entrar novamente")}</Link>} />
   );
