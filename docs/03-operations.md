@@ -117,25 +117,12 @@ Com um domínio público e as portas 80 e 443 acessíveis, o Caddy obtém o cert
 
 #### Atrás de outro proxy
 
-Quando outro proxy já ocupa as portas 80 e 443 da máquina, o Caddy do Feito fica atrás dele. Acrescente ao arquivo de ambiente:
-
-| Variável | Exemplo | Uso |
-| --- | --- | --- |
-| `FEITO_BIND` | `127.0.0.1` | Interface das portas publicadas. Sem ela, o Docker publica em todas e passa por cima do firewall. |
-| `FEITO_HTTP_PORT`, `FEITO_HTTPS_PORT` | `3080`, `3443` | Portas no host. `FEITO_ORIGIN` continua sem porta: o navegador usa a do proxy da frente. |
-| `FEITO_CADDY_TLS` | `local_certs` | Certificado da CA interna: o ACME não alcança o Caddy do Feito. |
-| `FEITO_TRUSTED_PROXIES` | `private_ranges` | Faixas de onde o proxy da frente conecta. O Caddy passa a ler o IP do visitante em `X-Forwarded-For`, e o rate limit do login não junta todos num só IP. |
-
-No proxy da frente, encaminhe para `https://127.0.0.1:3443` com o nome do site no SNI e sem verificar o certificado interno, e envie o IP do visitante em `X-Forwarded-For`. Exemplo com outro Caddy:
+Quando outro proxy na mesma máquina já ocupa as portas 80 e 443 e termina o TLS, defina `FEITO_PROXY_PORT` no arquivo de ambiente, como `FEITO_PROXY_PORT=3000`. O Caddy do Feito passa a servir só HTTP nessa porta, publicada apenas em `127.0.0.1`, e deixa de publicar 80 e 443. `FEITO_ORIGIN` continua com o endereço público, sem porta. O Caddy confia nas faixas privadas para ler o IP do visitante em `X-Forwarded-For`; o proxy da frente deve sobrescrever esse cabeçalho. Exemplo com outro Caddy:
 
 ```caddyfile
 feito.example.org {
-	reverse_proxy https://127.0.0.1:3443 {
+	reverse_proxy 127.0.0.1:3000 {
 		header_up X-Forwarded-For {client_ip}
-		transport http {
-			tls_server_name feito.example.org
-			tls_insecure_skip_verify
-		}
 	}
 }
 ```

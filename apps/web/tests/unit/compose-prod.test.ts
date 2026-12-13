@@ -54,30 +54,17 @@ describe("compose.prod.yaml", () => {
     const { ports, environment } = caddy();
 
     expect(ports).toEqual([
-      expect.objectContaining({ host_ip: "0.0.0.0", published: "80", target: 80 }),
-      expect.objectContaining({ host_ip: "0.0.0.0", published: "443", target: 443 }),
+      expect.objectContaining({ published: "80", target: 80 }),
+      expect.objectContaining({ published: "443", target: 443 }),
     ]);
-    expect(environment.FEITO_CADDY_TLS).toBe("");
-    expect(environment.FEITO_TRUSTED_PROXIES).toBe("");
+    expect(ports.every((port) => !port.host_ip || port.host_ip === "0.0.0.0")).toBe(true);
+    expect(environment.FEITO_CADDY_SITE).toBe("site");
   });
 
-  it("atrás de outro proxy, escuta só no loopback, em portas próprias", () => {
-    const { ports, environment } = caddy({
-      FEITO_BIND: "127.0.0.1",
-      FEITO_HTTP_PORT: "3080",
-      FEITO_HTTPS_PORT: "3443",
-      FEITO_CADDY_TLS: "local_certs",
-      FEITO_TRUSTED_PROXIES: "private_ranges",
-    });
+  it("atrás de outro proxy, publica só HTTP no loopback, na porta escolhida", () => {
+    const { ports, environment } = caddy({ FEITO_PROXY_PORT: "3000" });
 
-    expect(ports).toEqual([
-      expect.objectContaining({ host_ip: "127.0.0.1", published: "3080", target: 80 }),
-      expect.objectContaining({ host_ip: "127.0.0.1", published: "3443", target: 3443 }),
-    ]);
-    expect(environment).toMatchObject({
-      FEITO_HTTPS_PORT: "3443",
-      FEITO_CADDY_TLS: "local_certs",
-      FEITO_TRUSTED_PROXIES: "private_ranges",
-    });
+    expect(ports).toEqual([expect.objectContaining({ host_ip: "127.0.0.1", published: "3000", target: 3000 })]);
+    expect(environment.FEITO_CADDY_SITE).toBe("site-behind-proxy");
   });
 });
