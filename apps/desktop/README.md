@@ -71,7 +71,7 @@ From the root, run `pnpm --filter @feito/web exec playwright test -c playwright.
 
 ## CI and releases
 
-GitHub Actions runs desktop checks on pull requests, pushes to `main` and `dev`, version tag pushes, and manual runs. Packaging runs on `vX.Y.Z` tag pushes and manual runs. To test packaging, open **Actions → Desktop CI and Release → Run workflow**. Installers are available as workflow run artifacts. To publish or fix assets for an existing release, run the workflow on a branch whose `tauri.conf.json` matches the release version and provide the tag in `release_tag`.
+GitHub Actions runs desktop checks on pull requests, pushes to `main`, version tag pushes, and manual runs. Packaging runs on `vX.Y.Z` tag pushes and manual runs. To test packaging, open **Actions → Desktop CI and Release → Run workflow**. Installers are available as workflow run artifacts. To publish or fix assets for an existing release, run the workflow on a branch whose `tauri.conf.json` matches the release version and provide the tag in `release_tag`.
 
 | Platform | Architecture | Packages |
 | --- | --- | --- |
