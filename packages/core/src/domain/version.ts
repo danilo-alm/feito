@@ -35,3 +35,15 @@ export function versionCompatibility(app: string, server: string | null): Versio
   }
   return serverVersion.minor < appVersion.minor ? { status: "server-behind" } : { status: "compatible" };
 }
+
+/** Que parte da versão muda de `current` para `next`. Um pré-lançamento da mesma versão conta como correção. */
+export type VersionChange = "major" | "minor" | "patch";
+
+export function versionChange(current: string, next: string): VersionChange | null {
+  const from = parseVersion(current);
+  const to = parseVersion(next);
+  if (!from || !to) return null;
+  if (from.major !== to.major) return "major";
+  if (from.minor !== to.minor) return "minor";
+  return "patch";
+}

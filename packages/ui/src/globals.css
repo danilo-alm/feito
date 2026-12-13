@@ -1616,6 +1616,10 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .dialog-b{padding:18px 22px;display:flex;flex-direction:column;gap:14px}
 .dialog-b.connection-form{gap:12px}
 .dialog-b.local-notice{gap:18px;color:var(--text-2)}
+.update-versions{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px}
+.update-versions>div{display:contents}
+.update-versions dt{color:var(--text-2)}
+.update-versions dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .local-notice ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
 .local-notice li{display:flex;align-items:flex-start;gap:14px}
 .local-notice li>div{min-width:0;display:flex;flex-direction:column;gap:2px}
