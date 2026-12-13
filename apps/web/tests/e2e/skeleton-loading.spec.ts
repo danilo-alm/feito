@@ -64,9 +64,10 @@ test("o conteúdo entra em fade depois de um skeleton visível", async ({ page }
     await expect(page.locator(".skeleton .sk-shapes").last()).toBeVisible();
     await expect(page.getByRole("link", { name: "Feito" }).first()).toBeVisible();
     // O skeleton vem no HTML do servidor e aparece antes da hidratação. O cliente só conta o atraso dele
-    // a partir de quando monta e pede a leitura; responder antes disso é uma leitura rápida, sem fade.
+    // a partir de quando a tela monta, o que pode vir um pouco depois do pedido; responder antes do fim
+    // do atraso é uma leitura rápida, sem fade. Espera o atraso com folga de 1 s para não depender dessa ordem.
     await requested.waiting;
-    await page.waitForFunction((since) => performance.now() - since >= parseFloat(
+    await page.waitForFunction((since) => performance.now() - since >= 1000 + parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue("--skeleton-delay")), await page.evaluate(() => performance.now()));
     read.open();
     await expect(page.getByRole("button", { name: initial.tasks[0]!.title })).toBeVisible();
