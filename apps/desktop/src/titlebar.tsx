@@ -120,6 +120,20 @@ function WindowControls({ platform, maximized, buttons }: { platform: "windows" 
 const TOOLS_ROOM = 56;
 const TOOLS_SETTLE = 16;
 
+let measure: CanvasRenderingContext2D | null = null;
+
+/** Quanto o nome mais largo do botão de layout passa do nome que ele mostra agora. */
+function widestChoice(tools: HTMLElement) {
+  const label = tools.querySelector<HTMLElement>(".tb-tools-wide .view-btn .tool-label[data-choices]");
+  if (!label) return 0;
+  measure ??= document.createElement("canvas").getContext("2d");
+  if (!measure) return 0;
+  measure.font = getComputedStyle(label).font;
+  const shown = measure.measureText(label.textContent ?? "").width;
+  const widest = Math.max(...(label.dataset.choices ?? "").split("\n").map((choice) => measure!.measureText(choice).width));
+  return Math.max(0, widest - shown);
+}
+
 /**
  * Tira os nomes dos botões da faixa antes de eles chegarem perto do título centralizado:
  * primeiro o do layout (data-compact="1"), depois o de Compartilhar ("2").
@@ -151,6 +165,8 @@ function useCompactTools(tools: HTMLElement | null, title: HTMLElement | null) {
         set(next);
         return end.getBoundingClientRect().width;
       });
+      // Com o nome do layout à mostra, conta o mais largo dos nomes possíveis: Lista e Calendário somem juntos.
+      widths[0] += widestChoice(tools);
       let next = 2;
       for (const candidate of [0, 1]) {
         if (widths[candidate] + TOOLS_ROOM + (candidate < stage ? TOOLS_SETTLE : 0) <= side) {
