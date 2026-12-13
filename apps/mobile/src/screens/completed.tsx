@@ -5,7 +5,7 @@ import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { CompletedEntry, CompletedPage } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { addDays, dateLabel, daysInMonth, monthStart, monthTitle, rangeLabel, recurrenceLabel, weekday } from "@feito/ui/client/dates";
+import { addDays, dateLabel, monthStart, monthTitle, periodRange, rangeLabel, recurrenceLabel } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../navigation";
@@ -16,15 +16,6 @@ import { fonts, useColors } from "../ui/theme";
 
 type Mode = "week" | "month";
 
-function periodOf(mode: Mode, date: string) {
-  if (mode === "week") {
-    const from = addDays(date, -((weekday(date) + 6) % 7));
-    return { from, to: addDays(from, 6) };
-  }
-  const from = monthStart(date);
-  return { from, to: addDays(from, daysInMonth(from) - 1) };
-}
-
 /** Tasks completed in a week or a month, most recent first, grouped by day. */
 export function CompletedScreen() {
   const app = useApp();
@@ -34,7 +25,7 @@ export function CompletedScreen() {
   const open = useOpenTask();
   const [mode, setMode] = useState<Mode>("week");
   const [anchor, setAnchor] = useState(app.reference);
-  const { from, to } = periodOf(mode, anchor);
+  const { from, to } = periodRange(mode, anchor);
   const query = useQuery<CompletedPage>(`history:completed:${from}:${to}`, () => api.views.completed(from, to));
   const data = query.data?.from === from && query.data.to === to ? query.data : undefined;
   const current = to >= app.reference;

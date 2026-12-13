@@ -6,6 +6,7 @@ import type { UpcomingView } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { addDays, dateLabel, dayParts, rangeLabel, shortDate } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
+import { dayBlocks } from "@feito/ui/client/upcoming";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../navigation";
 import { civilDate, fromCivil } from "../ui/civil-date";
@@ -14,20 +15,6 @@ import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { TaskGroup } from "../ui/task-group";
 import { fonts, useColors } from "../ui/theme";
-
-type Day = UpcomingView["days"][number];
-
-/** Days with tasks, and runs of consecutive free days joined in one line, as on the web. */
-function dayBlocks(days: Day[]) {
-  const blocks: ({ day: Day; free?: undefined } | { free: string[] })[] = [];
-  for (const day of days) {
-    const last = blocks[blocks.length - 1];
-    if (day.tasks.length) blocks.push({ day });
-    else if (last?.free) last.free.push(day.date);
-    else blocks.push({ free: [day.date] });
-  }
-  return blocks;
-}
 
 export function UpcomingScreen() {
   const app = useApp();

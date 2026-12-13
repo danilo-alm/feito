@@ -4,16 +4,18 @@ import { AVATARS, type Avatar, type Locale, type Preferences, type TimeFormat } 
 import { playPokeSound } from "../client/ambience-events";
 import { MASCOTS, setAmbience, setAmbienceFace, useAmbience, type Mascot, type Wallpaper } from "../client/ambience";
 import { setAppearance, useAppearance } from "../client/appearance";
-import { greetingName, greetingPeriod, hourIn } from "../client/greeting";
+import { greetingName, greetingPeriod, greetingText, hourIn } from "../client/greeting";
 import { DEFAULT_LOCALE, knownLocale, languages } from "../client/locale";
 import { likelyTimeFormat, onboardingMascot, setOnboardingShowing } from "../client/onboarding";
-import { FacePreview, Option, SoftSoundsControl, WALLPAPER_NAMES } from "./ambience-settings";
+import { FacePreview, Option, SoftSoundsControl } from "./ambience-settings";
+import { WALLPAPER_NAMES } from "../client/wallpaper-art";
 import { useApp } from "./app";
 import { Collapse, exitingProps, useContentResize, usePresence, useSticky } from "./motion";
 import { api } from "../client/api";
 import { cacheScope, invalidate, isTaskProjection } from "../client/store";
 import { starterIdCount } from "@feito/core/product/starter";
-import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, MASCOT_NAMES, useAvatarLabel } from "./avatar";
+import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, useAvatarLabel } from "./avatar";
+import { MASCOT_NAMES } from "../client/mascot-art";
 import { IconCheck, IconMonitor, IconMoon, IconSun, Logo } from "./icons";
 import { useT } from "./language";
 import { LanguagePicker } from "./language-picker";
@@ -31,8 +33,6 @@ import { useRouter } from "../navigation";
 
 type Step = "idioma" | "voce" | "estilo" | "companhia" | "pronto";
 const WALLPAPER_CHOICES: readonly Wallpaper[] = ["folhas", "estrelas", "xicaras", "nuvens", "patinhas", "livros"];
-const PERIODS = { morning: "Bom dia, {0}.", afternoon: "Boa tarde, {0}.", night: "Boa noite, {0}." } as const;
-const PLAIN_PERIODS = { morning: "Bom dia.", afternoon: "Boa tarde.", night: "Boa noite." } as const;
 const isMascot = (avatar: Avatar): avatar is Mascot => (MASCOTS as readonly string[]).includes(avatar);
 
 function browserZone() {
@@ -148,7 +148,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
   const texts: Record<Step, [string, string]> = {
     idioma: [t("Olá! Vamos deixar o Feito com a sua cara."), t("Idioma, fuso e formato de hora já vêm deste aparelho. Dá para mudar tudo depois.")],
     voce: [cozy ? t("Como podemos te chamar?") : t("Seu nome"), t("Aparece na saudação do Hoje e no menu da conta.")],
-    estilo: [cozy ? t("Que cara o Feito vai ter?") : t("Aparência"), t("A aconchegante tem papel de parede, mascote e títulos em Fraunces. A clássica é lisa e direta.")],
+    estilo: [cozy ? t("Que cara o Feito vai ter?") : t("Aparência"), t("A aconchegante tem papel de parede, mascote e títulos em Literata. A clássica é lisa e direta.")],
     companhia: [t("Escolha a sua companhia"), t("Ele passeia pela borda de baixo da janela e comemora quando você conclui uma tarefa.")],
     pronto: [cozy && called ? t("Tudo pronto, {0}!", [called]) : t("Tudo pronto"), t("Confira as escolhas. Elas ficam nos Ajustes e no Perfil.")],
   };
@@ -260,7 +260,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
           {step === "estilo" && <>
             <div className="opt-grid two" role="group" aria-label={t("Cara do app")}>
               <Option on={cozy} onPick={() => setAmbienceFace("cozy")}
-                label={<><span className="opt-label">{t("Aconchegante")}</span><span className="opt-desc">{t("Papel de parede, mascote, saudação e Fraunces nos títulos.")}</span></>}>
+                label={<><span className="opt-label">{t("Aconchegante")}</span><span className="opt-desc">{t("Papel de parede, mascote, saudação e Literata nos títulos.")}</span></>}>
                 <FacePreview face="cozy" />
               </Option>
               <Option on={!cozy} onPick={() => setAmbienceFace("classic")}
@@ -334,7 +334,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
             </div>
             <div className="onb-preview" aria-live="polite">
               <small>{t("No Hoje")}</small>
-              <p className="greet">{called ? t(PERIODS[period], [called]) : t(PLAIN_PERIODS[period])}</p>
+              <p className="greet">{greetingText(period, called, t)}</p>
             </div>
           </>}
         </div>

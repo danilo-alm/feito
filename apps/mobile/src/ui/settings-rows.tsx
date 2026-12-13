@@ -1,6 +1,9 @@
+import { HStack, Toggle as SwiftToggle } from "@expo/ui/swift-ui";
+import { disabled as disableControl, labelsHidden, tint, toggleStyle } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { NativeHost } from "./native-host";
 import { fonts, useColors } from "./theme";
 
 /** `.set-group`: an uppercase heading over a card of rows, and an optional note below it. */
@@ -75,10 +78,20 @@ export function SettingsLinkRow({ value, onPress, external, first, ...content }:
   );
 }
 
-/** `.switch`: the system switch in the accent color. */
-export function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+/** An iOS settings switch, with any accompanying action aligned in the same SwiftUI stack. */
+export function Toggle({ on, label, onChange, disabled = false, leadingControl }: {
+  on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void; leadingControl?: ReactNode;
+}) {
   const colors = useColors();
-  return <Switch value={on} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.accent }} />;
+  return (
+    <NativeHost matchContents>
+      <HStack spacing={4} alignment="center">
+        {leadingControl}
+        <SwiftToggle label={label} isOn={on} onIsOnChange={onChange}
+          modifiers={[toggleStyle("switch"), labelsHidden(), tint(colors.accent), disableControl(disabled)]} />
+      </HStack>
+    </NativeHost>
+  );
 }
 
 const ICON = 32;

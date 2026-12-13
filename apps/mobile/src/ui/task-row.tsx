@@ -4,14 +4,14 @@ import { SymbolView } from "expo-symbols";
 import { memo, useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskItem } from "@feito/core/types";
-import { daysBetween, dueLabel, formatTime, recurrenceLabel } from "@feito/ui/client/dates";
+import { dueLabel, dueTone, formatTime, recurrenceLabel } from "@feito/ui/client/dates";
 import { useApp } from "../app-context";
 import { IconCheck, IconDay, IconInbox, IconRepeat } from "./icons";
 import { NativeHost } from "./native-host";
 import { useT } from "./i18n";
 import { MarkdownExcerpt } from "./markdown";
 import { TaskMenuItems } from "./task-menu";
-import { fonts, priorityColor, useColors, type Colors } from "./theme";
+import { fonts, priorityColor, useColors, useDueTone, type Colors } from "./theme";
 
 type Props = {
   task: TaskItem;
@@ -21,6 +21,7 @@ type Props = {
   /** Shows only the time of the due date, as the days of Upcoming do. */
   timeOnly?: boolean;
   first?: boolean;
+  classic?: boolean;
   onOpen: (task: TaskItem) => void;
 };
 
@@ -31,21 +32,24 @@ function ringStyle(colors: Colors, priority: TaskItem["priority"]) {
   return { borderColor: color, backgroundColor: fill, borderWidth: priority <= 2 ? 2.5 : priority === 3 ? 2 : 1.5 };
 }
 
-function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Props & { width?: number }) {
+function Row({ task, reference, showOrigin, timeOnly, first, classic, onOpen, width }: Props & { width?: number }) {
   const app = useApp();
   const colors = useColors();
   const t = useT();
   const done = task.status === "completed";
   const [checking, setChecking] = useState(false);
   useEffect(() => setChecking(false), [task.status, task.revision]);
+  const toneOf = useDueTone();
   const color = priorityColor(colors, task.priority);
   const due = timeOnly ? (task.dueTime ? formatTime(task.dueTime, app.timeFormat) : null)
     : dueLabel(task.dueDate, task.dueTime, reference, app.timeFormat);
-  const days = task.dueDate ? daysBetween(reference, task.dueDate) : 0;
-  const dueColor = days < 0 ? colors.late : days === 0 ? colors.accentText : colors.text2;
+  // The tone of the web's `.m-date.tone-*`, from the shared `dueTone`.
+  const dueColor = toneOf(task.dueDate ? dueTone(task.dueDate, reference, !done && task.dueDate < reference) : "later").color;
   const level = task.priority < 4 ? t("prioridade {0}", [task.priority]) : t("sem prioridade");
   const label = `${done ? t("Reabrir") : t("Concluir")} “${task.title}”, ${level}`;
   const ticked = checking || done;
+  const backgroundColor = classic ? colors.bg : colors.surface;
+  const divider = { borderColor: colors.line };
 
   function toggle() {
     if (checking) return;
@@ -56,13 +60,13 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
     setTimeout(() => app.complete(task), 220);
   }
 
-  const meta = !!(due || task.recurrence || (showOrigin && task.origin) || task.subtasks.total || task.labels.length || task.attachmentCount);
+  const meta = !!(due || task.recurrence || (showOrigin && task.origin) || task.subtasks.total || task.labels.length);
   return (
-    <View style={[styles.row, { backgroundColor: colors.surface, width }, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+    <View style={[styles.row, { backgroundColor, width }, divider, classic ? styles.classic : !first && styles.divider]}>
       <Pressable onPress={toggle} hitSlop={10} accessibilityRole="checkbox" accessibilityLabel={label}
         accessibilityState={{ checked: ticked }} style={styles.check}>
         <View style={[styles.ring, ringStyle(colors, task.priority), ticked && { backgroundColor: color, borderColor: color }]}>
-          {ticked && <IconCheck size={12} color={colors.surface} strokeWidth={3} />}
+          {ticked && <IconCheck size={12} color={backgroundColor} strokeWidth={3} />}
         </View>
       </Pressable>
       <Pressable onPress={() => onOpen(task)} style={({ pressed }) => [styles.body, pressed && { opacity: 0.6 }]}
@@ -70,6 +74,12 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
         <Text style={[styles.title, { color: done ? colors.text3 : colors.text },
           task.priority === 1 && !done && { fontFamily: fonts.semibold }, done && styles.struck]}>
           {task.title}
+          {task.attachmentCount > 0 && (
+            <Text style={[styles.metaText, { color: colors.text2 }]}
+              accessibilityLabel={t(task.attachmentCount === 1 ? "1 anexo" : "{0} anexos", [task.attachmentCount])}>
+              {`  📎︎ ${task.attachmentCount}`}
+            </Text>
+          )}
         </Text>
         {!!task.descriptionExcerpt && (
           <MarkdownExcerpt style={{ ...styles.description, color: colors.text2 }}>{task.descriptionExcerpt}</MarkdownExcerpt>
@@ -92,12 +102,6 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
               <View style={styles.metaItem}>
                 <SymbolView name="checklist" size={12} tintColor={colors.text2} />
                 <Text style={[styles.metaText, { color: colors.text2 }]}>{task.subtasks.completed}/{task.subtasks.total}</Text>
-              </View>
-            )}
-            {task.attachmentCount > 0 && (
-              <View style={styles.metaItem}>
-                <SymbolView name="paperclip" size={12} tintColor={colors.text2} />
-                <Text style={[styles.metaText, { color: colors.text2 }]}>{task.attachmentCount}</Text>
               </View>
             )}
             {task.labels.map((item) => (
@@ -153,6 +157,8 @@ export const TaskRow = memo(function TaskRow(props: Props) {
 const styles = StyleSheet.create({
   host: { alignSelf: "stretch" },
   row: { flexDirection: "row", gap: 12, padding: 12 },
+  classic: { paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
   check: { width: 24, height: 24, alignItems: "center", justifyContent: "center", marginTop: -1 },
   ring: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 1 },

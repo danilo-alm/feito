@@ -1,9 +1,10 @@
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import type { ProjectSummary, SearchResult } from "@feito/core/types";
+import type { SearchResult } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { useQuery } from "@feito/ui/client/store";
+import { refreshProjects, useQuery } from "@feito/ui/client/store";
+import { projectTree } from "@feito/ui/client/tree";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../navigation";
 import { useT } from "../ui/i18n";
@@ -11,26 +12,8 @@ import { EmptyState, Page } from "../ui/page";
 import { prompt } from "../ui/prompt";
 import { TaskGroup } from "../ui/task-group";
 import { fonts, useColors, useProjectColor } from "../ui/theme";
-import { refreshProjects } from "./project";
 
 /** Projects in sidebar order, each followed by its subprojects. */
-function projectTree(projects: ProjectSummary[]) {
-  const children = new Map<string | null, ProjectSummary[]>();
-  for (const project of projects) {
-    const parent = project.parentId && projects.some((item) => item.id === project.parentId) ? project.parentId : null;
-    children.set(parent, [...children.get(parent) ?? [], project]);
-  }
-  const rows: { project: ProjectSummary; depth: number }[] = [];
-  const walk = (parent: string | null, depth: number) => {
-    for (const project of children.get(parent) ?? []) {
-      rows.push({ project, depth });
-      walk(project.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return rows;
-}
-
 /** Projects, labels and the other places of the app, with the system search bar above them. */
 export function BrowseScreen() {
   const app = useApp();

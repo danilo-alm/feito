@@ -1,4 +1,4 @@
-import { Fraunces_400Regular, Fraunces_600SemiBold } from "@expo-google-fonts/fraunces";
+import { Literata_400Regular, Literata_600SemiBold } from "@expo-google-fonts/literata";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
@@ -16,7 +16,7 @@ import { fonts, useColors } from "./src/ui/theme";
 
 export default function App() {
   const [loaded] = useFonts({
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Fraunces_400Regular, Fraunces_600SemiBold,
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Literata_400Regular, Literata_600SemiBold,
   });
   const [state, setState] = useState<"starting" | "ready" | "failed">("starting");
   const [failure, setFailure] = useState("");

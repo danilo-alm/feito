@@ -1,46 +1,24 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { TodayView } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { agendaTime, shortDate } from "@feito/ui/client/dates";
-import { greetingName, greetingPeriod, hourIn } from "@feito/ui/client/greeting";
+import { useGreeting } from "@feito/ui/client/greeting";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { useDeviceSettings } from "../data/device-settings";
+import { useAmbience } from "@feito/ui/client/ambience";
 import { useOpenTask, useStack } from "../navigation";
 import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { TaskGroup } from "../ui/task-group";
 import { useColors } from "../ui/theme";
 
-const PERIODS = {
-  morning: ["Bom dia.", "Bom dia, {0}."],
-  afternoon: ["Boa tarde.", "Boa tarde, {0}."],
-  night: ["Boa noite.", "Boa noite, {0}."],
-} as const;
-
-function useGreeting() {
-  const app = useApp();
-  const t = useT();
-  const timezone = app.me.preferences.timezone;
-  const [hour, setHour] = useState(() => hourIn(timezone));
-  useEffect(() => {
-    const update = () => setHour(hourIn(timezone));
-    update();
-    const timer = setInterval(update, 60_000);
-    return () => clearInterval(timer);
-  }, [timezone]);
-  const name = greetingName(app.me.preferences);
-  const [plain, named] = PERIODS[greetingPeriod(hour)];
-  return name ? t(named, [name]) : t(plain);
-}
-
 export function TodayScreen() {
   const app = useApp();
   const colors = useColors();
   const t = useT();
-  const greeting = useGreeting();
-  const showGreeting = useDeviceSettings().greeting;
+  const greeting = useGreeting(app.me.preferences.timezone, app.me.preferences, t);
+  const showGreeting = useAmbience().greeting;
   const stack = useStack();
   const [showDone, setShowDone] = useState(false);
   const query = useQuery<TodayView>(`today:${showDone}`, () => api.views.today(showDone));

@@ -7,6 +7,7 @@ import { useT } from "../components/language";
 import { useState } from "react";
 import { api } from "../client/api";
 import { addDays, dateLabel, dayParts, rangeLabel, shortDate } from "../client/dates";
+import { dayBlocks } from "../client/upcoming";
 import { useQuery } from "../client/store";
 import type { TodayView, UpcomingView } from "@feito/core/types";
 import { useApp } from "../components/app";
@@ -24,20 +25,6 @@ import { AgendaLayout, AgendaViewMenu } from "../components/agenda-view";
 import { DayLoadBar, useWeekLoad, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
 import { FreeDays, FreeWeek } from "../components/free-days";
-
-type UpcomingDay = UpcomingView["days"][number];
-
-/** Separa os dias com tarefas e junta os dias seguidos sem nada planejado num só bloco. */
-function dayBlocks(days: UpcomingDay[]) {
-  const blocks: ({ day: UpcomingDay; free?: undefined } | { free: string[] })[] = [];
-  for (const day of days) {
-    const last = blocks[blocks.length - 1];
-    if (day.tasks.length) blocks.push({ day });
-    else if (last?.free) last.free.push(day.date);
-    else blocks.push({ free: [day.date] });
-  }
-  return blocks;
-}
 
 export default function UpcomingPage() {
   const t = useT();

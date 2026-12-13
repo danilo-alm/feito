@@ -4,7 +4,7 @@ import { useLayoutEffect } from "react";
 import { ActivityIndicator, Dimensions, Platform, ScrollView, StyleSheet, View } from "react-native";
 import type { ProjectPage, ProjectView, Section, SortMode } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { useQuery } from "@feito/ui/client/store";
+import { refreshProjects, useQuery } from "@feito/ui/client/store";
 import { boardColumns, sectionName, taskMap } from "@feito/ui/client/tree";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../navigation";
@@ -15,8 +15,6 @@ import { confirm, prompt } from "../ui/prompt";
 import { TaskGroup } from "../ui/task-group";
 import { useColors } from "../ui/theme";
 
-const taskLists = /^(project|task|today|upcoming|label|search|history):/;
-export const refreshProjects = (key: string) => key === "nav" || key === "archived" || key === "labels" || taskLists.test(key);
 
 const SORTS: { mode: SortMode; label: string; icon: "hand.draw" | "calendar" | "flag" }[] = [
   { mode: "manual", label: "Manual", icon: "hand.draw" },
@@ -157,7 +155,7 @@ export function ProjectContent({ id }: { id: string }) {
     });
 
   const renderGroup = ({ sectionId, section, roots }: (typeof groups)[number], index: number) => (
-    <TaskGroup key={sectionId ?? "none"} reference={page.referenceDate} tasks={roots}
+    <TaskGroup key={sectionId ?? "none"} board={board} reference={page.referenceDate} tasks={roots}
       title={section ? section.name : board || page.sections.length ? sectionName(page, null) : undefined}
       aside={section && !archived ? <SectionMenu section={section} page={page} /> : undefined}
       onAdd={section || index === 0 || board ? add(sectionId) : undefined} onOpen={open} />

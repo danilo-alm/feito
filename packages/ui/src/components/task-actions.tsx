@@ -5,123 +5,26 @@ import { getLocale } from "../client/locale";
 import { useT } from "./language";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, ApiFailure } from "../client/api";
-import { dateInSentence, dateLabel } from "../client/dates";
+import { api } from "../client/api";
 import { useQuery } from "../client/store";
-import { completeTask, duplicateTask, editTask, removeTask, reopenTask, undoTask } from "../client/task-mutations";
-import type { Priority, ProjectPage, TaskItem } from "@feito/core/types";
+import { taskActions } from "../client/task-actions";
+import { editTask } from "../client/task-mutations";
+import type { ProjectPage, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
 import { IconCheck, IconInbox, IconSearch } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
 import { ReadFallback, Dialog, useToast } from "./ui";
-import { reactToTask } from "../client/ambience-events";
 
 export function useTaskActions() {
   const t = useT();
   const app = useApp();
   const toast = useToast();
   const [moving, setMoving] = useState<TaskItem | null>(null);
-
-  const complete = useCallback(async (task: TaskItem) => {
-    const attempt = (includeChildren?: boolean) => completeTask(app.taskContext, task, includeChildren);
-    await app.run(async () => {
-      try {
-        return await attempt();
-      } catch (error) {
-        if (!(error instanceof ApiFailure) || error.code !== "HAS_ACTIVE_CHILDREN") throw error;
-        const count = Number(error.details?.activeChildCount ?? 0);
-        const ok = await app.confirm({
-          title: t("Concluir também as subtarefas?"),
-          body: t("“{0}” tem {1} {2}. Elas serão concluídas juntas.", [task.title, count, count === 1 ? t("subtarefa aberta") : t("subtarefas abertas")]),
-          confirmLabel: t("Concluir tudo"),
-        });
-        if (!ok) return undefined;
-        return await attempt(true);
-      }
-    }, {
-      success: (result) => {
-        if (!result) return "";
-        const message = result.previous.recurrence && result.task.status === "active" && result.task.dueDate
-          ? t("Concluída · próxima em {0}", [dateInSentence(dateLabel(result.task.dueDate, app.reference))])
-          : result.completedChildIds.length
-            ? t("Concluída com {0} subtarefa(s)", [result.completedChildIds.length])
-            : t("Concluída");
-        if (result.alreadyProcessed) return message;
-        reactToTask("complete");
-        return {
-          message,
-          action: {
-            label: t("Desfazer"),
-            onClick: () => {
-              void app.run(() => undoTask(app.taskContext, result.previous, {
-                revision: result.task.revision,
-                occurrenceId: result.previous.occurrenceId ?? undefined,
-                completedChildIds: result.completedChildIds,
-              }), { success: t("Conclusão desfeita") });
-            },
-          },
-        };
-      },
-    });
-  }, [app, t]);
-
-  const reopen = useCallback(async (task: TaskItem) => {
-    await app.run(() => reopenTask(app.taskContext, task), {
-      success: (result) => (result.reopenedParentId ? t("Tarefa e tarefas-pai reabertas") : t("Tarefa reaberta")),
-    });
-  }, [app, t]);
-
-  const toggle = useCallback((task: TaskItem) => (task.status === "completed" ? reopen(task) : complete(task)), [complete, reopen]);
-
-  const remove = useCallback(async (task: TaskItem) => {
-    const children = task.subtasks.total;
-    const ok = await app.confirm({
-      title: t("Excluir “{0}”?", [task.title]),
-      body: children
-        ? t("Também apaga todas as subtarefas desta tarefa, em todos os níveis. Não dá para desfazer.")
-        : t("A exclusão é permanente e não dá para desfazer."),
-      confirmLabel: t("Excluir"),
-      danger: true,
-    });
-    if (!ok) return false;
-    const done = await app.run(() => removeTask(app.taskContext, task).then(() => true));
-    return !!done;
-  }, [app, t]);
-
-  const reschedule = useCallback(async (task: TaskItem, dueDate: string | null, dueTime?: string | null) => {
-    if (task.recurrence && dueDate === null) {
-      toast(t("Para tirar a data de uma recorrente, remova a repetição no detalhe."), { bad: true });
-      return;
-    }
-    await app.run(() => editTask(app.taskContext, task, {
-      dueDate, ...(dueTime !== undefined ? { dueTime } : {}),
-    }), { success: dueDate ? t("Agendada para {0}", [dateInSentence(dateLabel(dueDate, app.reference))]) : t("Data removida") });
-  }, [app, toast, t]);
-
-  const rescheduleMany = useCallback(async (tasks: TaskItem[], dueDate: string) => {
-    if (!tasks.length) return;
-    await app.run(async () => {
-      const results = await Promise.allSettled(tasks.map((task) => editTask(app.taskContext, task, { dueDate })));
-      const failure = results.find((result) => result.status === "rejected");
-      if (failure?.status === "rejected") throw failure.reason;
-      return results;
-    }, {
-      success: t("{0} tarefas reagendadas para {1}", [tasks.length, dateInSentence(dateLabel(dueDate, app.reference))]),
-    });
-  }, [app, t]);
-
-  const setPriority = useCallback(async (task: TaskItem, priority: Priority) => {
-    if (priority === task.priority) return;
-    await app.run(() => editTask(app.taskContext, task, { priority }), {
-      success: priority < 4 ? t("Prioridade {0}", [priority]) : t("Prioridade removida"),
-    });
-  }, [app, t]);
-
-  /** Cria uma cópia (sem subtarefas) logo abaixo da original. */
-  const duplicate = useCallback(async (task: TaskItem) => {
-    await app.run(() => duplicateTask(app.taskContext, task), { success: t("Tarefa duplicada") });
-  }, [app, t]);
+  const { complete, reopen, toggle, remove, reschedule, rescheduleMany, setPriority, duplicate } = useMemo(
+    () => taskActions({ t, taskContext: app.taskContext, run: app.run, confirm: app.confirm, toast }),
+    [app, toast, t],
+  );
 
   const openMove = useCallback((task: TaskItem) => setMoving(task), []);
   const moveDialog = <MoveDialog task={moving} onClose={() => setMoving(null)} />;

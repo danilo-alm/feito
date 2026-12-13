@@ -1,33 +1,25 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { Appearance } from "react-native";
-import { ACCENTS, DARK_THEMES, isHexAccent, LIGHT_THEMES } from "@feito/core/types";
-import type { Appearance as ThemeChoice } from "@feito/ui/client/themes";
+import { parseAppearance, type Appearance as ThemeChoice } from "@feito/ui/client/themes";
 
 /**
- * Choices that stay on this device, as the web keeps the theme and the ambience in the browser:
- * the theme, as `feito:appearance` holds it on the web, and the greeting on Today.
+ * The theme on this device, as `feito:appearance` holds it on the web, read with the web's `parseAppearance`.
+ * The ambience lives in the shared store (`@feito/ui/client/ambience`).
  */
-export type DeviceSettings = Pick<ThemeChoice, "theme" | "lightTheme" | "darkTheme" | "accent"> & {
-  greeting: boolean;
-};
+export type DeviceSettings = Pick<ThemeChoice, "theme" | "lightTheme" | "darkTheme" | "accent">;
 
-const KEY = "feito.device-settings";
-const DEFAULTS: DeviceSettings = { theme: "system", greeting: true };
+const DEVICE_SETTINGS_KEY = "feito.device-settings";
 
 function read(): DeviceSettings {
+  let saved: string | null = null;
   try {
-    const saved = JSON.parse(SecureStore.getItem(KEY) ?? "{}") as Partial<DeviceSettings>;
-    return {
-      theme: saved.theme === "light" || saved.theme === "dark" ? saved.theme : DEFAULTS.theme,
-      lightTheme: LIGHT_THEMES.find((theme) => theme === saved.lightTheme),
-      darkTheme: DARK_THEMES.find((theme) => theme === saved.darkTheme),
-      accent: isHexAccent(saved.accent) ? saved.accent : ACCENTS.find((accent) => accent === saved.accent),
-      greeting: typeof saved.greeting === "boolean" ? saved.greeting : DEFAULTS.greeting,
-    };
+    saved = SecureStore.getItem(DEVICE_SETTINGS_KEY);
   } catch {
-    return DEFAULTS;
+    // Unreadable keychain: follow the system.
   }
+  const { theme, lightTheme, darkTheme, accent } = parseAppearance(saved);
+  return { theme, lightTheme, darkTheme, accent };
 }
 
 let current = read();
@@ -42,7 +34,7 @@ export function applyDeviceSettings() {
 
 export function setDeviceSettings(patch: Partial<DeviceSettings>) {
   current = { ...current, ...patch };
-  SecureStore.setItem(KEY, JSON.stringify(current));
+  SecureStore.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(current));
   if (patch.theme) applyTheme(patch.theme);
   listeners.forEach((listener) => listener());
 }

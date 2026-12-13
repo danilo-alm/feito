@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import { ActivityIndicator } from "react-native";
 import type { LabelTasks } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { useQuery } from "@feito/ui/client/store";
+import { refreshLabels, useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../navigation";
 import { useT } from "../ui/i18n";
@@ -10,9 +10,6 @@ import { EmptyState, Page } from "../ui/page";
 import { confirm, prompt } from "../ui/prompt";
 import { TaskGroup } from "../ui/task-group";
 import { useColors } from "../ui/theme";
-import { refreshProjects } from "./project";
-
-const refreshLabels = (key: string) => key === "nav" || key === "labels" || refreshProjects(key);
 
 /** Open tasks with one label, with the label's rename and delete in the navigation bar menu. */
 export function LabelScreen({ route }: { route: { params: { id: string; name: string } } }) {

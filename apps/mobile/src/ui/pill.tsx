@@ -11,20 +11,20 @@ export type Tone = { color: string; soft: string };
 export const soft = (color: string, dark: boolean) => color + (dark ? "29" : "1F");
 
 /**
- * The label of `.md-chips .pill`: 32 high, radius 10, a line border; an active pill takes its tone
- * for the border, the text and a soft fill. Drawn in SwiftUI so it can open a system menu.
+ * A capsule 36 high with a line border; an active pill takes its tone for the border, the text and a
+ * soft fill. Drawn in SwiftUI so it can open a system menu.
  */
 export function PillLabel({ icon, text, tone, iconColor }: { icon: SFSymbol; text: string; tone?: Tone; iconColor?: string }) {
   const colors = useColors();
   const color = tone?.color ?? colors.text;
   // The border is the outer shape showing 1 pt around the inner one, as SwiftUI fills shapes by default.
   return (
-    <HStack modifiers={[padding({ all: 1 }), background(tone?.color ?? colors.lineStrong, shapes.roundedRectangle({ cornerRadius: 10 }))]}>
-      <HStack spacing={6} modifiers={[padding({ horizontal: 9 }), frame({ height: 30 }), fixedSize(),
-        background(tone?.soft ?? "transparent", shapes.roundedRectangle({ cornerRadius: 9 })),
-        background(colors.surfaceRaised, shapes.roundedRectangle({ cornerRadius: 9 }))]}>
-        <Image systemName={icon} size={13} color={iconColor ?? (tone ? color : colors.text2)} />
-        <Text modifiers={[font({ family: "Inter", weight: tone ? "semibold" : "medium", size: 13 }), foregroundStyle(color), lineLimit(1)]}>{text}</Text>
+    <HStack modifiers={[padding({ all: 1 }), background(tone?.color ?? colors.line, shapes.capsule())]}>
+      <HStack spacing={7} modifiers={[padding({ horizontal: 14 }), frame({ height: 34 }), fixedSize(),
+        background(tone?.soft ?? "transparent", shapes.capsule()),
+        background(colors.surfaceRaised, shapes.capsule())]}>
+        <Image systemName={icon} size={14} color={iconColor ?? (tone ? color : colors.text2)} />
+        <Text modifiers={[font({ family: "Inter", weight: tone ? "semibold" : "medium", size: 14 }), foregroundStyle(color), lineLimit(1)]}>{text}</Text>
       </HStack>
     </HStack>
   );

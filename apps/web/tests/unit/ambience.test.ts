@@ -4,7 +4,7 @@ import { referenceDate } from "@feito/core/domain/preferences";
 import { COZY_AMBIENCE, parseAmbience } from "@feito/ui/client/ambience";
 import { greetingName, greetingPeriod, hourIn } from "@feito/ui/client/greeting";
 import { seasonalAccessory } from "@feito/ui/client/seasonal";
-import { accessoryArt, dressRig } from "@feito/ui/components/mascot-accessory";
+import { accessoryArt, dressRig } from "@feito/ui/client/mascot-art";
 
 describe("ambiente do aparelho", () => {
   it("começa na cara aconchegante e descarta valores desconhecidos", () => {

@@ -1,27 +1,26 @@
 import { Button, HStack, Image, Menu, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { getCalendars } from "expo-localization";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Locale, Me, Preferences, TimeFormat } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { greetingName } from "@feito/ui/client/greeting";
 import { languages, loadLocale } from "@feito/ui/client/locale";
-import { setQueryData } from "@feito/ui/client/store";
+import { refreshProjects, setQueryData } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { setDeviceSettings, useDeviceSettings } from "../data/device-settings";
-import { workspace } from "../data/workspace";
 import { useSettingsStack, type SettingsSection } from "../navigation";
 import zones from "../platform/time-zones.json";
+import { AmbienceSettings } from "../ui/ambience-settings";
 import { useT } from "../ui/i18n";
 import { NativeHost } from "../ui/native-host";
 import { Page } from "../ui/page";
 import { ThemeSettings } from "../ui/appearance-settings";
-import { SettingsGroup, SettingsLinkRow, SettingsRow, Toggle } from "../ui/settings-rows";
+import { SettingsGroup, SettingsLinkRow, SettingsRow } from "../ui/settings-rows";
+import { SpaceSettings } from "../ui/space-settings";
 import { fonts, useColors, useThemeName } from "../ui/theme";
 import { themeName } from "@feito/ui/client/themes";
 import { version } from "../../package.json";
-import { refreshProjects } from "./project";
 
 const SUPPORT_URL = "https://buymeacoffee.com/daniloalm";
 
@@ -46,12 +45,12 @@ function useSavePreferences() {
 
 /**
  * Ajustes as the web shows them on a phone: a list of sections, each opening its own page of cards.
- * Only what works on this app is here; the theme and the greeting stay on this device.
+ * Appearance and ambience choices stay on this device.
  */
 export function SettingsScreen({ route }: { route: { params?: { section?: SettingsSection } } }) {
   const section = route.params?.section;
   return (
-    <Page>
+    <Page withoutAmbience>
       <View style={[styles.page, section && styles.panel]}>
         {section === "geral" ? <GeneralSettings />
           : section === "aparencia" ? <AppearanceSettings />
@@ -95,11 +94,9 @@ function GeneralSettings() {
   const t = useT();
   const app = useApp();
   const save = useSavePreferences();
-  const status = useSyncExternalStore(workspace.subscribe, workspace.getStatus);
   const preferences = app.me.preferences;
   const deviceZone = getCalendars()[0]?.timeZone;
   const regions = [...new Set((zones as string[]).map((zone) => zone.split("/")[0]))];
-  const space = status.space;
   return (
     <>
       <SettingsGroup>
@@ -148,10 +145,7 @@ function GeneralSettings() {
           </NativeHost>
         )} />
       </SettingsGroup>
-      <SettingsGroup title={t("Espaço")}>
-        <SettingsRow first label={t("Espaço atual")}
-          control={<Value>{space.kind === "local" ? t("Local") : space.kind === "account" ? space.user.email : "—"}</Value>} />
-      </SettingsGroup>
+      <SpaceSettings />
     </>
   );
 }
@@ -159,18 +153,6 @@ function GeneralSettings() {
 /** Aparência: the theme and the accent, on this device only, as on the web. */
 function AppearanceSettings() {
   return <SettingsGroup><ThemeSettings /></SettingsGroup>;
-}
-
-/** Ambiente: what of the web's ambience the app shows, on this device only. */
-function AmbienceSettings() {
-  const t = useT();
-  const { greeting } = useDeviceSettings();
-  return (
-    <SettingsGroup>
-      <SettingsRow first label={t("Saudação no Hoje")} hint={t("Cumprimenta pelo nome.")}
-        control={<Toggle on={greeting} label={t("Saudação no Hoje")} onChange={(on) => setDeviceSettings({ greeting: on })} />} />
-    </SettingsGroup>
-  );
 }
 
 /** Você: the name and nickname the greeting uses. They go with the account, as on the web. */
@@ -210,15 +192,9 @@ function ProfileField({ value, maxLength, label, placeholder, onSave }: {
   );
 }
 
-function Value({ children }: { children: string }) {
-  const colors = useColors();
-  return <Text style={[styles.value, { color: colors.text2 }]} numberOfLines={1}>{children}</Text>;
-}
-
 const styles = StyleSheet.create({
   page: { gap: 28, paddingTop: 8, paddingBottom: 48 },
   panel: { gap: 20 },
   version: { textAlign: "center", fontFamily: fonts.text, fontSize: 13 },
-  value: { fontFamily: fonts.text, fontSize: 14, maxWidth: 180 },
   input: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, height: 44, fontFamily: fonts.text, fontSize: 15 },
 });

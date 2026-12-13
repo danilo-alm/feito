@@ -3,11 +3,11 @@ import type { Avatar } from "@feito/core/types";
 import { MASCOTS, type Mascot } from "../client/ambience";
 import { useT } from "./language";
 import { MascotFigure, type MascotMood } from "./mascot";
+import { MASCOT_NAMES } from "../client/mascot-art";
 
 type IconPath = { d: string; fill?: string; stroke?: string; width?: number };
 type IconAvatar = Exclude<Avatar, Mascot>;
 
-export const MASCOT_NAMES: Record<Mascot, string> = { broto: "Broto", novelo: "Novelo", castanha: "Castanha", pipoca: "Pipoca", picole: "Picolé", tux: "Tux" };
 const MASCOT_BACKGROUNDS: Record<Mascot, string> = { broto: "#CFE3D3", novelo: "#E3DDF2", castanha: "#E2EAD5", pipoca: "#D6E6F5", picole: "#F6E2CF", tux: "#EEDFC2" };
 
 // Ícones de duas cores num quadro de 48 px.

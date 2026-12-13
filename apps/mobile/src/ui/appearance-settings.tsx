@@ -4,9 +4,10 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type PresetAccent } from "@feito/core/types";
+import { isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type PresetAccent } from "@feito/core/types";
 import {
-  chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, themeName, type ThemeName,
+  ACCENT_NAMES, chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, PICKABLE_ACCENTS, themeName,
+  type ThemeName,
 } from "@feito/ui/client/themes";
 import { setDeviceSettings, useDeviceSettings } from "../data/device-settings";
 import { useT } from "./i18n";
@@ -115,29 +116,6 @@ function ThemeCard({ theme, width, checked, onPick }: { theme: ThemeName; width:
   );
 }
 
-const ACCENT_NAMES: Record<PresetAccent, string> = {
-  green: "Verde",
-  teal: "Verde-azulado",
-  mint: "Verde menta",
-  lime: "Verde limão",
-  cyan: "Ciano",
-  sky: "Azul céu",
-  blue: "Azul",
-  indigo: "Índigo",
-  violet: "Violeta",
-  lavender: "Lavanda",
-  purple: "Roxo",
-  magenta: "Magenta",
-  pink: "Rosa",
-  red: "Vermelho",
-  coral: "Coral",
-  orange: "Laranja",
-  terracotta: "Terracota",
-  amber: "Âmbar",
-  yellow: "Amarelo",
-  graphite: "Grafite",
-};
-const PRESETS = ACCENTS.filter((accent) => accent !== "graphite");
 const COLUMNS = 5;
 
 /**
@@ -156,7 +134,7 @@ function AccentPicker({ theme, value }: { theme: ThemeName; value: Accent }) {
     setOpen(false);
     if (accent !== value) setDeviceSettings({ accent });
   };
-  const cells: (PresetAccent | "custom")[] = [...PRESETS, "custom"];
+  const cells: (PresetAccent | "custom")[] = [...PICKABLE_ACCENTS, "custom"];
   const rows = Array.from({ length: Math.ceil(cells.length / COLUMNS) }, (_, row) => cells.slice(row * COLUMNS, row * COLUMNS + COLUMNS));
   return (
     <SettingsRow label={t("Cor de destaque")}

@@ -15,8 +15,8 @@
     "@feito/core": "workspace:*",
     "@feito/desktop": "workspace:*",
     "@feito/ui": "workspace:*",
-    "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/literata": "^5.3.1",
     "@fontsource/inter-tight": "^5.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

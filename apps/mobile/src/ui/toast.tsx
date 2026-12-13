@@ -4,7 +4,7 @@ import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fonts, useColors } from "./theme";
 
-export type ToastAction = { label: string; onPress: () => void };
+export type ToastAction = { label: string; onClick: () => void };
 type Toast = { id: number; message: string; action?: ToastAction; bad?: boolean };
 
 const SHOWN_MS = 4000;
@@ -50,7 +50,7 @@ export function ToastView({ toast, onDismiss }: { toast: Toast | null; onDismiss
         <Text style={[styles.message, { color: colors.onToast }]} numberOfLines={2}>{current.message}</Text>
         {current.action && (
           <Pressable hitSlop={10} accessibilityRole="button" onPress={() => {
-            current.action!.onPress();
+            current.action!.onClick();
             onDismiss(current.id);
           }}>
             <Text style={[styles.action, { color: colors.onToast }]}>{current.action.label}</Text>

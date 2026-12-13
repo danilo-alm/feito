@@ -338,6 +338,19 @@ export function daysInMonth(date: string) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
+/** A segunda-feira da semana de `date`. */
+export const weekStart = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
+
+/** Primeiro e último dia da semana (de segunda a domingo) ou do mês de `date`. */
+export function periodRange(mode: "week" | "month", date: string): { from: string; to: string } {
+  if (mode === "week") {
+    const from = weekStart(date);
+    return { from, to: addDays(from, 6) };
+  }
+  const from = monthStart(date);
+  return { from, to: addDays(from, daysInMonth(from) - 1) };
+}
+
 /** "Nov 2026" */
 export function monthShort(date: string, withYear = true) {
   const { year, month } = parts(date);

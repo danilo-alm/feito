@@ -7,7 +7,7 @@ export type HeadOptions = {
   base: string;
   /** Endereço público do site, sem barra no fim, para os links canônicos e a imagem do Open Graph. */
   site: string;
-  /** Fontes latinas dos títulos, pré-carregadas conforme o estilo: a aconchegante usa Fraunces, a clássica Inter Tight. */
+  /** Fontes latinas dos títulos, pré-carregadas conforme o estilo: a aconchegante usa Literata, a clássica Inter Tight. */
   fonts: { body?: string; cozy?: string; classic?: string };
 };
 

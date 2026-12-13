@@ -5,8 +5,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
-import { Button, HStack, Picker, ScrollView as SwiftScrollView, Text as SwiftText } from "@expo/ui/swift-ui";
-import { padding, tag } from "@expo/ui/swift-ui/modifiers";
+import { Button, HStack, Image, Picker, ScrollView as SwiftScrollView, Text as SwiftText } from "@expo/ui/swift-ui";
+import { accessibilityLabel, background, buttonStyle, frame, padding, shapes, tag } from "@expo/ui/swift-ui/modifiers";
+import { SymbolView } from "expo-symbols";
 import type { CreateTask, Priority } from "@feito/core/types";
 import { errorMessage } from "@feito/ui/client/api";
 import { dueLabel, dueTone as dueToneOf } from "@feito/ui/client/dates";
@@ -27,8 +28,9 @@ type Props = {
 };
 
 /**
- * The quick-add sheet: the web's `.qa` dialog as a bottom sheet over the keyboard. Date, priority and
- * project are system menus; the rest of the task is edited in its detail.
+ * The quick-add card: the web's `.qa` dialog as a card floating over the keyboard. The name is typed straight
+ * into the card; the + opens the description, date, priority and project are system menus, and the round
+ * button adds the task. The rest of the task is edited in its detail. Tapping outside keeps the draft.
  */
 export function TaskSheet({ request, onClose, onCreate }: Props) {
   const app = useApp();
@@ -47,12 +49,15 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const [priority, setPriority] = useState<Priority>(4);
   const [projectId, setProjectId] = useState<string>(app.me.inboxProjectId);
   const [saving, setSaving] = useState(false);
+  const [showDescription, setShowDescription] = useState(false);
+  const descriptionField = useRef<ComponentRef<typeof TextInput>>(null);
   const titleField = useRef<ComponentRef<typeof TextInput>>(null);
   const defaults = request?.defaults;
   const context = request ? `create:${defaults?.projectId ?? app.me.inboxProjectId}:${defaults?.sectionId ?? ""}:${defaults?.dueDate ?? ""}` : null;
 
   useEffect(() => {
     setSaving(false);
+    setShowDescription(false);
     setTitle("");
     setDescription("");
     setDueDate(defaults?.dueDate ?? null);
@@ -65,13 +70,13 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     if (!stored.title && !stored.description) return false;
     setTitle(stored.title ?? "");
     setDescription(stored.description ?? "");
+    if (stored.description) setShowDescription(true);
     return true;
   });
   const saveDraft = draft.save;
   useEffect(() => { saveDraft({ title, description }); }, [title, description, saveDraft]);
 
-  function close(discard: boolean) {
-    if (discard) draft.discard();
+  function close() {
     onClose();
   }
 
@@ -99,59 +104,66 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const project = projects.find((item) => item.id === projectId);
   const due = dueLabel(dueDate, null, app.reference);
   return (
-    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={() => close(false)} onShow={() => titleField.current?.focus()}>
+    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={close} onShow={() => titleField.current?.focus()}>
       {/* `.scrim` of globals.css: the scrim color over a 4px blur of the page. */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: presence.progress }]}>
         <BlurView intensity={8} tint="default" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => close(false)} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
       </Animated.View>
       <View style={styles.anchor} pointerEvents="box-none">
         <Animated.View style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine },
           { transform: [{ translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get("window").height, 0] }) }] }]}>
-          <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
           <TextInput ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
-            placeholderTextColor={colors.text3} style={[styles.title, { color: colors.text, borderColor: colors.accent, backgroundColor: colors.surface }]}
+            placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.title, { color: colors.text }]}
             returnKeyType="done" submitBehavior="submit" onSubmitEditing={() => void submit()} accessibilityLabel={t("Nome da tarefa")} />
-          <TextInput value={description} onChangeText={setDescription} multiline placeholder={t("Descrição")} placeholderTextColor={colors.text3}
-            style={[styles.description, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} accessibilityLabel={t("Descrição")} />
-          {Platform.OS === "ios" && (
-            <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
-              <SwiftScrollView axes="horizontal" showsIndicators={false}>
-                <HStack spacing={8} modifiers={[padding({ vertical: 2 })]}>
-                  <PillMenu icon="calendar" text={due ?? t("Data")}
-                    tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined}>
-                    {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
-                    {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDueDate(null)} />}
-                  </PillMenu>
-                  <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
-                    tone={priority < 4 ? { color: priorityColor(colors, priority), soft: soft(priorityColor(colors, priority), dark) } : undefined}>
-                    <Picker selection={priority} onSelectionChange={(value: Priority) => setPriority(value)}>
-                      {PRIORITIES.map((item) => <SwiftText key={item} modifiers={[tag(item)]}>{priorityLabel(item)}</SwiftText>)}
-                    </Picker>
-                  </PillMenu>
-                  <PillMenu icon={projectId === app.me.inboxProjectId ? "tray" : "number"} text={project?.name ?? t("Entrada")}>
-                    <Picker selection={projectId} onSelectionChange={(value: string) => setProjectId(value)}>
-                      {projects.map((item) => <SwiftText key={item.id} modifiers={[tag(item.id)]}>{item.name}</SwiftText>)}
-                    </Picker>
-                  </PillMenu>
-                </HStack>
-              </SwiftScrollView>
-            </NativeHost>
+          {showDescription && (
+            <TextInput ref={descriptionField} value={description} onChangeText={setDescription} multiline placeholder={t("Descrição")}
+              placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.description, { color: colors.text }]}
+              accessibilityLabel={t("Descrição")} />
           )}
-          <View style={[styles.actions, { borderTopColor: colors.line }]}>
-            <View style={{ flex: 1 }} />
-            <Pressable onPress={() => close(true)} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.action, { color: colors.text }]}>{t("Cancelar")}</Text>
-            </Pressable>
+          <View style={styles.bar}>
+            {Platform.OS === "ios" && (
+              <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
+                <SwiftScrollView axes="horizontal" showsIndicators={false}>
+                  <HStack spacing={8} modifiers={[padding({ vertical: 2 })]}>
+                    {!showDescription && (
+                      <Button onPress={() => setShowDescription(true)} modifiers={[buttonStyle("plain"), accessibilityLabel(t("Descrição"))]}>
+                        <HStack modifiers={[padding({ all: 1 }), background(colors.line, shapes.circle())]}>
+                          <Image systemName="plus" size={16} color={colors.text}
+                            modifiers={[frame({ width: 34, height: 34 }), background(colors.surfaceRaised, shapes.circle())]} />
+                        </HStack>
+                      </Button>
+                    )}
+                    <PillMenu icon="calendar" text={due ?? t("Vencimento")}
+                      tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined}>
+                      {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
+                      {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDueDate(null)} />}
+                    </PillMenu>
+                    <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
+                      tone={priority < 4 ? { color: priorityColor(colors, priority), soft: soft(priorityColor(colors, priority), dark) } : undefined}>
+                      <Picker selection={priority} onSelectionChange={(value: Priority) => setPriority(value)}>
+                        {PRIORITIES.map((item) => <SwiftText key={item} modifiers={[tag(item)]}>{priorityLabel(item)}</SwiftText>)}
+                      </Picker>
+                    </PillMenu>
+                    <PillMenu icon={projectId === app.me.inboxProjectId ? "tray" : "number"} text={project?.name ?? t("Entrada")}>
+                      <Picker selection={projectId} onSelectionChange={(value: string) => setProjectId(value)}>
+                        {projects.map((item) => <SwiftText key={item.id} modifiers={[tag(item.id)]}>{item.name}</SwiftText>)}
+                      </Picker>
+                    </PillMenu>
+                  </HStack>
+                </SwiftScrollView>
+              </NativeHost>
+            )}
             <Pressable onPress={() => void submit()} disabled={!title.trim() || saving} accessibilityRole="button"
-              style={[styles.primary, { backgroundColor: colors.accent }, (!title.trim() || saving) && { opacity: 0.5 }]}>
+              accessibilityLabel={t("Adicionar tarefa")}
+              style={[styles.send, { backgroundColor: colors.accent, shadowColor: colors.accent }, (!title.trim() || saving) && styles.sendIdle]}>
               {saving ? <ActivityIndicator color={colors.onAccent} />
-                : <Text style={[styles.action, { color: colors.onAccent }]}>{t("Adicionar tarefa")}</Text>}
+                : <SymbolView name="arrow.up" size={20} weight="bold" tintColor={colors.onAccent} />}
             </Pressable>
           </View>
-          <Animated.View style={{ height: bottom }} />
         </Animated.View>
+        <Animated.View style={{ height: bottom }} />
       </View>
     </Modal>
   );
@@ -175,19 +187,21 @@ function usePresence(visible: boolean) {
   return { mounted, progress };
 }
 
+/** The gap between the card and the keyboard, or the home indicator. */
+const GAP = 8;
+
 /**
- * The space under the sheet's content: the home indicator, or on iOS the whole keyboard, so the
- * sheet's own background shows around the keyboard's rounded corners instead of the scrim.
+ * The space under the card: the home indicator, or on iOS the whole keyboard, plus a small gap.
  * It follows the keyboard's frame with the keyboard's own duration and curve.
  */
 function useKeyboardSpace(rest: number) {
-  const height = useRef(new Animated.Value(rest)).current;
+  const height = useRef(new Animated.Value(rest + GAP)).current;
   useEffect(() => {
-    if (Platform.OS !== "ios") { height.setValue(rest); return; }
+    if (Platform.OS !== "ios") { height.setValue(rest + GAP); return; }
     const follow = ({ endCoordinates, duration }: KeyboardEvent) => {
       const keyboard = Math.max(0, Dimensions.get("window").height - endCoordinates.screenY);
       Animated.timing(height, {
-        toValue: Math.max(keyboard, rest), duration: duration || 250,
+        toValue: Math.max(keyboard, rest) + GAP, duration: duration || 250,
         easing: Easing.bezier(0.38, 0.7, 0.125, 1), useNativeDriver: false,
       }).start();
     };
@@ -199,12 +213,12 @@ function useKeyboardSpace(rest: number) {
 
 const styles = StyleSheet.create({
   anchor: { flex: 1, justifyContent: "flex-end" },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 16, paddingTop: 8 },
-  handle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginBottom: 14 },
-  title: { fontFamily: fonts.medium, fontSize: 18, height: 50, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1.5, marginTop: 4 },
-  description: { fontFamily: fonts.text, fontSize: 15, minHeight: 44, maxHeight: 160, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, marginTop: 8, marginBottom: 6 },
-  chips: { paddingVertical: 6 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 20, borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10, paddingVertical: 12 },
-  action: { fontFamily: fonts.semibold, fontSize: 15 },
-  primary: { borderRadius: 12, paddingHorizontal: 18, height: 46, alignItems: "center", justifyContent: "center", minWidth: 120 },
+  sheet: { marginHorizontal: 8, borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
+  title: { fontFamily: fonts.medium, fontSize: 20, paddingHorizontal: 4, paddingVertical: 6 },
+  description: { fontFamily: fonts.text, fontSize: 15, minHeight: 36, maxHeight: 160, paddingHorizontal: 4, paddingVertical: 4 },
+  bar: { marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
+  chips: { flex: 1, minWidth: 0, overflow: "hidden", paddingVertical: 2 },
+  send: { flexShrink: 0, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
+    shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  sendIdle: { opacity: 0.45, shadowOpacity: 0 },
 });

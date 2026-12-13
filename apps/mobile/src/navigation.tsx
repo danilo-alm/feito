@@ -1,11 +1,12 @@
 import {
-  DarkTheme, DefaultTheme, NavigationContainer, NavigationIndependentTree, useNavigation, type Theme,
+  DarkTheme, DefaultTheme, NavigationContainer, NavigationIndependentTree, useNavigation, useNavigationContainerRef, type NavigationState, type Theme,
 } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useMemo, type ComponentType } from "react";
 import type { TaskItem } from "@feito/core/types";
 import { isTemporaryTask } from "@feito/ui/client/task-mutations";
 import { Text, useColorScheme } from "react-native";
+import { useAmbience } from "@feito/ui/client/ambience";
 import { BrowseScreen } from "./screens/browse";
 import { CompletedScreen } from "./screens/completed";
 import { InboxScreen } from "./screens/inbox";
@@ -78,16 +79,21 @@ function useNavigationTheme(): Theme {
   }, [colors, dark]);
 }
 
-/** The system navigation bar of the app's stacks: large titles in Fraunces over the page's background. */
+function useTitleFont() {
+  return useAmbience().titleFont === "cozy" ? fonts.title : fonts.semibold;
+}
+
+/** The system navigation bar of the app's stacks: large titles in Literata over the page's background. */
 function useHeaderOptions(): NativeStackNavigationOptions {
   const colors = useColors();
+  const titleFont = useTitleFont();
   return {
     headerLargeTitle: true,
     headerTransparent: true,
     headerLargeTitleShadowVisible: false,
     headerShadowVisible: false,
     headerTintColor: colors.accentText,
-    headerLargeTitleStyle: { fontFamily: fonts.title, color: colors.text },
+    headerLargeTitleStyle: { fontFamily: titleFont, color: colors.text },
     headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text },
     headerBackButtonDisplayMode: "minimal",
     contentStyle: { backgroundColor: colors.bg },
@@ -101,13 +107,14 @@ function useHeaderOptions(): NativeStackNavigationOptions {
  */
 function useTitleInBar() {
   const colors = useColors();
+  const titleFont = useTitleFont();
   return (title: string): NativeStackNavigationOptions => ({
     title,
     headerLargeTitle: false,
     headerTitle: "",
     headerLeftBackgroundVisible: false,
     headerLeft: () => (
-      <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: fonts.title, fontSize: 30, color: colors.text, maxWidth: 240 }}>
+      <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: titleFont, fontSize: 30, color: colors.text, maxWidth: 240 }}>
         {title}
       </Text>
     ),
@@ -122,6 +129,7 @@ function SettingsSheet() {
   const t = useT();
   const colors = useColors();
   const header = useHeaderOptions();
+  const titleFont = useTitleFont();
   return (
     <SettingsStack.Navigator screenOptions={header}>
       {/* In the sheet the title sits centered in the bar, under the grabber, with nothing beside it. */}
@@ -129,7 +137,7 @@ function SettingsSheet() {
         title: t("Ajustes"),
         headerLargeTitle: false,
         headerTitle: () => (
-          <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: fonts.title, fontSize: 30, color: colors.text }}>
+          <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: titleFont, fontSize: 30, color: colors.text }}>
             {t("Ajustes")}
           </Text>
         ),
@@ -148,16 +156,25 @@ function SettingsSheet() {
  * with the system navigation bar (large titles, back swipe) and system sheets for the task detail.
  * Each tab keeps its own history, as tabs do on iOS.
  */
-export function TabStack({ tab }: { tab: Tab }) {
+export function TabStack({ tab, onScreenChange }: {
+  tab: Tab; onScreenChange: (tab: Tab, screen: keyof Routes) => void;
+}) {
   const t = useT();
   const colors = useColors();
   const theme = useNavigationTheme();
   const root = ROOTS[tab];
   const header = useHeaderOptions();
   const inBar = useTitleInBar();
+  const navigation = useNavigationContainerRef<Routes>();
+  const reportScreen = (state: NavigationState | undefined) => {
+    const top = state?.routes[state.index];
+    const underlying = top?.name === "Task" ? state?.routes[state.index - 1] : top;
+    onScreenChange(tab, (underlying?.name ?? "Root") as keyof Routes);
+  };
   return (
     <NavigationIndependentTree>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer theme={theme} ref={navigation}
+        onReady={() => reportScreen(navigation.getRootState())} onStateChange={reportScreen}>
         <Stack.Navigator screenOptions={header}>
           <Stack.Screen name="Root" component={root.component} options={inBar(t(root.title))} />
           <Stack.Screen name="Project" component={ProjectScreen} options={({ route }) => ({ title: route.params.name })} />

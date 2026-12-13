@@ -1,28 +1,24 @@
 import { Button, Divider, Menu, Picker, Section, Text } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import type { Priority, TaskItem } from "@feito/core/types";
-import { addDays, nextWeek, weekend } from "@feito/ui/client/dates";
+import { PRIORITIES, PRIORITY_NAMES, quickDates } from "@feito/ui/client/task-options";
 import { useApp } from "../app-context";
 import { useT } from "./i18n";
 
-export const PRIORITIES: Priority[] = [1, 2, 3, 4];
+export { PRIORITIES };
 
 export function usePriorityLabel() {
   const t = useT();
-  return (priority: Priority) => priority < 4 ? t("Prioridade {0}", [priority]) : t("Sem prioridade");
+  return (priority: Priority) => t(PRIORITY_NAMES[priority]);
 }
 
-/** Today, tomorrow, the weekend and next week: the quick dates of the web's schedule picker. */
+const QUICK_DATE_SYMBOLS = { today: "calendar", tomorrow: "sun.max", weekend: "sofa", nextWeek: "calendar.badge.clock" } as const;
+
+/** The shared quick dates (today, tomorrow, the weekend and next week), with their SF Symbols. */
 export function useQuickDates() {
   const app = useApp();
   const t = useT();
-  const reference = app.reference;
-  return [
-    { label: t("Hoje"), date: reference, icon: "calendar" as const },
-    { label: t("Amanhã"), date: addDays(reference, 1), icon: "sun.max" as const },
-    { label: t("Fim de semana"), date: weekend(reference), icon: "sofa" as const },
-    { label: t("Próxima semana"), date: nextWeek(reference), icon: "calendar.badge.clock" as const },
-  ];
+  return quickDates(app.reference).map(({ key, label, date }) => ({ label: t(label), date, icon: QUICK_DATE_SYMBOLS[key] }));
 }
 
 /** Items of the long-press menu of a task: the same actions as the web's task menu, as a system menu. */

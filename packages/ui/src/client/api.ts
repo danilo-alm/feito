@@ -147,6 +147,11 @@ function projectExportPath(projectId: string, format: string, options: Record<st
     Object.entries(options).map(([name, value]) => [name, String(value)])) })}`;
 }
 
+async function attachmentBytes(id: string, signal?: AbortSignal) {
+  const response = await send("GET", `/attachments/${enc(id)}/content`, { signal });
+  return response.arrayBuffer();
+}
+
 export const api = {
   auth: {
     login: (email: string, password: string) => request<Session>("POST", "/auth/login", { email, password }),
@@ -260,10 +265,9 @@ export const api = {
       });
       return await response.json() as TaskAttachment;
     },
-    content: async ({ id, contentType }: TaskAttachment) => {
-      const response = await send("GET", `/attachments/${enc(id)}/content`);
-      return new Blob([await response.arrayBuffer()], { type: contentType });
-    },
+    bytes: attachmentBytes,
+    content: async ({ id, contentType }: TaskAttachment) =>
+      new Blob([await attachmentBytes(id)], { type: contentType }),
     download: ({ id, name }: TaskAttachment) => download(`/attachments/${enc(id)}/content?download=1`, name),
     setThumbnail: (id: string, thumbnail: string) =>
       request<TaskAttachment>("PUT", `/attachments/${enc(id)}/thumbnail`, { thumbnail }),

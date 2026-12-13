@@ -6,7 +6,7 @@ import { useState } from "react";
 import { focusState } from "@feito/core/domain/focus";
 import type { FocusHistory, FocusSessionSummary } from "@feito/core/types";
 import { api } from "../client/api";
-import { addDays, formatInstantTime, rangeLabel, shortDate, weekday, weekdayShort } from "../client/dates";
+import { addDays, formatInstantTime, rangeLabel, shortDate, weekdayShort, weekStart } from "../client/dates";
 import { useNow } from "../client/focus";
 import { useQuery } from "../client/store";
 import { useApp } from "../components/app";
@@ -19,7 +19,6 @@ import { IconChevronLeft, IconChevronRight, IconFocus } from "../components/icon
 import { useT } from "../components/language";
 import { ReadFallback } from "../components/ui";
 
-const weekOf = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
 
 export default function FocusScreen() {
   const t = useT();
@@ -63,7 +62,7 @@ function History({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useT();
   const app = useApp();
   const today = app.reference;
-  const [from, setFrom] = useState(() => weekOf(today));
+  const [from, setFrom] = useState(() => weekStart(today));
   const to = addDays(from, 6);
   const last = to < today ? to : today;
   const query = useQuery<FocusHistory>(`focus:history:${from}:${last}`, () => api.focus.history(from, last));

@@ -25,3 +25,25 @@ for (const { width, colorScheme } of [
     await expect(mascot).toHaveCount(0);
   });
 }
+
+test("o mascote pode ser levantado e cai de volta na borda", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/settings");
+
+  const mascot = page.locator(".mascot-grab");
+  const position = page.locator(".mascot-pos");
+  await expect(mascot).toBeInViewport();
+  const box = (await mascot.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 140, { steps: 8 });
+  await expect(mascot.locator(".mascot")).toHaveClass(/\bmc-held\b/);
+  await expect.poll(async () => (await mascot.boundingBox())!.y).toBeLessThan(box.y - 80);
+
+  await page.mouse.up();
+  await expect(position).toHaveCSS("--mascot-y", "0px");
+  await expect(mascot.locator(".mascot")).not.toHaveClass(/\bmc-(held|fall)\b/);
+});

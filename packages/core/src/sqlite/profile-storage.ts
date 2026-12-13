@@ -9,7 +9,7 @@ function splitStatements(script: string) {
   return script.split(/;\s*(?:\n|$)/).map((part) => part.trim()).filter(Boolean);
 }
 
-export function createProfileStorage(db: SqliteDatabase, queries: Record<string, string>, origin: string) {
+export function createProfileStorage(db: SqliteDatabase, queries: Record<string, string>, origin: string | (() => string)) {
   const applySnapshotStatements = splitStatements(queries["apply-snapshot.sql"]);
   const readLayerSql = queries["read-layer.sql"];
 
@@ -182,7 +182,7 @@ export function createProfileStorage(db: SqliteDatabase, queries: Record<string,
             sql: `INSERT INTO spaces (id, kind, origin, account_id, account_email)
                   VALUES (?1, 'remote', ?2, ?3, ?4)
                   ON CONFLICT (id) DO UPDATE SET origin = excluded.origin, account_email = excluded.account_email`,
-            bind: [spaceId, origin, space.user.id, space.user.email],
+            bind: [spaceId, typeof origin === "string" ? origin : origin(), space.user.id, space.user.email],
           });
           if (update.data) {
             const rep = update.data as Replica;

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskItem } from "@feito/core/types";
+import { useAmbience } from "@feito/ui/client/ambience";
 import { IconChevronDown, IconPlus } from "./icons";
 import { useT } from "./i18n";
 import { TaskRow } from "./task-row";
@@ -8,6 +9,7 @@ import { fonts, useColors } from "./theme";
 
 type Props = {
   title?: string;
+  board?: boolean;
   tasks: TaskItem[];
   reference: string;
   showOrigin?: boolean;
@@ -21,9 +23,10 @@ type Props = {
 };
 
 /** A titled, collapsible group whose tasks sit in one card, as `.sec-h` and `.task-card` on the web. */
-export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, aside, onAdd, onOpen }: Props) {
+export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, aside, onAdd, onOpen, board }: Props) {
   const colors = useColors();
   const t = useT();
+  const classic = useAmbience().face === "classic" && !board;
   const [open, setOpen] = useState(true);
 
   function toggle() {
@@ -35,7 +38,7 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
   return (
     <View>
       {title !== undefined && (
-        <View style={styles.headerRow}>
+        <View style={[styles.headerRow, classic && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineStrong }]}>
         <Pressable onPress={toggle} style={styles.header} accessibilityRole="button"
           accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
           accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}>
@@ -52,14 +55,14 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
       )}
       {open && tasks.length === 0 && empty}
       {showCard && (
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={!classic && [styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           {tasks.map((task, index) => (
             <TaskRow key={task.id} task={task} reference={reference} showOrigin={showOrigin} timeOnly={timeOnly}
-              first={index === 0} onOpen={onOpen} />
+              first={index === 0} classic={classic} onOpen={onOpen} />
           ))}
           {onAdd && (
             <Pressable onPress={onAdd} accessibilityRole="button"
-              style={({ pressed }) => [styles.add, tasks.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              style={({ pressed }) => [styles.add, classic && styles.classicAdd, !classic && tasks.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
                 pressed && { backgroundColor: colors.hover }]}>
               <IconPlus size={16} color={colors.accentText} strokeWidth={2.4} />
               <Text style={[styles.addText, { color: colors.text2 }]}>{addLabel ?? t("Adicionar tarefa")}</Text>
@@ -79,5 +82,6 @@ const styles = StyleSheet.create({
   countText: { fontFamily: fonts.semibold, fontSize: 11 },
   card: { borderWidth: 1, borderRadius: 14, overflow: "hidden" },
   add: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 13 },
+  classicAdd: { paddingHorizontal: 4 },
   addText: { fontFamily: fonts.text, fontSize: 15 },
 });
