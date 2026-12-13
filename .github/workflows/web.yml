@@ -346,6 +346,12 @@ jobs:
             fi
             docker compose -f compose.prod.yaml --env-file "$env_file" pull --quiet
             docker compose -f compose.prod.yaml --env-file "$env_file" up -d --wait --remove-orphans
+            # Apaga as outras versões das imagens do Feito. Sem forçar, uma imagem em uso não sai;
+            # voltar a uma versão anterior baixa as imagens de novo do registro.
+            for repo in ghcr.io/danilo-alm/feito ghcr.io/danilo-alm/feito-backup ghcr.io/danilo-alm/feito-tools; do
+              docker image ls "$repo" --format '{{.Repository}}:{{.Tag}}' \
+                | grep -v -x -e "$repo:$FEITO_VERSION" -e "$repo:<none>" || true
+            done | xargs -r docker image rm >/dev/null 2>&1 || true
             docker image prune -f
         env:
           FEITO_TAG: ${{ github.ref_name }}
