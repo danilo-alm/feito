@@ -1734,7 +1734,6 @@
   "Versão {0}.": "Version {0}.",
   "Atualizando…": "Wird aktualisiert…",
   "Atualizar e reiniciar": "Aktualisieren und neu starten",
-  "A versão {0} está disponível. Este app usa a {1}.": "Version {0} ist verfügbar. Diese App nutzt {1}.",
   "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.": "Aktualisiere Feito auf dem Server {0} auf Version {1} oder neuer, bevor du diese App aktualisierst.",
   "O Feito será reiniciado. O que você já fez continua salvo neste computador.": "Feito wird neu gestartet. Alles, was du getan hast, bleibt auf diesem Computer gespeichert.",
   "A cada {0} anos": "Alle {0} Jahre",
@@ -1789,5 +1788,18 @@
   "Defina a hora primeiro": "Lege zuerst die Uhrzeit fest",
   "Digite de 1 min a 24 h.": "Gib 1 Min. bis 24 Std. ein.",
   "Termina às {0} · {1}": "Endet um {0} · {1}",
-  "Termina amanhã às {0} · {1}": "Endet morgen um {0} · {1}"
+  "Termina amanhã às {0} · {1}": "Endet morgen um {0} · {1}",
+  "Versão atual": "Aktuelle Version",
+  "Nova versão": "Neue Version",
+  "Tipo de mudança": "Art der Änderung",
+  "Correção (patch)": "Korrektur (patch)",
+  "Secundária (minor)": "Nebenversion (minor)",
+  "Principal (major)": "Hauptversion (major)",
+  "Servidor {0}": "Server {0}",
+  "Versão desconhecida": "Unbekannte Version",
+  "Só correções. Um servidor Feito próprio na versão {0} continua compatível sem atualizar.": "Nur Korrekturen. Ein eigener Feito-Server mit Version {0} bleibt ohne Aktualisierung kompatibel.",
+  "Traz recursos novos. Se você sincroniza com um servidor Feito próprio, ele precisa estar na versão {0} ou mais recente.": "Bringt neue Funktionen. Wenn du mit einem eigenen Feito-Server synchronisierst, muss er Version {0} oder neuer haben.",
+  "Muda a versão principal: app e servidor só sincronizam na mesma versão principal. Se você usa um servidor Feito próprio, atualize-o para a {0} ou mais recente.": "Ändert die Hauptversion: App und Server synchronisieren nur mit derselben Hauptversion. Wenn du einen eigenen Feito-Server betreibst, aktualisiere ihn auf {0} oder neuer.",
+  "Atualize quando quiser": "Aktualisiere, wann du willst",
+  "O aviso de atualização some até a próxima versão. Para atualizar antes disso, abra {0}.": "Der Hinweis auf die Aktualisierung bleibt bis zur nächsten Version ausgeblendet. Um früher zu aktualisieren, öffne {0}."
 }

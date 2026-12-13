@@ -1734,7 +1734,6 @@
   "Versão {0}.": "Versione {0}.",
   "Atualizando…": "Aggiornamento in corso…",
   "Atualizar e reiniciar": "Aggiorna e riavvia",
-  "A versão {0} está disponível. Este app usa a {1}.": "La versione {0} è disponibile. Questa app usa la {1}.",
   "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.": "Aggiorna Feito sul server {0} alla versione {1} o successiva prima di aggiornare questa app.",
   "O Feito será reiniciado. O que você já fez continua salvo neste computador.": "Feito verrà riavviato. Tutto ciò che hai fatto resta salvato su questo computer.",
   "A cada {0} anos": "Ogni {0} anni",
@@ -1789,5 +1788,18 @@
   "Defina a hora primeiro": "Imposta prima l’ora",
   "Digite de 1 min a 24 h.": "Inserisci da 1 min a 24 h.",
   "Termina às {0} · {1}": "Finisce alle {0} · {1}",
-  "Termina amanhã às {0} · {1}": "Finisce domani alle {0} · {1}"
+  "Termina amanhã às {0} · {1}": "Finisce domani alle {0} · {1}",
+  "Versão atual": "Versione attuale",
+  "Nova versão": "Nuova versione",
+  "Tipo de mudança": "Tipo di modifica",
+  "Correção (patch)": "Correzione (patch)",
+  "Secundária (minor)": "Secondaria (minor)",
+  "Principal (major)": "Principale (major)",
+  "Servidor {0}": "Server {0}",
+  "Versão desconhecida": "Versione sconosciuta",
+  "Só correções. Um servidor Feito próprio na versão {0} continua compatível sem atualizar.": "Solo correzioni. Un server Feito personale alla versione {0} resta compatibile senza aggiornarlo.",
+  "Traz recursos novos. Se você sincroniza com um servidor Feito próprio, ele precisa estar na versão {0} ou mais recente.": "Porta nuove funzioni. Se sincronizzi con un server Feito personale, deve essere alla versione {0} o successiva.",
+  "Muda a versão principal: app e servidor só sincronizam na mesma versão principal. Se você usa um servidor Feito próprio, atualize-o para a {0} ou mais recente.": "Cambia la versione principale: app e server si sincronizzano solo con la stessa versione principale. Se usi un server Feito personale, aggiornalo alla {0} o successiva.",
+  "Atualize quando quiser": "Aggiorna quando vuoi",
+  "O aviso de atualização some até a próxima versão. Para atualizar antes disso, abra {0}.": "L’avviso di aggiornamento sparisce fino alla prossima versione. Per aggiornare prima, apri {0}."
 }

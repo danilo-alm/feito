@@ -1734,7 +1734,6 @@
   "Versão {0}.": "Versão {0}.",
   "Atualizando…": "A atualizar…",
   "Atualizar e reiniciar": "Atualizar e reiniciar",
-  "A versão {0} está disponível. Este app usa a {1}.": "A versão {0} está disponível. Esta aplicação usa a {1}.",
   "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.": "Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar esta aplicação.",
   "O Feito será reiniciado. O que você já fez continua salvo neste computador.": "O Feito será reiniciado. O que já fez continua guardado neste computador.",
   "A cada {0} anos": "A cada {0} anos",
@@ -1789,5 +1788,18 @@
   "Defina a hora primeiro": "Defina primeiro a hora",
   "Digite de 1 min a 24 h.": "Escreva de 1 min a 24 h.",
   "Termina às {0} · {1}": "Termina às {0} · {1}",
-  "Termina amanhã às {0} · {1}": "Termina amanhã às {0} · {1}"
+  "Termina amanhã às {0} · {1}": "Termina amanhã às {0} · {1}",
+  "Versão atual": "Versão atual",
+  "Nova versão": "Nova versão",
+  "Tipo de mudança": "Tipo de alteração",
+  "Correção (patch)": "Correção (patch)",
+  "Secundária (minor)": "Secundária (minor)",
+  "Principal (major)": "Principal (major)",
+  "Servidor {0}": "Servidor {0}",
+  "Versão desconhecida": "Versão desconhecida",
+  "Só correções. Um servidor Feito próprio na versão {0} continua compatível sem atualizar.": "Só correções. Um servidor Feito próprio na versão {0} continua compatível sem atualizar.",
+  "Traz recursos novos. Se você sincroniza com um servidor Feito próprio, ele precisa estar na versão {0} ou mais recente.": "Traz funcionalidades novas. Se sincroniza com um servidor Feito próprio, este tem de estar na versão {0} ou mais recente.",
+  "Muda a versão principal: app e servidor só sincronizam na mesma versão principal. Se você usa um servidor Feito próprio, atualize-o para a {0} ou mais recente.": "Muda a versão principal: a app e o servidor só sincronizam na mesma versão principal. Se utiliza um servidor Feito próprio, atualize-o para a {0} ou mais recente.",
+  "Atualize quando quiser": "Atualize quando quiser",
+  "O aviso de atualização some até a próxima versão. Para atualizar antes disso, abra {0}.": "O aviso de atualização desaparece até à próxima versão. Para atualizar antes disso, abra {0}."
 }

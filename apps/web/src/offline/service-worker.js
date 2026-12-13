@@ -74,7 +74,7 @@ async function checkVersion(running, source) {
     await adopt(pinned);
     return { update: false };
   }
-  return { update: true };
+  return { update: true, build: packageFiles.build };
 }
 
 async function applyUpdate(sender) {

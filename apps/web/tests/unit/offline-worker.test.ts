@@ -177,7 +177,7 @@ test("uma versão nova só entra em uso quando a pessoa pede", async () => {
   expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Um");
   expect(await env.text(env.second.fetch("/_next/static/Um/tela.js", "cors"))).toBe("Arquivo Um");
   expect(await env.text(env.second.fetch("/_next/static/Dois/tela.js", "cors"))).toBe("Arquivo Dois");
-  expect(await env.second.send({ type: "feito:version", build: "Um" })).toEqual({ update: true });
+  expect(await env.second.send({ type: "feito:version", build: "Um" })).toEqual({ update: true, build: "Dois" });
   expect(await env.second.send("feito:prepare-offline")).toBe(true);
 
   expect(await env.second.send("feito:update")).toBe("ready");
@@ -223,7 +223,7 @@ test("mantém a versão aceita ao passar por vários deploys sem atualizar", asy
 test("acompanha uma tela do app que já chegou do servidor na versão nova", async () => {
   const env = await deployed();
   // Projetos compartilhados vêm sempre da rede e não abrem os dados locais.
-  expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/shared/token")).toEqual({ update: true });
+  expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/shared/token")).toEqual({ update: true, build: "Dois" });
   expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Um");
   expect(await env.second.send({ type: "feito:version", build: "Dois" }, "/inbox")).toEqual({ update: false });
   expect(await env.text(env.second.fetch("/today"))).toBe("Entrada Dois");

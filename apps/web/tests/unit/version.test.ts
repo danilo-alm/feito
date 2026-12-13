@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVersion, versionCompatibility } from "@feito/core/domain/version";
+import { parseVersion, versionChange, versionCompatibility } from "@feito/core/domain/version";
 
 describe("versões do app e do servidor", () => {
   it("lê versões semver com pré-lançamento e metadados", () => {
@@ -41,5 +41,13 @@ describe("versões do app e do servidor", () => {
 
   it("recusa uma versão do app inválida", () => {
     expect(() => versionCompatibility("beta", "0.9.0")).toThrow();
+  });
+
+  it("classifica a mudança entre duas versões", () => {
+    expect(versionChange("0.14.0-beta", "0.14.1-beta")).toBe("patch");
+    expect(versionChange("0.14.0-beta", "0.14.0")).toBe("patch");
+    expect(versionChange("0.14.2", "0.15.0")).toBe("minor");
+    expect(versionChange("0.14.0", "1.0.0")).toBe("major");
+    expect(versionChange("0.14.0", "beta")).toBeNull();
   });
 });

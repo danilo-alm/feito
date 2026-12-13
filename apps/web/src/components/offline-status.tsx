@@ -3,7 +3,7 @@ import { useT } from "@feito/ui/components/language";
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { IconDownload } from "@feito/ui/components/icons";
-import { UpdateNoticeButton } from "@feito/ui/components/update-notice";
+import { UpdateNoticeButton, useUpdateDismissed, useUpdateLater } from "@feito/ui/components/update-notice";
 import { SettingsGroup, SettingsRow } from "@feito/ui/components/settings";
 import { Dialog } from "@feito/ui/components/ui";
 
@@ -21,7 +21,8 @@ const failures = {
 };
 const CHECK_INTERVAL = 60 * 60 * 1000;
 let status: Status = "preparing";
-let updateAvailable = false;
+// Build nova à espera, se houver. Ela identifica a versão que a pessoa deixou para depois.
+let updateAvailable: string | null = null;
 let lastUpdateCheck = 0;
 let registration: ServiceWorkerRegistration | undefined;
 let pending: Promise<void> | undefined;
@@ -39,7 +40,7 @@ function publish(next: Status) {
   notify();
 }
 
-function publishUpdate(next: boolean) {
+function publishUpdate(next: string | null) {
   if (updateAvailable === next) return;
   updateAvailable = next;
   notify();
@@ -80,10 +81,10 @@ async function refreshStatus() {
   const active = current.active;
   if (active?.state !== "activated") return publish(worker && worker.state !== "redundant" ? "preparing" : "failed");
   // A versão vem antes: ela pode trocar o conjunto de arquivos que será conferido.
-  const version = await ask(active, { type: "feito:version", build: process.env.FEITO_BUILD }) as { update?: boolean } | undefined;
+  const version = await ask(active, { type: "feito:version", build: process.env.FEITO_BUILD }) as { update?: boolean; build?: string } | undefined;
   const ready = await ask(active, "feito:prepare-offline");
   if (request !== latestCheck) return;
-  publishUpdate(version?.update === true);
+  publishUpdate(version?.update === true ? version.build ?? "" : null);
   publish(ready === true ? "ready" : "failed");
   // Depois das consultas o worker ativo está livre para dar lugar ao novo.
   current.waiting?.postMessage("feito:activate");
@@ -159,11 +160,12 @@ export function OfflineRegistration() {
 }
 
 function useUpdateAvailable() {
-  return useSyncExternalStore(subscribe, () => updateAvailable, () => false);
+  return useSyncExternalStore(subscribe, () => updateAvailable, () => null);
 }
 
-function useUpdateDialog(): [ReactNode, () => void] {
+function useUpdateDialog(onLater: (build: string) => void): [ReactNode, () => void] {
   const t = useT();
+  const available = useUpdateAvailable();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<keyof typeof failures>();
@@ -176,9 +178,9 @@ function useUpdateDialog(): [ReactNode, () => void] {
     setFailure(result);
     setBusy(false);
   }
-  const dialog = <Dialog open={open} onClose={() => setOpen(false)} title={t("Atualizar o Feito")} width={440}
+  const dialog = <Dialog open={open && available !== null} onClose={() => setOpen(false)} title={t("Atualizar o Feito")} width={440}
     footer={<>
-      <button type="button" className="btn ghost" onClick={() => setOpen(false)}>{t("Agora não")}</button>
+      <button type="button" className="btn ghost" onClick={() => { setOpen(false); if (available !== null) onLater(available); }}>{t("Agora não")}</button>
       <button type="button" className="btn primary" disabled={busy} onClick={() => void update()}>{t("Atualizar")}</button>
     </>}>
     <div className="dialog-b">
@@ -191,19 +193,24 @@ function useUpdateDialog(): [ReactNode, () => void] {
 }
 
 export function UpdateNotice() {
+  const t = useT();
   const available = useUpdateAvailable();
-  const [dialog, openDialog] = useUpdateDialog();
+  const dismissed = useUpdateDismissed(available);
+  const [tip, later] = useUpdateLater([t("Conta"), t("Acesso offline")].join(" › "));
+  const [dialog, openDialog] = useUpdateDialog((build) => later(build, true));
   return <>
-    {available && <UpdateNoticeButton onClick={openDialog} />}
+    {available !== null && !dismissed && <UpdateNoticeButton onClick={openDialog} />}
     {dialog}
+    {tip}
   </>;
 }
 
 export function OfflineStatus() {
   const t = useT();
   const state = useSyncExternalStore(subscribe, () => status, () => "preparing" as Status);
-  const available = useUpdateAvailable();
-  const [dialog, openDialog] = useUpdateDialog();
+  const available = useUpdateAvailable() !== null;
+  const [, later] = useUpdateLater([t("Conta"), t("Acesso offline")].join(" › "));
+  const [dialog, openDialog] = useUpdateDialog((build) => later(build, false));
   const check = state === "ready" || state === "failed";
   return <SettingsGroup id="acesso-offline" title={t("Acesso offline")}>
     <div className="set-card">
