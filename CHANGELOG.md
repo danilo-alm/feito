@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.15.0-beta](https://github.com/danilo-alm/feito/compare/v0.14.0-beta...v0.15.0-beta) (2026-12-13)
+
+
+### What's New
+
+* **ops:** publish Prometheus metrics behind the metrics profile ([#16](https://github.com/danilo-alm/feito/issues/16)) ([a904038](https://github.com/danilo-alm/feito/commit/a904038a9737db4ce1dce50f78b61206db97eac2))
+* **sync:** show a no-connection illustration when the server does not respond ([#9](https://github.com/danilo-alm/feito/issues/9)) ([36b004b](https://github.com/danilo-alm/feito/commit/36b004bec6c4d5d56056b1ddffc62811f7fd20fc))
+* **update:** show versions and change type, and let Not now hide the notice ([#10](https://github.com/danilo-alm/feito/issues/10)) ([c1b3b68](https://github.com/danilo-alm/feito/commit/c1b3b6869ff575cbabca52a7d42c172d97aac0ad))
+
+
+### Fixes
+
+* **compose:** check Postgres and Garage health every 30s after startup ([#18](https://github.com/danilo-alm/feito/issues/18)) ([c708ed3](https://github.com/danilo-alm/feito/commit/c708ed377e807f428b8b5635216239420a478a36))
+* **desktop:** hide the layout label at the same width for every layout ([#11](https://github.com/danilo-alm/feito/issues/11)) ([5abdc5b](https://github.com/danilo-alm/feito/commit/5abdc5b1932683dd726a7b5a93dc57bd5b6af775))
+* **export:** read only the exported project ([#20](https://github.com/danilo-alm/feito/issues/20)) ([e44ba94](https://github.com/danilo-alm/feito/commit/e44ba94d99d5eb62040cc85922747ab0b7adffed))
+* **landing:** keep the demo above the on-screen keyboard ([#13](https://github.com/danilo-alm/feito/issues/13)) ([575bd7e](https://github.com/danilo-alm/feito/commit/575bd7e58ede8d0f37fe2a4a93a427fd78f71511))
+* **ops:** reach metrics upstreams by feito-* aliases ([#19](https://github.com/danilo-alm/feito/issues/19)) ([038b37f](https://github.com/danilo-alm/feito/commit/038b37f0933894b1e47cf3fb63347a4b227e3a12))
+
 ## [0.14.0-beta](https://github.com/danilo-alm/feito/compare/v0.13.0-beta...v0.14.0-beta) (2026-12-13)
 
 
