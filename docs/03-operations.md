@@ -115,6 +115,31 @@ docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" up -d --wait
 
 Com um domínio público e as portas 80 e 443 acessíveis, o Caddy obtém o certificado via ACME. Com `localhost` ou um IP, o certificado vem da CA interna. O Next.js e o PostgreSQL não publicam portas no host. O contêiner da aplicação roda com sistema de arquivos somente leitura, sem capabilities, e tem healthcheck em `/api/health/live` a cada 30 segundos. Essa checagem verifica apenas se o servidor HTTP responde, sem consultar o banco. O Docker pode considerar o app saudável mesmo com o banco indisponível. Para diagnóstico e validação da instalação, `/api/health` continua verificando os dois acessos ao banco e retorna `503` se algum falhar.
 
+#### Atrás de outro proxy
+
+Quando outro proxy já ocupa as portas 80 e 443 da máquina, o Caddy do Feito fica atrás dele. Acrescente ao arquivo de ambiente:
+
+| Variável | Exemplo | Uso |
+| --- | --- | --- |
+| `FEITO_BIND` | `127.0.0.1` | Interface das portas publicadas. Sem ela, o Docker publica em todas e passa por cima do firewall. |
+| `FEITO_HTTP_PORT`, `FEITO_HTTPS_PORT` | `3080`, `3443` | Portas no host. `FEITO_ORIGIN` continua sem porta: o navegador usa a do proxy da frente. |
+| `FEITO_CADDY_TLS` | `local_certs` | Certificado da CA interna: o ACME não alcança o Caddy do Feito. |
+| `FEITO_TRUSTED_PROXIES` | `private_ranges` | Faixas de onde o proxy da frente conecta. O Caddy passa a ler o IP do visitante em `X-Forwarded-For`, e o rate limit do login não junta todos num só IP. |
+
+No proxy da frente, encaminhe para `https://127.0.0.1:3443` com o nome do site no SNI e sem verificar o certificado interno, e envie o IP do visitante em `X-Forwarded-For`. Exemplo com outro Caddy:
+
+```caddyfile
+feito.example.org {
+	reverse_proxy https://127.0.0.1:3443 {
+		header_up X-Forwarded-For {client_ip}
+		transport http {
+			tls_server_name feito.example.org
+			tls_insecure_skip_verify
+		}
+	}
+}
+```
+
 ### Produção com Cloudflare Tunnel
 
 O [`compose.prod.tunnel.yaml`](../compose.prod.tunnel.yaml) estende os serviços do `compose.prod.yaml`, incluindo o PostgreSQL interno, e troca o Caddy pelo `cloudflared`. Nenhum serviço publica portas no host. Os dois arquivos usam o projeto `feito` e o mesmo volume `pgdata`: para passar de um para o outro, suba o novo com `--remove-orphans`, e os dados são mantidos.

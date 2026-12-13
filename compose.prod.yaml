@@ -4,6 +4,8 @@
 #
 # FEITO_ORIGIN define o site do Caddy: um domínio público (https://feito.example.org)
 # obtém certificado via ACME nas portas 80/443; localhost ou IP usa a CA interna.
+# Atrás de outro proxy na mesma máquina, FEITO_BIND=127.0.0.1 e portas próprias em
+# FEITO_HTTP_PORT e FEITO_HTTPS_PORT, com FEITO_CADDY_TLS e FEITO_TRUSTED_PROXIES.
 # O Next.js e o PostgreSQL não publicam portas no host.
 # O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
 # O backup no R2 é opcional: COMPOSE_PROFILES=backup no arquivo de ambiente sobe o serviço `backup`.
@@ -102,9 +104,12 @@ services:
     environment:
       FEITO_ORIGIN: ${FEITO_ORIGIN:?Defina FEITO_ORIGIN}
       FEITO_HTTPS_PORT: ${FEITO_HTTPS_PORT:-443}
+      # Atrás de outro proxy: local_certs e as faixas de onde ele conecta (veja o Caddyfile).
+      FEITO_CADDY_TLS: ${FEITO_CADDY_TLS:-}
+      FEITO_TRUSTED_PROXIES: ${FEITO_TRUSTED_PROXIES:-}
     ports:
-      - "${FEITO_HTTP_PORT:-80}:80"
-      - "${FEITO_HTTPS_PORT:-443}:${FEITO_HTTPS_PORT:-443}"
+      - "${FEITO_BIND:-0.0.0.0}:${FEITO_HTTP_PORT:-80}:80"
+      - "${FEITO_BIND:-0.0.0.0}:${FEITO_HTTPS_PORT:-443}:${FEITO_HTTPS_PORT:-443}"
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

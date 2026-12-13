@@ -1,11 +1,17 @@
 # Terminação TLS na frente do Next.js (dev e prod).
 # FEITO_ORIGIN é o próprio endereço do site: um domínio público obtém
 # certificado via ACME; localhost ou IP usa a CA interna do Caddy.
+# Atrás de outro proxy, FEITO_CADDY_TLS=local_certs troca o ACME pela CA interna e
+# FEITO_TRUSTED_PROXIES diz de quem aceitar o IP do visitante em X-Forwarded-For.
 {
 	admin off
 	skip_install_trust
 	https_port {$FEITO_HTTPS_PORT:443}
 	auto_https disable_redirects
+	{$FEITO_CADDY_TLS}
+	servers {
+		trusted_proxies static {$FEITO_TRUSTED_PROXIES}
+	}
 }
 
 # A porta HTTPS interna pode diferir da porta da origem pública.
@@ -16,7 +22,8 @@ http:// {
 {$FEITO_ORIGIN} {
 	encode zstd gzip
 	reverse_proxy app:3000 {
-		# Valor único e sobrescrito pelo proxy, lido via AUTH_CLIENT_IP_HEADER.
-		header_up X-Real-IP {remote_host}
+		# Valor único e sobrescrito pelo proxy, lido via AUTH_CLIENT_IP_HEADER. Sem proxies
+		# confiáveis, é o próprio endereço de quem conectou.
+		header_up X-Real-IP {client_ip}
 	}
 }
