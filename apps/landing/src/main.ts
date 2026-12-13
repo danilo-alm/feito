@@ -2,7 +2,7 @@
 import "virtual:feito-app.css";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
-import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/literata/opsz.css";
 import "./fonts.css";
 import "./landing.css";
 import { mountMascotMotion, type MascotMood } from "@feito/ui/client/mascot-motion";
