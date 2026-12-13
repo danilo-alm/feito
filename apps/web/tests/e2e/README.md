@@ -28,3 +28,5 @@ On Linux, use `pnpm --filter @feito/web exec playwright install --with-deps --on
 The offline update test simulates a new service worker version with `tests/e2e/serve.mjs`. If this server is already running when the suite starts, use `FEITO_E2E_LOCAL_SERVER=1` to include the test.
 
 Global setup creates new accounts through the administration layer (`IDENTITY_ADMIN_DATABASE_URL`) and stores session states in `tests/e2e/.auth/`, outside Git. Each worker of each profile (desktop and mobile) has its own account and session, so test files run in parallel without sharing data; tests in the same file run in order. The authentication test uses a separate account and goes through sign-in using the interface.
+
+In CI (`CI` set), the suite runs with two workers, to leave CPU for Next.js, PostgreSQL, and Garage, and gives each failing test one more attempt. A test that passes only on that attempt is reported as flaky: `scripts/playwright-flaky-summary.mjs` reads the JSON report and lists it as a warning and in the job summary. Fix the cause of a flaky test instead of relying on the retry, and check a new or changed spec locally with `--repeat-each=5`.

@@ -5,6 +5,9 @@ const baseURL = "http://127.0.0.1:1421";
 export default defineConfig({
   testDir: "tests/desktop",
   outputDir: "test-results/desktop",
+  // Como em playwright.config.ts: no CI, mais uma tentativa e os instáveis no resumo do job.
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["json", { outputFile: "test-results/desktop-report.json" }]] : [["list"]],
   use: {
     baseURL, viewport: { width: 1180, height: 800 }, locale: "pt-BR", reducedMotion: "reduce",
     trace: "retain-on-failure",

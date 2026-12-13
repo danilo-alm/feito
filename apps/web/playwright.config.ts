@@ -24,11 +24,15 @@ export default defineConfig({
   testMatch: /.*\.spec\.ts/,
   globalSetup: "./tests/e2e/global-setup.ts",
   // Os testes de um arquivo seguem em ordem; cada worker usa contas próprias (tests/e2e/global-setup.ts).
+  // No CI, dois workers deixam CPU para o Next.js, o PostgreSQL e o Garage na mesma máquina.
   fullyParallel: false,
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
+  // No CI, uma falha ganha mais uma tentativa; o teste que passa nela sai como instável no resumo do job
+  // (scripts/playwright-flaky-summary.mjs), para ser corrigido em vez de escondido.
+  retries: process.env.CI ? 1 : 0,
   timeout: 45_000,
   expect: { timeout: 8_000 },
-  reporter: [["list"]],
+  reporter: process.env.CI ? [["list"], ["json", { outputFile: "test-results/web-report.json" }]] : [["list"]],
   webServer: key ? {
     command: [
       "unset MIGRATION_DATABASE_URL IDENTITY_ADMIN_DATABASE_URL KEY_MAINTENANCE_DATABASE_URL",
