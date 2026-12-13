@@ -3,7 +3,7 @@ name: Desktop CI and Release
 # Todos os PRs recebem os checks da matriz. Tags e execuções manuais geram instaladores.
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta']
   pull_request:
   workflow_dispatch:
