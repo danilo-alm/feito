@@ -74,7 +74,11 @@ for (const layout of ["Lista", "Painel", "Tabela"] as const) {
     const preview = page.locator(".section-preview");
     const gap = page.locator("[data-section-gap][data-open]");
     const axis = board ? "width" : "height";
+    // A troca de layout e o pouso anterior deslizam as colunas; medir no meio disso põe o arraste no lugar errado.
+    const settled = () => expect.poll(() => page.locator(".project-content").evaluate((node) => node.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
     for (const cancel of [true, false]) {
+      await settled();
       await grip.hover();
       const from = (await grip.boundingBox())!;
       const to = (await garden.getByRole("button", { name: "Mover seção Jardim" }).boundingBox())!;

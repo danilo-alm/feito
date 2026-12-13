@@ -12,6 +12,10 @@ for (const narrow of [false, true]) {
     } } });
     await page.goto("/#/today");
     const sync = syncIndicator(page);
+    // Enquanto o código de Hoje carrega, o skeleton da rota tem o próprio cabeçalho com a bolinha; a tela troca
+    // esse botão por outro ao montar. Mede e foca só o da tela pronta.
+    await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Carregando" })).toHaveCount(0);
     await expect(sync.dot).toBeVisible();
     // Uma bolinha só: no canto de baixo ela só aparece com a barra lateral recolhida.
     await expect(page.locator(".sync-corner")).toBeHidden();
