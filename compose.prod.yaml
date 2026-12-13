@@ -9,6 +9,7 @@
 # O Next.js e o PostgreSQL não publicam portas no host.
 # O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
 # O backup no R2 é opcional: COMPOSE_PROFILES=backup no arquivo de ambiente sobe o serviço `backup`.
+# FEITO_VERSION fixa as imagens numa versão publicada (0.14.0-beta); o padrão é latest.
 name: feito
 
 x-runtime-env: &runtime-env
@@ -22,7 +23,7 @@ x-runtime-env: &runtime-env
 x-image-platform: &image-platform linux/amd64 # Plataforma publicada no GHCR.
 
 x-tools-image: &tools-image
-  image: ghcr.io/danilo-alm/feito-tools:latest
+  image: ghcr.io/danilo-alm/feito-tools:${FEITO_VERSION:-latest}
   platform: *image-platform
 
 x-attachment-env: &attachment-env
@@ -43,7 +44,7 @@ x-backup-env: &backup-env
   PGDATABASE: feito
 
 x-backup-image: &backup-image
-  image: ghcr.io/danilo-alm/feito-backup:latest
+  image: ghcr.io/danilo-alm/feito-backup:${FEITO_VERSION:-latest}
   platform: *image-platform
   read_only: true
   cap_drop: [ALL]
@@ -75,7 +76,7 @@ services:
     restart: "no"
 
   app:
-    image: ghcr.io/danilo-alm/feito:latest
+    image: ghcr.io/danilo-alm/feito:${FEITO_VERSION:-latest}
     platform: *image-platform
     environment:
       <<: [*runtime-env, *attachment-env]

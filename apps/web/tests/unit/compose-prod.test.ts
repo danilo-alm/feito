@@ -9,6 +9,7 @@ const composeFile = fileURLToPath(new URL("../../../../compose.prod.yaml", impor
 
 type Port = { host_ip?: string; published: string; target: number };
 type Caddy = { ports: Port[]; environment: Record<string, string> };
+type Services = Record<string, { image: string }> & { caddy: Caddy };
 
 describe("compose.prod.yaml", () => {
   let directory: string;
@@ -21,7 +22,7 @@ describe("compose.prod.yaml", () => {
 
   afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
-  function caddy(overrides: Record<string, string> = {}): Caddy {
+  function services(overrides: Record<string, string> = {}): Services {
     const values = {
       FEITO_ORIGIN: "https://feito.example.org",
       BETTER_AUTH_SECRET: "a".repeat(64),
@@ -47,8 +48,10 @@ describe("compose.prod.yaml", () => {
     });
     expect(result.stderr).not.toMatch(/error/i);
     expect(result.status).toBe(0);
-    return (JSON.parse(result.stdout) as { services: { caddy: Caddy } }).services.caddy;
+    return (JSON.parse(result.stdout) as { services: Services }).services;
   }
+
+  const caddy = (overrides: Record<string, string> = {}) => services(overrides).caddy;
 
   it("publica o Caddy nas portas 80 e 443 de todas as interfaces por padrão", () => {
     const { ports, environment } = caddy();
@@ -66,5 +69,18 @@ describe("compose.prod.yaml", () => {
 
     expect(ports).toEqual([expect.objectContaining({ host_ip: "127.0.0.1", published: "3000", target: 3000 })]);
     expect(environment.FEITO_CADDY_SITE).toBe("site-behind-proxy");
+  });
+
+  it("usa latest por padrão e fixa todas as imagens do Feito em FEITO_VERSION", () => {
+    const images = (overrides?: Record<string, string>) => {
+      const { app, migrate, backup } = services(overrides);
+      return [app.image, migrate.image, backup?.image].filter(Boolean);
+    };
+
+    expect(images()).toEqual(["ghcr.io/danilo-alm/feito:latest", "ghcr.io/danilo-alm/feito-tools:latest"]);
+    expect(images({ FEITO_VERSION: "0.14.0-beta" })).toEqual([
+      "ghcr.io/danilo-alm/feito:0.14.0-beta",
+      "ghcr.io/danilo-alm/feito-tools:0.14.0-beta",
+    ]);
   });
 });
