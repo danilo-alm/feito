@@ -31,3 +31,5 @@ Run `pnpm dev:landing` from the repository root to open the landing page at [htt
 - [API](docs/02-backend-endpoints.md)
 - [Motion and interaction](docs/04-motion-and-interaction.md)
 - [Brand](docs/05-brand.md)
+- [Local storage and sync](docs/06-local-first-and-sync.md)
+- [Product engine: adding fields and commands](docs/07-product-engine.md)

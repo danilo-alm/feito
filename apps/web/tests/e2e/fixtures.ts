@@ -1,5 +1,5 @@
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
-import { sessionFile } from "./global-setup";
+import { sessionFile, workerAccount } from "./global-setup";
 
 type Account = { email: string; password: string };
 export type Api = <T = unknown>(method: string, path: string, body?: unknown) => Promise<T>;
@@ -32,9 +32,9 @@ export const freshTest = base.extend({
   },
 });
 
-/** Os perfis desktop e celular usam sessões próprias, preparadas no setup global. */
+/** Cada worker dos perfis desktop e celular usa uma sessão própria, preparada no setup global. */
 export const test = freshTest.extend<{ api: Api }>({
-  storageState: async ({}, use, testInfo) => use(sessionFile(testInfo.project.name)),
+  storageState: async ({}, use, testInfo) => use(sessionFile(workerAccount(testInfo))),
   api: async ({ page, baseURL }, use) => use(apiFor(page.request, new URL(baseURL!).origin)),
 });
 

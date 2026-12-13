@@ -59,7 +59,11 @@ export type AccountMenu = {
  */
 export type SyncIndicator = { state: string; label: string; onOpen: () => void };
 
-type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel: string; danger?: boolean };
+type ConfirmOptions = {
+  title: string; body?: ReactNode; confirmLabel: string; danger?: boolean;
+  /** A milder way out, shown between Cancel and the confirm button; picking it answers false. */
+  alternative?: { label: string; onSelect: () => void };
+};
 type PromptOptions = { title: string; label: string; initial?: string; confirmLabel: string };
 type SuccessNotice = string | { message: string; action?: ToastAction };
 type RunOptions<T> = { success?: string | ((value: T) => SuccessNotice); silent?: boolean };
@@ -473,6 +477,7 @@ function Main({ children, pageEntrance }: { children: ReactNode; pageEntrance?: 
 function ConfirmDialog({ state, onDone }: { state: ConfirmOptions | null; onDone: (value: boolean) => void }) {
   const t = useT();
   const cancel = useRef<HTMLButtonElement>(null);
+  const alternative = state?.alternative;
   return (
     <Dialog
       open={!!state}
@@ -482,6 +487,9 @@ function ConfirmDialog({ state, onDone }: { state: ConfirmOptions | null; onDone
       footer={(
         <>
           <button ref={cancel} type="button" className="btn ghost" onClick={() => onDone(false)}>{t("Cancelar")}</button>
+          {alternative && (
+            <button type="button" className="btn ghost" onClick={() => { onDone(false); alternative.onSelect(); }}>{alternative.label}</button>
+          )}
           <button type="button" className={`btn ${state?.danger ? "danger" : "primary"}`} onClick={() => onDone(true)}>
             {state?.confirmLabel}
           </button>

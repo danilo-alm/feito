@@ -2,7 +2,7 @@ import "server-only";
 import { noContent, productIdRoute, readProductJson } from "@/server/http/product-route";
 import { json, readQuery } from "@/server/http/route";
 import { deleteProject, editProject, getProject } from "@/server/services/projects";
-import { deleteQuery, editProjectInput, projectPageQuery } from "@feito/core/validation/product";
+import { editProjectInput, projectDeleteQuery, projectPageQuery } from "@feito/core/validation/product";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export const PATCH = productIdRoute("/api/v1/projects/{id}", "edit_project", asy
 });
 
 export const DELETE = productIdRoute("/api/v1/projects/{id}", "delete_project", async (request, access, id) => {
-  const { revision } = readQuery(request, deleteQuery);
-  await deleteProject(access, id, revision);
+  const { revision, withTasks } = readQuery(request, projectDeleteQuery);
+  await deleteProject(access, id, revision, withTasks);
   return noContent();
 });

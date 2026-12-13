@@ -12,7 +12,8 @@ export type TaskSelector =
   | { sectionProjectRoot: string }
   | { subtree: string }
   | { ancestors: string }
-  | { section: string };
+  | { section: string }
+  | { project: string };
 
 export type IdCheck = { collection: "tasks" | "projects" | "sections" | "labels"; id: string };
 

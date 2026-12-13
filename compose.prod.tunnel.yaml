@@ -62,7 +62,18 @@ services:
       file: compose.prod.yaml
       service: attachments-cli
 
+  backup:
+    extends:
+      file: compose.prod.yaml
+      service: backup
+
+  backup-restore:
+    extends:
+      file: compose.prod.yaml
+      service: backup-restore
+
 volumes:
   pgdata:
   garage-meta:
   garage-data:
+  backup-state:

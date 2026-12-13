@@ -148,9 +148,11 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: '1'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        # O MSI só aceita versões numéricas: 0.14.0-beta vira 0.14.0 no instalador do Windows.
         run: |
-          pnpm tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES" \
-            --config '{"bundle":{"createUpdaterArtifacts":true}}' -- --locked
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          config="$(jq -nc --arg wix "${version%%-*}" '{bundle: {createUpdaterArtifacts: true, windows: {wix: {version: $wix}}}}')"
+          pnpm tauri build --ci --target "$RUST_TARGET" --bundles "$BUNDLES" --config "$config" -- --locked
 
       # Os nomes publicados identificam sistema e arquitetura. Pacotes deb e rpm mantêm o formato
       # nativo do Tauri, apenas em minúsculas. Cada pacote vai com o .sig do atualizador; no macOS,

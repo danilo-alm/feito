@@ -145,16 +145,24 @@ export function createProjectsService<Access>({ allocateId, mutateProduct, readP
     });
   }
 
-  function deleteProject(access: Access, id: string, revision: number) {
+  /** Open tasks block the deletion unless `withTasks` confirms them; completed ones always go along. */
+  function deleteProject(access: Access, id: string, revision: number, withTasks = false) {
     return mutateProduct(access, {
-      sectionsOf: [id], counts: { activeByProject: [id], totalByProject: [id] },
+      sectionsOf: [id], tasks: [{ project: id }], counts: { activeByProject: [id], totalByProject: [id] },
     }, (product, original) => {
       const project = visibleRecord(product.projects, id);
       protectInbox(project);
       requireRevision(project, revision, () => projectSummary(product, project));
       const counts = projectCounts(product, id);
-      if (counts.activeCount || counts.completedCount) {
-        throw new ApiError(409, "PROJECT_NOT_EMPTY", "Exclua ou mova as tarefas antes de excluir o projeto.", counts);
+      if (counts.activeCount && !withTasks) {
+        throw new ApiError(409, "PROJECT_NOT_EMPTY", "Confirme a exclusão das tarefas do projeto.", counts);
+      }
+      // Tasks go with the project, along with their subtasks, comments and attachments.
+      requireCoverage(product, "projectTasks", id);
+      for (const task of [...product.tasks.values()]) {
+        if (task.projectId !== id) continue;
+        product.tasks.delete(task.id);
+        product.taskLabels.delete(task.id);
       }
       for (const section of orderedSections(product, id)) product.sections.delete(section.id);
       product.projects.delete(id);

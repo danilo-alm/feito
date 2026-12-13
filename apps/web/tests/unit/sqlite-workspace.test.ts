@@ -917,6 +917,14 @@ describe("scoped SQLite commits", () => {
       await run("POST", `/focus-sessions/${session.id}/pause`, { segment: 0 });
       await run("DELETE", `/sections/${section.id}?revision=1`);
       await run("DELETE", `/labels/${label.id}?revision=1`);
+      const finished = await run("POST", "/projects", { name: "Encerrado" }) as { id: string; revision: number };
+      const done = await run("POST", "/tasks", { title: "Feita", projectId: finished.id }, { taskChanges: true }) as { id: string; revision: number };
+      await run("POST", `/tasks/${done.id}/complete`, { revision: done.revision }, { taskChanges: true });
+      await run("DELETE", `/projects/${finished.id}?revision=${finished.revision}`);
+      const busy = await run("POST", "/projects", { name: "Em andamento" }) as { id: string; revision: number };
+      await run("POST", "/tasks", { title: "Aberta", projectId: busy.id }, { taskChanges: true });
+      await run("DELETE", `/projects/${busy.id}?revision=${busy.revision}&withTasks=true`);
+      expect(memory.tasks.some((task) => task.id === done.id)).toBe(false);
 
       // Every queued operation has a valid `touched` JSON recorded.
       const ops = db.selectObjects("SELECT id, touched FROM pending_operations WHERE space_id = 'remote'");

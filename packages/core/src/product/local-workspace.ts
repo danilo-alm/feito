@@ -121,6 +121,7 @@ export function buildScopedProduct(
     subtrees: new Set<string>(),
     sections: new Set<string>(),
     sectionTasks: new Set<string>(),
+    projectTasks: new Set<string>(),
     labelLinks: new Set<string>(),
     ids: new Set<string>(),
   };
@@ -180,6 +181,8 @@ export function buildScopedProduct(
         coverage.sectionTasks.add(selector.section);
         const section = sections.get(selector.section);
         if (section) coverage.groups.add(groupKey({ projectId: section.projectId, sectionId: section.id, parentId: null }));
+      } else if ("project" in selector) {
+        coverage.projectTasks.add(selector.project);
       }
     }
 
@@ -231,6 +234,7 @@ export function loadScopedProduct(workspace: Workspace, scope: MutationScope, no
     subtrees: new Set<string>(),
     sections: new Set<string>(),
     sectionTasks: new Set<string>(),
+    projectTasks: new Set<string>(),
     labelLinks: new Set<string>(),
     ids: new Set<string>(),
   };
@@ -324,6 +328,11 @@ export function loadScopedProduct(workspace: Workspace, scope: MutationScope, no
       if (section) coverage.groups.add(groupKey({ projectId: section.projectId, sectionId: section.id, parentId: null }));
       for (const task of workspace.tasks) {
         if (task.sectionId === selector.section) addTask(task);
+      }
+    } else if ("project" in selector) {
+      coverage.projectTasks.add(selector.project);
+      for (const task of workspace.tasks) {
+        if (task.projectId === selector.project) addTask(task);
       }
     }
   }

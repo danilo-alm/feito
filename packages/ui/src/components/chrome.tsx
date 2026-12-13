@@ -7,9 +7,8 @@ import { usePathname, useRouter } from "../navigation";
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTitlebar } from "./titlebar";
-import { api, ApiFailure, errorMessage } from "../client/api";
+import { api } from "../client/api";
 import { projectStyle, tagColor } from "../client/colors";
-import { invalidate } from "../client/store";
 import type { Label, Navigation, OrderAnchor, ProjectMove, ProjectSummary } from "@feito/core/types";
 import { moveInOrder, moveInTree, treeStep, type OrderKind } from "../client/manual-order";
 import { isDragging, PROJECT_SHORTCUT_KEYS, refreshProjects, useApp } from "./app";
@@ -20,11 +19,12 @@ import {
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
 import { useExportDialog, useImportDialog } from "./import-export-dialogs";
+import { useDeleteProject } from "./project-delete";
 import { useProjectDetailsDialog } from "./named-details";
 import { useLabelMenu } from "./label-actions";
 import { useFlip } from "./motion";
 import { ReorderList, type ReorderHandle } from "./reorder";
-import { ReadFallback, MenuButton, useContextMenu, useToast, type MenuItem } from "./ui";
+import { ReadFallback, MenuButton, useContextMenu, type MenuItem } from "./ui";
 import { MENU_KEYS } from "../client/menu-keys";
 import { SidebarName, useSidebarResize, useSidebarSplit } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
@@ -229,9 +229,9 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
   const app = useApp();
   const contextMenu = useContextMenu();
   const router = useRouter();
-  const toast = useToast();
   const [importDialog, openImport] = useImportDialog();
   const [exportDialog, openExport] = useExportDialog();
+  const deleteProject = useDeleteProject();
 
   const menu = (): MenuItem[] => [
     { label: t("Editar projeto"), icon: <IconEdit />, accelerator: MENU_KEYS.edit, onSelect: onEdit },
@@ -247,23 +247,8 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
       if (ok && await app.run(() => api.projects.archive(project.id, project.revision), { success: t("Projeto arquivado"), revalidate: refreshProjects }) && active) router.push("/today");
     } },
     "separator",
-    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove, onSelect: async () => {
-      const ok = await app.confirm({
-        title: t("Excluir “{0}”?", [project.name]),
-        body: t("Só projetos sem tarefas, ativas ou concluídas, podem ser excluídos. Seções vazias vão junto."),
-        confirmLabel: t("Excluir projeto"), danger: true,
-      });
-      if (!ok) return;
-      try {
-        await api.projects.remove(project.id, project.revision);
-        toast(t("Projeto excluído"));
-        await invalidate(refreshProjects);
-        if (active) router.push("/today");
-      } catch (error) {
-        toast(error instanceof ApiFailure && error.code === "PROJECT_NOT_EMPTY"
-          ? t("O projeto ainda tem tarefas. Arquive-o ou mova as tarefas antes.") : errorMessage(error), { bad: true });
-      }
-    } },
+    { label: t("Excluir projeto…"), icon: <IconTrash />, danger: true, accelerator: MENU_KEYS.remove,
+      onSelect: () => deleteProject(project, { leave: active }) },
   ];
 
   return (

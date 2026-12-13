@@ -1,22 +1,47 @@
-# Terminação TLS na frente do Next.js (dev e prod).
-# FEITO_ORIGIN é o próprio endereço do site: um domínio público obtém
-# certificado via ACME; localhost ou IP usa a CA interna do Caddy.
-{
-	admin off
-	skip_install_trust
-	https_port {$FEITO_HTTPS_PORT:443}
-	auto_https disable_redirects
-}
+# Na frente do Next.js (dev e prod). FEITO_CADDY_SITE escolhe um dos dois modos abaixo; o
+# compose.prod.yaml passa site-behind-proxy quando FEITO_PROXY_PORT está definida.
 
-# A porta HTTPS interna pode diferir da porta da origem pública.
-http:// {
-	redir {$FEITO_ORIGIN}{uri} 308
-}
+# Padrão: termina o TLS. FEITO_ORIGIN é o próprio endereço do site: um domínio público
+# obtém certificado via ACME; localhost ou IP usa a CA interna do Caddy.
+(site) {
+	{
+		admin off
+		skip_install_trust
+		https_port {$FEITO_HTTPS_PORT:443}
+		auto_https disable_redirects
+	}
 
-{$FEITO_ORIGIN} {
-	encode zstd gzip
-	reverse_proxy app:3000 {
-		# Valor único e sobrescrito pelo proxy, lido via AUTH_CLIENT_IP_HEADER.
-		header_up X-Real-IP {remote_host}
+	# A porta HTTPS interna pode diferir da porta da origem pública.
+	http:// {
+		redir {$FEITO_ORIGIN}{uri} 308
+	}
+
+	{$FEITO_ORIGIN} {
+		encode zstd gzip
+		reverse_proxy app:3000 {
+			# Valor único e sobrescrito pelo proxy, lido via AUTH_CLIENT_IP_HEADER.
+			header_up X-Real-IP {remote_host}
+		}
 	}
 }
+
+# Atrás de outro proxy na mesma máquina, que termina o TLS: só HTTP, e o IP do visitante vem
+# do X-Forwarded-For que esse proxy envia.
+(site-behind-proxy) {
+	{
+		admin off
+		auto_https off
+		servers {
+			trusted_proxies static private_ranges
+		}
+	}
+
+	:{$FEITO_PROXY_PORT} {
+		encode zstd gzip
+		reverse_proxy app:3000 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}
+
+import {$FEITO_CADDY_SITE:site}

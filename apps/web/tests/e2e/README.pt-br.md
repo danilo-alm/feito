@@ -27,4 +27,4 @@ Em Linux, use `pnpm --filter @feito/web exec playwright install --with-deps --on
 
 O teste de atualização offline simula uma nova versão do service worker com `tests/e2e/serve.mjs`. Se esse servidor já estiver rodando quando a suíte começar, use `FEITO_E2E_LOCAL_SERVER=1` para incluir o teste.
 
-O setup global cria contas novas pela camada de administração (`IDENTITY_ADMIN_DATABASE_URL`) e guarda os estados de sessão em `tests/e2e/.auth/`, fora do Git. Cada perfil (desktop e celular) reusa sua própria sessão. O teste de autenticação usa uma conta separada e percorre o login pela interface.
+O setup global cria contas novas pela camada de administração (`IDENTITY_ADMIN_DATABASE_URL`) e guarda os estados de sessão em `tests/e2e/.auth/`, fora do Git. Cada worker de cada perfil (desktop e celular) tem conta e sessão próprias, para que os arquivos de teste rodem em paralelo sem dividir dados; os testes de um mesmo arquivo seguem em ordem. O teste de autenticação usa uma conta separada e percorre o login pela interface.
