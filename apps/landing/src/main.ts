@@ -6,6 +6,7 @@ import "@fontsource-variable/fraunces/opsz.css";
 import "./fonts.css";
 import "./landing.css";
 import { mountMascotMotion, type MascotMood } from "@feito/ui/client/mascot-motion";
+import { fetchRelease, releaseDate, shortSha } from "./release";
 
 declare global {
   interface Window { feitoShots?: (root: ParentNode) => void }
@@ -253,7 +254,45 @@ function unfold(details: HTMLDetailsElement) {
 }
 for (const details of $$<HTMLDetailsElement>("details")) unfold(details);
 
-/* Baixar: sem sistema detectado, a lista completa já vem aberta; o SHA-256 pode ser copiado. */
+/* Baixar: a versão vem do GitHub agora. Enquanto a consulta não volta, os links ficam apagados e apontam para a
+   página de versões; se ela falhar, voltam a valer assim e o aviso de erro aparece. */
+
+root.dataset.release = "loading";
+for (const link of $$("[data-installer]")) link.setAttribute("aria-disabled", "true");
+void fetchRelease().then((release) => {
+  for (const link of $$("[data-installer]")) link.removeAttribute("aria-disabled");
+  if (!release) {
+    root.dataset.release = "error";
+    for (const line of $$<HTMLElement>("[data-release-line]")) line.textContent = line.dataset.releaseLine ?? "";
+    return;
+  }
+  const installer = (kind: string | undefined) => release.installers.find((item) => item.kind === kind);
+  for (const link of $$<HTMLAnchorElement>("[data-installer]")) {
+    const item = installer(link.dataset.installer);
+    link.href = item?.url ?? release.url;
+    if (item) link.title = item.file;
+  }
+  for (const row of $$<HTMLElement>("[data-installer-row]")) {
+    const item = installer(row.dataset.installerRow);
+    row.hidden = !item;
+    const sha = row.querySelector<HTMLElement>("[data-sha]");
+    const copy = row.querySelector<HTMLButtonElement>("[data-copy]");
+    if (!item?.sha256 || !sha || !copy) continue;
+    sha.textContent = shortSha(item.sha256);
+    sha.title = item.sha256;
+    copy.dataset.copy = item.sha256;
+    copy.setAttribute("aria-label", `${copy.dataset.label} ${item.file}`);
+    copy.hidden = false;
+  }
+  for (const version of $$("[data-release-version]")) version.textContent = release.version;
+  for (const date of $$<HTMLElement>("[data-release-date]")) {
+    date.textContent = (date.dataset.releaseDate ?? "").replace("{date}", releaseDate(release.publishedAt, root.lang));
+  }
+  for (const notes of $$<HTMLAnchorElement>("[data-release-notes]")) notes.href = release.url;
+  root.dataset.release = "ready";
+});
+
+/* Sem sistema detectado, a lista completa já vem aberta; o SHA-256 pode ser copiado. */
 
 if (root.dataset.dl === "none") $<HTMLDetailsElement>("[data-others]")?.setAttribute("open", "");
 for (const button of $$<HTMLButtonElement>("[data-copy]")) {

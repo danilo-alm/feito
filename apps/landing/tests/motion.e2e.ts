@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import type { Locator } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const x = async (locator: Locator) => (await locator.boundingBox())!.x;
 const height = async (locator: Locator) => (await locator.boundingBox())!.height;

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 for (const width of [390, 1440]) {
   test(`the app preview starts below the hero divider at ${width}px`, async ({ page }) => {

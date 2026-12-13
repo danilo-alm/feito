@@ -21,9 +21,8 @@ function feitoAppCss(): Plugin {
   };
 }
 
-/** No desenvolvimento, as páginas saem do mesmo render da build, com a versão lida uma vez do GitHub. */
+/** No desenvolvimento, as páginas saem do mesmo render da build. */
 function devPages(): Plugin {
-  let release: Promise<unknown> | undefined;
   return {
     name: "feito-landing-pages",
     apply: "serve",
@@ -45,10 +44,9 @@ function devPages(): Plugin {
           }
           const locale = render.PAGE_LOCALES.find((page) => render.pagePath(base, page) === path);
           if (!locale) return next();
-          release ??= render.fetchRelease();
           const template = await server.transformIndexHtml(path, readFileSync(new URL("index.html", import.meta.url), "utf8"));
           const html = render.renderLanding(template, {
-            locale, base, site: "", demoSize: null, fonts: {}, release: await release as never,
+            locale, base, site: "", demoSize: null, fonts: {},
           });
           response.setHeader("Content-Type", "text/html").end(html);
         } catch (error) {

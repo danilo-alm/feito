@@ -29,8 +29,6 @@
 .lp-btn-big { min-height: 46px; padding: 0 20px; font-size: 15.5px; border-radius: 11px; }
 .lp-btn svg { width: 18px; height: 18px; flex: none; }
 /* Invertocat oficial do kit de marca do GitHub (https://brand.github.com/foundations/logo). */
-.lp-github-mark { width: 20px; height: 20px; flex: none; background: center / contain no-repeat url("./assets/github-invertocat-white.svg"); }
-[data-theme="feito-dark"] .lp-github-mark { background-image: url("./assets/github-invertocat-black.svg"); }
 .lp-btn-sub { display: block; font-size: 12.5px; font-weight: 500; opacity: .86; line-height: 1.2; }
 .lp-btn-stack { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; }
 .lp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-text); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
@@ -106,6 +104,12 @@
 .lp-alert { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--surface-sunken); border: 1px solid var(--line-strong); font-size: 14.5px; color: var(--text-2); }
 .lp-alert svg { width: 20px; height: 20px; color: var(--warn); }
 .lp-alert b { color: var(--text); }
+/* Versão consultada no GitHub ao abrir (main.ts): apagado enquanto busca, aviso e só a página de versões se falhar. */
+[data-installer] { transition: opacity var(--dur-base) var(--ease-out), filter var(--dur-base) var(--ease-out); }
+html[data-release="loading"] [data-installer] { opacity: .45; filter: grayscale(1); pointer-events: none; }
+html[data-release="loading"] .lp-dl-meta { visibility: hidden; }
+html:not([data-release="error"]) [data-release-alert] { display: none; }
+html[data-release="error"] :is(.lp-dl-meta, .lp-others) { display: none; }
 .lp-others { border-top: 1px solid var(--line); padding-top: 6px; }
 .lp-others-tog { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; }
 .lp-others-tog svg { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-out); }
