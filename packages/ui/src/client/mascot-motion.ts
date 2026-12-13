@@ -11,8 +11,8 @@ const DRAG_START = 6;
 const DIZZY_TAPS = 4;
 const DIZZY_WINDOW = 1400;
 const GRAVITY = 2600;
-const MAX_THROW = 700;
-const MAX_TOSS = 1800;
+// Solto, sai na velocidade real do arrasto, só limitada a 4000 px/s para um salto do ponteiro não o teletransportar.
+const MAX_THROW = 4000;
 // A velocidade do arremesso vem do arrasto nos últimos 100 ms antes de soltar; parado mais que isso, ele só cai.
 const THROW_WINDOW = 100;
 const MAX_TILT = 28;
@@ -42,6 +42,12 @@ export function throwSpeed(trail: TrailPoint[], now: number) {
   if (!first || !last || last.at - first.at < 8) return { vx: 0, vy: 0 };
   const seconds = (last.at - first.at) / 1000;
   return { vx: (last.x - first.x) / seconds, vy: (last.y - first.y) / seconds };
+}
+
+/** Velocidade com que o mascote sai da mão: a do arrasto, com o módulo limitado e a direção mantida. */
+export function releaseSpeed({ vx, vy }: { vx: number; vy: number }) {
+  const scale = Math.min(1, MAX_THROW / (Math.hypot(vx, vy) || 1));
+  return { vx: vx * scale, vy: vy * scale };
 }
 
 type MascotMotionOptions = {
@@ -318,8 +324,7 @@ export function mountMascotMotion({ area, pos, button, ceiling, size, walkSpeedM
     if (current.dragging) {
       const speed = canceled ? { vx: 0, vy: 0 } : throwSpeed(current.trail, performance.now());
       state.mood = "fall";
-      state.vx = clamp(speed.vx, -MAX_THROW, MAX_THROW) * 0.6;
-      state.vy = clamp(speed.vy, -MAX_TOSS, MAX_TOSS) * 0.6;
+      Object.assign(state, releaseSpeed(speed));
       startPhysics();
       return;
     }

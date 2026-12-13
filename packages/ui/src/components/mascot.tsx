@@ -6,7 +6,7 @@ import { MASCOT_SIZE, mountMascotMotion, type MascotMood } from "../client/masco
 import { hourIn } from "../client/greeting";
 import { accessoryArt, dressRig, useMascotAccessory } from "./mascot-accessory";
 
-export { throwSpeed, type MascotMood } from "../client/mascot-motion";
+export { releaseSpeed, throwSpeed, type MascotMood } from "../client/mascot-motion";
 
 // Desenho dos seis mascotes num quadro de 80 px. O Tux é o pinguim do Linux, criado por Larry Ewing; o desenho aqui é próprio.
 // Cada espécie mostra só as suas partes (.mc-only-*);
