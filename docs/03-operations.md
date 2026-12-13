@@ -241,14 +241,15 @@ Em push na `main` ou na `dev`, com os testes aprovados, o workflow publica no Gi
 
 Se as dependências mudaram desde a última release, rode `node scripts/generate-licenses.mjs` e inclua o `apps/web/public/third-party-licenses.txt` atualizado. Ele vai nos instaladores e nas imagens e aparece em **Ajustes → Licenças**.
 
-Uma tag `vX.Y.Z` ou `vX.Y.Z-beta` dispara os workflows de web e desktop a partir do mesmo commit. Antes de criar a tag, alinhe a versão nos dois `package.json`, no manifesto e lockfile do Cargo e em [tauri.conf.json](../apps/desktop/src-tauri/tauri.conf.json). Para uma beta, configure `bundle.windows.wix.version` com a versão numérica `X.Y.Z`. Por exemplo, para a versão estável `0.2.0`:
+A `main` só muda por pull request. O fluxo segue o [release-please](https://github.com/googleapis/release-please):
 
-```sh
-git tag -a v0.2.0 -m "Feito 0.2.0"
-git push origin v0.2.0
-```
+1. O trabalho entra na `dev` em Conventional Commits. Um PR `dev → main`, aprovado pelos checks, é mesclado com merge commit, para o changelog enxergar cada commit.
+2. Cada push na `main` atualiza o PR de release, `chore(release): bump Feito to X.Y.Z-beta`. `feat` sobe a versão menor e `fix` sobe o patch, mantendo o sufixo `-beta`. O PR alinha a versão em `version.txt`, nos dois `package.json`, em [tauri.conf.json](../apps/desktop/src-tauri/tauri.conf.json), no `Cargo.toml` e no `Cargo.lock`, e escreve o `CHANGELOG.md`. A configuração fica em [`release-please-config.json`](../release-please-config.json).
+3. O merge do PR de release cria a tag `vX.Y.Z-beta` e a GitHub release com as notas do changelog. Depois, traga a `main` de volta para a `dev` (`git merge origin/main`).
 
-O workflow web publica `feito:0.2.0` e `feito-tools:0.2.0` no GHCR. O workflow desktop anexa os 11 instaladores, os pacotes de atualização do macOS e o `latest.json` ao GitHub Releases e atualiza os assets quando a release já existe. Ele também copia o `latest.json` para a release fixa `updater`, que o app desktop consulta para se atualizar. Atualize o servidor antes: o app só oferece a versão nova a um espaço de servidor que já esteja nela. Para recuperar uma release criada antes do push da tag, execute **Actions → Desktop CI and Release → Run workflow** em uma branch cujo `tauri.conf.json` corresponda à versão e informe a tag em `release_tag`. Os pushes para `main` e `dev` continuam publicando as imagens Docker com `latest` e `dev`, respectivamente. [Formatos dos instaladores](../apps/desktop/README.md#ci-and-releases)
+O job `release` do workflow web usa o secret `RELEASE_PLEASE_TOKEN`, um token fine-grained com **Contents** e **Pull requests** de escrita neste repositório: PRs e tags criados com o `GITHUB_TOKEN` não disparam os outros workflows. O instalador MSI recebe a versão numérica (`0.14.0` para `0.14.0-beta`) no build. Para conferir uma tag localmente: `RELEASE_TAG=vX.Y.Z node scripts/check-release-version.mjs`.
+
+O push da tag faz o workflow web publicar `feito`, `feito-tools` e `feito-backup` com a versão, como `0.14.0-beta`, no GHCR. Com a variável `FEITO_DEPLOY_ENABLED=true` no repositório, o job `deploy` entra por SSH no servidor (environment `production`, secrets `FEITO_DEPLOY_HOST`, `FEITO_DEPLOY_USER`, `FEITO_DEPLOY_SSH_KEY` e `FEITO_DEPLOY_HOST_FINGERPRINT`), avança `/srv/feito` até a tag, grava `FEITO_VERSION` no arquivo de ambiente e sobe o `compose.prod.yaml`. O workflow desktop anexa os 11 instaladores, os pacotes de atualização do macOS e o `latest.json` ao GitHub Releases e atualiza os assets quando a release já existe. Ele também copia o `latest.json` para a release fixa `updater`, que o app desktop consulta para se atualizar. Atualize o servidor antes: o app só oferece a versão nova a um espaço de servidor que já esteja nela. Para recuperar uma release criada antes do push da tag, execute **Actions → Desktop CI and Release → Run workflow** em uma branch cujo `tauri.conf.json` corresponda à versão e informe a tag em `release_tag`. Os pushes para `main` e `dev` continuam publicando as imagens Docker com `latest` e `dev`, respectivamente. [Formatos dos instaladores](../apps/desktop/README.md#ci-and-releases)
 
 ## Backup e chaves
 

@@ -217,6 +217,20 @@ jobs:
         run: |
           [[ "${{ needs.checks.result }}" == success && "${{ needs.desktop-ui.result }}" == success && "${{ needs.e2e.result }}" == success ]]
 
+  # Cada push na main atualiza o PR de release do release-please; o merge desse PR cria a tag
+  # vX.Y.Z, e o push da tag publica as imagens da versão e faz o deploy. Usa um token próprio:
+  # PRs e tags criados com o GITHUB_TOKEN não disparam outros workflows.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
   publish:
     # Os pushes de main, dev e tags de versão passam pelos testes antes de publicar.
     if: github.event_name == 'push'
@@ -270,3 +284,42 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # Deploy no servidor quando sai uma release, só com a variável FEITO_DEPLOY_ENABLED=true.
+  # Fixa FEITO_VERSION no arquivo de ambiente: um "docker compose up" manual não regride.
+  deploy:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.FEITO_DEPLOY_ENABLED == 'true'
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Atualizar o servidor via SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.FEITO_DEPLOY_HOST }}
+          username: ${{ secrets.FEITO_DEPLOY_USER }}
+          key: ${{ secrets.FEITO_DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.FEITO_DEPLOY_HOST_FINGERPRINT }}
+          envs: FEITO_TAG,FEITO_COMMIT
+          script: |
+            set -eu
+            cd /srv/feito
+            git fetch --quiet origin main --tags
+            git merge --ff-only "$FEITO_COMMIT"
+            # As imagens da versão saem sem o "v" da tag: v0.14.0-beta publica 0.14.0-beta.
+            FEITO_VERSION=${FEITO_TAG#v}
+            env_file="$HOME/.config/feito/feito.env"
+            if grep -q '^FEITO_VERSION=' "$env_file"; then
+              sed -i "s/^FEITO_VERSION=.*/FEITO_VERSION=$FEITO_VERSION/" "$env_file"
+            else
+              echo "FEITO_VERSION=$FEITO_VERSION" >> "$env_file"
+            fi
+            docker compose -f compose.prod.yaml --env-file "$env_file" pull --quiet
+            docker compose -f compose.prod.yaml --env-file "$env_file" up -d --wait --remove-orphans
+            docker image prune -f
+        env:
+          FEITO_TAG: ${{ github.ref_name }}
+          FEITO_COMMIT: ${{ github.sha }}
