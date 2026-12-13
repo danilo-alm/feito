@@ -44,6 +44,9 @@ describe("página estática", () => {
     expect(html).toContain('Seu dia, <span class="lp-mark">Feito</span>.');
     expect(html).toContain('href="https://github.com/danilo-alm/feito/releases/download/v1.2.0/Feito-1.2.0-macos-arm64.dmg"');
     expect(html).toContain("Versão 1.2.0");
+    // Outras versões: o formato na célula, o nome inteiro só na dica.
+    expect(html).toContain('title="Feito-1.2.0-macos-arm64.dmg">.dmg</a>');
+    expect(html).not.toContain(">Feito-1.2.0-macos-arm64.dmg<");
     expect(html).toContain('hreflang="en" href="https://feito.example/"');
   });
 

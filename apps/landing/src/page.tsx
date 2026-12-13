@@ -403,13 +403,13 @@ function V({ on, children }: { on: Variant[]; children: ReactNode }) {
 
 function installersOf(release: Release) {
   const find = (kind: InstallerKind): Installer | undefined => release.installers.find((item) => item.kind === kind);
-  return { find, href: (kind: InstallerKind) => find(kind)?.url ?? release.url, file: (kind: InstallerKind) => find(kind)?.file ?? "" };
+  return { find, href: (kind: InstallerKind) => find(kind)?.url ?? release.url };
 }
 
-function Big({ href, title, sub, ghost, icon }: { href: string; title: string; sub: string; ghost?: boolean; icon?: boolean }) {
+function Big({ href, title, sub, ghost, icon }: { href: string; title: string; sub?: string; ghost?: boolean; icon?: boolean }) {
   return (
     <a className={`lp-btn ${ghost ? "lp-btn-ghost" : "lp-btn-primary"} lp-btn-big`} href={href}>
-      {icon && <I.Download />}<span className="lp-btn-stack">{title}<span className="lp-btn-sub">{sub}</span></span>
+      {icon && <I.Download />}{sub ? <span className="lp-btn-stack">{title}<span className="lp-btn-sub">{sub}</span></span> : title}
     </a>
   );
 }
@@ -437,20 +437,20 @@ function DownloadHero({ t, release }: { t: Copy; release: Release | null }) {
   return (
     <div className="lp-hero-dl">
       <div className="lp-cta">
-        <V on={["mac-arm"]}><Big icon href={href("mac-arm")} title={dl.dlMac} sub="Apple Silicon · .dmg" /></V>
-        <V on={["mac-intel"]}><Big icon href={href("mac-intel")} title={dl.dlMac} sub="Intel · .dmg" /></V>
+        <V on={["mac-arm"]}><Big icon href={href("mac-arm")} title={dl.dlMac} /></V>
+        <V on={["mac-intel"]}><Big icon href={href("mac-intel")} title={dl.dlMac} /></V>
         <V on={["mac"]}>
-          <Big href={href("mac-arm")} title={dl.macArm} sub={dl.macArmSub} />
-          <Big ghost href={href("mac-intel")} title={dl.macIntel} sub={dl.macIntelSub} />
+          <Big icon href={href("mac-arm")} title={dl.macArm} />
+          <Big ghost href={href("mac-intel")} title={dl.macIntel} />
         </V>
-        <V on={["win"]}><Big icon href={href("win-x64")} title={dl.dlWin} sub={`x64 · ${dl.installer} .exe`} /></V>
+        <V on={["win"]}><Big icon href={href("win-x64")} title={dl.dlWin} /></V>
         <V on={["linux-x64"]}>
-          <Big icon href={href("appimage-x64")} title={dl.dlLinux} sub="x86_64 · AppImage" />
-          <Big ghost href={href("deb-x64")} title=".deb" sub="Debian, Ubuntu" />
+          <Big icon href={href("appimage-x64")} title={dl.dlLinux} />
+          <Big ghost href={href("deb-x64")} title=".deb" />
         </V>
         <V on={["linux-arm"]}>
-          <Big icon href={href("appimage-arm")} title={dl.dlLinux} sub="aarch64 · AppImage" />
-          <Big ghost href={href("deb-arm")} title=".deb" sub="Debian, Ubuntu" />
+          <Big icon href={href("appimage-arm")} title={dl.dlLinux} />
+          <Big ghost href={href("deb-arm")} title=".deb" />
         </V>
         <V on={["none"]}><a className="lp-btn lp-btn-primary lp-btn-big" href="#baixar"><I.Download />{dl.dlAll}</a></V>
         {demo}
@@ -459,6 +459,9 @@ function DownloadHero({ t, release }: { t: Copy; release: Release | null }) {
     </div>
   );
 }
+
+/** O formato no lugar do nome inteiro do arquivo: o sistema e a arquitetura já estão na linha. */
+const format = (file: string) => file.slice(file.lastIndexOf("."));
 
 const shortSha = (sha: string) => `${sha.slice(0, 6)}…${sha.slice(-4)}`;
 
@@ -480,7 +483,7 @@ function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null
       </div>
     );
   }
-  const { href, file } = installersOf(release);
+  const { href } = installersOf(release);
   const heading = (title: string, eyebrow = true) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {eyebrow && <p className="lp-eyebrow" style={{ margin: 0 }}>{dl.detected}</p>}
@@ -490,8 +493,8 @@ function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null
   const published = releaseDate(release.publishedAt, locale);
   return (
     <div className="lp-dl-card">
-      <V on={["mac-arm"]}>{heading(dl.mac)}<Big icon href={href("mac-arm")} title={dl.dlMac} sub={file("mac-arm")} /></V>
-      <V on={["mac-intel"]}>{heading(dl.macIntelT)}<Big icon href={href("mac-intel")} title={dl.dlMac} sub={file("mac-intel")} /></V>
+      <V on={["mac-arm"]}>{heading(dl.mac)}<Big icon href={href("mac-arm")} title={dl.dlMac} /></V>
+      <V on={["mac-intel"]}>{heading(dl.macIntelT)}<Big icon href={href("mac-intel")} title={dl.dlMac} /></V>
       <V on={["mac"]}>
         {heading(dl.macUnknownT)}
         <p style={{ margin: 0, color: "var(--text-2)", fontSize: 15 }}>{dl.macUnknown}</p>
@@ -503,21 +506,21 @@ function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null
       </V>
       <V on={["win"]}>
         {heading(dl.win)}
-        <Big icon href={href("win-x64")} title={dl.dlWin} sub={file("win-x64")} />
+        <Big icon href={href("win-x64")} title={dl.dlWin} />
         <p className="lp-muted" style={{ margin: 0 }}>{dl.winArm} <a href={href("win-arm")}>ARM64</a> · <a href={href("win-msi")}>.msi</a></p>
       </V>
       <V on={["linux-x64"]}>
         {heading(dl.linux)}
         <div className="lp-dl-pair">
-          <Big href={href("appimage-x64")} title="AppImage" sub="x86_64" />
-          <Big ghost href={href("deb-x64")} title=".deb" sub="Debian, Ubuntu · amd64" />
+          <Big icon href={href("appimage-x64")} title="AppImage" />
+          <Big ghost href={href("deb-x64")} title=".deb" sub="Debian, Ubuntu" />
         </div>
       </V>
       <V on={["linux-arm"]}>
         {heading(dl.linuxArm)}
         <div className="lp-dl-pair">
-          <Big href={href("appimage-arm")} title="AppImage" sub="aarch64" />
-          <Big ghost href={href("deb-arm")} title=".deb" sub="Debian, Ubuntu · arm64" />
+          <Big icon href={href("appimage-arm")} title="AppImage" />
+          <Big ghost href={href("deb-arm")} title=".deb" sub="Debian, Ubuntu" />
         </div>
       </V>
       <V on={["none"]}>{heading(dl.pick, false)}</V>
@@ -528,7 +531,7 @@ function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null
       </div>
       <details className="lp-others" data-others="">
         <summary className="lp-others-tog">
-          {dl.others} <span className="lp-muted" style={{ fontWeight: 500 }}>({release.installers.length === 11 ? dl.eleven : release.installers.length})</span><I.Chevron />
+          {dl.others}<I.Chevron />
         </summary>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
           <div className="lp-table-box">
@@ -541,7 +544,7 @@ function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null
                 <div key={item.kind} className="lp-grid-row" role="row">
                   <span role="cell" className="lp-os">{item.os}</span>
                   <span role="cell">{item.arch}</span>
-                  <span role="cell"><a href={item.url} className="lp-mono">{item.file}</a></span>
+                  <span role="cell"><a href={item.url} title={item.file}>{format(item.file)}</a></span>
                   <span role="cell" className="lp-sha lp-mono">
                     {item.sha256 ? <>
                       <span title={item.sha256}>{shortSha(item.sha256)}</span>
