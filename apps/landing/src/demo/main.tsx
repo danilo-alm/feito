@@ -30,7 +30,7 @@ import { router, useRoute } from "./navigation";
 import "@feito/ui/globals.css";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
-import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/literata/opsz.css";
 import "../fonts.css";
 
 type Look = { theme: "light" | "dark"; face: "cozy" | "classic" };
