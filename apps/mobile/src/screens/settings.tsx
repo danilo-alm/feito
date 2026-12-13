@@ -220,5 +220,5 @@ const styles = StyleSheet.create({
   panel: { gap: 20 },
   version: { textAlign: "center", fontFamily: fonts.text, fontSize: 13 },
   value: { fontFamily: fonts.text, fontSize: 14, maxWidth: 180 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 40, fontFamily: fonts.text, fontSize: 15 },
+  input: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, height: 44, fontFamily: fonts.text, fontSize: 15 },
 });

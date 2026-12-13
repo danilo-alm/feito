@@ -111,10 +111,10 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
           { transform: [{ translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get("window").height, 0] }) }] }]}>
           <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
           <TextInput ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
-            placeholderTextColor={colors.text3} style={[styles.title, { color: colors.text, borderBottomColor: colors.accent }]}
+            placeholderTextColor={colors.text3} style={[styles.title, { color: colors.text, borderColor: colors.accent, backgroundColor: colors.surface }]}
             returnKeyType="done" submitBehavior="submit" onSubmitEditing={() => void submit()} accessibilityLabel={t("Nome da tarefa")} />
           <TextInput value={description} onChangeText={setDescription} multiline placeholder={t("Descrição")} placeholderTextColor={colors.text3}
-            style={[styles.description, { color: colors.text }]} accessibilityLabel={t("Descrição")} />
+            style={[styles.description, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} accessibilityLabel={t("Descrição")} />
           {Platform.OS === "ios" && (
             <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
               <SwiftScrollView axes="horizontal" showsIndicators={false}>
@@ -201,8 +201,8 @@ const styles = StyleSheet.create({
   anchor: { flex: 1, justifyContent: "flex-end" },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 16, paddingTop: 8 },
   handle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginBottom: 14 },
-  title: { fontFamily: fonts.medium, fontSize: 18, paddingVertical: 8, borderBottomWidth: 2 },
-  description: { fontFamily: fonts.text, fontSize: 15, minHeight: 44, maxHeight: 160, paddingVertical: 10 },
+  title: { fontFamily: fonts.medium, fontSize: 18, height: 50, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1.5, marginTop: 4 },
+  description: { fontFamily: fonts.text, fontSize: 15, minHeight: 44, maxHeight: 160, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, marginTop: 8, marginBottom: 6 },
   chips: { paddingVertical: 6 },
   actions: { flexDirection: "row", alignItems: "center", gap: 20, borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10, paddingVertical: 12 },
   action: { fontFamily: fonts.semibold, fontSize: 15 },
