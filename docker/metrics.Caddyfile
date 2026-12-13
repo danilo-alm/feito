@@ -1,5 +1,7 @@
 # Gateway das métricas (profile metrics do compose.prod.yaml): o único serviço do Feito na rede
-# compartilhada com o Prometheus. Repassa só o /metrics de cada componente, por caminho.
+# compartilhada com o Prometheus. Repassa só o /metrics de cada componente, por caminho. Os
+# componentes são chamados pelos aliases feito-* da rede interna: nomes genéricos (caddy, app)
+# podem pertencer a outros projetos na rede compartilhada.
 {
 	admin off
 	auto_https off
@@ -9,19 +11,19 @@
 :9100 {
 	handle /app {
 		rewrite * /metrics
-		reverse_proxy app:9464
+		reverse_proxy feito-app:9464
 	}
 	handle /caddy {
 		rewrite * /metrics
-		reverse_proxy caddy:2020
+		reverse_proxy feito-caddy:2020
 	}
 	handle /garage {
 		rewrite * /metrics
-		reverse_proxy garage:3903
+		reverse_proxy feito-garage:3903
 	}
 	handle /postgres {
 		rewrite * /metrics
-		reverse_proxy postgres-exporter:9187
+		reverse_proxy feito-postgres-exporter:9187
 	}
 	handle {
 		respond 404
