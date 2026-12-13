@@ -5,7 +5,7 @@ import { createNativeStackNavigator, type NativeStackNavigationOptions, type Nat
 import { useCallback, useMemo, type ComponentType } from "react";
 import type { TaskItem } from "@feito/core/types";
 import { isTemporaryTask } from "@feito/ui/client/task-mutations";
-import { useColorScheme } from "react-native";
+import { Text, useColorScheme } from "react-native";
 import { BrowseScreen } from "./screens/browse";
 import { CompletedScreen } from "./screens/completed";
 import { InboxScreen } from "./screens/inbox";
@@ -86,11 +86,24 @@ export function TabStack({ tab }: { tab: Tab }) {
     headerBackButtonDisplayMode: "minimal",
     contentStyle: { backgroundColor: colors.bg },
   };
+  // The tab roots have few buttons, so their title sits in the bar itself, on the left; the screens
+  // opened on top keep the large title below the bar, which holds their back button and menus.
+  const inBar = (title: string): NativeStackNavigationOptions => ({
+    title,
+    headerLargeTitle: false,
+    headerTitle: "",
+    headerLeftBackgroundVisible: false,
+    headerLeft: () => (
+      <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: fonts.title, fontSize: 30, color: colors.text, maxWidth: 240 }}>
+        {title}
+      </Text>
+    ),
+  });
   return (
     <NavigationIndependentTree>
       <NavigationContainer theme={theme}>
         <Stack.Navigator screenOptions={header}>
-          <Stack.Screen name="Root" component={root.component} options={{ title: t(root.title) }} />
+          <Stack.Screen name="Root" component={root.component} options={inBar(t(root.title))} />
           <Stack.Screen name="Project" component={ProjectScreen} options={({ route }) => ({ title: route.params.name })} />
           <Stack.Screen name="Label" component={LabelScreen} options={({ route }) => ({ title: route.params.name })} />
           <Stack.Screen name="Completed" component={CompletedScreen} options={{ title: t("Concluídas") }} />
