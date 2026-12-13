@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearCache } from "@feito/ui/client/store";
 import {
-  configureDrafts, discardDraft, DRAFT_DELAY, flushDrafts, readDraft, scheduleDraft, type DraftStore, type StoredDraft,
+  configureDrafts, discardDraft, DRAFT_DELAY, flushDrafts, readDraft, scheduleDraft, type DraftStore,
 } from "@feito/ui/client/task-drafts";
+import type { StoredDraft } from "@feito/core/types";
 
 function memoryStore() {
   const saved = new Map<string, StoredDraft>();

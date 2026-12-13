@@ -12,7 +12,8 @@ import { composerText, recoverDraft, registerComposer, type DraftText } from "..
 import { tagColor } from "../client/colors";
 import { dateLabel, dayOfMonth, dueTone, recurrenceLabel, timeRange } from "../client/dates";
 import { closeEditor, currentEditor, editKey, insertKey, keepDraft, openEditor, useEditorOpen, type InsertDefaults } from "../client/editor-store";
-import { discardDraft, useTaskDraft, type DraftFields } from "../client/task-drafts";
+import type { DraftFields } from "@feito/core/types";
+import { discardDraft, useTaskDraft } from "../client/task-drafts";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { cacheScope, getQueryData, useQuery } from "../client/store";
 import { createTask, editTask, type MutationContext } from "../client/task-mutations";

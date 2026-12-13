@@ -1,11 +1,11 @@
 import type { QueueEntry } from "@feito/core/product/queue-entries";
 import type {
-  BrowserClaim, BrowserReconcileResult, BrowserRecord, BrowserStorage, BrowserSummary, BrowserProductResult,
-} from "../storage";
+  ProfileClaim, ProfileReconcileResult, ProfileRecord, ProfileStore, ProfileSummary, ProfileProductResult,
+} from "@feito/core/sqlite/profile";
 import type { StorageRequest, StorageResponse, StorageValue } from "./protocol";
-import type { StoredDraft } from "@feito/ui/client/task-drafts";
+import type { StoredDraft } from "@feito/core/types";
 
-export function createBrowserSqliteStorage(url: string): BrowserStorage {
+export function createBrowserSqliteStorage(url: string): ProfileStore {
   let worker: Worker | undefined;
   let sequence = 0;
   const pending = new Map<number, {
@@ -59,12 +59,12 @@ export function createBrowserSqliteStorage(url: string): BrowserStorage {
   }
 
   return {
-    summary: async () => await request({ id: sequence++, action: "summary" }) as BrowserSummary,
-    product: async (product) => await request({ id: sequence++, action: "product", request: product }) as BrowserProductResult,
+    summary: async () => await request({ id: sequence++, action: "summary" }) as ProfileSummary,
+    product: async (product) => await request({ id: sequence++, action: "product", request: product }) as ProfileProductResult,
     queue: async () => await request({ id: sequence++, action: "queue" }) as QueueEntry[],
-    claim: async (epoch, done) => await request({ id: sequence++, action: "claim", epoch, done }) as BrowserClaim,
-    reconcile: async (epoch, update) => await request({ id: sequence++, action: "reconcile", epoch, update }) as BrowserReconcileResult,
-    read: async () => await request({ id: sequence++, action: "read" }) as BrowserRecord,
+    claim: async (epoch, done) => await request({ id: sequence++, action: "claim", epoch, done }) as ProfileClaim,
+    reconcile: async (epoch, update) => await request({ id: sequence++, action: "reconcile", epoch, update }) as ProfileReconcileResult,
+    read: async () => await request({ id: sequence++, action: "read" }) as ProfileRecord,
     commit: async (generation, update) => await request({ id: sequence++, action: "commit", generation, update }) as boolean,
     draft: async (draft) => await request({ id: sequence++, action: "draft", request: draft }) as StoredDraft | null,
   };

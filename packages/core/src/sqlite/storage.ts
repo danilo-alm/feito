@@ -1,25 +1,25 @@
-import type { Database, SqlValue } from "@sqlite.org/sqlite-wasm";
-import type { FocusSession } from "@feito/core/domain/focus";
-import type { Project, Task, TaskComment } from "@feito/core/domain/product";
+import type { SqliteDatabase, SqlRow } from "./database";
+import type { FocusSession } from "../domain/focus";
+import type { Project, Task, TaskComment } from "../domain/product";
 import {
   mergeTouched, snapshotPayloadForWorkspace, touchedFromSnapshotChanges, touchedRecords, type TouchedRecords,
-} from "@feito/core/product/changeset";
-import { notFound } from "@feito/core/product/errors";
+} from "../product/changeset";
+import { notFound } from "../product/errors";
 import {
   handleLocal, handleScopedLocal, type LocalRequest, type LocalStore, type RevisionCollection, type Workspace,
-} from "@feito/core/product/local-executor";
+} from "../product/local-executor";
 import {
   buildScopedProduct, buildSqliteHistory, buildSqliteSummary, buildSqliteTaskView, summaryDateWindow, taskViewSpec,
   type SqliteHistoryPayload, type SqliteScopePayload, type SqliteSearchPayload, type SqliteSummaryPayload,
   type SqliteTaskViewPayload,
-} from "@feito/core/product/local-workspace";
+} from "../product/local-workspace";
 import {
   amendedRecord, planQueueUpdate, ReplicaSyncError, type Operation, type ReplicaUpdate,
-} from "@feito/core/product/replica";
+} from "../product/replica";
 import type {
   SQLiteChangesCommit, SQLiteChangesResult, SQLiteClaim, SQLiteProfile, SQLiteSelection,
-} from "@feito/core/product/sqlite-batches";
-import type { Preferences } from "@feito/core/types";
+} from "../product/sqlite-batches";
+import type { Preferences } from "../types";
 
 export const queryFiles = {
   task: "task.sql",
@@ -54,7 +54,7 @@ type Queries = Record<keyof typeof queryFiles, string>;
 
 const minimum = 3_038_000;
 
-export function migrateSqlite(db: Database, versionNumber: number, migrations: readonly string[]) {
+export function migrateSqlite(db: SqliteDatabase, versionNumber: number, migrations: readonly string[]) {
   if (versionNumber < minimum) throw new Error("SQLite 3.38 or later is required");
   db.exec("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA temp_store = MEMORY;");
   db.transaction("IMMEDIATE", () => {
@@ -69,7 +69,7 @@ export function migrateSqlite(db: Database, versionNumber: number, migrations: r
   });
 }
 
-function readOperation(row: Record<string, SqlValue>): Operation {
+function readOperation(row: SqlRow): Operation {
   return {
     id: String(row.id), method: String(row.method), path: String(row.path), authoredAt: String(row.authored_at),
     ...(typeof row.body === "string" && { body: JSON.parse(row.body) as unknown }),
@@ -93,7 +93,7 @@ function splitStatements(script: string) {
   return script.split(/;\s*(?:\n|$)/).map((part) => part.trim()).filter(Boolean);
 }
 
-export function createSqliteStorage(db: Database, sql: Queries) {
+export function createSqliteStorage(db: SqliteDatabase, sql: Queries) {
   const applyStatements = splitStatements(sql.applyChanges);
   const applySnapshotStatements = splitStatements(sql.applySnapshot);
   const copyTouchedStatements = splitStatements(sql.copyTouched);

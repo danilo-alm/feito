@@ -50,12 +50,13 @@ export function subscribeLocale(listener: () => void) {
 }
 export async function setLocale(locale: Locale): Promise<void> {
   // Nunca modifica estado global durante a renderização no servidor.
-  if (typeof document === "undefined") return;
+  if (typeof window === "undefined") return;
   if (!isLocale(locale)) locale = DEFAULT_LOCALE;
   const request = ++localeRequest;
   if (locale !== "pt-BR" && !catalogs[locale]) await loadLocale(locale);
   if (request !== localeRequest) return;
-  document.documentElement.lang = locale;
+  // O app do celular não tem documento nem localStorage: o idioma vem da conta a cada abertura.
+  if (typeof document !== "undefined") document.documentElement.lang = locale;
   try { localStorage.setItem(STORAGE_KEY, locale); } catch { /* Armazenamento opcional. */ }
   if (current === locale) return;
   current = locale;

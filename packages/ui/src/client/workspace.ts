@@ -8,8 +8,8 @@ import {
   type Operation, type ReplicaUpdate,
 } from "@feito/core/product/replica";
 import type { Locale, Session } from "@feito/core/types";
-import { ApiFailure, type ApiInit } from "@feito/ui/client/api";
-import { accountReplica, localSpace, type BrowserRecord, type BrowserSummary, type BrowserStorage, type BrowserUpdate } from "./storage";
+import { ApiFailure, type ApiInit } from "./api";
+import { accountReplica, localSpace, type ProfileRecord, type ProfileSummary, type ProfileStore, type ProfileUpdate } from "@feito/core/sqlite/profile";
 
 const apiPrefix = "/api/v1";
 const loginPath = apiPrefix + "/auth/login";
@@ -22,10 +22,10 @@ const remoteProduct = new RegExp(`^(?:/import/|/mcp-keys(?:/|$)|/storage(?:/|$)|
 const FILE_TIMEOUT = 300_000;
 
 type Sync = "local" | "syncing" | "current" | "offline" | "login" | "error";
-export type BrowserStatus = {
+export type WorkspaceStatus = {
   ready: boolean;
   epoch: string;
-  space: BrowserRecord["selection"]["space"];
+  space: ProfileRecord["selection"]["space"];
   loaded: boolean;
   sync: Sync;
   pending: number;
@@ -39,10 +39,10 @@ export type BrowserStatus = {
   notice?: string;
 };
 /** O que a aba que sincroniza conta às outras, que só leem a fila. */
-export type SyncReport = Pick<BrowserStatus, "epoch" | "sync" | "error" | "blocked" | "sending">;
+export type SyncReport = Pick<WorkspaceStatus, "epoch" | "sync" | "error" | "blocked" | "sending">;
 
 type Options = {
-  storage: BrowserStorage;
+  storage: ProfileStore;
   network?: (url: string, init: ApiInit) => Promise<Response>;
   exclusive?: <T>(name: string, run: () => Promise<T>) => Promise<T>;
   changed?: () => void;
@@ -53,7 +53,7 @@ type Options = {
   onForget?: (userId: string) => void;
 };
 
-export const initialStatus: BrowserStatus = {
+export const initialStatus: WorkspaceStatus = {
   ready: false, epoch: "", space: { kind: "none" }, loaded: false, sync: "local", pending: 0, provisional: false,
 };
 
@@ -66,12 +66,12 @@ const responseError = (error: ApiFailure) => Response.json({
   error: { code: error.code, message: error.message, details: error.details },
 }, { status: error.status });
 
-function matches(record: BrowserRecord, epoch: string) {
+function matches(record: ProfileRecord, epoch: string) {
   if (record.selection.epoch !== epoch) throw signedOut();
   return record;
 }
 
-export function createBrowserWorkspace({
+export function createProfileWorkspace({
   storage, network = (url, init) => globalThis.fetch(url, init),
   exclusive = (_name, run) => run(), changed = () => {}, report = () => {}, onData = () => {}, onSwitch = () => {}, onForget = () => {},
 }: Options) {
@@ -85,7 +85,7 @@ export function createBrowserWorkspace({
   const listeners = new Set<() => void>();
   const previews = new Map<string, Preview>();
 
-  function publish(next: BrowserStatus) {
+  function publish(next: WorkspaceStatus) {
     status = next;
     listeners.forEach((listener) => listener());
   }
@@ -102,7 +102,7 @@ export function createBrowserWorkspace({
     publish({ ...status, sync, error, blocked, sending });
   }
 
-  function observe(record: BrowserRecord | BrowserSummary, refresh = false) {
+  function observe(record: ProfileRecord | ProfileSummary, refresh = false) {
     if (record.generation < seenGeneration) return;
     const { space, epoch } = record.selection;
     const generationChanged = seenGeneration !== record.generation;
@@ -137,7 +137,7 @@ export function createBrowserWorkspace({
     }
   }
 
-  async function transact<T>(run: (record: BrowserRecord) => Promise<{ value: T; update?: BrowserUpdate }> | { value: T; update?: BrowserUpdate }) {
+  async function transact<T>(run: (record: ProfileRecord) => Promise<{ value: T; update?: ProfileUpdate }> | { value: T; update?: ProfileUpdate }) {
     for (let attempt = 0; attempt < 8; attempt++) {
       const record = await storage.read();
       observe(record, true);
@@ -541,7 +541,7 @@ export function createBrowserWorkspace({
       const authoredAt = new Date().toISOString();
       const id = read ? undefined : crypto.randomUUID();
       const taskChanges = new Headers(init.headers).get("X-Feito-Task-Changes") === "1";
-      const execute = async (current: BrowserRecord) => {
+      const execute = async (current: ProfileRecord) => {
         matches(current, epoch);
         const local = localSpace(current);
         const replica = accountReplica(current);

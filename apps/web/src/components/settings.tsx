@@ -13,7 +13,7 @@ import { SettingsGroup, SettingsLinkRow, SettingsRow, SettingsScreen } from "@fe
 import { version } from "../../package.json";
 import { useToast } from "@feito/ui/components/ui";
 import { Link } from "@feito/ui/navigation";
-import { persistBrowserData, useBrowserStatus, workspace } from "@/browser/client";
+import { persistBrowserData, useWorkspaceStatus, workspace } from "@/browser/client";
 import { browserRouter, useBrowserRoute } from "@/browser/navigation";
 import { OfflineStatus } from "./offline-status";
 import { ConnectionSettings } from "./connection-settings";
@@ -34,7 +34,7 @@ export function BrowserSettings() {
 /** Página Conta, aberta pelo menu do nome: acesso, sincronização, este navegador e os dados do espaço. Sair fica no próprio menu. */
 export function BrowserAccount() {
   const t = useT();
-  const status = useBrowserStatus();
+  const status = useWorkspaceStatus();
   const importsAvailable = status.space.kind === "local" || (status.sync !== "offline" && status.sync !== "login");
   return (
     <AccountPage title={t("Conta")} hint={t("Acesso, sincronização, este navegador e os dados do espaço.")}>
@@ -48,7 +48,7 @@ export function BrowserAccount() {
 
 function McpSettings() {
   const t = useT();
-  const local = useBrowserStatus().space.kind === "local";
+  const local = useWorkspaceStatus().space.kind === "local";
   return (
     <SettingsGroup id="mcp" title="MCP"
       footer={t("Assistentes como o Claude podem consultar, criar, editar e concluir suas tarefas. O que eles consultam é enviado ao serviço de IA que você usa.")}>
@@ -63,7 +63,7 @@ function McpSettings() {
 export function AccountSettings() {
   const t = useT();
   const app = useApp();
-  const status = useBrowserStatus();
+  const status = useWorkspaceStatus();
   const toast = useToast();
   const [queueOpen, setQueueOpen] = useState(false);
   const local = status.space.kind === "local";

@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createProfileStorage } from "../../src/browser/sqlite/profile-storage";
-import { createSqliteProduct } from "../../src/browser/sqlite/product";
-import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browser/sqlite/storage";
+import { createProfileStorage } from "@feito/core/sqlite/profile-storage";
+import { createSqliteProduct } from "@feito/core/sqlite/product";
+import { createSqliteStorage, migrateSqlite, queryFiles } from "@feito/core/sqlite/storage";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
 import type { Replica } from "@feito/core/product/replica";
 import type { SQLiteChangesCommit } from "@feito/core/product/sqlite-batches";
 import { DARK_THEMES, LIGHT_THEMES, type SearchResult } from "@feito/core/types";
+import { wasmDatabase } from "../../src/browser/sqlite/wasm-database";
 
 const common = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const readSql = (file: string) => readFileSync(new URL(file, common), "utf8");
@@ -55,9 +56,9 @@ describe("shared offline SQLite workspace", () => {
   beforeAll(async () => { sqlite = await sqlite3InitModule(); });
   beforeEach(() => {
     db = new sqlite.oo1.DB();
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
     db.exec(fixture);
-    store = createSqliteStorage(db, queries);
+    store = createSqliteStorage(wasmDatabase(db), queries);
   });
   afterEach(() => db?.close());
 
@@ -66,7 +67,7 @@ describe("shared offline SQLite workspace", () => {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     };
-    const profile = createProfileStorage(db, profileQueries, "https://feito.invalid");
+    const profile = createProfileStorage(wasmDatabase(db), profileQueries, "https://feito.invalid");
     const execute = createSqliteProduct(profile, store);
     const epoch = "search-test";
     const selection = { epoch, space: { kind: "local" as const }, discoverSession: false };
@@ -101,7 +102,7 @@ describe("shared offline SQLite workspace", () => {
       method: "PATCH", path: `/tasks/${third.id}`, body: { revision: third.revision, title: "Comprar chá" },
     });
     expect(changed.status).toBe(200);
-    const otherTab = createProfileStorage(db, profileQueries, "https://feito.invalid");
+    const otherTab = createProfileStorage(wasmDatabase(db), profileQueries, "https://feito.invalid");
     expect(otherTab.commit(13, { data: { workspace: changed.workspace } })).toBe(true);
     expect(await search(second.nextCursor!)).toMatchObject({ results: [], nextCursor: null });
     expect(reads()).toBe(0);
@@ -112,14 +113,14 @@ describe("shared offline SQLite workspace", () => {
     expect(db.selectValue("SELECT count(*) FROM sqlite_schema WHERE type IN ('view', 'trigger')")).toBe(0);
     expect(db.selectValue("PRAGMA foreign_keys")).toBe(1);
     expect(db.selectValue("PRAGMA secure_delete")).toBe(1);
-    expect(() => migrateSqlite(db, 3_037_000, migrations)).toThrow(/3.38/);
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    expect(() => migrateSqlite(wasmDatabase(db), 3_037_000, migrations)).toThrow(/3.38/);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
     const second = new sqlite.oo1.DB();
     try {
-      expect(() => migrateSqlite(second, sqlite.version.libVersionNumber, ["CREATE TABLE marker (id); INVALID;"])).toThrow();
+      expect(() => migrateSqlite(wasmDatabase(second), sqlite.version.libVersionNumber, ["CREATE TABLE marker (id); INVALID;"])).toThrow();
       expect(second.selectValue("SELECT 1 FROM sqlite_schema")).toBeUndefined();
       second.exec(`PRAGMA user_version = ${migrations.length + 1}; CREATE TABLE marker (id);`);
-      expect(() => migrateSqlite(second, sqlite.version.libVersionNumber, migrations)).toThrow(/Unsupported/);
+      expect(() => migrateSqlite(wasmDatabase(second), sqlite.version.libVersionNumber, migrations)).toThrow(/Unsupported/);
       expect(second.selectValue("SELECT name FROM sqlite_schema")).toBe("marker");
       expect(second.selectValue("PRAGMA user_version")).toBe(migrations.length + 1);
     } finally {
@@ -277,8 +278,8 @@ it("converts working and confirmed layers, pending operations and receipts in on
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createSqliteStorage(db, queries);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createSqliteStorage(wasmDatabase(db), queries);
     const workspace = newWorkspace();
     const projectId = workspace.projects[0].id;
     const task = {
@@ -349,8 +350,8 @@ it("uses the same task detail, validation and optimistic changes as the complete
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createSqliteStorage(db, queries);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createSqliteStorage(wasmDatabase(db), queries);
     let workspace = newWorkspace();
     const created = await handleLocal(workspace, { method: "POST", path: "/tasks", body: { title: "Root task" } });
     workspace = created.workspace;
@@ -395,13 +396,13 @@ it("merges into the unsent operation in the transaction that writes the product,
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createProfileStorage(db, {
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createProfileStorage(wasmDatabase(db), {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
     store.initialize();
-    const scoped = createSqliteStorage(db, queries);
+    const scoped = createSqliteStorage(wasmDatabase(db), queries);
     const execute = createSqliteProduct(store, scoped);
     const user = { id: "account", email: "test@example.invalid" };
     const epoch = "account";
@@ -462,13 +463,13 @@ it("merges into the unsent operation in the transaction that writes the product,
 });
 
 it("persists product mutations, reconciles the pending prefix and erases the account without touching the local space", async () => {
-  const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
+  const { createProfileStorage } = await import("@feito/core/sqlite/profile-storage");
   const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createProfileStorage(db, {
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createProfileStorage(wasmDatabase(db), {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
@@ -524,9 +525,9 @@ it("keeps the workspace readable after SQLite reports a full database", async ()
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
     db.exec(fixture);
-    const store = createSqliteStorage(db, queries);
+    const store = createSqliteStorage(wasmDatabase(db), queries);
     const pages = Number(db.selectValue("PRAGMA page_count"));
     db.exec(`PRAGMA max_page_count = ${pages}`);
     expect(() => store.commitChanges({
@@ -544,12 +545,12 @@ it("stores every theme of the contract", async () => {
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
     const files = {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     };
-    const store = createProfileStorage(db, files, "https://synthetic.invalid");
+    const store = createProfileStorage(wasmDatabase(db), files, "https://synthetic.invalid");
     store.initialize();
     const workspace = newWorkspace();
     workspace.preferences = { ...workspace.preferences, lightTheme: "solarized-light", darkTheme: "nord" };
@@ -572,12 +573,12 @@ it("stores every theme of the contract", async () => {
 });
 
 it("keeps an account selected before its first server snapshot arrives", async () => {
-  const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
+  const { createProfileStorage } = await import("@feito/core/sqlite/profile-storage");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createProfileStorage(db, {
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createProfileStorage(wasmDatabase(db), {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
@@ -602,12 +603,12 @@ it("keeps an account selected before its first server snapshot arrives", async (
 });
 
 it("keeps manual order, agenda layouts, the time format and the profile across saves and reads", async () => {
-  const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
+  const { createProfileStorage } = await import("@feito/core/sqlite/profile-storage");
   const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
     const files = {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
@@ -617,7 +618,7 @@ it("keeps manual order, agenda layouts, the time format and the profile across s
     let workspace = newWorkspace();
     for (const name of ["A", "B"]) workspace = await run(workspace, "POST", "/projects", { name });
     for (const name of ["casa", "rua"]) workspace = await run(workspace, "POST", "/labels", { name });
-    const store = createProfileStorage(db, files, "https://synthetic.invalid");
+    const store = createProfileStorage(wasmDatabase(db), files, "https://synthetic.invalid");
     store.initialize();
     expect(store.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
       localIfMissing: { workspace } })).toBe(true);
@@ -651,12 +652,12 @@ it("keeps manual order, agenda layouts, the time format and the profile across s
 });
 
 it("keeps the parent project across saves, reads and project context", async () => {
-  const { createProfileStorage } = await import("../../src/browser/sqlite/profile-storage");
+  const { createProfileStorage } = await import("@feito/core/sqlite/profile-storage");
   const { handleLocal, newWorkspace } = await import("@feito/core/product/local-executor");
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
     const files = {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
@@ -665,7 +666,7 @@ it("keeps the parent project across saves, reads and project context", async () 
       (await handleLocal(workspace, { method, path, body })).workspace;
     let workspace = newWorkspace();
     for (const name of ["A", "B"]) workspace = await run(workspace, "POST", "/projects", { name });
-    const store = createProfileStorage(db, files, "https://synthetic.invalid");
+    const store = createProfileStorage(wasmDatabase(db), files, "https://synthetic.invalid");
     store.initialize();
     expect(store.commit(0, { selection: { epoch: "local", discoverSession: false, space: { kind: "local" } },
       localIfMissing: { workspace } })).toBe(true);
@@ -695,9 +696,9 @@ it("stores comments in each layer, removes them with their task", async () => {
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createSqliteStorage(db, queries);
-    const profile = createProfileStorage(db, {
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createSqliteStorage(wasmDatabase(db), queries);
+    const profile = createProfileStorage(wasmDatabase(db), {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
@@ -740,9 +741,9 @@ it("stores focus sessions in each layer, updates and removes them", async () => 
   const sqlite = await sqlite3InitModule();
   const db = new sqlite.oo1.DB();
   try {
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    const store = createSqliteStorage(db, queries);
-    const profile = createProfileStorage(db, {
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    const store = createSqliteStorage(wasmDatabase(db), queries);
+    const profile = createProfileStorage(wasmDatabase(db), {
       "read-layer.sql": readSql("queries/read-layer.sql"),
       "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
     }, "https://synthetic.invalid");
@@ -784,8 +785,8 @@ describe("scoped SQLite commits", () => {
     const sqlite = await sqlite3InitModule();
     const db = new sqlite.oo1.DB(":memory:", "ct");
     try {
-      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-      const store = createSqliteStorage(db, queries);
+      migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+      const store = createSqliteStorage(wasmDatabase(db), queries);
       const workspace = newWorkspace();
       const created = await handleLocal(workspace, {
         method: "POST", path: "/tasks", body: { title: "Original" }, authoredAt: "2026-11-22T10:00:00Z",
@@ -838,16 +839,16 @@ describe("scoped SQLite commits", () => {
     const sqlite = await sqlite3InitModule();
     const db = new sqlite.oo1.DB(":memory:", "ct");
     try {
-      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
+      migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
       const allQueries = Object.fromEntries(
         Object.entries(queryFiles).map(([key, file]) => [key, readSql("queries/" + file)]),
       ) as Parameters<typeof createSqliteStorage>[1];
-      const store = createSqliteStorage(db, allQueries);
+      const store = createSqliteStorage(wasmDatabase(db), allQueries);
       const profileSql = {
         "read-layer.sql": readSql("queries/read-layer.sql"),
         "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
       };
-      const profile = createProfileStorage(db, profileSql, "https://feito.test");
+      const profile = createProfileStorage(wasmDatabase(db), profileSql, "https://feito.test");
       const product = createSqliteProduct(profile, store);
 
       let memory = newWorkspace();
@@ -959,13 +960,13 @@ describe("scoped SQLite commits", () => {
     const sqlite = await sqlite3InitModule();
     const db = new sqlite.oo1.DB(":memory:", "ct");
     try {
-      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-      const store = createSqliteStorage(db, queries);
+      migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+      const store = createSqliteStorage(wasmDatabase(db), queries);
       const profileQueries = {
         "read-layer.sql": readSql("queries/read-layer.sql"),
         "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
       };
-      const profile = createProfileStorage(db, profileQueries, "https://feito.test");
+      const profile = createProfileStorage(wasmDatabase(db), profileQueries, "https://feito.test");
       const product = createSqliteProduct(profile, store);
 
       let workspace = newWorkspace();

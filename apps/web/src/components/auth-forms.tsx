@@ -8,7 +8,7 @@ import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { Logo } from "@feito/ui/components/icons";
 import { Dialog } from "@feito/ui/components/ui";
 import { BrowserLink as Link, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
-import { persistBrowserData, useBrowserStatus, workspace } from "@/browser/client";
+import { persistBrowserData, useWorkspaceStatus, workspace } from "@/browser/client";
 import { discardMessage } from "./sync-labels";
 
 function AuthFrame({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
@@ -30,7 +30,7 @@ function AuthFrame({ title, subtitle, children, footer }: { title: string; subti
 export function LoginForm() {
   const t = useT();
   const route = useBrowserRoute();
-  const status = useBrowserStatus();
+  const status = useWorkspaceStatus();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +106,7 @@ export function LoginForm() {
 
 export function ChangePasswordForm() {
   const t = useT();
-  const status = useBrowserStatus();
+  const status = useWorkspaceStatus();
   const provisional = status.provisional;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");

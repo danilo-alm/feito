@@ -14,7 +14,7 @@ import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
 import { EmptyState, type EmptyArt } from "@feito/ui/components/empty-state";
 import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
-import { startBrowserWorkspace, useBrowserStatus, workspace } from "@/browser/client";
+import { startBrowserWorkspace, useWorkspaceStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
 import { LocalNotice } from "./local-notice";
@@ -78,7 +78,7 @@ function LabelPage({ id }: { id: string }) {
 function BrowserContent() {
   const t = useT();
   const route = useBrowserRoute();
-  const status = useBrowserStatus();
+  const status = useWorkspaceStatus();
   const [queueOpen, setQueueOpen] = useState(false);
   const { pathname } = route;
   useEffect(startBrowserWorkspace, []);

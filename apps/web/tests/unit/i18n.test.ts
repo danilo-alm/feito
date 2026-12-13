@@ -23,6 +23,7 @@ const REF = "2026-11-19";
 
 describe("idiomas compartilhados", () => {
   afterEach(async () => {
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "en" } });
     await setLocale(defaultLocale);
     vi.unstubAllGlobals();
@@ -36,6 +37,7 @@ describe("idiomas compartilhados", () => {
 
   it("prefere o idioma já usado no aparelho ao do navegador", async () => {
     const stored = new Map<string, string>();
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "en" } });
     vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
     vi.stubGlobal("navigator", { languages: ["fr-FR", "en"] });
@@ -51,6 +53,7 @@ describe("idiomas compartilhados", () => {
     expect(defaultPreferences.locale).toBe("en");
     expect(serverLocale()).toBe("en");
     const stored = new Map<string, string>();
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "en" } });
     vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
     vi.stubGlobal("navigator", { languages: ["ja-JP"] });
@@ -97,6 +100,7 @@ describe("idiomas compartilhados", () => {
 
   it("restaura só idiomas conhecidos do armazenamento local", async () => {
     const stored = new Map<string, string>();
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });
     vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
     stored.set("feito:locale", "de");
@@ -116,6 +120,7 @@ describe("idiomas compartilhados", () => {
   });
 
   it("formata datas no idioma escolhido, mantendo a data civil e o fuso", async () => {
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });
     await setLocale("en");
     expect(dateLabel(REF, REF)).toBe("Today");
@@ -139,6 +144,7 @@ describe("idiomas compartilhados", () => {
     ["it", "Solo una volta", "Ogni giorno", "Ogni giovedì", "Il giorno 19 di ogni mese"],
     ["de", "Nur einmal", "Jeden Tag", "Jeden Donnerstag", "Am 19. jedes Monats"],
   ] as const)("descreve em %s quando a repetição volta a partir da data da tarefa", async (locale, none, daily, weekly, monthly) => {
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });
     await setLocale(locale);
     expect(repeatHint(null, REF)).toBe(none);
@@ -154,6 +160,7 @@ describe("idiomas compartilhados", () => {
     ["it", "Oggi", "Giovedì 19 novembre", "Novembre 2026", "Completata oggi, 22:30"],
     ["de", "Heute", "Donnerstag, 19. November", "November 2026", "Heute erledigt, 22:30"],
   ] as const)("formata datas em %s sem deslocar a data civil", async (locale, today, long, month, completed) => {
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });
     await setLocale(locale);
     expect(document.documentElement.lang).toBe(locale);
@@ -168,6 +175,7 @@ describe("idiomas compartilhados", () => {
   });
 
   it("ajusta maiúsculas no meio da frase conforme o idioma", async () => {
+    vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });
     await setLocale("de");
     expect(inSentence("Priorität")).toBe("Priorität");

@@ -21,7 +21,8 @@ import { restoreOptions } from "@feito/core/portability/restore-options";
 import { ApiError, notFound } from "@feito/core/product/errors";
 import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { createThumbnail } from "@feito/ui/client/thumbnail";
-import type { DraftStore, StoredDraft } from "@feito/ui/client/task-drafts";
+import type { StoredDraft } from "@feito/core/types";
+import type { DraftStore } from "@feito/ui/client/task-drafts";
 import { withCopy, type AttachmentCopies } from "./attachment-copies";
 import {
   attachmentDto, attachmentLimit, localAttachments, maxBytes as maxFileBytes, newAttachment, thumbnailInput,
