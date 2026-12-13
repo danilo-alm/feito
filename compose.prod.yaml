@@ -65,6 +65,10 @@ services:
       file: compose.yaml
       service: garage
     ports: !reset []
+    # Nome próprio para o gateway das métricas (perfil metrics); veja metrics-gateway.
+    networks:
+      default:
+        aliases: [feito-garage]
     restart: unless-stopped
 
   migrate:
@@ -102,6 +106,10 @@ services:
         condition: service_completed_successfully
       garage:
         condition: service_healthy
+    # Nome próprio para o gateway das métricas (perfil metrics); veja metrics-gateway.
+    networks:
+      default:
+        aliases: [feito-app]
     restart: unless-stopped
 
   caddy:
@@ -123,6 +131,10 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    # Nome próprio para o gateway das métricas (perfil metrics); veja metrics-gateway.
+    networks:
+      default:
+        aliases: [feito-caddy]
     restart: unless-stopped
 
   # Operações sob demanda (não sobe com `up`):
@@ -190,6 +202,9 @@ services:
   # Métricas para um Prometheus no mesmo host (perfil `metrics`). O gateway é o único serviço na
   # rede compartilhada FEITO_METRICS_NETWORK (padrão metrics), criada antes por quem roda o
   # Prometheus, com o alias feito-metrics; repassa /app, /caddy, /garage e /postgres.
+  # O DNS do Docker procura um nome nas redes do contêiner em ordem alfabética, e nomes genéricos
+  # como caddy podem existir na rede compartilhada (o Compose registra o nome de cada serviço lá).
+  # Por isso o gateway chama os componentes pelos aliases feito-* da rede interna.
   metrics-gateway:
     image: caddy:2.10-alpine
     profiles: ["metrics"]
@@ -252,6 +267,10 @@ services:
     depends_on:
       metrics-role:
         condition: service_completed_successfully
+    # Nome próprio para o gateway das métricas (perfil metrics); veja metrics-gateway.
+    networks:
+      default:
+        aliases: [feito-postgres-exporter]
     restart: unless-stopped
 
   # Restauração numa instalação com volumes vazios, antes do primeiro `up`:

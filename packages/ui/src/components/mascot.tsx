@@ -7,7 +7,7 @@ import { hourIn } from "../client/greeting";
 import { accessoryArt, dressRig, MASCOT_MOOD_EFFECTS, MASCOT_RIG } from "../client/mascot-art";
 import { useMascotAccessory } from "./mascot-accessory";
 
-export { throwSpeed, type MascotMood } from "../client/mascot-motion";
+export { releaseSpeed, throwSpeed, type MascotMood } from "../client/mascot-motion";
 
 type MascotPose = { species: Mascot; mood?: MascotMood; facing?: "left" | "right"; size?: number };
 

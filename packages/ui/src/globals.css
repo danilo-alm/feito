@@ -2052,8 +2052,14 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .col-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 16px 0}
   .col-tabs .pill{height:36px}
   .dialog-wrap{--quick-add-top:initial;align-items:flex-end;padding:44px 0 0}
-  .dialog{width:100%!important;max-height:calc(100dvh - 44px);border-radius:18px 18px 0 0}
+  .dialog{width:100%!important;max-height:calc(100dvh - 44px)}
+  /* A folha encosta na base: só os cantos de cima são redondos (`.pop.dialog` arredonda os quatro). */
+  .dialog-wrap .dialog{border-radius:18px 18px 0 0;border-bottom-width:0}
   .dialog-wrap .dialog.photo-viewer{height:calc(100dvh - 44px);padding-bottom:env(safe-area-inset-bottom)}
+  /* Com o teclado aberto, o Safari encolhe a área da página e pinta com o fundo do body o que sobra em volta do teclado
+     (cantos arredondados, laterais e a barra de preenchimento). Com a folha aberta, esse fundo é o da folha. */
+  :is(html,body):has(>body>.dialog-wrap:not([data-state=exiting]),>.dialog-wrap:not([data-state=exiting])){background:var(--surface-raised)}
+  :is(html,body):has(>body>.dialog-wrap:not([data-state=exiting])>.dialog.sheet-x,>.dialog-wrap:not([data-state=exiting])>.dialog.sheet-x){background:var(--bg)}
   .pv-controls:not(:empty){display:flex;align-items:center;justify-content:center;gap:4px;flex:none;padding:4px 8px 8px;background:color-mix(in srgb,var(--surface) 85%,transparent)}
   .pv-controls .pv-nav,.pv-controls .pv-tools{position:static;margin:0;transform:none}
   .pv-controls .pv-nav{flex:none}
@@ -3513,7 +3519,7 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 @keyframes mc-breath{0%,100%{transform:scale(1.07,.9)}50%{transform:scale(1.09,.93)}}
 @media (prefers-reduced-motion:reduce){.mascot *{animation:none!important;transition:none!important}}
 /* Passeio pela borda de baixo da área principal, na frente do conteúdo e sem receber cliques.
-   No celular, fica logo acima da pílula das abas. */
+   No celular, pisa em cima da pílula das abas. */
 .mascot-walk{position:fixed;bottom:0;right:0;left:calc(var(--sidebar-width) + 24px);height:64px;margin-right:24px;z-index:3;pointer-events:none}
 html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-slow) var(--ease-out)}
 .mascot-pos{position:absolute;bottom:0;left:0;transform:translate(var(--mascot-x,0px),calc(-1 * var(--mascot-y,0px))) rotate(var(--mascot-tilt,0deg));transform-origin:50% 8%;transition:transform 100ms linear}
@@ -3521,9 +3527,11 @@ html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-
 .mascot-grab{display:block;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;line-height:0;pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .mascot-walk.is-free{z-index:40}.mascot-walk.is-free .mascot-pos{transition:none}.mascot-walk.is-held .mascot-grab{cursor:grabbing}
 .mascot-walk .mc-sleep{filter:saturate(.9)}
+/* Os pés terminam em 75,8 do quadro de 80: desce o desenho essa sobra para ele pisar no chão. */
+.mascot-walk .mascot{transform:translateY(5.25%)}
 @media (prefers-reduced-motion:reduce){.mascot-pos{transition:none}}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
-  .mascot-walk{left:16px;margin-right:16px;bottom:calc(var(--mobile-tabbar-height) + 6px);z-index:5}
+  .mascot-walk{left:16px;margin-right:16px;bottom:var(--mobile-tabbar-height);z-index:5}
 }
 @media (forced-colors:active){.mascot-walk{display:none}}
 

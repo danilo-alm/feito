@@ -15,6 +15,7 @@ const { ApiFailure } = await import("@feito/ui/client/api");
 const { periodRange, weekStart } = await import("@feito/ui/client/dates");
 const { greetingText } = await import("@feito/ui/client/greeting");
 const { taskActions } = await import("@feito/ui/client/task-actions");
+type TaskActionHost = Parameters<typeof taskActions>[0];
 const { quickDates } = await import("@feito/ui/client/task-options");
 const { parseAppearance } = await import("@feito/ui/client/themes");
 const { projectTree } = await import("@feito/ui/client/tree");
@@ -30,11 +31,11 @@ function host() {
   const value = {
     t,
     taskContext: { reference: "2026-12-13", inboxId: "inbox" },
-    run: vi.fn(async <T,>(action: () => Promise<T>, options: { success?: string | ((value: T) => unknown) } = {}) => {
+    run: (async (action, options = {}) => {
       const result = await action();
       notices.push(typeof options.success === "function" ? options.success(result) : options.success);
       return result;
-    }),
+    }) as TaskActionHost["run"],
     confirm: vi.fn(async () => true),
     toast: vi.fn(),
   };

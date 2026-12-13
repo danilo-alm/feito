@@ -1,15 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const composeFile = fileURLToPath(new URL("../../../../compose.prod.yaml", import.meta.url));
+const metricsCaddyfile = fileURLToPath(new URL("../../../../docker/metrics.Caddyfile", import.meta.url));
 
 type Port = { host_ip?: string; published: string; target: number };
-type Caddy = { ports: Port[]; environment: Record<string, string>; networks?: Record<string, unknown> };
-type Service = { image: string; networks?: Record<string, { aliases?: string[] } | null>; environment?: Record<string, string> };
+type Networks = Record<string, { aliases?: string[] } | null>;
+type Caddy = { ports: Port[]; environment: Record<string, string>; networks?: Networks };
+type Service = { image: string; networks?: Networks; environment?: Record<string, string> };
 type Services = Record<string, Service> & { caddy: Caddy };
 type Project = { services: Services; networks: Record<string, { name: string; external?: boolean }> };
 
@@ -107,5 +109,16 @@ describe("compose.prod.yaml", () => {
     const shared = Object.entries(all).filter(([, service]) => service.networks && "metrics" in service.networks);
     expect(shared.map(([name]) => name)).toEqual(["metrics-gateway"]);
     expect(metrics({ FEITO_METRICS_NETWORK: "observabilidade" }).networks.metrics.name).toBe("observabilidade");
+  });
+
+  it("o gateway chama cada componente por um alias feito-* da rede interna", () => {
+    const { services: all } = project({ COMPOSE_PROFILES: "metrics", POSTGRES_MONITORING_PASSWORD: "senha-monitoring" });
+    // A rede compartilhada pode ter nomes genéricos de outros projetos (caddy, app), e o DNS do
+    // Docker escolhe entre as redes do contêiner pela ordem alfabética dos nomes.
+    const internal = new Set(Object.values(all).flatMap((service) => service.networks?.default?.aliases ?? []));
+    const upstreams = [...readFileSync(metricsCaddyfile, "utf8").matchAll(/reverse_proxy (\S+):\d+/g)].map(([, host]) => host);
+
+    expect(upstreams).toEqual(["feito-app", "feito-caddy", "feito-garage", "feito-postgres-exporter"]);
+    for (const host of upstreams) expect(internal).toContain(host);
   });
 });
