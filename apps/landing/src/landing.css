@@ -29,8 +29,6 @@
 .lp-btn-big { min-height: 46px; padding: 0 20px; font-size: 15.5px; border-radius: 11px; }
 .lp-btn svg { width: 18px; height: 18px; flex: none; }
 /* Invertocat oficial do kit de marca do GitHub (https://brand.github.com/foundations/logo). */
-.lp-github-mark { width: 20px; height: 20px; flex: none; background: center / contain no-repeat url("./assets/github-invertocat-white.svg"); }
-[data-theme="feito-dark"] .lp-github-mark { background-image: url("./assets/github-invertocat-black.svg"); }
 .lp-btn-sub { display: block; font-size: 12.5px; font-weight: 500; opacity: .86; line-height: 1.2; }
 .lp-btn-stack { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; }
 .lp-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-text); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
@@ -97,7 +95,7 @@
 .lp-chip { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 8px; background: var(--surface-sunken); border: 1px solid var(--line); color: var(--text-2); }
 
 /* Download */
-.lp-dl { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: start; }
+.lp-dl { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
 .lp-dl-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 32px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 18px; }
 .lp-dl-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--text-3); }
 .lp-dl-meta b { color: var(--text); font-weight: 600; }
@@ -106,11 +104,17 @@
 .lp-alert { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--surface-sunken); border: 1px solid var(--line-strong); font-size: 14.5px; color: var(--text-2); }
 .lp-alert svg { width: 20px; height: 20px; color: var(--warn); }
 .lp-alert b { color: var(--text); }
+/* Versão consultada no GitHub ao abrir (main.ts): apagado enquanto busca, aviso e só a página de versões se falhar. */
+[data-installer] { transition: opacity var(--dur-base) var(--ease-out), filter var(--dur-base) var(--ease-out); }
+html[data-release="loading"] [data-installer] { opacity: .45; filter: grayscale(1); pointer-events: none; }
+html[data-release="loading"] .lp-dl-meta { visibility: hidden; }
+html:not([data-release="error"]) [data-release-alert] { display: none; }
+html[data-release="error"] :is(.lp-dl-meta, .lp-others) { display: none; }
 .lp-others { border-top: 1px solid var(--line); padding-top: 6px; }
 .lp-others-tog { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; }
 .lp-others-tog svg { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-out); }
 .lp-others[open]:not([data-closing]) > .lp-others-tog svg { transform: rotate(180deg); }
-.lp-table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lp-table-box { container-type: inline-size; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .lp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .lp-table th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--text-3); padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-sunken); white-space: nowrap; }
 .lp-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
@@ -120,16 +124,28 @@
 .lp-sha { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); }
 .lp-copy { min-height: 32px; min-width: 32px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text-2); cursor: pointer; }
 .lp-copy svg { width: 15px; height: 15px; }
-.lp-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.lp-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
 .lp-note { font-size: 13.5px; color: var(--text-2); padding: 14px; border-radius: 12px; background: var(--surface-sunken); border: 1px solid var(--line); }
 .lp-note b { display: block; color: var(--text); margin-bottom: 4px; }
 
-.lp-grid { min-width: 600px; font-size: 14px; }
-.lp-grid-row { display: grid; grid-template-columns: 90px 104px minmax(0, 1fr) 128px; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.lp-grid { font-size: 14px; }
+.lp-grid-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, .8fr) 136px; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 .lp-grid-row:last-child { border-bottom: 0; }
 .lp-grid-head { font-size: 12.5px; font-weight: 600; color: var(--text-3); background: var(--surface-sunken); padding-block: 10px; }
 .lp-grid .lp-os { font-weight: 600; }
 .lp-grid a { font-weight: 600; overflow-wrap: anywhere; }
+/* Tabela estreita (celular, cartão apertado): a arquitetura desce para baixo do sistema e o SHA-256 fica só no
+   botão de copiar e na dica, para tudo caber sem rolagem lateral. */
+@container (max-width: 460px) {
+  .lp-grid-row { grid-template-columns: minmax(0, 1fr) 84px 64px; column-gap: 10px; row-gap: 0; padding-inline: 12px; }
+  .lp-grid-row > :nth-child(1) { grid-area: 1 / 1; }
+  .lp-grid-row > :nth-child(2) { grid-area: 2 / 1; font-size: 13px; color: var(--text-3); }
+  .lp-grid-row > :nth-child(3) { grid-area: 1 / 2 / 3; }
+  .lp-grid-row > :nth-child(4) { grid-area: 1 / 3 / 3; justify-self: end; }
+  .lp-grid-head > :nth-child(2) { display: none; }
+  .lp-grid-head > :nth-child(1) { grid-row: 1 / 3; }
+  .lp-sha > span { display: none; }
+}
 
 /* Self-hosting */
 .lp-host { display: grid; grid-template-columns: 1fr 1.2fr; gap: 48px; align-items: start; }
@@ -262,6 +278,8 @@
   .lp-seg-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (max-width: 900px) {
+  /* Tablet: o cartão de download desce para baixo do texto, com a largura toda. */
+  .lp-dl { grid-template-columns: minmax(0, 1fr); }
   .lp-links { display: none; }
   .lp-nav-in { justify-content: space-between; }
 }
@@ -279,7 +297,7 @@
   .lp-sec-h h2 { font-size: 34px; }
   .lp-sec-h { margin-bottom: 32px; }
   .lp-frame { height: clamp(480px, calc(100svh - 88px), 700px); border-radius: 28px; max-width: 390px; margin: 0 auto; }
-  .lp-steps, .lp-modes, .lp-three, .lp-facts, .lp-dl, .lp-host, .lp-notes { grid-template-columns: minmax(0, 1fr); }
+  .lp-steps, .lp-modes, .lp-three, .lp-facts, .lp-dl, .lp-host { grid-template-columns: minmax(0, 1fr); }
   .lp-facts { gap: 0; }
   .lp-dl-card { padding: 22px; }
   .lp-foot-in { flex-direction: column; align-items: flex-start; }
@@ -311,6 +329,8 @@
 
 /* Implementação: fontes, raiz, visibilidade por sistema e estilo, e a demo num iframe. */
 html.lp { scroll-padding-top: 65px; }
+/* As fotos esperam a entrada deslocadas para o lado: o excesso não vira rolagem lateral. */
+html.lp main { overflow-x: clip; }
 body { margin: 0; }
 .lp-skip { position: absolute; left: 12px; top: -60px; z-index: 50; padding: 10px 14px; border-radius: 10px; background: var(--surface-raised); color: var(--text); box-shadow: var(--pop-shadow); }
 .lp-skip:focus { top: 12px; }
@@ -353,36 +373,35 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
 .lp-og p { margin: 0; font-size: 26px; color: var(--text-2); font-weight: 500; }
 .lp-og-mascot { flex: none; width: 280px; height: 280px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, #8CD1AB 35%, transparent); }
 
-/* Fotos em cena: cada foto entra ligada ao scroll, como um plano de cinema, e volta ao subir.
-   Sem suporte a linhas do tempo de scroll ou com movimento reduzido, as fotos ficam paradas no lugar. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* A linha do tempo fica na moldura: a foto dentro dela não tem o próprio scroll como referência. */
-    .lp-shot, .lp-frame { view-timeline: --lp-shot block; }
-    :where(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame),
-    :where(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img {
-      animation-duration: auto; animation-fill-mode: both; animation-timing-function: var(--ease-in-out);
-      animation-timeline: --lp-shot; animation-range: cover 0% cover 48%;
-    }
-    :where(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img { animation-name: lp-shot-zoom; transform-origin: 50% 0; }
+/* Fotos em cena: cada foto entra uma vez, como um plano de cinema, quando chega à tela (main.ts marca
+   [data-shown]). Depois fica parada: subir ou continuar o scroll não mexe nela.
+   Sem JavaScript ou com movimento reduzido, as fotos ficam paradas no lugar. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame),
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img {
+    animation-duration: 1100ms; animation-fill-mode: both; animation-timing-function: var(--ease-out);
+    animation-play-state: paused;
+  }
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame)[data-shown],
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot)[data-shown] img { animation-play-state: running; }
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img { animation-name: lp-shot-zoom; transform-origin: 50% 0; }
 
-    /* Recursos: a foto sobe do lado em que fica, e o recorte se abre até a moldura. */
-    .lp-shot-crop, .lp-view-panel .lp-shot { animation-name: lp-shot-rise; }
-    .lp-row .lp-shot-crop { --lp-from-x: 72px; }
-    .lp-row-rev .lp-shot-crop { --lp-from-x: -72px; }
-    .lp-faces .lp-shot { animation-name: lp-shot-drift; }
-    .lp-faces-a { --lp-from: -64px, 96px; --lp-turn: -4deg; }
-    .lp-faces-b { --lp-from: 64px, 200px; --lp-turn: 3deg; animation-range: cover 8% cover 56%; }
-    .lp-faces-b img { animation-range: cover 8% cover 56%; }
+  /* Recursos: a foto sobe do lado em que fica, e o recorte se abre até a moldura. */
+  html[data-reveal] :is(.lp-shot-crop, .lp-view-panel .lp-shot) { animation-name: lp-shot-rise; }
+  .lp-row .lp-shot-crop { --lp-from-x: 72px; }
+  .lp-row-rev .lp-shot-crop { --lp-from-x: -72px; }
+  html[data-reveal] .lp-faces .lp-shot { animation-name: lp-shot-drift; }
+  .lp-faces-a { --lp-from: -64px, 96px; --lp-turn: -4deg; }
+  .lp-faces-b { --lp-from: 64px, 200px; --lp-turn: 3deg; }
+  html[data-reveal] .lp-faces-b, html[data-reveal] .lp-faces-b img { animation-delay: 160ms; }
 
-    /* Demo: o quadro chega de longe, como a abertura. */
-    .lp-frame { animation-name: lp-frame-in; transform-origin: 50% 0; animation-range: cover 0% cover 42%; }
+  /* Demo: o quadro chega de longe, como a abertura. */
+  html[data-reveal] .lp-frame { animation-name: lp-frame-in; transform-origin: 50% 0; }
 
-    @media (max-width: 760px) {
-      .lp-row .lp-shot-crop, .lp-row-rev .lp-shot-crop { --lp-from-x: 0px; }
-      .lp-faces-a { --lp-from: -32px, 64px; }
-      .lp-faces-b { --lp-from: 32px, 120px; }
-    }
+  @media (max-width: 760px) {
+    .lp-row .lp-shot-crop, .lp-row-rev .lp-shot-crop { --lp-from-x: 0px; }
+    .lp-faces-a { --lp-from: -32px, 64px; }
+    .lp-faces-b { --lp-from: 32px, 120px; }
   }
 }
 /* Abertura: a foto já pode estar inteira na tela ao abrir, então entra por tempo, não pelo scroll.
@@ -423,13 +442,12 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
 /* Tema e estilo (main.ts): a página nova dissolve sobre a antiga. */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 420ms; animation-timing-function: var(--ease-in-out); }
 
-/* Títulos e cartões sobem de leve ao entrar na tela, ligados ao scroll. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt) {
-      animation: lp-rise-in linear both; animation-timeline: view(); animation-range: entry 0% entry 90%;
-    }
+/* Títulos e cartões sobem de leve uma vez, quando chegam à tela (main.ts marca [data-shown]). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt) {
+    animation: lp-rise-in 600ms var(--ease-out) both paused;
   }
+  html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt)[data-shown] { animation-play-state: running; }
 }
 @keyframes lp-rise-in {
   from { opacity: 0; translate: 0 28px; }

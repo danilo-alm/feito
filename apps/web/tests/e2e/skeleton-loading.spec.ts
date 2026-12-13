@@ -53,7 +53,9 @@ test("o conteúdo entra em fade depois de um skeleton visível", async ({ page }
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const reveals = await recordReadReveals(page, 80);
   const read = gate();
+  const requested = gate();
   await page.route(endpoint, async (route) => {
+    requested.open();
     await read.waiting;
     await route.fulfill({ json: initial });
   });
@@ -61,6 +63,11 @@ test("o conteúdo entra em fade depois de um skeleton visível", async ({ page }
     await page.goto(url);
     await expect(page.locator(".skeleton .sk-shapes").last()).toBeVisible();
     await expect(page.getByRole("link", { name: "Feito" }).first()).toBeVisible();
+    // O skeleton vem no HTML do servidor e aparece antes da hidratação. O cliente só conta o atraso dele
+    // a partir de quando monta e pede a leitura; responder antes disso é uma leitura rápida, sem fade.
+    await requested.waiting;
+    await page.waitForFunction((since) => performance.now() - since >= parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--skeleton-delay")), await page.evaluate(() => performance.now()));
     read.open();
     await expect(page.getByRole("button", { name: initial.tasks[0]!.title })).toBeVisible();
     await expect.poll(reveals).toEqual([{ target: "project-content", from: "0.06", to: "1", duration: 260 }]);

@@ -277,6 +277,7 @@ Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no b
 | `GARAGE_BACKUP_ACCESS_KEY`, `GARAGE_BACKUP_SECRET_KEY` | geradas pelo `new-env.sh` | Chave de leitura do Garage. |
 | `POSTGRES_BACKUP_PASSWORD` | gerada pelo `new-env.sh` | Senha de `feito_backup`. |
 | `BACKUP_TIME`, `BACKUP_TZ` | `03:00`, `UTC` | Horário diário, no fuso IANA indicado, como `America/Sao_Paulo`. |
+| `BACKUP_PING_URL` | | Opcional. URL de um monitor externo que o backup avisa a cada execução. Veja [Acompanhar](#acompanhar). |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY` | `7`, `4`, `2` | Snapshots do banco mantidos: os dos últimos 7 dias, um por semana nas últimas 4 semanas e o último de cada um dos 2 meses mais recentes. O Restic conta o mês corrente, então `2` mantém o fim do mês anterior, e o snapshot mais antigo tem no máximo 31 dias. |
 
 #### Ativar
@@ -313,6 +314,13 @@ docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-b
 docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup snapshots
 docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup check
 ```
+
+O healthcheck só aparece no próprio host. Para receber um alerta quando o backup falhar ou deixar de rodar, crie um monitor no [healthchecks.io](https://healthchecks.io/) ou um monitor **Push** no Uptime Kuma e preencha `BACKUP_PING_URL` com a URL dele; depois, recrie o serviço com `up -d`. Cada `run`, o diário e o manual, avisa o monitor:
+
+- Com uma URL sem query string, como `https://hc-ping.com/<uuid>`, o início vai para `<url>/start`, o sucesso para `<url>` e a falha para `<url>/fail`, no formato do healthchecks.io.
+- Com uma URL com query string, como o push do Uptime Kuma (`https://kuma.exemplo/api/push/<token>?status=up&msg=OK`), só o sucesso é enviado; o monitor alerta quando o aviso não chega no intervalo configurado. Use um intervalo um pouco maior que 24 horas.
+
+O aviso tem 10 segundos por tentativa e até duas novas tentativas. Se o monitor estiver fora do ar, o backup segue e o log registra só que o aviso falhou: a URL carrega o token do monitor e não aparece no log.
 
 O R2 não cobra a transferência de saída, e os primeiros 10 GB armazenados por mês são gratuitos. [Preços do R2](https://developers.cloudflare.com/r2/pricing/)
 

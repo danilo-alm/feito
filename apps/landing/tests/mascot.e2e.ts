@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
+import type { Locator } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const position = (track: Locator) => track.locator(".mascot-pos").evaluate(({ style }) => ({
   x: Number.parseFloat(style.getPropertyValue("--mascot-x")),

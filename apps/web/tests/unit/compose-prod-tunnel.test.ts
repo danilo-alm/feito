@@ -163,6 +163,7 @@ describe("compose.prod.tunnel.yaml", () => {
       BACKUP_S3_URL: "https://conta.r2.cloudflarestorage.com/feito-backup",
       BACKUP_S3_ACCESS_KEY: "chave-r2",
       BACKUP_S3_SECRET_KEY: "segredo-r2",
+      BACKUP_PING_URL: "https://hc-ping.com/uuid",
     });
     const { backup, app } = project([]).services;
 
@@ -177,6 +178,7 @@ describe("compose.prod.tunnel.yaml", () => {
       BACKUP_S3_URL: "https://conta.r2.cloudflarestorage.com/feito-backup", RESTIC_PASSWORD: "senha-restic", BACKUP_TIME: "03:00", TZ: "UTC",
       // No máximo um mês: 7 dias, 4 semanas e o fim do mês anterior.
       BACKUP_KEEP_DAILY: "7", BACKUP_KEEP_WEEKLY: "4", BACKUP_KEEP_MONTHLY: "2",
+      BACKUP_PING_URL: "https://hc-ping.com/uuid",
     });
     // A chave de escrita do app e as KEKs não chegam ao backup.
     expect(Object.values(backup.environment)).not.toContain("segredo-s3");

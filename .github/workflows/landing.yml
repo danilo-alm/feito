@@ -1,7 +1,7 @@
 name: Landing page
 
-# Publica a landing estática no GitHub Pages. A versão do Feito é lida na build, então a página é refeita
-# depois de cada release estável do desktop, além de quando o código da landing ou das telas muda em main.
+# Publica a landing estática no GitHub Pages quando o código da landing ou das telas muda em main. A versão
+# oferecida não entra na build: a página consulta o GitHub ao abrir.
 on:
   push:
     branches: [main]
@@ -13,15 +13,7 @@ on:
       - scripts/preview-data/**
       - docs/brand/**
       - .github/workflows/landing.yml
-  workflow_run:
-    workflows: [Desktop CI and Release]
-    types: [completed]
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Tag dos instaladores a exibir, incluindo versões beta
-        type: string
-        required: false
 
 concurrency:
   group: landing
@@ -32,13 +24,6 @@ permissions:
 
 jobs:
   build:
-    # Depois do desktop, só quando ele publicou uma release estável (tag vX.Y.Z, sem -beta).
-    if: >-
-      github.event_name != 'workflow_run' || (
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        startsWith(github.event.workflow_run.head_branch, 'v') &&
-        !contains(github.event.workflow_run.head_branch, '-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -79,8 +64,6 @@ jobs:
         env:
           LANDING_URL: ${{ steps.pages.outputs.origin }}
           LANDING_BASE: ${{ steps.pages.outputs.base_path }}/
-          GITHUB_TOKEN: ${{ github.token }}
-          FEITO_RELEASE_TAG: ${{ inputs.release_tag }}
         run: pnpm build
 
       - name: Upload the site

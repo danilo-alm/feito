@@ -7,7 +7,6 @@ import { Page, type PageProps } from "./page";
 import type { PageLocale } from "./locales";
 
 export { PAGE_LOCALES, pagePath } from "./locales";
-export { fetchRelease } from "./release";
 
 export function renderLanding(template: string, options: PageProps & HeadOptions) {
   return template

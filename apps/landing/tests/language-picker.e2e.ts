@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the footer picker supports keyboard navigation and preserves the section", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

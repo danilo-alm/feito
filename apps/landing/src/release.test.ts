@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderLanding } from "./render";
-import { parseRelease } from "./release";
+import { parseRelease, pickRelease } from "./release";
 
 const asset = (name: string, digest: string | null = `sha256:${"ab".repeat(32)}`) => ({
   name, digest, browser_download_url: `https://github.com/danilo-alm/feito/releases/download/v1.2.0/${name}`,
@@ -32,26 +32,31 @@ describe("versão lida na build", () => {
   it("sem instaladores reconhecidos, não há versão para oferecer", () => {
     expect(parseRelease({ ...github, assets: [asset("latest.json")] })).toBeNull();
   });
+
+  it("oferece a última estável e, sem nenhuma, a última beta", () => {
+    const release = (tag: string, prerelease: boolean, assets = github.assets) => ({ ...github, tag_name: tag, prerelease, assets });
+    const updater = release("updater", true);
+    const empty = release("v1.4.0", false, [asset("latest.json")]);
+    const beta = release("v1.3.0-beta", true);
+
+    expect(pickRelease([updater, empty, beta, release("v1.2.0", false), release("v1.1.0", false)])?.version).toBe("1.2.0");
+    expect(pickRelease([updater, beta, release("v1.2.0-beta", true)])?.version).toBe("1.3.0-beta");
+    expect(pickRelease([{ ...release("v1.5.0", false), draft: true }, beta])?.version).toBe("1.3.0-beta");
+    expect(pickRelease([updater])).toBeNull();
+  });
 });
 
 describe("página estática", () => {
   const template = '<!doctype html><html lang="en" class="lp"><head><!--head--></head><body><!--body--></body></html>';
   const options = { base: "/", site: "https://feito.example", demoSize: "600 KB", fonts: {} };
 
-  it("aponta cada sistema para o instalador da versão e mostra a versão", () => {
-    const html = renderLanding(template, { ...options, locale: "pt-BR", release: parseRelease(github) });
+  it("sai sem versão: os links levam à página de versões até a consulta no navegador", () => {
+    const html = renderLanding(template, { ...options, locale: "pt-BR" });
     expect(html).toContain('<html lang="pt-BR"');
     expect(html).toContain('Seu dia, <span class="lp-mark">Feito</span>.');
-    expect(html).toContain('href="https://github.com/danilo-alm/feito/releases/download/v1.2.0/Feito-1.2.0-macos-arm64.dmg"');
-    expect(html).toContain("Versão 1.2.0");
-    expect(html).toContain('hreflang="en" href="https://feito.example/"');
-  });
-
-  it("sem a versão, cai na página de versões do GitHub", () => {
-    const html = renderLanding(template, { ...options, locale: "en", release: null });
-    expect(html).toContain('Your day, <span class="lp-mark">done</span>.');
-    expect(html).toContain("We couldn’t check the latest version.");
-    expect(html).toContain('href="https://github.com/danilo-alm/feito/releases"');
+    expect(html).toContain('href="https://github.com/danilo-alm/feito/releases" data-installer="mac-arm"');
+    expect(html).toContain('data-installer-row="rpm-arm"');
     expect(html).not.toContain("/releases/download/");
+    expect(html).toContain('hreflang="en" href="https://feito.example/"');
   });
 });

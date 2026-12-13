@@ -5,10 +5,10 @@ import { WallpaperLayer } from "@feito/ui/components/wallpaper";
 import * as I from "./icons";
 import { PAGE_LOCALES, PAGES, pagePath, type Copy, type PageLocale } from "./locales";
 import { LandingLanguagePicker } from "./language-picker";
-import { RELEASES_URL, REPOSITORY, type Installer, type InstallerKind, type Release } from "./release";
+import { INSTALLERS, RELEASES_URL, REPOSITORY, type InstallerKind } from "./release";
 import { MOBILE_SHOT_MEDIA, SHOT_SIZE, WIDE_SHOT_SIZES } from "./shots";
 
-export type PageProps = { locale: PageLocale; release: Release | null; base: string; demoSize: string | null };
+export type PageProps = { locale: PageLocale; base: string; demoSize: string | null };
 
 const REPO_URL = `https://github.com/${REPOSITORY}`;
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
@@ -24,7 +24,7 @@ function Shot({ view, alt, width = SHOT_SIZE.screen.width, height = SHOT_SIZE.sc
   return <figure className={className}><img data-shot={view} alt={alt} width={width} height={height} sizes={sizes} loading="lazy" decoding="async" /></figure>;
 }
 
-export function Page({ locale, release, base, demoSize }: PageProps) {
+export function Page({ locale, base, demoSize }: PageProps) {
   const t = PAGES[locale];
   const pages = Object.fromEntries(PAGE_LOCALES.map((page) => [page, pagePath(base, page)]));
   return (
@@ -49,7 +49,7 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
       </header>
 
       <main id="topo" tabIndex={-1}>
-        <Hero t={t} release={release} />
+        <Hero t={t} />
         <AppPreview t={t} />
         <Trust t={t} />
         <Demo t={t} demoSize={demoSize} />
@@ -66,7 +66,7 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
               <p>{t.dlP}</p>
               <p className="lp-muted" style={{ margin: 0 }}>{t.dlSmall}</p>
             </div>
-            <DownloadCard t={t} release={release} locale={locale} />
+            <DownloadCard t={t} />
           </div>
         </section>
         <SelfHosting t={t} />
@@ -95,14 +95,14 @@ export function Page({ locale, release, base, demoSize }: PageProps) {
   );
 }
 
-function Hero({ t, release }: { t: Copy; release: Release | null }) {
+function Hero({ t }: { t: Copy }) {
   return (
     <section className="lp-hero" aria-labelledby="lp-h1">
       <WallpaperLayer pattern="folhas" intensity={40} />
       <div className="lp-wrap lp-hero-copy">
         <h1 id="lp-h1" className="lp-display">{t.h1.split(t.h1Mark)[0]}<span className="lp-mark">{t.h1Mark}</span>{t.h1.split(t.h1Mark)[1]}</h1>
         <p className="lp-lead">{t.lead}</p>
-        <DownloadHero t={t} release={release} />
+        <DownloadHero t={t} />
       </div>
       <div className="lp-lane">
         <div className="lp-lane-track mascot-walk">
@@ -393,7 +393,9 @@ function Demo({ t, demoSize }: { t: Copy; demoSize: string | null }) {
 }
 
 /* Baixar. A página traz um bloco por sistema detectável; o script do <head> marca o sistema na raiz
-   (data-dl) e o CSS mostra só o bloco dele, sem trocar nada depois da primeira pintura. */
+   (data-dl) e o CSS mostra só o bloco dele, sem trocar nada depois da primeira pintura.
+   A versão vem do GitHub ao abrir a página (main.ts): até lá, os links [data-installer] apontam para a página de
+   versões e ficam apagados; se a consulta falhar, continuam nela e o aviso de erro aparece. */
 
 type Variant = "mac-arm" | "mac-intel" | "mac" | "win" | "linux-x64" | "linux-arm" | "none";
 
@@ -401,134 +403,96 @@ function V({ on, children }: { on: Variant[]; children: ReactNode }) {
   return <div className={`lp-v ${on.map((variant) => `lp-v-${variant}`).join(" ")}`}>{children}</div>;
 }
 
-function installersOf(release: Release) {
-  const find = (kind: InstallerKind): Installer | undefined => release.installers.find((item) => item.kind === kind);
-  return { find, href: (kind: InstallerKind) => find(kind)?.url ?? release.url, file: (kind: InstallerKind) => find(kind)?.file ?? "" };
-}
-
-function Big({ href, title, sub, ghost, icon }: { href: string; title: string; sub: string; ghost?: boolean; icon?: boolean }) {
+function Big({ kind, title, sub, ghost, icon }: { kind: InstallerKind; title: string; sub?: string; ghost?: boolean; icon?: boolean }) {
   return (
-    <a className={`lp-btn ${ghost ? "lp-btn-ghost" : "lp-btn-primary"} lp-btn-big`} href={href}>
-      {icon && <I.Download />}<span className="lp-btn-stack">{title}<span className="lp-btn-sub">{sub}</span></span>
+    <a className={`lp-btn ${ghost ? "lp-btn-ghost" : "lp-btn-primary"} lp-btn-big`} href={RELEASES_URL} data-installer={kind}>
+      {icon && <I.Download />}{sub ? <span className="lp-btn-stack">{title}<span className="lp-btn-sub">{sub}</span></span> : title}
     </a>
   );
 }
 
-function GitHubButton({ t }: { t: Copy }) {
-  return (
-    <a className="lp-btn lp-btn-primary lp-btn-big" href={RELEASES_URL}>
-      <span aria-hidden="true" className="lp-github-mark" />{t.dl.dlGithub}
-    </a>
-  );
-}
-
-function DownloadHero({ t, release }: { t: Copy; release: Release | null }) {
+function DownloadHero({ t }: { t: Copy }) {
   const dl = t.dl;
-  const demo = <a className="lp-btn lp-btn-ghost lp-btn-big" href="#demo" data-demo-start=""><I.ArrowDown />{dl.tryDemo}</a>;
-  if (!release) {
-    return (
-      <div className="lp-hero-dl">
-        <div className="lp-cta"><GitHubButton t={t} />{demo}</div>
-        <p className="lp-ver">{dl.err} · <a href="#baixar">{dl.others}</a></p>
-      </div>
-    );
-  }
-  const { href } = installersOf(release);
   return (
     <div className="lp-hero-dl">
       <div className="lp-cta">
-        <V on={["mac-arm"]}><Big icon href={href("mac-arm")} title={dl.dlMac} sub="Apple Silicon · .dmg" /></V>
-        <V on={["mac-intel"]}><Big icon href={href("mac-intel")} title={dl.dlMac} sub="Intel · .dmg" /></V>
+        <V on={["mac-arm"]}><Big icon kind="mac-arm" title={dl.dlMac} /></V>
+        <V on={["mac-intel"]}><Big icon kind="mac-intel" title={dl.dlMac} /></V>
         <V on={["mac"]}>
-          <Big href={href("mac-arm")} title={dl.macArm} sub={dl.macArmSub} />
-          <Big ghost href={href("mac-intel")} title={dl.macIntel} sub={dl.macIntelSub} />
+          <Big icon kind="mac-arm" title={dl.macArm} />
+          <Big ghost kind="mac-intel" title={dl.macIntel} />
         </V>
-        <V on={["win"]}><Big icon href={href("win-x64")} title={dl.dlWin} sub={`x64 · ${dl.installer} .exe`} /></V>
+        <V on={["win"]}><Big icon kind="win-x64" title={dl.dlWin} /></V>
         <V on={["linux-x64"]}>
-          <Big icon href={href("appimage-x64")} title={dl.dlLinux} sub="x86_64 · AppImage" />
-          <Big ghost href={href("deb-x64")} title=".deb" sub="Debian, Ubuntu" />
+          <Big icon kind="appimage-x64" title={dl.dlLinux} />
+          <Big ghost kind="deb-x64" title=".deb" />
         </V>
         <V on={["linux-arm"]}>
-          <Big icon href={href("appimage-arm")} title={dl.dlLinux} sub="aarch64 · AppImage" />
-          <Big ghost href={href("deb-arm")} title=".deb" sub="Debian, Ubuntu" />
+          <Big icon kind="appimage-arm" title={dl.dlLinux} />
+          <Big ghost kind="deb-arm" title=".deb" />
         </V>
         <V on={["none"]}><a className="lp-btn lp-btn-primary lp-btn-big" href="#baixar"><I.Download />{dl.dlAll}</a></V>
-        {demo}
+        <a className="lp-btn lp-btn-ghost lp-btn-big" href="#demo" data-demo-start=""><I.ArrowDown />{dl.tryDemo}</a>
       </div>
-      <p className="lp-ver">{dl.version} {release.version} · <a href="#baixar">{dl.others}</a></p>
+      <p className="lp-ver">
+        <span data-release-line={dl.errTitle}>{dl.version} <span data-release-version>…</span></span> · <a href="#baixar">{dl.others}</a>
+      </p>
     </div>
   );
 }
 
-const shortSha = (sha: string) => `${sha.slice(0, 6)}…${sha.slice(-4)}`;
-
-/** "12 dez 2026" em português, como nas datas curtas do app; "Dec 12, 2026" em inglês. */
-function releaseDate(instant: string, locale: PageLocale) {
-  const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  if (locale !== "pt-BR") return format.format(new Date(instant));
-  const part = (type: string) => format.formatToParts(new Date(instant)).find((item) => item.type === type)?.value ?? "";
-  return `${part("day")} ${part("month").replace(".", "")} ${part("year")}`;
-}
-
-function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null; locale: PageLocale }) {
+function DownloadCard({ t }: { t: Copy }) {
   const dl = t.dl;
-  if (!release) {
-    return (
-      <div className="lp-dl-card">
-        <div className="lp-alert" role="status"><I.Warning /><span><b>{dl.errTitle}</b> {dl.errBody}</span></div>
-        <GitHubButton t={t} />
-      </div>
-    );
-  }
-  const { href, file } = installersOf(release);
   const heading = (title: string, eyebrow = true) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {eyebrow && <p className="lp-eyebrow" style={{ margin: 0 }}>{dl.detected}</p>}
       <h3 className="lp-dl-title">{title}</h3>
     </div>
   );
-  const published = releaseDate(release.publishedAt, locale);
   return (
     <div className="lp-dl-card">
-      <V on={["mac-arm"]}>{heading(dl.mac)}<Big icon href={href("mac-arm")} title={dl.dlMac} sub={file("mac-arm")} /></V>
-      <V on={["mac-intel"]}>{heading(dl.macIntelT)}<Big icon href={href("mac-intel")} title={dl.dlMac} sub={file("mac-intel")} /></V>
+      <div className="lp-alert" role="status" data-release-alert=""><I.Warning /><span><b>{dl.errTitle}</b> {dl.errBody}</span></div>
+      <V on={["mac-arm"]}>{heading(dl.mac)}<Big icon kind="mac-arm" title={dl.dlMac} /></V>
+      <V on={["mac-intel"]}>{heading(dl.macIntelT)}<Big icon kind="mac-intel" title={dl.dlMac} /></V>
       <V on={["mac"]}>
         {heading(dl.macUnknownT)}
         <p style={{ margin: 0, color: "var(--text-2)", fontSize: 15 }}>{dl.macUnknown}</p>
         <div className="lp-dl-pair">
-          <Big href={href("mac-arm")} title={dl.macArm} sub={dl.macArmSub} />
-          <Big href={href("mac-intel")} title={dl.macIntel} sub={dl.macIntelSub} />
+          <Big kind="mac-arm" title={dl.macArm} sub={dl.macArmSub} />
+          <Big kind="mac-intel" title={dl.macIntel} sub={dl.macIntelSub} />
         </div>
         <p className="lp-muted" style={{ margin: 0 }}>{dl.macHow}</p>
       </V>
       <V on={["win"]}>
         {heading(dl.win)}
-        <Big icon href={href("win-x64")} title={dl.dlWin} sub={file("win-x64")} />
-        <p className="lp-muted" style={{ margin: 0 }}>{dl.winArm} <a href={href("win-arm")}>ARM64</a> · <a href={href("win-msi")}>.msi</a></p>
+        <Big icon kind="win-x64" title={dl.dlWin} />
+        <p className="lp-muted" style={{ margin: 0 }}>
+          {dl.winArm} <a href={RELEASES_URL} data-installer="win-arm">ARM64</a> · <a href={RELEASES_URL} data-installer="win-msi">.msi</a>
+        </p>
       </V>
       <V on={["linux-x64"]}>
         {heading(dl.linux)}
         <div className="lp-dl-pair">
-          <Big href={href("appimage-x64")} title="AppImage" sub="x86_64" />
-          <Big ghost href={href("deb-x64")} title=".deb" sub="Debian, Ubuntu · amd64" />
+          <Big icon kind="appimage-x64" title="AppImage" />
+          <Big ghost kind="deb-x64" title=".deb" sub="Debian, Ubuntu" />
         </div>
       </V>
       <V on={["linux-arm"]}>
         {heading(dl.linuxArm)}
         <div className="lp-dl-pair">
-          <Big href={href("appimage-arm")} title="AppImage" sub="aarch64" />
-          <Big ghost href={href("deb-arm")} title=".deb" sub="Debian, Ubuntu · arm64" />
+          <Big icon kind="appimage-arm" title="AppImage" />
+          <Big ghost kind="deb-arm" title=".deb" sub="Debian, Ubuntu" />
         </div>
       </V>
       <V on={["none"]}>{heading(dl.pick, false)}</V>
-      <div className="lp-dl-meta">
-        <span>{dl.version} <b>{release.version}</b></span>
-        <span>{fill(dl.published, { date: published })}</span>
-        <a href={release.url}>{dl.notes}</a>
+      <div className="lp-dl-meta" data-release-meta="">
+        <span>{dl.version} <b data-release-version>…</b></span>
+        <span data-release-date={dl.published} />
+        <a href={RELEASES_URL} data-release-notes="">{dl.notes}</a>
       </div>
       <details className="lp-others" data-others="">
         <summary className="lp-others-tog">
-          {dl.others} <span className="lp-muted" style={{ fontWeight: 500 }}>({release.installers.length === 11 ? dl.eleven : release.installers.length})</span><I.Chevron />
+          {dl.others}<I.Chevron />
         </summary>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
           <div className="lp-table-box">
@@ -537,16 +501,14 @@ function DownloadCard({ t, release, locale }: { t: Copy; release: Release | null
                 <span role="columnheader">{dl.thOs}</span><span role="columnheader">{dl.thArch}</span>
                 <span role="columnheader">{dl.thFile}</span><span role="columnheader">SHA-256</span>
               </div>
-              {release.installers.map((item) => (
-                <div key={item.kind} className="lp-grid-row" role="row">
+              {INSTALLERS.map((item) => (
+                <div key={item.kind} className="lp-grid-row" role="row" data-installer-row={item.kind}>
                   <span role="cell" className="lp-os">{item.os}</span>
                   <span role="cell">{item.arch}</span>
-                  <span role="cell"><a href={item.url} className="lp-mono">{item.file}</a></span>
+                  <span role="cell"><a href={RELEASES_URL} data-installer={item.kind}>{item.format}</a></span>
                   <span role="cell" className="lp-sha lp-mono">
-                    {item.sha256 ? <>
-                      <span title={item.sha256}>{shortSha(item.sha256)}</span>
-                      <button type="button" className="lp-copy" data-copy={item.sha256} aria-label={`${dl.copy} ${item.file}`}><I.Copy /></button>
-                    </> : "—"}
+                    <span data-sha="">—</span>
+                    <button type="button" className="lp-copy" data-copy="" data-label={dl.copy} aria-label={dl.copy} hidden><I.Copy /></button>
                   </span>
                 </div>
               ))}

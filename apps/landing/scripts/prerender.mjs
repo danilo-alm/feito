@@ -1,6 +1,5 @@
 // Depois do `vite build`: escreve o HTML estático de cada idioma, o esqueleto da demo e os ícones em dist/.
 // LANDING_URL é o endereço público do site (para links canônicos e a imagem do Open Graph) e LANDING_BASE o caminho.
-// A versão do Feito é lida aqui, uma vez, da API do GitHub; FEITO_RELEASE_TAG escolhe uma versão específica.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -42,12 +41,11 @@ try {
     classic: font(/^inter-tight-latin-600-normal-.*\.woff2$/),
   };
 
-  const release = await render.fetchRelease();
   const template = readFileSync(`${dist}index.html`, "utf8");
   for (const locale of render.PAGE_LOCALES) {
     const folder = dist + render.pagePath("/", locale).slice(1);
     mkdirSync(folder, { recursive: true });
-    writeFileSync(`${folder}index.html`, render.renderLanding(template, { locale, base, site, release, demoSize, fonts }));
+    writeFileSync(`${folder}index.html`, render.renderLanding(template, { locale, base, site, demoSize, fonts }));
     console.log(`${render.pagePath(base, locale)} (${locale})`);
   }
   writeFileSync(`${dist}demo.html`, render.renderDemo(readFileSync(`${dist}demo.html`, "utf8")));
@@ -57,7 +55,7 @@ try {
   await sharp(brand("app-icon-512.svg")).resize(180).png().toFile(`${dist}apple-touch-icon.png`);
   rmSync(`${dist}.vite`, { recursive: true });
 
-  console.log(`Versão: ${release?.version ?? "indisponível (estado de erro)"} · demo: ${demoSize}`);
+  console.log(`Demo: ${demoSize}`);
   if (!existsSync(`${dist}shots`)) console.warn("Sem public/shots: rode pnpm shots antes da build para a página ter as fotos do app.");
 } finally {
   await vite.close();

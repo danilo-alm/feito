@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the demo link lands at the demo content even if the previous section grows", async ({ page }) => {
   await page.clock.install();
