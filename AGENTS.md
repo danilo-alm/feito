@@ -87,6 +87,7 @@ Agent skills live in [.agents/skills](.agents/skills) using the open [Agent Skil
 | --- | --- |
 | `pnpm test` | TypeScript tests for both apps. Use `pnpm --filter @feito/web test` or `pnpm --filter @feito/desktop test` to run just one. |
 | `pnpm test:integration` | HTTP contracts, isolation, persistence, concurrency, and migrations. Use disposable PostgreSQL 18 and Garage and run `pnpm db:migrate` first. |
+| `pnpm --filter @feito/web exec playwright test --config playwright.desktop.config.ts [spec]` | Desktop interface in Chromium against a mocked native core, started by Playwright on the desktop Vite server. Needs no PostgreSQL, Garage, or Docker, so run the specs for any shared screen you change. |
 | `pnpm test:e2e` | Web flows in Chromium, using desktop and mobile browser profiles, with a build and an HTTPS test server. [Playwright configuration](apps/web/tests/e2e/README.md) |
 | `pnpm test:coverage` | Unit and integration tests with coverage, as in CI. |
 | `pnpm typecheck` and `pnpm build` | Types and builds for both frontends, including generated routes and client/server boundaries. |
