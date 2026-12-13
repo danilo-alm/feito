@@ -28,21 +28,26 @@ require() {
 }
 
 configure() {
-  require BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY \
+  require BACKUP_S3_URL BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY \
     RESTIC_PASSWORD GARAGE_URL GARAGE_ACCESS_KEY GARAGE_SECRET_KEY PGHOST PGUSER PGPASSWORD PGDATABASE
+  # A URL do bucket, como o painel do R2 mostra: https://<ACCOUNT_ID>.r2.cloudflarestorage.com/<bucket>
+  local url=${BACKUP_S3_URL%/}
+  [[ $url =~ ^https?://[^/]+/[^/]+$ ]] ||
+    fail 'BACKUP_S3_URL deve ser a URL do bucket, como https://<ACCOUNT_ID>.r2.cloudflarestorage.com/feito-backup.'
+  local endpoint=${url%/*} bucket=${url##*/}
   local region=${BACKUP_S3_REGION:-auto} provider=Other
-  case $BACKUP_S3_ENDPOINT in
-    *.r2.cloudflarestorage.com|*.r2.cloudflarestorage.com/) provider=Cloudflare ;;
+  case $endpoint in
+    *.r2.cloudflarestorage.com) provider=Cloudflare ;;
   esac
 
-  export RESTIC_REPOSITORY="s3:${BACKUP_S3_ENDPOINT%/}/$BACKUP_S3_BUCKET/restic"
+  export RESTIC_REPOSITORY="s3:$url/restic"
   export AWS_ACCESS_KEY_ID=$BACKUP_S3_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$BACKUP_S3_SECRET_KEY
   export RESTIC_CACHE_DIR=$state_dir/cache
   restic_options=(-o "s3.region=$region")
 
   # Remotes do rclone só por variáveis: nenhum arquivo de configuração guarda as chaves.
   export RCLONE_CONFIG_BACKUP_TYPE=s3 RCLONE_CONFIG_BACKUP_PROVIDER=$provider
-  export RCLONE_CONFIG_BACKUP_ENDPOINT=$BACKUP_S3_ENDPOINT RCLONE_CONFIG_BACKUP_REGION=$region
+  export RCLONE_CONFIG_BACKUP_ENDPOINT=$endpoint RCLONE_CONFIG_BACKUP_REGION=$region
   export RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID=$BACKUP_S3_ACCESS_KEY
   export RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY=$BACKUP_S3_SECRET_KEY
   # Um token do R2 limitado ao bucket não pode consultar nem criar buckets.
@@ -55,7 +60,7 @@ configure() {
   export RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE=true
 
   source_bucket=garage:${GARAGE_URL##*/}
-  target=backup:$BACKUP_S3_BUCKET
+  target=backup:$bucket
   # Os objetos têm nomes únicos e nunca mudam: o tamanho basta para saber se já foram copiados.
   rclone_options=(--config "" --size-only --fast-list --stats 1h --stats-one-line --stats-log-level NOTICE)
 }

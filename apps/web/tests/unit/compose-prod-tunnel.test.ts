@@ -160,8 +160,7 @@ describe("compose.prod.tunnel.yaml", () => {
       GARAGE_BACKUP_ACCESS_KEY: "GK2",
       GARAGE_BACKUP_SECRET_KEY: "segredo-leitura",
       RESTIC_PASSWORD: "senha-restic",
-      BACKUP_S3_ENDPOINT: "https://conta.r2.cloudflarestorage.com",
-      BACKUP_S3_BUCKET: "feito-backup",
+      BACKUP_S3_URL: "https://conta.r2.cloudflarestorage.com/feito-backup",
       BACKUP_S3_ACCESS_KEY: "chave-r2",
       BACKUP_S3_SECRET_KEY: "segredo-r2",
     });
@@ -175,7 +174,7 @@ describe("compose.prod.tunnel.yaml", () => {
     expect(backup.environment).toMatchObject({
       PGHOST: "postgres", PGUSER: "feito_backup", PGPASSWORD: "senha-backup",
       GARAGE_URL: "http://garage:3900/feito-attachments", GARAGE_ACCESS_KEY: "GK2", GARAGE_SECRET_KEY: "segredo-leitura",
-      BACKUP_S3_BUCKET: "feito-backup", RESTIC_PASSWORD: "senha-restic", BACKUP_TIME: "03:00", TZ: "UTC",
+      BACKUP_S3_URL: "https://conta.r2.cloudflarestorage.com/feito-backup", RESTIC_PASSWORD: "senha-restic", BACKUP_TIME: "03:00", TZ: "UTC",
       // No máximo um mês: 7 dias, 4 semanas e o fim do mês anterior.
       BACKUP_KEEP_DAILY: "7", BACKUP_KEEP_WEEKLY: "4", BACKUP_KEEP_MONTHLY: "2",
     });

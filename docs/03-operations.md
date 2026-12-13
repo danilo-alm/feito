@@ -258,8 +258,7 @@ Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no b
 | Variável | Padrão | Uso |
 | --- | --- | --- |
 | `COMPOSE_PROFILES` | | `backup` liga o serviço. |
-| `BACKUP_S3_ENDPOINT` | | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
-| `BACKUP_S3_BUCKET` | | Nome do bucket no R2. |
+| `BACKUP_S3_URL` | | URL do bucket, como o R2 a mostra: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com/feito-backup`. |
 | `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | | Credenciais S3 do token do R2. |
 | `RESTIC_PASSWORD` | gerada pelo `new-env.sh` | Chave do repositório Restic. Sem ela, o dump não abre. |
 | `GARAGE_BACKUP_ACCESS_KEY`, `GARAGE_BACKUP_SECRET_KEY` | geradas pelo `new-env.sh` | Chave de leitura do Garage. |
@@ -270,8 +269,8 @@ Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no b
 #### Ativar
 
 1. No painel da Cloudflare, crie um bucket R2, por exemplo `feito-backup`. Em **Settings → Object lifecycle rules**, acrescente uma regra que apague os objetos com prefixo `attachments/deleted/` depois de 45 dias. O prazo conta a partir da exclusão e precisa passar da idade do snapshot mais antigo, 31 dias com a retenção padrão: esse snapshot ainda cita os anexos excluídos depois dele. Se aumentar a retenção, aumente a regra na mesma medida.
-2. Em **R2 → Manage API tokens**, crie um token com **Object Read & Write** restrito a esse bucket. Copie o Access Key ID e o Secret Access Key e anote o Account ID, que forma o endpoint.
-3. Acrescente ao arquivo de ambiente `COMPOSE_PROFILES=backup` e preencha as variáveis `BACKUP_S3_*`. Guarde `RESTIC_PASSWORD` junto das KEKs, fora do host.
+2. Em **R2 → Manage API tokens**, crie um token com **Object Read & Write** restrito a esse bucket. Copie o Access Key ID e o Secret Access Key. A URL do bucket fica em **Settings** do bucket, em **S3 API**.
+3. Acrescente ao arquivo de ambiente `COMPOSE_PROFILES=backup` e preencha `BACKUP_S3_URL`, `BACKUP_S3_ACCESS_KEY` e `BACKUP_S3_SECRET_KEY`. Guarde `RESTIC_PASSWORD` junto das KEKs, fora do host.
 4. Registre no Garage a chave de leitura do backup. As chaves ficam nos metadados do Garage: repita este passo depois de restaurar em volumes novos.
 
    ```sh

@@ -36,7 +36,7 @@ garage bucket allow --read feito-attachments --key backup
 garage bucket allow --read --write "$stand_in" --key "$ATTACHMENT_ACCESS_KEY"
 
 common=(
-  -e BACKUP_S3_ENDPOINT=http://garage:3900 -e BACKUP_S3_BUCKET="$stand_in" -e BACKUP_S3_REGION=garage
+  -e BACKUP_S3_URL="http://garage:3900/$stand_in" -e BACKUP_S3_REGION=garage
   -e BACKUP_S3_ACCESS_KEY="$ATTACHMENT_ACCESS_KEY" -e BACKUP_S3_SECRET_KEY="$ATTACHMENT_SECRET_KEY"
   -e RESTIC_PASSWORD -e GARAGE_URL=http://garage:3900/feito-attachments -e PGHOST=postgres -e PGDATABASE=feito
 )
@@ -83,7 +83,7 @@ docker create --name "$restore_project-run" --network "${restore_project}_defaul
   --tmpfs /var/lib/feito-backup:uid=999,gid=999 "${common[@]}" \
   -e GARAGE_ACCESS_KEY="$ATTACHMENT_ACCESS_KEY" -e GARAGE_SECRET_KEY="$ATTACHMENT_SECRET_KEY" \
   -e PGUSER=postgres -e PGPASSWORD="$POSTGRES_BOOTSTRAP_PASSWORD" \
-  -e BACKUP_S3_ENDPOINT="http://$source_project-garage-1:3900" \
+  -e BACKUP_S3_URL="http://$source_project-garage-1:3900/$stand_in" \
   -e GARAGE_URL="http://$restore_project-garage-1:3900/feito-attachments" -e PGHOST="$restore_project-postgres-1" \
   "$image" restore latest >/dev/null
 # O "R2" fica na rede do projeto de origem, e o destino na do projeto restaurado: as duas redes

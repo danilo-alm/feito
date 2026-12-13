@@ -65,7 +65,7 @@ describe("new-env.sh", () => {
       [
         "# Backup no R2: ative com COMPOSE_PROFILES=backup e preencha o destino",
         "GARAGE_BACKUP_ACCESS_KEY", "GARAGE_BACKUP_SECRET_KEY", "RESTIC_PASSWORD",
-        "BACKUP_S3_ENDPOINT", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY", "BACKUP_S3_SECRET_KEY",
+        "BACKUP_S3_URL", "BACKUP_S3_ACCESS_KEY", "BACKUP_S3_SECRET_KEY",
       ].join("\n"),
       ["# Endereço do Garage para execução sem Docker", "GARAGE_PORT", "ATTACHMENT_STORAGE_URL"].join("\n"),
       [

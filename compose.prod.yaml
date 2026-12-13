@@ -31,8 +31,7 @@ x-attachment-env: &attachment-env
 # Destino do backup e chave do repositório Restic. Sem `:?`: o Compose interpola até os serviços
 # de perfis desligados, e o próprio serviço recusa rodar sem estes valores.
 x-backup-env: &backup-env
-  BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
-  BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+  BACKUP_S3_URL: ${BACKUP_S3_URL:-}
   BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
   BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
   BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
