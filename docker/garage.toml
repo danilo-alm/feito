@@ -18,6 +18,11 @@ compression_level = "none"
 rpc_bind_addr = "127.0.0.1:3901"
 rpc_public_addr = "127.0.0.1:3901"
 
+# Só a métrica e a saúde: sem admin_token, o resto da API de administração fica desligado, e a
+# porta não é publicada. O profile metrics do compose.prod.yaml repassa /metrics.
+[admin]
+api_bind_addr = "0.0.0.0:3903"
+
 [s3_api]
 s3_region = "garage"
 api_bind_addr = "0.0.0.0:3900"

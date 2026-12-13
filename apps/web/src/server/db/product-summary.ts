@@ -5,6 +5,7 @@ import { and, eq, exists, gt, inArray } from "drizzle-orm";
 import { referenceDate } from "@feito/core/domain/preferences";
 import { agendaDate, isActive, type Label } from "@feito/core/domain/product";
 import { logger } from "@/server/logger";
+import { countProjectionRead, setProductCacheSize } from "@/server/metrics";
 import type { Transaction } from "./client";
 import { productCache, usesLocalProductCache } from "./product-cache";
 import { withProductReader, type ProductReader } from "./product-crypto";
@@ -111,6 +112,9 @@ export async function readProductSummary<T>(
     if (!result) throw new Error("Conta indisponível.");
   }
 
+  countProjectionRead(projection, result.cache);
+  const cacheSize = productCache.size;
+  setProductCacheSize(cacheSize.entries, cacheSize.bytes);
   logger.info({
     operation: "product_projection_read", projection, cache: result.cache,
     domainQueriesAvoided: result.cache === "hit" || result.cache === "coalesced" ? result.value.domainQueries : 0,

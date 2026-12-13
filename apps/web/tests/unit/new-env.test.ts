@@ -67,6 +67,10 @@ describe("new-env.sh", () => {
         "GARAGE_BACKUP_ACCESS_KEY", "GARAGE_BACKUP_SECRET_KEY", "RESTIC_PASSWORD",
         "BACKUP_S3_URL", "BACKUP_S3_ACCESS_KEY", "BACKUP_S3_SECRET_KEY", "BACKUP_PING_URL",
       ].join("\n"),
+      [
+        "# Métricas para um Prometheus no mesmo host: ative com COMPOSE_PROFILES=metrics",
+        "POSTGRES_MONITORING_PASSWORD",
+      ].join("\n"),
       ["# Endereço do Garage para execução sem Docker", "GARAGE_PORT", "ATTACHMENT_STORAGE_URL"].join("\n"),
       [
         "# URLs do PostgreSQL para execução sem Docker",

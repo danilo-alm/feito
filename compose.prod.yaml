@@ -9,6 +9,7 @@
 # O Next.js e o PostgreSQL não publicam portas no host.
 # O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
 # O backup no R2 é opcional: COMPOSE_PROFILES=backup no arquivo de ambiente sobe o serviço `backup`.
+# Métricas para um Prometheus no mesmo host: COMPOSE_PROFILES=metrics (docs/03-operations.md).
 # As imagens latest são a release mais nova: a estável, ou a beta enquanto não houver estável.
 # FEITO_VERSION fixa uma versão publicada (0.14.0-beta). A tag main segue a branch main.
 name: feito
@@ -86,6 +87,8 @@ services:
       IMPORT_MAX_BYTES: ${IMPORT_MAX_BYTES:-}
       FEITO_PRODUCT_CACHE_MODE: ${FEITO_PRODUCT_CACHE_MODE:-revision}
       AUTH_CLIENT_IP_HEADER: x-real-ip
+      # /metrics em porta própria, só na rede do Compose (nunca passa pelo Caddy).
+      FEITO_METRICS_PORT: "9464"
       DOMAIN_DATABASE_URL: postgresql://feito_app:${POSTGRES_APP_PASSWORD:-}@postgres:5432/feito
       AUTH_DATABASE_URL: postgresql://feito_auth:${POSTGRES_AUTH_PASSWORD:-}@postgres:5432/feito
     read_only: true
@@ -184,6 +187,73 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Métricas para um Prometheus no mesmo host (perfil `metrics`). O gateway é o único serviço na
+  # rede compartilhada FEITO_METRICS_NETWORK (padrão metrics), criada antes por quem roda o
+  # Prometheus, com o alias feito-metrics; repassa /app, /caddy, /garage e /postgres.
+  metrics-gateway:
+    image: caddy:2.10-alpine
+    profiles: ["metrics"]
+    command: ["caddy", "run", "--config", "/etc/caddy/metrics.Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ./docker/metrics.Caddyfile:/etc/caddy/metrics.Caddyfile:ro
+    tmpfs:
+      - /data
+      - /config
+    read_only: true
+    # O binário do Caddy traz a capability de abrir portas baixas: sem ela, nem executa.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      default:
+      metrics:
+        aliases: [feito-metrics]
+    restart: unless-stopped
+
+  # Papel feito_monitoring só com pg_monitor (estatísticas, sem ler as tabelas). Idempotente: cria
+  # o papel se faltar e sincroniza a senha com POSTGRES_MONITORING_PASSWORD a cada subida.
+  metrics-role:
+    image: postgres:18
+    profiles: ["metrics"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ -z "$$POSTGRES_MONITORING_PASSWORD" ]; then
+          echo "Defina POSTGRES_MONITORING_PASSWORD" >&2
+          exit 1
+        fi
+        psql -v ON_ERROR_STOP=1 -v pw="$$POSTGRES_MONITORING_PASSWORD" <<'SQL'
+        SELECT 'CREATE ROLE feito_monitoring LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'feito_monitoring')\gexec
+        SELECT format('ALTER ROLE feito_monitoring WITH LOGIN PASSWORD %L', :'pw')\gexec
+        GRANT pg_monitor TO feito_monitoring;
+        GRANT CONNECT ON DATABASE feito TO feito_monitoring;
+        SQL
+    environment:
+      PGHOST: postgres
+      PGDATABASE: feito
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_BOOTSTRAP_PASSWORD:?Defina POSTGRES_BOOTSTRAP_PASSWORD}
+      POSTGRES_MONITORING_PASSWORD: ${POSTGRES_MONITORING_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    profiles: ["metrics"]
+    environment:
+      DATA_SOURCE_URI: postgres:5432/feito?sslmode=disable
+      DATA_SOURCE_USER: feito_monitoring
+      DATA_SOURCE_PASS: ${POSTGRES_MONITORING_PASSWORD:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      metrics-role:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   # Restauração numa instalação com volumes vazios, antes do primeiro `up`:
   #   docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" run --rm backup-restore restore latest
   # Usa o superusuário do bootstrap e a chave de escrita do app, que o serviço `backup` não recebe.
@@ -205,6 +275,11 @@ services:
         condition: service_healthy
       garage:
         condition: service_healthy
+
+networks:
+  metrics:
+    name: ${FEITO_METRICS_NETWORK:-metrics}
+    external: true
 
 volumes:
   pgdata:

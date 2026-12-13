@@ -59,6 +59,8 @@ Attachments are not part of the JSON backup, offline copies, or desktop sync. Th
 
 The optional `backup` service copies the whole database, covering every account, and all attachments to a Cloudflare R2 bucket once a day. The database dump goes to an encrypted Restic repository, and the attachments, already encrypted by the app, are mirrored as they are. Restoring brings back the whole installation, never a single account. To turn it on, create the bucket and an R2 token, add `COMPOSE_PROFILES=backup` and the `BACKUP_S3_*` variables to the environment file, and follow [Backup on Cloudflare R2](../../docs/03-operations.md#backup-no-cloudflare-r2). That section also covers restoring and upgrading an existing installation.
 
+To collect metrics with a Prometheus on the same host, add `metrics` to `COMPOSE_PROFILES` and follow [Metrics for Prometheus](../../docs/03-operations.md#métricas-para-o-prometheus).
+
 ## Update and stop
 
 Before updating, make sure there is a recent [backup](../../docs/03-operations.md#backup-no-cloudflare-r2), for example with `docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup run`. Then:

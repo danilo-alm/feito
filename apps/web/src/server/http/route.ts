@@ -6,6 +6,7 @@ import { KeyBudgetError } from "@/server/db/product-crypto";
 import { ApiError } from "@/server/errors";
 import { errorDiagnostics } from "@/server/error-diagnostics";
 import { logger } from "@/server/logger";
+import { observeRequest } from "@/server/metrics";
 
 const CACHE = "private, no-store";
 const MAX_JSON_BYTES = 16 * 1024;
@@ -123,11 +124,13 @@ export function route<Context extends unknown[]>(
     }
 
     response.headers.set("Cache-Control", CACHE);
+    const durationMs = performance.now() - start;
+    observeRequest(path, operation, response.status, durationMs / 1000);
     logger.info({
       requestId,
       route: path,
       operation,
-      durationMs: Math.round(performance.now() - start),
+      durationMs: Math.round(durationMs),
       status: response.status,
       code,
     });

@@ -154,6 +154,9 @@ BACKUP_S3_ACCESS_KEY=
 BACKUP_S3_SECRET_KEY=
 BACKUP_PING_URL=
 
+# Métricas para um Prometheus no mesmo host: ative com COMPOSE_PROFILES=metrics
+POSTGRES_MONITORING_PASSWORD=$(hex)
+
 # Endereço do Garage para execução sem Docker
 GARAGE_PORT=3900
 ATTACHMENT_STORAGE_URL=http://127.0.0.1:3900/feito-attachments
