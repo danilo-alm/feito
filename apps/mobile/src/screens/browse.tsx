@@ -51,7 +51,7 @@ export function BrowseScreen() {
         onCancelButtonPress: () => setSearch(""),
       },
       unstable_headerRightItems: () => [
-        { type: "button", label: t("Configurações"), icon: { type: "sfSymbol", name: "gearshape" }, onPress: () => stack.navigate("Settings") },
+        { type: "button", label: t("Ajustes"), icon: { type: "sfSymbol", name: "gearshape" }, onPress: () => stack.navigate("Settings") },
       ],
     });
   }, [stack, t]);

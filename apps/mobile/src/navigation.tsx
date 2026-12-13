@@ -26,8 +26,13 @@ export type Routes = {
   Label: { id: string; name: string };
   Task: { id: string; title: string };
   Completed: undefined;
-  Settings: undefined;
+  Settings: { section?: SettingsSection } | undefined;
 };
+
+/** The pages of Ajustes, as the web's settings sections. */
+export type SettingsSection = "geral" | "aparencia" | "ambiente" | "perfil";
+
+const SECTION_TITLES: Record<SettingsSection, string> = { geral: "Geral", aparencia: "Aparência", ambiente: "Ambiente", perfil: "Você" };
 
 export type StackNavigation = NativeStackNavigationProp<Routes>;
 export const useStack = () => useNavigation<StackNavigation>();
@@ -107,7 +112,9 @@ export function TabStack({ tab }: { tab: Tab }) {
           <Stack.Screen name="Project" component={ProjectScreen} options={({ route }) => ({ title: route.params.name })} />
           <Stack.Screen name="Label" component={LabelScreen} options={({ route }) => ({ title: route.params.name })} />
           <Stack.Screen name="Completed" component={CompletedScreen} options={{ title: t("Concluídas") }} />
-          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t("Configurações"), headerLargeTitle: false, headerTransparent: false }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={({ route }) => ({
+            title: t(route.params?.section ? SECTION_TITLES[route.params.section] : "Ajustes"),
+          })} />
           <Stack.Screen name="Task" component={TaskScreen} options={{
             // The screen draws its own sheet, as the web does: see `DetailSheet`.
             presentation: "transparentModal",

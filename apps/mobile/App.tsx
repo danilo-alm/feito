@@ -6,7 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { errorMessage } from "@feito/ui/client/api";
+import { applyDeviceSettings } from "./src/data/device-settings";
 import { startWorkspace } from "./src/data/workspace";
+
+applyDeviceSettings();
 import { Shell } from "./src/shell";
 import { useT } from "./src/ui/i18n";
 import { fonts, useColors } from "./src/ui/theme";
