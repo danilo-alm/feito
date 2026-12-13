@@ -2,12 +2,12 @@ import { Literata_400Regular, Literata_600SemiBold } from "@expo-google-fonts/li
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { errorMessage } from "@feito/ui/client/api";
 import { applyDeviceSettings } from "./src/data/device-settings";
-import { startWorkspace } from "./src/data/workspace";
+import { startWorkspace, workspace } from "./src/data/workspace";
 
 applyDeviceSettings();
 import { Shell } from "./src/shell";
@@ -18,6 +18,7 @@ export default function App() {
   const [loaded] = useFonts({
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Literata_400Regular, Literata_600SemiBold,
   });
+  const { epoch } = useSyncExternalStore(workspace.subscribe, workspace.getStatus);
   const [state, setState] = useState<"starting" | "ready" | "failed">("starting");
   const [failure, setFailure] = useState("");
   const start = useCallback(() => {
@@ -31,7 +32,7 @@ export default function App() {
       <StatusBar style="auto" />
       {!loaded || state === "starting" ? <Splash />
         : state === "failed" ? <Failure onRetry={start} detail={failure} />
-        : <Shell fallback={(retry, detail) => detail ? <Failure onRetry={retry} detail={detail} /> : <Splash />} />}
+        : <Shell key={epoch} fallback={(retry, detail) => detail ? <Failure onRetry={retry} detail={detail} /> : <Splash />} />}
     </SafeAreaProvider>
   );
 }
