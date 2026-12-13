@@ -9,7 +9,7 @@ import type { Workspace } from "./local";
 import type {
   Bridge, DesktopDraftRequest, DesktopReconcileRequest, DesktopReplayCommit, DesktopScopeRequest, RemoteSpaceMeta, SpaceMeta, SpaceWrite,
 } from "./desktop";
-import type { StoredDraft } from "@feito/ui/client/task-drafts";
+import type { StoredDraft } from "@feito/core/types";
 
 function applyLocalChanges(workspace: Workspace, changes: LocalChanges): Workspace {
   let next = changes.product ? applyChangeset(workspace, changes.product) : workspace;

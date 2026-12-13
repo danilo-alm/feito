@@ -5,8 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cacheScope, onCacheClear } from "./store";
 
-export type DraftFields = { title?: string; description?: string };
-export type StoredDraft = DraftFields & { savedAt: string };
+import type { DraftFields, StoredDraft } from "@feito/core/types";
 
 /** Armazenamento do espaço aberto. Uma leitura ou gravação de outra seleção não devolve nem grava nada. */
 export type DraftStore = {
@@ -86,7 +85,8 @@ export function readDraft(context: string) {
   return enqueue(cacheScope(), (target) => target.read(context)).then((draft) => draft ?? null);
 }
 
-if (typeof window !== "undefined") {
+// No React Native `window` existe sem eventos de página: o app nativo chama `flushDrafts` ao ir para o fundo.
+if (typeof document !== "undefined") {
   // Fechar a aba ou mandar o app para o fundo não espera os 500 ms.
   window.addEventListener("pagehide", () => void flushDrafts());
   document.addEventListener("visibilitychange", () => {

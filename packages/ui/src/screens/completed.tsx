@@ -7,7 +7,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Activity, CompletedEntry, CompletedPage, HistoryProject, PostponedPage, PostponedTask, TaskItem } from "@feito/core/types";
 import { api } from "../client/api";
 import {
-  addDays, dateLabel, dayOfMonth, daysInMonth, recurrenceLabel, monthStart, monthTitle, rangeLabel, shortDate, weekday, weekdayShort,
+  addDays, dateLabel, dayOfMonth, periodRange, recurrenceLabel, monthTitle, rangeLabel, shortDate, weekdayShort,
 } from "../client/dates";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
@@ -26,15 +26,6 @@ type Tab = "done" | "postponed";
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: "done", label: "O que foi feito" }, { id: "postponed", label: "O que vem sendo adiado" },
 ];
-
-function periodOf(mode: Mode, date: string): { from: string; to: string } {
-  if (mode === "week") {
-    const from = addDays(date, -((weekday(date) + 6) % 7));
-    return { from, to: addDays(from, 6) };
-  }
-  const from = monthStart(date);
-  return { from, to: addDays(from, daysInMonth(from) - 1) };
-}
 
 function datesBetween(from: string, to: string) {
   const dates: string[] = [];
@@ -121,10 +112,10 @@ function Done({ activity, project, projectFilter }: {
   const list = useRef<HTMLElement>(null);
   const today = app.reference;
 
-  const { from, to } = periodOf(mode, anchor ?? today);
+  const { from, to } = periodRange(mode, anchor ?? today);
   const last = earlier(to, today);
   const current = to >= today;
-  const before = periodOf(mode, addDays(from, -1));
+  const before = periodRange(mode, addDays(from, -1));
   const hasBefore = before.from >= activity.start;
   const page = useQuery<CompletedPage>(`history:completed:${from}:${last}`, () => api.views.completed(from, last));
   useReadReveal(page.data ? true : page.error ? undefined : false, { ref: list, key: `${from}:${last}`, selector: ":scope > :not(.done-all)" });

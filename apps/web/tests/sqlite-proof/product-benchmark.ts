@@ -1,9 +1,10 @@
 import type { BindingSpec, Database } from "@sqlite.org/sqlite-wasm";
-import type { BrowserProductRequest } from "../../src/browser/storage";
-import { createProfileStorage } from "../../src/browser/sqlite/profile-storage";
-import { createSqliteProduct } from "../../src/browser/sqlite/product";
-import { createSqliteStorage, queryFiles } from "../../src/browser/sqlite/storage";
+import type { ProfileProductRequest } from "@feito/core/sqlite/profile";
+import { createProfileStorage } from "@feito/core/sqlite/profile-storage";
+import { createSqliteProduct } from "@feito/core/sqlite/product";
+import { createSqliteStorage, queryFiles } from "@feito/core/sqlite/storage";
 import { benchmarkReplica, benchmarkUser, benchmarkWorkspace, type Mode } from "./product-scenarios";
+import { wasmDatabase } from "../../src/browser/sqlite/wasm-database";
 
 const encoder = new TextEncoder();
 const bytes = (text: string) => encoder.encode(text).length;
@@ -33,8 +34,8 @@ export function prepareProductBenchmark(db: Database, queries: Record<string, st
   const scopedQueries = Object.fromEntries(
     Object.entries(queryFiles).map(([key, file]) => [key, queries[file]]),
   ) as Parameters<typeof createSqliteStorage>[1];
-  const storage = createProfileStorage(observedDb, queries, location.origin);
-  const execute = createSqliteProduct(storage, createSqliteStorage(observedDb, scopedQueries));
+  const storage = createProfileStorage(wasmDatabase(observedDb), queries, location.origin);
+  const execute = createSqliteProduct(storage, createSqliteStorage(wasmDatabase(observedDb), scopedQueries));
   const workspace = benchmarkWorkspace(size);
   const spaceId = mode === "local" ? "local" : "account:" + benchmarkUser.id;
   if (mode === "queued") {
@@ -52,7 +53,7 @@ export function prepareProductBenchmark(db: Database, queries: Record<string, st
   if (taskRows !== size * (mode === "local" ? 1 : 2)) throw new Error(`Unexpected task count: ${taskRows}`);
 
   const totalChanges = () => Number(db.selectValue("SELECT total_changes()"));
-  return async (request: BrowserProductRequest) => {
+  return async (request: ProfileProductRequest) => {
     const before = totalChanges();
     sqliteJson.length = 0;
     measuring = true;

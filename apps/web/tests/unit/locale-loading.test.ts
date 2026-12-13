@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 beforeEach(() => {
   vi.resetModules();
+  vi.stubGlobal("window", {});
   vi.stubGlobal("document", { documentElement: { lang: "en" } });
   vi.stubGlobal("localStorage", { getItem: vi.fn(() => null), setItem: vi.fn() });
 });

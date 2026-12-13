@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
 import type { Operation } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
-import { createBrowserWorkspace } from "../../src/browser/workspace";
-import type { BrowserRecord, BrowserStorage, Selection, SpaceData } from "../../src/browser/storage";
+import { createProfileWorkspace } from "@feito/ui/client/workspace";
+import type { ProfileRecord, ProfileStore, Selection, SpaceData } from "@feito/core/sqlite/profile";
 
 const headers = { "Content-Type": "application/json" };
 const init = (method: string, body?: unknown) => ({ method, headers, body: JSON.stringify(body) });
@@ -17,8 +17,8 @@ function memoryStorage() {
   const records = new Map<string, SpaceData>();
   const key = () => selection.space.kind === "account" ? selection.space.user.id : selection.space.kind;
   let fail = false;
-  const storage: BrowserStorage = {
-    read: async () => structuredClone({ generation, selection, data: records.get(key()) } satisfies BrowserRecord),
+  const storage: ProfileStore = {
+    read: async () => structuredClone({ generation, selection, data: records.get(key()) } satisfies ProfileRecord),
     async commit(expected, update) {
       if (generation !== expected) return false;
       if (fail) {
@@ -106,7 +106,7 @@ function server() {
   };
 }
 
-type Controller = ReturnType<typeof createBrowserWorkspace>;
+type Controller = ReturnType<typeof createProfileWorkspace>;
 const login = (client: Controller, email = accountA.email) => client.fetch("/api/v1/auth/login", init("POST", { email, password: "sintética" }));
 const add = (client: Controller, title: string) => client.fetch("/api/v1/tasks", init("POST", { title }));
 async function title(client: Controller, id: string) {
@@ -119,9 +119,9 @@ describe("espaços no navegador", () => {
   it("reabre o espaço local, repete commits concorrentes e não confirma falha de quota", async () => {
     const persisted = memoryStorage();
     const options = { storage: persisted.storage, network: vi.fn() };
-    const first = createBrowserWorkspace(options);
+    const first = createProfileWorkspace(options);
     await first.openLocal("pt-BR");
-    const second = createBrowserWorkspace(options);
+    const second = createProfileWorkspace(options);
     await second.refresh();
 
     const [one, two] = await Promise.all([add(first, "Compras"), add(second, "Cozinha")]);
@@ -131,7 +131,7 @@ describe("espaços no navegador", () => {
 
     persisted.failNext();
     expect((await add(second, "Descartado")).status).toBe(503);
-    const reopened = createBrowserWorkspace(options);
+    const reopened = createProfileWorkspace(options);
     await reopened.refresh();
     expect(await title(reopened, a.id)).toBe("Compras");
     expect(await title(reopened, b.id)).toBe("Cozinha");
@@ -145,7 +145,7 @@ describe("espaços no navegador", () => {
     const remote = server();
     const uploads: { path: string; synced: number; init: RequestInit }[] = [];
     let hold = false;
-    const client = createBrowserWorkspace({
+    const client = createProfileWorkspace({
       storage,
       network: async (url, request) => {
         if (!url.endsWith("/attachments")) return remote.network(url, request);
@@ -174,7 +174,7 @@ describe("espaços no navegador", () => {
 
   it("não envia anexos do espaço sem conta", async () => {
     const network = vi.fn(async () => new Response(null, { status: 401 }));
-    const client = createBrowserWorkspace({ storage: memoryStorage().storage, network });
+    const client = createProfileWorkspace({ storage: memoryStorage().storage, network });
     await client.openLocal("pt-BR");
     const task = await (await add(client, "Local")).json() as { id: string };
     network.mockClear();
@@ -187,7 +187,7 @@ describe("espaços no navegador", () => {
     const persisted = memoryStorage();
     const remote = server();
     const options = { storage: persisted.storage, network: remote.network };
-    const first = createBrowserWorkspace(options);
+    const first = createProfileWorkspace(options);
     await first.refresh();
     expect((await login(first)).ok).toBe(true);
     await first.sync();
@@ -198,7 +198,7 @@ describe("espaços no navegador", () => {
     await first.sync();
     expect(first.getStatus()).toMatchObject({ pending: 1, sync: "error" });
 
-    const reopened = createBrowserWorkspace(options);
+    const reopened = createProfileWorkspace(options);
     await reopened.refresh();
     expect(await title(reopened, id)).toBe("Ação offline");
     await reopened.sync();
@@ -216,7 +216,7 @@ describe("espaços no navegador", () => {
     const locks = new Map<string, Promise<unknown>>();
     const open = () => {
       const others = () => tabs.filter((tab) => tab !== client);
-      const client: Controller = createBrowserWorkspace({
+      const client: Controller = createProfileWorkspace({
         storage: persisted.storage, network: remote.network,
         exclusive: (name, run) => {
           const next = (locks.get(name) ?? Promise.resolve()).then(run);
@@ -267,11 +267,11 @@ describe("espaços no navegador", () => {
     const persisted = memoryStorage();
     const remote = server();
     const options = { storage: persisted.storage, network: remote.network };
-    const first = createBrowserWorkspace(options);
+    const first = createProfileWorkspace(options);
     await first.refresh();
     await login(first);
     await first.sync();
-    const second = createBrowserWorkspace(options);
+    const second = createProfileWorkspace(options);
     await second.refresh();
     await second.sync();
     remote.offline();
@@ -285,7 +285,7 @@ describe("espaços no navegador", () => {
   it("preserva uma fila com sessão expirada e só a envia autenticada na conta de origem", async () => {
     const persisted = memoryStorage();
     const remote = server();
-    const client = createBrowserWorkspace({ storage: persisted.storage, network: remote.network });
+    const client = createProfileWorkspace({ storage: persisted.storage, network: remote.network });
     await client.refresh();
     await login(client);
     await client.sync();
@@ -313,10 +313,10 @@ describe("espaços no navegador", () => {
     const persisted = memoryStorage();
     const remote = server();
     const options = { storage: persisted.storage, network: remote.network };
-    const first = createBrowserWorkspace(options);
+    const first = createProfileWorkspace(options);
     const switched = vi.fn();
     const forgotten = vi.fn();
-    const second = createBrowserWorkspace({ ...options, onSwitch: switched, onForget: forgotten });
+    const second = createProfileWorkspace({ ...options, onSwitch: switched, onForget: forgotten });
     await first.openLocal("pt-BR");
     const localTask = await (await add(first, "Guardada localmente")).json();
     await login(first);
@@ -343,7 +343,7 @@ describe("espaços no navegador", () => {
     await first.sync();
     expect(persisted.records.has(accountA.id)).toBe(false);
 
-    const reopened = createBrowserWorkspace(options);
+    const reopened = createProfileWorkspace(options);
     await reopened.reconnect();
     expect(reopened.getStatus().space.kind).toBe("none");
     await reopened.openLocal("pt-BR");
@@ -356,7 +356,7 @@ describe("espaços no navegador", () => {
   it("importa Todoist, exporta CSV e restaura o backup no espaço sem conta", async () => {
     const persisted = memoryStorage();
     const network = vi.fn();
-    const client = createBrowserWorkspace({ storage: persisted.storage, network });
+    const client = createProfileWorkspace({ storage: persisted.storage, network });
     await client.openLocal("pt-BR");
     const csv = readFileSync(new URL("../fixtures/todoist/casa-nova.csv", import.meta.url), "utf8");
     const body = new Blob([JSON.stringify({ files: [{ name: "casa-nova.csv", content: csv }] })], {
@@ -381,7 +381,7 @@ describe("espaços no navegador", () => {
     expect(await exported.text()).toContain("Ligar para a companhia de luz");
 
     const backup = await client.fetch("/api/v1/export", init("GET"));
-    const restore = createBrowserWorkspace({ storage: memoryStorage().storage, network });
+    const restore = createProfileWorkspace({ storage: memoryStorage().storage, network });
     await restore.openLocal("pt-BR");
     request.headers["X-Operation-Id"] = crypto.randomUUID();
     request.body = await backup.blob();

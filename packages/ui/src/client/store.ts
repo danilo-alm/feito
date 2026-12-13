@@ -25,6 +25,13 @@ const pending = new Set<Layer>();
 const confirmed: Confirmation[] = [];
 const deferred = new Map<string, { promise: Promise<void>; resolve: () => void }>();
 
+export type Revalidate = (key: string) => boolean;
+const taskLists = /^(project|task|today|upcoming|label|search|history):/;
+/** Leituras a refazer depois de mudar projetos: navegação, arquivados, etiquetas e as listas de tarefas. */
+export const refreshProjects: Revalidate = (key) => key === "nav" || key === "archived" || key === "labels" || taskLists.test(key);
+/** Leituras a refazer depois de mudar etiquetas. */
+export const refreshLabels: Revalidate = (key) => key === "nav" || key === "labels" || taskLists.test(key);
+
 export function isTaskProjection(key: string) {
   return key === "nav" || key === "labels" || /^(project|task|today|upcoming|label|search):/.test(key);
 }

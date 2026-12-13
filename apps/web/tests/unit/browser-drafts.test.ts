@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createDraftStorage } from "../../src/browser/sqlite/drafts";
-import { createProfileStorage } from "../../src/browser/sqlite/profile-storage";
-import { migrateSqlite } from "../../src/browser/sqlite/storage";
+import { createDraftStorage } from "@feito/core/sqlite/drafts";
+import { createProfileStorage } from "@feito/core/sqlite/profile-storage";
+import { migrateSqlite } from "@feito/core/sqlite/storage";
+import { wasmDatabase } from "../../src/browser/sqlite/wasm-database";
 
 const root = new URL("../../../../packages/core/sqlite/", import.meta.url);
 const read = (folder: string) => Object.fromEntries(readdirSync(new URL(folder, root)).sort()
@@ -21,13 +22,13 @@ describe("rascunhos de tarefa no SQLite do navegador", () => {
   beforeAll(async () => { sqlite = await sqlite3InitModule(); });
   beforeEach(() => {
     db = new sqlite.oo1.DB();
-    migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-    profile = createProfileStorage(db, queries, "https://feito.invalid");
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    profile = createProfileStorage(wasmDatabase(db), queries, "https://feito.invalid");
     profile.initialize();
     expect(profile.commit(0, {
       selection: { epoch: ana.epoch, space: { kind: "account", user: { id: "ana", email: "ana@feito.invalid" } }, discoverSession: false },
     })).toBe(true);
-    drafts = createDraftStorage(db, queries);
+    drafts = createDraftStorage(wasmDatabase(db), queries);
   });
   afterEach(() => db?.close());
 

@@ -1,12 +1,8 @@
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
-import { queueEntries } from "@feito/core/product/queue-entries";
-import { ReplicaSyncError } from "@feito/core/product/replica";
-import { accountReplica, type BrowserClaim, type BrowserReconcileResult, type BrowserReconcileUpdate } from "../storage";
-import { createProfileStorage } from "./profile-storage";
-import { createSqliteStorage, migrateSqlite, queryFiles } from "./storage";
-import { createSqliteProduct } from "./product";
-import { createDraftStorage } from "./drafts";
+import { createSqliteProfile } from "@feito/core/sqlite/profile-store";
+import { migrateSqlite } from "@feito/core/sqlite/storage";
 import type { StorageRequest, StorageResponse, StorageValue } from "./protocol";
+import { wasmDatabase } from "./wasm-database";
 
 declare const sqliteMigrations: string[];
 declare const sqliteQueries: Record<string, string>;
@@ -42,47 +38,10 @@ async function open() {
   void removeLegacyOpfsDatabase();
   try {
     db.exec("PRAGMA busy_timeout = 150; PRAGMA synchronous = FULL;");
-    await retryBusy(() => migrateSqlite(db, sqlite.version.libVersionNumber, sqliteMigrations));
-    const storage = createProfileStorage(db, sqliteQueries, location.origin);
+    await retryBusy(() => migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, sqliteMigrations));
+    const storage = createSqliteProfile(wasmDatabase(db), sqliteQueries, location.origin);
     if (!await retryBusy(() => storage.summary())) await retryBusy(() => storage.initialize());
-    const scoped = createSqliteStorage(db, Object.fromEntries(
-      Object.entries(queryFiles).map(([key, file]) => [key, sqliteQueries[file]]),
-    ) as Parameters<typeof createSqliteStorage>[1]);
-    return {
-      ...storage, product: createSqliteProduct(storage, scoped), draft: createDraftStorage(db, sqliteQueries),
-      queue() {
-        const record = storage.read();
-        const replica = record && accountReplica(record);
-        return replica ? queueEntries(replica) : [];
-      },
-      claim(epoch: string, done: readonly string[]): BrowserClaim | undefined {
-        const before = storage.summary();
-        if (!before) return undefined;
-        const claim = before.spaceId ? scoped.claimOperation({ spaceId: before.spaceId, epoch }, done) : undefined;
-        return { operation: claim?.operation, advanced: !!claim?.advanced, summary: storage.summary() ?? before };
-      },
-      async reconcile(epoch: string, update: BrowserReconcileUpdate): Promise<BrowserReconcileResult> {
-        const before = storage.summary();
-        if (!before?.spaceId || before.selection.epoch !== epoch || before.selection.space.kind !== "account") {
-          return { conflict: true };
-        }
-        try {
-          const outcome = await scoped.reconcileReplica({ spaceId: before.spaceId, epoch }, update);
-          if (outcome === "conflict") return { conflict: true };
-          return { applied: outcome.applied, summary: storage.summary() ?? before };
-        } catch (error) {
-          if (error instanceof ReplicaSyncError) {
-            return {
-              syncError: {
-                state: error.state, message: error.message,
-                blocked: error.blocked, identityChanged: error.identityChanged,
-              },
-            };
-          }
-          throw error;
-        }
-      },
-    };
+    return storage;
   } catch (error) {
     db.close();
     throw error;

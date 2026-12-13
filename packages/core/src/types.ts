@@ -515,3 +515,7 @@ export type FocusHistory = {
   projects: HistoryProject[];
   sessions: FocusSessionSummary[];
 };
+
+/** Título e descrição de uma tarefa sendo criada ou editada, guardados só no dispositivo até salvar. */
+export type DraftFields = { title?: string; description?: string };
+export type StoredDraft = DraftFields & { savedAt: string };

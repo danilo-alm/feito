@@ -8,10 +8,11 @@ import { clearScrollPositions } from "@feito/ui/client/scroll-memory";
 import { forgetRoute } from "@feito/ui/client/last-route";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
-import { configureDrafts, type StoredDraft } from "@feito/ui/client/task-drafts";
+import type { StoredDraft } from "@feito/core/types";
+import { configureDrafts } from "@feito/ui/client/task-drafts";
 import { clearInlineCreateQueues } from "@feito/ui/components/task-editor";
 import { createBrowserSqliteStorage } from "./sqlite/client";
-import { createBrowserWorkspace, initialStatus, type SyncReport } from "./workspace";
+import { createProfileWorkspace, initialStatus, type SyncReport } from "@feito/ui/client/workspace";
 
 const channelName = "feito:browser:changed";
 let channel: BroadcastChannel | undefined;
@@ -70,7 +71,7 @@ function network(url: string, init: ApiInit): Promise<Response> {
 
 const storage = createBrowserSqliteStorage(process.env.FEITO_SQLITE_WORKER!);
 
-export const workspace = createBrowserWorkspace({
+export const workspace = createProfileWorkspace({
   network,
   storage,
   exclusive: async (name, run) => await (navigator.locks ? navigator.locks.request("feito:browser:" + name, run) : run()),
@@ -81,7 +82,7 @@ export const workspace = createBrowserWorkspace({
   onForget: (userId) => forgetRoute(`account:${userId}`),
 });
 
-export function useBrowserStatus() {
+export function useWorkspaceStatus() {
   return useSyncExternalStore(workspace.subscribe, workspace.getStatus, () => initialStatus);
 }
 

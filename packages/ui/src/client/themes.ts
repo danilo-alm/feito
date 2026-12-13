@@ -1,4 +1,6 @@
-import { DARK_THEMES, LIGHT_THEMES, type Accent, type DarkTheme, type LightTheme, type Preferences } from "@feito/core/types";
+import {
+  ACCENTS, DARK_THEMES, isHexAccent, LIGHT_THEMES, type Accent, type DarkTheme, type LightTheme, type Preferences, type PresetAccent,
+} from "@feito/core/types";
 
 export type ThemeName = LightTheme | DarkTheme;
 /** `contentWidth`: largura máxima, em pixels, da coluna principal das telas. `fontSize`: tamanho do texto base, em pixels, neste aparelho. */
@@ -55,3 +57,53 @@ export const themeName = (theme: ThemeName, t: (text: string) => string) => isFe
 export const chosenLight = (appearance: Appearance): LightTheme => appearance.lightTheme ?? "feito-light";
 export const chosenDark = (appearance: Appearance): DarkTheme => appearance.darkTheme ?? "feito-dark";
 export const chosenAccent = (appearance: Appearance): Accent => appearance.accent ?? "green";
+
+/** Nomes das cores de destaque prontas, como chaves do catálogo. */
+export const ACCENT_NAMES: Record<PresetAccent, string> = {
+  green: "Verde",
+  teal: "Verde-azulado",
+  mint: "Verde menta",
+  lime: "Verde limão",
+  cyan: "Ciano",
+  sky: "Azul céu",
+  blue: "Azul",
+  indigo: "Índigo",
+  violet: "Violeta",
+  lavender: "Lavanda",
+  purple: "Roxo",
+  magenta: "Magenta",
+  pink: "Rosa",
+  red: "Vermelho",
+  coral: "Coral",
+  orange: "Laranja",
+  terracotta: "Terracota",
+  amber: "Âmbar",
+  yellow: "Amarelo",
+  graphite: "Grafite",
+};
+
+/** As cores de destaque oferecidas nos ajustes; grafite fica de fora. */
+export const PICKABLE_ACCENTS = ACCENTS.filter((accent) => accent !== "graphite");
+
+/**
+ * A aparência guardada no aparelho, lida de JSON. Valores desconhecidos voltam ao padrão, campo a campo,
+ * para que um tema que deixou de existir não leve as outras escolhas junto.
+ */
+export function parseAppearance(value: string | null): Appearance {
+  let saved: Partial<Record<keyof Appearance, unknown>> | null = null;
+  try {
+    saved = JSON.parse(value ?? "null");
+  } catch {
+    // Valor corrompido: segue o sistema.
+  }
+  if (!saved || typeof saved !== "object") return { theme: "system" };
+  const number = (field: unknown) => typeof field === "number" && Number.isFinite(field) ? field : undefined;
+  return {
+    theme: saved.theme === "light" || saved.theme === "dark" ? saved.theme : "system",
+    lightTheme: LIGHT_THEMES.find((theme) => theme === saved.lightTheme),
+    darkTheme: DARK_THEMES.find((theme) => theme === saved.darkTheme),
+    accent: isHexAccent(saved.accent) ? saved.accent : ACCENTS.find((accent) => accent === saved.accent),
+    contentWidth: number(saved.contentWidth),
+    fontSize: number(saved.fontSize),
+  };
+}

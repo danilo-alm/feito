@@ -6,7 +6,7 @@
 
 O Feito é um aplicativo web de tarefas pessoais para auto-hospedagem. A interface segue o idioma do navegador ou do sistema e usa inglês quando ele não é oferecido. Ela reúne Caixa de entrada, Hoje, Em breve, projetos em Lista e Painel, subtarefas, etiquetas, busca, recorrência e importação e exportação. O cadastro é fechado e cada conta tem seu próprio tenant no banco.
 
-O monorepo reúne o web em [apps/web](apps/web) e o desktop Tauri em [apps/desktop](apps/desktop). O desktop funciona com um espaço local ou sincroniza com uma instalação Feito por HTTPS. Os pacotes [@feito/core](packages/core) e [@feito/ui](packages/ui) são a fonte comum. Leia o [AGENTS.md do desktop](apps/desktop/AGENTS.pt-br.md) ao trabalhar em Tauri ou nos espaços. A landing page pública, em [apps/landing](apps/landing), é estática e usa as telas do desktop na demo.
+O monorepo reúne o web em [apps/web](apps/web), o desktop Tauri em [apps/desktop](apps/desktop) e o app mobile Expo/React Native em [apps/mobile](apps/mobile). O desktop e o mobile funcionam com um espaço local ou sincronizam com uma instalação Feito por HTTPS. Os pacotes [@feito/core](packages/core) e [@feito/ui](packages/ui) são a fonte comum dos três apps. Leia o [AGENTS.md do desktop](apps/desktop/AGENTS.pt-br.md) ao trabalhar em Tauri ou nos espaços, e o [AGENTS.md do mobile](apps/mobile/AGENTS.pt-br.md) ao trabalhar em Expo/React Native. A landing page pública, em [apps/landing](apps/landing), é estática e usa as telas do desktop na demo.
 
 Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Router, React e TypeScript. A API usa Zod, Better Auth e Drizzle, com criptografia de envelope no servidor. Os testes usam Vitest e Playwright. Consulte `package.json`, `.node-version` e `pnpm-lock.yaml` para as versões adotadas.
 
@@ -14,7 +14,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 
 | Área | Caminho |
 | --- | --- |
-| Telas e navegação | [Rotas web](apps/web/src/app), [telas compartilhadas](packages/ui/src/screens), [entrada desktop](apps/desktop/src/main.tsx) |
+| Telas e navegação | [Rotas web](apps/web/src/app), [telas compartilhadas](packages/ui/src/screens), [entrada desktop](apps/desktop/src/main.tsx), [telas mobile](apps/mobile/src/screens) |
 | Estilos, componentes e animação | [globals.css](packages/ui/src/globals.css), [ui.tsx](packages/ui/src/components/ui.tsx), [motion.tsx](packages/ui/src/components/motion.tsx) |
 | Cliente HTTP, cache e mutações otimistas | [Cliente compartilhado](packages/ui/src/client), [tipos compartilhados](packages/core/src/types.ts) |
 | Agenda, recorrência e hierarquia | [Domínio](packages/core/src/domain), [validação](packages/core/src/validation), [serviços de produto](packages/core/src/product) |
@@ -26,11 +26,12 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 - O Feito está em beta e só o mantenedor usa. Não acrescente precauções para instalações, versões ou clientes antigos sem perguntar antes: camadas de compatibilidade, fallbacks, leitura de formatos antigos ou recursos opcionais ou desligados por padrão para que configurações anteriores continuem funcionando. Implemente para a versão atual e diga o que precisa mudar na instalação existente. Isso também vale para o desktop e prevalece sobre outras orientações de compatibilidade. Não autoriza perder dados já gravados: migre-os ou pergunte antes de descartá-los.
 - Quando alterar um contrato, ajuste os tipos, os chamadores, os testes e a documentação correspondente.
 - As regras de produto rodam no servidor (PostgreSQL) e nos clientes (SQLite) pelo mesmo `ProductPort`. Antes de acrescentar um campo de tarefa ou um comando, leia o [guia do motor de produto](docs/07-product-engine.md): ele lista cada lugar que precisa mudar, inclusive as consultas SQLite, a lista de migrações do desktop, a fila de sincronização e o teste de mutações por escopo.
-- Ao alterar módulos compartilhados, confira os adaptadores e testes dos dois apps. As dependências seguem de apps/web e apps/desktop para @feito/ui e @feito/core, e de @feito/ui para @feito/core. A navegação, persistência e geração de IDs entram pelos adaptadores. Confirme as rotas `/api/v1/desktop-sync` e `/api/v1/product-events` e as migrações ao validar uma instalação integrada.
+- Ao alterar módulos compartilhados, confira os adaptadores e testes de web, desktop e mobile. As dependências seguem de `apps/web`, `apps/desktop` e `apps/mobile` para `@feito/ui` e `@feito/core`, e de `@feito/ui` para `@feito/core`. A navegação, a persistência, o armazenamento do aparelho e a geração de IDs entram pelos adaptadores. Confirme as rotas `/api/v1/desktop-sync` e `/api/v1/product-events` e as migrações ao validar uma instalação integrada.
 
 ## Frontend
 
 - Quando o usuário pedir uma mudança na interface sem especificar web ou desktop, implemente-a nos dois apps. Sempre que possível, use o mesmo componente compartilhado em `packages/ui`, mantendo a interface e o comportamento consistentes entre web e desktop.
+- Compartilhe toda lógica sem DOM entre web, desktop e mobile: o React Native não renderiza componentes DOM/CSS de `packages/ui/src/components` nem `packages/ui/src/screens`, então mantenha regras puras, modelos de tela, tabelas de opções, helpers, arte/geometria/movimento, abstração de armazenamento do aparelho (`packages/ui/src/client/device-storage.ts`) e orquestração das ações de tarefa (`packages/ui/src/client/task-actions.ts`) em `packages/ui/src/client/` (ou `packages/core`), sem assumir globais do navegador (`window`, `document`, `localStorage`, Web Audio) no momento do import. Não duplique regras puras, presets, chaves de i18n nem fluxos de ação em `apps/mobile`; extraia-os para `packages/ui/src/client/` com hosts/armazenamento injetáveis e consuma-os no web, desktop e mobile. Ao mudar tokens de tema em `packages/ui/src/globals.css`, regenere os temas do mobile com `pnpm --filter @feito/mobile themes`.
 - Reutilize os tokens de cores, tipografia, foco e movimento de `globals.css`. Use os componentes comuns de `ui.tsx` e os mecanismos de presença e reordenação de `motion.tsx` nas interações que aparecem, somem ou mudam de posição.
 - Para mudanças visuais ou de interação, confira a tela em um navegador nas larguras de desktop e celular. Considere os temas claro e escuro, navegação por teclado e por toque e movimento reduzido. Preserve o conteúdo e a ordem de foco em transições e reordenações.
 - Use controles semânticos com nomes acessíveis e foco visível. Preserve o foco inicial e o retorno do foco em diálogos e menus. Mantenha alternativas por teclado ou menu para ações de arraste.
@@ -80,6 +81,7 @@ As skills dos agentes ficam em [.agents/skills](.agents/skills), no formato aber
 
 - Ao corrigir um bug, crie um teste de regressão na camada que reproduz o comportamento incorreto e confirme a correção.
 - Para mudanças relevantes, execute os testes diretamente ligados ao comportamento alterado antes de concluir. Inclua as outras camadas quando forem afetadas. Se faltar cobertura adequada, adicione um teste quando possível.
+- Ao alterar `@feito/core`, `@feito/ui/src/client`, `@feito/ui/src/i18n` ou `packages/ui/src/globals.css`, rode também `pnpm --filter @feito/mobile typecheck` (ou `pnpm typecheck` no workspace) e confira `pnpm --filter @feito/mobile themes -- --check` se tokens de tema mudarem.
 - Use dados sintéticos e o PostgreSQL descartável de integração. Em testes de concorrência, controle a ordem das operações. No Playwright, prefira seletores semânticos e asserções sobre o estado observável a esperas fixas.
 - Na entrega, informe quais verificações passaram e quais ficaram pendentes, com o motivo. Para mudanças só de documentação, revise o diff, os links e a correspondência com o código e as ferramentas do projeto.
 

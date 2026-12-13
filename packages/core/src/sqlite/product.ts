@@ -1,6 +1,6 @@
-import { entityId } from "@feito/core/validation/product";
-import { canSync } from "@feito/core/product/replica";
-import type { BrowserProductRequest, BrowserProductResult } from "../storage";
+import { entityId } from "../validation/product";
+import { canSync } from "../product/replica";
+import type { ProfileProductRequest, ProfileProductResult } from "./profile";
 import type { createProfileStorage } from "./profile-storage";
 import type { createSqliteStorage } from "./storage";
 
@@ -8,7 +8,7 @@ export function createSqliteProduct(
   storage: ReturnType<typeof createProfileStorage>,
   scoped: ReturnType<typeof createSqliteStorage>,
 ) {
-  return async function execute(request: BrowserProductRequest): Promise<BrowserProductResult> {
+  return async function execute(request: ProfileProductRequest): Promise<ProfileProductResult> {
     const { epoch, read, method, path, authoredAt, body, taskChanges } = request;
     for (let attempt = 0; attempt < 8; attempt++) {
       const summary = storage.summary();

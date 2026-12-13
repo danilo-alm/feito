@@ -1,13 +1,13 @@
-import type { Database } from "@sqlite.org/sqlite-wasm";
-import type { StoredDraft } from "@feito/ui/client/task-drafts";
-import type { BrowserDraftRequest } from "../storage";
+import type { SqliteDatabase } from "./database";
+import type { StoredDraft } from "../types";
+import type { ProfileDraftRequest } from "./profile";
 
 /** Rascunhos esquecidos há mais tempo que isso saem na próxima gravação. */
 export const DRAFT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Rascunhos de tarefa do espaço aberto. As consultas conferem a seleção: outra conta não lê nem grava. */
-export function createDraftStorage(db: Database, queries: Record<string, string>) {
-  return (request: BrowserDraftRequest): StoredDraft | null => {
+export function createDraftStorage(db: SqliteDatabase, queries: Record<string, string>) {
+  return (request: ProfileDraftRequest): StoredDraft | null => {
     const { spaceId, epoch, context } = request;
     if (request.kind === "read") {
       const row = db.selectObject(queries["task-draft-read.sql"], [spaceId, epoch, context]);

@@ -11,7 +11,8 @@ import { dateInSentence, dateLabel, dayOfMonth, dueTone, recurrenceLabel, timeRa
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
-import { useTaskDraft, type DraftFields } from "../client/task-drafts";
+import type { DraftFields } from "@feito/core/types";
+import { useTaskDraft } from "../client/task-drafts";
 import type { EditTask, Label, TaskDetail as Detail } from "@feito/core/types";
 import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";

@@ -6,14 +6,15 @@ import { useT } from "./language";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   addDays, dateLabel, dayMonth, dayMonthLong, dayOfMonth, daysBetween, daysInMonth, dueTone, durationLabel, formatTime, longDate, monthHeading,
-  monthShort, monthStart, nextWeek, parseDueInput, recurrenceLabel, shortDate, timeRange, timeSuggestions, clockNow,
+  monthShort, monthStart, parseDueInput, recurrenceLabel, shortDate, timeRange, timeSuggestions, clockNow,
   durationAmount, durationUnit, parseDuration, timeEnd, type DurationUnit,
-  weekday, weekdayLong, weekdayShort, weekend, weekHead,
+  weekday, weekdayLong, weekdayShort, weekHead,
 } from "../client/dates";
 import { moveFocus } from "../client/focus-modality";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
 import { useQuery } from "../client/store";
+import { PRIORITY_NAMES, quickDates, REPEAT_PRESETS } from "../client/task-options";
 import type { Frequency, Label, Priority, ProjectPage, RecurrenceOptions } from "@feito/core/types";
 import { useApp } from "./app";
 import {
@@ -25,9 +26,7 @@ import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
 import { Popover, ReadFallback, useIsMobile, useIsTouch, useSheet } from "./ui";
 
-export const PRIORITY_NAMES: Record<Priority, string> = {
-  1: "Prioridade 1", 2: "Prioridade 2", 3: "Prioridade 3", 4: "Sem prioridade",
-};
+export { PRIORITY_NAMES };
 
 export function PriorityMenu({ value, onPick }: { value: Priority; onPick: (priority: Priority) => void }) {
   const t = useT();
@@ -67,13 +66,14 @@ export function RepeatMenu({ value, date, onPick, onCustom }: {
   const t = useT();
   const sheet = !!useSheet();
   const custom = !!value && isCustom(value);
-  const presets: { frequency: Frequency; label: string; hint: string }[] = [
-    { frequency: "daily", label: t("Todo dia"), hint: "" },
-    { frequency: "weekly", label: t("Toda semana"), hint: weekdayLong(date) },
-    { frequency: "weekdays", label: t("Todo dia útil"), hint: `(${weekdayShort(MONDAY)} - ${weekdayShort(FRIDAY)})` },
-    { frequency: "monthly", label: t("Todo mês"), hint: t("no dia {0}", [dayOfMonth(date)]) },
-    { frequency: "yearly", label: t("Todo ano"), hint: t("em {0}", [dayMonthLong(date)]) },
-  ];
+  const hints: Record<Frequency, string> = {
+    daily: "",
+    weekly: weekdayLong(date),
+    weekdays: `(${weekdayShort(MONDAY)} - ${weekdayShort(FRIDAY)})`,
+    monthly: t("no dia {0}", [dayOfMonth(date)]),
+    yearly: t("em {0}", [dayMonthLong(date)]),
+  };
+  const presets = REPEAT_PRESETS.map(({ frequency, label }) => ({ frequency, label: t(label), hint: hints[frequency] }));
   const option = (key: string, selected: boolean, label: string, hint: string, onClick: () => void, icon = <IconRepeat />) => (
     <button key={key} type="button" role="option" aria-selected={selected} className="mi" onClick={onClick}>
       {sheet && icon}
@@ -681,12 +681,15 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
   const typed = text.trim() ? parseDueInput(text, reference) : null;
   const pick = (date: string | null) => { onPick(date); onClose(); };
 
-  const options = [
-    { label: t("Hoje"), date: reference, icon: <IconCalendarDay day={dayOfMonth(reference)} />, className: "c-today" },
-    { label: t("Amanhã"), date: addDays(reference, 1), icon: <IconSun />, className: "c-tomorrow" },
-    { label: sheet ? t("Fim de semana") : t("Este fim de semana"), date: weekend(reference), icon: <IconSofa />, className: "c-weekend" },
-    { label: t("Próxima semana"), date: nextWeek(reference), icon: <IconNextWeek />, className: "c-week", full: true },
-  ];
+  const looks = {
+    today: { icon: <IconCalendarDay day={dayOfMonth(reference)} />, className: "c-today" },
+    tomorrow: { icon: <IconSun />, className: "c-tomorrow" },
+    weekend: { icon: <IconSofa />, className: "c-weekend" },
+    nextWeek: { icon: <IconNextWeek />, className: "c-week", full: true },
+  };
+  const options = quickDates(reference).map(({ key, label, date }) => ({
+    ...looks[key], date, label: key === "weekend" && !sheet ? t("Este fim de semana") : t(label),
+  }));
 
   // Na folha, "Sem vencimento" vai para o pé, abaixo do calendário.
   const clear = (

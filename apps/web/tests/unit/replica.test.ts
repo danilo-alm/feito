@@ -6,7 +6,8 @@ import {
   canSync, claimOperation, downloadReplica, executeQueued, queueOperation, reconcileReplica, ReplicaSyncError, synchronizeReplica,
   type Operation, type Replica, type SnapshotChanges, type SyncReply, type SyncRequest,
 } from "@feito/core/product/replica";
-import { createSqliteStorage, migrateSqlite, queryFiles } from "../../src/browser/sqlite/storage";
+import { createSqliteStorage, migrateSqlite, queryFiles } from "@feito/core/sqlite/storage";
+import { wasmDatabase } from "../../src/browser/sqlite/wasm-database";
 
 const user = { id: "395e9c59-e425-4554-872c-86d9dfcdaeca", email: "ana@feito.test" };
 const other = { id: "f31dfa86-5de4-40e0-881c-ec0d72ba9fc3", email: "bea@feito.test" };
@@ -430,8 +431,8 @@ describe("reconciliação em SQL contra o oráculo em memória", () => {
     const sqlite = await sqlite3InitModule();
     const db = new sqlite.oo1.DB(":memory:", "ct");
     try {
-      migrateSqlite(db, sqlite.version.libVersionNumber, migrations);
-      const store = createSqliteStorage(db, queries);
+      migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+      const store = createSqliteStorage(wasmDatabase(db), queries);
       const rand = prng(20261205);
       const pick = <T>(items: readonly T[]) => items[Math.floor(rand() * items.length)];
       const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;

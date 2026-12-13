@@ -6,7 +6,7 @@
 
 Feito is a self-hosted personal task web app. Its interface follows the browser or system language, falls back to English, and includes Inbox, Today, Upcoming, projects in List and Board views, subtasks, labels, search, recurring tasks, and import and export. Registration is closed, and each account has its own database tenant.
 
-The monorepo contains the web app in [apps/web](apps/web) and the Tauri desktop app in [apps/desktop](apps/desktop). The desktop app works with a local workspace or syncs with a Feito installation over HTTPS. The [@feito/core](packages/core) and [@feito/ui](packages/ui) packages are the shared source. Read the [desktop AGENTS.md](apps/desktop/AGENTS.md) when working on Tauri or workspaces. The public landing page in [apps/landing](apps/landing) is static and reuses the desktop app's screens for its demo.
+The monorepo contains the web app in [apps/web](apps/web), the Tauri desktop app in [apps/desktop](apps/desktop), and the Expo/React Native mobile app in [apps/mobile](apps/mobile). The desktop and mobile apps work with a local workspace or sync with a Feito installation over HTTPS. The [@feito/core](packages/core) and [@feito/ui](packages/ui) packages are the shared source across all three apps. Read the [desktop AGENTS.md](apps/desktop/AGENTS.md) when working on Tauri or workspaces, and the [mobile AGENTS.md](apps/mobile/AGENTS.md) when working on Expo/React Native. The public landing page in [apps/landing](apps/landing) is static and reuses the desktop app's screens for its demo.
 
 Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App Router, React, and TypeScript. The API uses Zod, Better Auth, and Drizzle, with server-side envelope encryption. Tests use Vitest and Playwright. See `package.json`, `.node-version`, and `pnpm-lock.yaml` for the versions in use.
 
@@ -14,7 +14,7 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 
 | Area | Path |
 | --- | --- |
-| Screens and navigation | [Web routes](apps/web/src/app), [shared screens](packages/ui/src/screens), [desktop entry point](apps/desktop/src/main.tsx) |
+| Screens and navigation | [Web routes](apps/web/src/app), [shared screens](packages/ui/src/screens), [desktop entry point](apps/desktop/src/main.tsx), [mobile screens](apps/mobile/src/screens) |
 | Styles, components, and animation | [globals.css](packages/ui/src/globals.css), [ui.tsx](packages/ui/src/components/ui.tsx), [motion.tsx](packages/ui/src/components/motion.tsx) |
 | HTTP client, cache, and optimistic mutations | [Shared client](packages/ui/src/client), [shared types](packages/core/src/types.ts) |
 | Scheduling, recurrence, and hierarchy | [Domain](packages/core/src/domain), [validation](packages/core/src/validation), [product services](packages/core/src/product) |
@@ -26,11 +26,12 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 - Feito is in beta and its maintainer is the only user. Do not add precautions for old installations, versions, or clients without asking first: compatibility layers, fallbacks, reading of old formats, or features made optional or off by default so that earlier setups keep working. Build for the current version and say what must change in the existing installation. This also applies to the desktop app and takes precedence over other compatibility guidance. It does not allow losing stored data: migrate it, or ask before discarding it.
 - When changing a contract, update the types, callers, tests, and corresponding documentation.
 - Product rules run on the server (PostgreSQL) and on the clients (SQLite) through the same `ProductPort`. Before adding a task field or a command, read the [product engine guide](docs/07-product-engine.md): it lists every place that must change, including the SQLite queries, the desktop migration list, the sync queue, and the scoped-mutation test.
-- When changing shared modules, check the adapters and tests for both apps. Dependencies run from apps/web and apps/desktop to @feito/ui and @feito/core, and from @feito/ui to @feito/core. Navigation, persistence, and ID generation are supplied through adapters. Check the `/api/v1/desktop-sync` and `/api/v1/product-events` routes and migrations when validating an integrated installation.
+- When changing shared modules, check the adapters and tests for web, desktop, and mobile. Dependencies run from `apps/web`, `apps/desktop`, and `apps/mobile` to `@feito/ui` and `@feito/core`, and from `@feito/ui` to `@feito/core`. Navigation, persistence, device storage, and ID generation are supplied through adapters. Check the `/api/v1/desktop-sync` and `/api/v1/product-events` routes and migrations when validating an integrated installation.
 
 ## Frontend
 
 - When the user requests an interface change without specifying web or desktop, implement it in both apps. Whenever possible, use the same shared component in `packages/ui`, keeping the interface and behavior consistent across web and desktop.
+- Share non-DOM logic across web, desktop, and mobile: React Native cannot render DOM/CSS components from `packages/ui/src/components` or `packages/ui/src/screens`, so keep pure domain/view-model logic, option tables, helpers, art/geometry/motion, device-storage access (`packages/ui/src/client/device-storage.ts`), and task action orchestration (`packages/ui/src/client/task-actions.ts`) in `packages/ui/src/client/` (or `packages/core`) without assuming browser globals (`window`, `document`, `localStorage`, Web Audio) at import time. Do not duplicate pure rules, presets, i18n keys, or action flows inside `apps/mobile`; extract them into `packages/ui/src/client/` with injectable hosts/storage and consume them from web, desktop, and mobile. When changing theme tokens in `packages/ui/src/globals.css`, regenerate mobile themes with `pnpm --filter @feito/mobile themes`.
 - Reuse the color, typography, focus, and motion tokens in `globals.css`. Use the common components in `ui.tsx` and the presence and reordering mechanisms in `motion.tsx` for interactions that appear, disappear, or change position.
 - For visual or interaction changes, check the screen in a browser at desktop and mobile widths. Consider light and dark themes, keyboard and touch navigation, and reduced motion. Preserve content and focus order during transitions and reordering.
 - Use semantic controls with accessible names and visible focus. Preserve initial focus and focus restoration in dialogs and menus. Keep keyboard or menu alternatives for drag actions.
@@ -80,6 +81,7 @@ Agent skills live in [.agents/skills](.agents/skills) using the open [Agent Skil
 
 - When fixing a bug, add a regression test at the layer that reproduces the incorrect behavior and confirm the fix.
 - For meaningful changes, run tests directly related to the changed behavior before finishing. Include other layers when affected. If adequate coverage is missing, add a test where possible.
+- When touching `@feito/core`, `@feito/ui/src/client`, `@feito/ui/src/i18n`, or `packages/ui/src/globals.css`, also run `pnpm --filter @feito/mobile typecheck` (or `pnpm typecheck` across the workspace) and verify `pnpm --filter @feito/mobile themes -- --check` if theme tokens changed.
 - Use synthetic data and the disposable integration PostgreSQL instance. In concurrency tests, control the order of operations. In Playwright, prefer semantic selectors and assertions about observable state over fixed waits.
 - In the handoff, report which checks passed and which remain pending, with reasons. For documentation-only changes, review the diff, links, and consistency with the project's code and tools.
 

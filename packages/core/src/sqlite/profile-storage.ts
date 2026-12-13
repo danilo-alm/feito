@@ -1,15 +1,15 @@
-import type { Database } from "@sqlite.org/sqlite-wasm";
-import { snapshotPayloadForWorkspace } from "@feito/core/product/changeset";
-import type { Workspace } from "@feito/core/product/local-executor";
-import type { Operation, Replica } from "@feito/core/product/replica";
-import type { ImportResult } from "@feito/core/types";
-import { type BrowserRecord, type BrowserSummary, type BrowserUpdate, type LocalSpace, type Space } from "../storage";
+import type { SqliteDatabase } from "./database";
+import { snapshotPayloadForWorkspace } from "../product/changeset";
+import type { Workspace } from "../product/local-executor";
+import type { Operation, Replica } from "../product/replica";
+import type { ImportResult } from "../types";
+import { type ProfileRecord, type ProfileSummary, type ProfileUpdate, type LocalSpace, type Space } from "./profile";
 
 function splitStatements(script: string) {
   return script.split(/;\s*(?:\n|$)/).map((part) => part.trim()).filter(Boolean);
 }
 
-export function createProfileStorage(db: Database, queries: Record<string, string>, origin: string) {
+export function createProfileStorage(db: SqliteDatabase, queries: Record<string, string>, origin: string | (() => string)) {
   const applySnapshotStatements = splitStatements(queries["apply-snapshot.sql"]);
   const readLayerSql = queries["read-layer.sql"];
 
@@ -42,7 +42,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
     }
   }
 
-  function read(): BrowserRecord | undefined {
+  function read(): ProfileRecord | undefined {
     const row = db.selectObject(`
       SELECT selection.*, spaces.kind, spaces.account_id, spaces.account_email,
         replica_state.cursor, replica_state.notice, replica_state.sync_paused
@@ -56,7 +56,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
     const space: Space = row.kind === "remote"
       ? { kind: "account", user: { id: String(row.account_id), email: String(row.account_email) } }
       : row.kind === "local" ? { kind: "local" } : { kind: "none" };
-    let data: BrowserRecord["data"];
+    let data: ProfileRecord["data"];
     if (space.kind === "account" && spaceId && typeof row.cursor === "number") {
       const working = readLayer(spaceId, "working");
       const confirmed = readLayer(spaceId, "confirmed");
@@ -99,7 +99,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
     };
   }
 
-  function summary(): (BrowserSummary & { spaceId?: string }) | undefined {
+  function summary(): (ProfileSummary & { spaceId?: string }) | undefined {
     const row = db.selectObject(`
       SELECT selection.*, spaces.kind, spaces.account_id, spaces.account_email, replica_state.notice,
         EXISTS (SELECT 1 FROM preferences WHERE space_id = selection.space_id AND layer = 'working') AS loaded,
@@ -134,7 +134,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
         db.exec("INSERT INTO selection (id, generation, epoch, discover_session) VALUES (1, 0, '', 1)");
       });
     },
-    commit(generation: number, update: BrowserUpdate) {
+    commit(generation: number, update: ProfileUpdate) {
       const committed = db.transaction("IMMEDIATE", () => {
         const current = db.selectObject(`
           SELECT selection.*, spaces.kind, spaces.account_id, spaces.account_email
@@ -182,7 +182,7 @@ export function createProfileStorage(db: Database, queries: Record<string, strin
             sql: `INSERT INTO spaces (id, kind, origin, account_id, account_email)
                   VALUES (?1, 'remote', ?2, ?3, ?4)
                   ON CONFLICT (id) DO UPDATE SET origin = excluded.origin, account_email = excluded.account_email`,
-            bind: [spaceId, origin, space.user.id, space.user.email],
+            bind: [spaceId, typeof origin === "string" ? origin : origin(), space.user.id, space.user.email],
           });
           if (update.data) {
             const rep = update.data as Replica;

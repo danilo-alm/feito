@@ -1,9 +1,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { deviceStorage } from "./device-storage";
 
 // O ambiente pertence ao aparelho, como o tema: não entra nas preferências da conta nem na sincronização.
-// O script em apps/web/src/app/layout.tsx lê a mesma chave antes da primeira pintura.
+// O script em apps/web/src/app/layout.tsx lê a mesma chave antes da primeira pintura. O app nativo guarda no
+// próprio armazenamento (veja client/device-storage.ts), com as mesmas regras.
 const KEY = "feito:ambience";
 
 export const WALLPAPERS = [
@@ -101,7 +103,7 @@ export function parseAmbience(value: string | null): AmbienceSelection {
 
 function readSelection() {
   try {
-    const saved = localStorage.getItem(KEY);
+    const saved = deviceStorage().getItem(KEY);
     if (saved !== raw) {
       raw = saved;
       current = parseAmbience(saved);
@@ -117,14 +119,11 @@ export function getAmbience() {
 }
 
 function subscribe(listener: () => void) {
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === KEY || event.key === null) listener();
-  };
   listeners.add(listener);
-  window.addEventListener("storage", onStorage);
+  const unsubscribe = deviceStorage().subscribe?.(KEY, listener);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
+    unsubscribe?.();
   };
 }
 
@@ -133,7 +132,7 @@ function save(next: AmbienceSelection) {
   try {
     // Mantém as opções ativas na raiz para o script da primeira pintura da web.
     const saved = JSON.stringify({ ...next.active, alternate: next.alternate });
-    localStorage.setItem(KEY, saved);
+    deviceStorage().setItem(KEY, saved);
     raw = saved;
   } catch {
     // Sem armazenamento disponível, mantém a escolha durante esta sessão.

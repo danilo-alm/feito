@@ -6,7 +6,8 @@ import { playTaskSound, type AmbienceReaction } from "../client/ambience-events"
 import { FONT_SIZE, setAppearance, useAppearance, fontSize as chosenFontSize } from "../client/appearance";
 import { greetingName } from "../client/greeting";
 import { useApp } from "./app";
-import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, MASCOT_NAMES, useAvatarLabel } from "./avatar";
+import { AvatarImage, DEFAULT_AVATAR, ICON_AVATARS, useAvatarLabel } from "./avatar";
+import { MASCOT_NAMES } from "../client/mascot-art";
 import { TodayGreeting } from "./greeting";
 import { IconCheck, IconCheckCircle, IconEdit, IconFocus, IconHash, IconImage, IconList, IconMonitor, IconMoon, IconPlay, IconSofa, IconSun } from "./icons";
 import { useT } from "./language";
@@ -14,14 +15,10 @@ import { MascotFigure } from "./mascot";
 import { SelectMenu } from "./select-menu";
 import { SettingsGroup, SettingsRow, useSavePreferences } from "./settings";
 import { WallpaperPattern } from "./wallpaper";
+import { WALLPAPER_NAMES } from "../client/wallpaper-art";
 
 // Ajustes › Ambiente, a fonte e o tamanho do texto de Ajustes › Aparência e a página Perfil, como no protótipo "Feito Cozy".
 // O ambiente fica só neste aparelho; o perfil (nome, apelido e avatar) vai com a conta.
-
-export const WALLPAPER_NAMES: Record<Wallpaper, string> = {
-  folhas: "Folhas", estrelas: "Estrelas", xicaras: "Xícaras", nuvens: "Nuvens", patinhas: "Patinhas", livros: "Livros",
-  codigo: "Código", terminal: "Terminal", pinguins: "Pinguins", tux: "Tux", linguagens: "Linguagens", plantas: "Plantas",
-};
 
 function Tick() {
   return <span className="opt-tick" aria-hidden="true"><IconCheck /></span>;
