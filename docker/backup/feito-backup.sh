@@ -12,7 +12,8 @@
 #   feito-backup health             healthcheck do contêiner
 set -euo pipefail
 
-readonly state_dir=/var/lib/feito-backup
+# FEITO_BACKUP_STATE_DIR só existe para os testes do script; o contêiner usa o volume padrão.
+readonly state_dir=${FEITO_BACKUP_STATE_DIR:-/var/lib/feito-backup}
 readonly max_age_seconds=$((26 * 3600))
 readonly current=attachments/current
 readonly deleted=attachments/deleted
@@ -68,8 +69,32 @@ configure() {
 lock() {
   # /tmp é um tmpfs do contêiner: um `exec` manual e o daemon disputam o mesmo lock.
   mkdir /tmp/feito-backup.lock 2>/dev/null || fail 'Outro backup ou restauração está em andamento.'
-  trap 'rmdir /tmp/feito-backup.lock' EXIT
+  locked=1
 }
+
+# Avisa um monitor externo (healthchecks.io, Uptime Kuma) quando BACKUP_PING_URL está definida.
+# `notify` sinaliza sucesso; `notify start` e `notify fail` seguem o formato do healthchecks.io,
+# <url>/start e <url>/fail, e ficam de fora quando a URL tem query string, como o push do Uptime Kuma.
+# O aviso nunca interrompe o backup, e a URL, que carrega o token do monitor, não vai para o log.
+notify() {
+  local url=${BACKUP_PING_URL:-} event=${1:-}
+  [ -n "$url" ] || return 0
+  if [ -n "$event" ]; then
+    [[ $url != *\?* ]] || return 0
+    url=${url%/}/$event
+  fi
+  curl --fail --silent --show-error --max-time 10 --retry 2 --output /dev/null "$url" 2>/dev/null ||
+    log "Não foi possível avisar o monitor${event:+ ($event)}."
+}
+
+on_exit() {
+  local status=$?
+  [ -z "${locked:-}" ] || rmdir /tmp/feito-backup.lock
+  if [ -n "${notifying:-}" ]; then
+    if [ "$status" = 0 ]; then notify; else notify fail; fi
+  fi
+}
+trap on_exit EXIT
 
 ensure_repository() {
   local status=0
@@ -82,6 +107,8 @@ ensure_repository() {
 }
 
 run() {
+  notify start
+  notifying=1
   configure
   lock
   ensure_repository
@@ -192,12 +219,13 @@ daemon() {
   [ -f "$state_dir/started" ] || date +%s > "$state_dir/started"
   # O primeiro backup não espera o horário: ativar o perfil já deixa uma cópia.
   if [ ! -f "$state_dir/last-success" ]; then
-    ( run ) || log 'O backup falhou; nova tentativa no próximo horário.'
+    "$0" run || log 'O backup falhou; nova tentativa no próximo horário.'
   fi
   while true; do
     log "Próximo backup às $at (${TZ:-UTC})."
     sleep "$(seconds_until "$at")"
-    ( run ) || log 'O backup falhou; nova tentativa no próximo horário.'
+    # Um processo próprio: dentro de `( run ) ||` o Bash ignoraria o `set -e` e seguiria depois de um erro.
+    "$0" run || log 'O backup falhou; nova tentativa no próximo horário.'
   done
 }
 
