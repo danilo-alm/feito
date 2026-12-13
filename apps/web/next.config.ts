@@ -17,7 +17,7 @@ export default function config(phase: string): NextConfig {
     outputFileTracingRoot: root,
     turbopack: { root },
     transpilePackages: ["@feito/core", "@feito/ui"],
-    serverExternalPackages: ["@node-rs/argon2", "pg", "pino"],
+    serverExternalPackages: ["@node-rs/argon2", "pg", "pino", "prom-client"],
     logging: false,
     devIndicators: false,
     agentRules: false,

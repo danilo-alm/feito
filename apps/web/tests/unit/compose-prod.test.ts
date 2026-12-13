@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const composeFile = fileURLToPath(new URL("../../../../compose.prod.yaml", import.meta.url));
 
 type Port = { host_ip?: string; published: string; target: number };
-type Caddy = { ports: Port[]; environment: Record<string, string> };
-type Services = Record<string, { image: string }> & { caddy: Caddy };
+type Caddy = { ports: Port[]; environment: Record<string, string>; networks?: Record<string, unknown> };
+type Service = { image: string; networks?: Record<string, { aliases?: string[] } | null>; environment?: Record<string, string> };
+type Services = Record<string, Service> & { caddy: Caddy };
+type Project = { services: Services; networks: Record<string, { name: string; external?: boolean }> };
 
 describe("compose.prod.yaml", () => {
   let directory: string;
@@ -22,7 +24,7 @@ describe("compose.prod.yaml", () => {
 
   afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
-  function services(overrides: Record<string, string> = {}): Services {
+  function project(overrides: Record<string, string> = {}): Project {
     const values = {
       FEITO_ORIGIN: "https://feito.example.org",
       BETTER_AUTH_SECRET: "a".repeat(64),
@@ -48,8 +50,10 @@ describe("compose.prod.yaml", () => {
     });
     expect(result.stderr).not.toMatch(/error/i);
     expect(result.status).toBe(0);
-    return (JSON.parse(result.stdout) as { services: Services }).services;
+    return JSON.parse(result.stdout) as Project;
   }
+
+  const services = (overrides: Record<string, string> = {}) => project(overrides).services;
 
   const caddy = (overrides: Record<string, string> = {}) => services(overrides).caddy;
 
@@ -82,5 +86,26 @@ describe("compose.prod.yaml", () => {
       "ghcr.io/danilo-alm/feito:0.14.0-beta",
       "ghcr.io/danilo-alm/feito-tools:0.14.0-beta",
     ]);
+  });
+
+  it("sem o perfil metrics, nenhum serviço usa a rede compartilhada de métricas", () => {
+    const { services: all, networks } = project();
+
+    expect(Object.keys(all)).not.toEqual(expect.arrayContaining(["metrics-gateway"]));
+    expect(Object.keys(networks)).toEqual(["default"]);
+    expect(all.app.environment?.FEITO_METRICS_PORT).toBe("9464");
+  });
+
+  it("com o perfil metrics, só o gateway entra na rede compartilhada, com o alias feito-metrics", () => {
+    const metrics = (overrides: Record<string, string> = {}) =>
+      project({ COMPOSE_PROFILES: "metrics", POSTGRES_MONITORING_PASSWORD: "senha-monitoring", ...overrides });
+    const { services: all, networks } = metrics();
+
+    expect(all["postgres-exporter"].environment?.DATA_SOURCE_USER).toBe("feito_monitoring");
+    expect(networks.metrics).toEqual(expect.objectContaining({ name: "metrics", external: true }));
+    expect(all["metrics-gateway"].networks?.metrics).toEqual({ aliases: ["feito-metrics"] });
+    const shared = Object.entries(all).filter(([, service]) => service.networks && "metrics" in service.networks);
+    expect(shared.map(([name]) => name)).toEqual(["metrics-gateway"]);
+    expect(metrics({ FEITO_METRICS_NETWORK: "observabilidade" }).networks.metrics.name).toBe("observabilidade");
   });
 });

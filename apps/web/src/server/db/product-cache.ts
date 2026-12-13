@@ -44,6 +44,10 @@ class ProductCache {
   private commits = new Map<string, { count: number; done: Promise<void>; resolve: () => void }>();
   private bytes = 0;
 
+  get size() {
+    return { entries: this.entries.size, bytes: this.bytes };
+  }
+
   private identity(value: object) {
     const id = this.identities.get(value);
     if (id !== undefined) return id;

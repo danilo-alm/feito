@@ -9,7 +9,10 @@
 		skip_install_trust
 		https_port {$FEITO_HTTPS_PORT:443}
 		auto_https disable_redirects
+		metrics
 	}
+
+	import metrics
 
 	# A porta HTTPS interna pode diferir da porta da origem pública.
 	http:// {
@@ -34,13 +37,24 @@
 		servers {
 			trusted_proxies static private_ranges
 		}
+		metrics
 	}
+
+	import metrics
 
 	:{$FEITO_PROXY_PORT} {
 		encode zstd gzip
 		reverse_proxy app:3000 {
 			header_up X-Real-IP {client_ip}
 		}
+	}
+}
+
+# Métricas HTTP para o Prometheus, em porta própria só na rede do Compose: sem porta publicada.
+# O profile metrics do compose.prod.yaml as repassa (docker/metrics.Caddyfile).
+(metrics) {
+	http://:2020 {
+		metrics
 	}
 }
 

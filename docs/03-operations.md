@@ -270,7 +270,7 @@ Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no b
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
-| `COMPOSE_PROFILES` | | `backup` liga o serviço. |
+| `COMPOSE_PROFILES` | | `backup` liga o serviço; `metrics` liga as [métricas](#métricas-para-o-prometheus). |
 | `BACKUP_S3_URL` | | URL do bucket, como o R2 a mostra: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com/feito-backup`. |
 | `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | | Credenciais S3 do token do R2. |
 | `RESTIC_PASSWORD` | gerada pelo `new-env.sh` | Chave do repositório Restic. Sem ela, o dump não abre. |
@@ -391,6 +391,40 @@ pnpm keys dek:rekey --tenant "$TENANT_ID"
 ```
 
 `kek:rewrap` reencapsula as DEKs em lotes, preservando os payloads. `dek:activate` cria uma versão nova a cada execução bem-sucedida. `dek:rekey` recifra os registros com a versão ativa e preserva IDs e revisões. Execute novamente `kek:rewrap` ou `dek:rekey` para retomar lotes interrompidos. Mantenha as KEKs necessárias aos snapshots retidos na custódia de backup.
+
+## Métricas para o Prometheus
+
+O app publica `/metrics` na porta `9464`, o Caddy em `:2020` e o Garage em `:3903`, sempre e só na rede do Compose: nenhuma dessas portas é publicada no host, e o Caddy não encaminha esses caminhos. Para um Prometheus no mesmo host, o perfil `metrics` do `compose.prod.yaml` acrescenta:
+
+| Serviço | Função |
+| --- | --- |
+| `metrics-gateway` | Único serviço na rede compartilhada com o Prometheus, com o alias `feito-metrics`. Na porta `9100`, repassa `/app`, `/caddy`, `/garage` e `/postgres` ao `/metrics` de cada componente. |
+| `postgres-exporter` | Conexões, transações, tamanho do banco e estatísticas das tabelas, com o papel `feito_monitoring`. |
+| `metrics-role` | Cria `feito_monitoring` com `pg_monitor` (estatísticas, sem ler as tabelas) e sincroniza a senha a cada subida, com o superusuário do bootstrap. |
+
+### Ativar
+
+1. Crie no host a rede que o Prometheus também usa, se ainda não existir: `docker network create metrics`. Outro nome vai em `FEITO_METRICS_NETWORK`.
+2. Acrescente `metrics` a `COMPOSE_PROFILES` (por exemplo `COMPOSE_PROFILES=backup,metrics`) e defina `POSTGRES_MONITORING_PASSWORD` (`openssl rand -hex 32`). O `scripts/new-env.sh` já gera a senha.
+3. Suba o Compose. No Prometheus, um job por caminho, todos no alvo `feito-metrics:9100`:
+
+```yaml
+- job_name: feito-app
+  metrics_path: /app
+  static_configs: [{ targets: ["feito-metrics:9100"] }]
+```
+
+Repita com `/caddy`, `/garage` e `/postgres`. O `compose.prod.tunnel.yaml` não tem Caddy nem o perfil `metrics`.
+
+### Métricas do app
+
+| Métrica | Tipo | Labels |
+| --- | --- | --- |
+| `feito_http_request_duration_seconds` | histograma | `route` (o template, como `/api/v1/tasks/{id}`), `operation`, `status` |
+| `feito_product_projection_reads_total` | contador | `projection`, `cache` (`hit`, `miss`, `coalesced`, `bypass`) |
+| `feito_product_cache_entries` e `feito_product_cache_bytes` | gauge | — |
+
+Além delas, as métricas padrão do processo Node.js (`process_*` e `nodejs_*`). Labels só com valores de um conjunto pequeno e conhecido: nada de ids, tokens, textos de busca ou conteúdo das contas.
 
 ## Medições
 

@@ -59,6 +59,8 @@ Os anexos não entram no backup em JSON, nas cópias offline nem na sincronizaç
 
 O serviço opcional `backup` copia uma vez por dia o banco inteiro, de todas as contas, e todos os anexos para um bucket do Cloudflare R2. O dump do banco vai para um repositório Restic cifrado, e os anexos, já cifrados pelo app, são espelhados como estão. A restauração traz de volta a instalação inteira, nunca uma conta isolada. Para ligar, crie o bucket e um token do R2, acrescente `COMPOSE_PROFILES=backup` e as variáveis `BACKUP_S3_*` ao arquivo de ambiente e siga [Backup no Cloudflare R2](../../docs/03-operations.md#backup-no-cloudflare-r2). A mesma seção explica como restaurar e como atualizar uma instalação existente.
 
+Para coletar métricas com um Prometheus no mesmo host, acrescente `metrics` a `COMPOSE_PROFILES` e siga [Métricas para o Prometheus](../../docs/03-operations.md#métricas-para-o-prometheus).
+
 ## Atualizar e parar
 
 Antes de atualizar, confira que há um [backup](../../docs/03-operations.md#backup-no-cloudflare-r2) recente, por exemplo com `docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup run`. Depois:
