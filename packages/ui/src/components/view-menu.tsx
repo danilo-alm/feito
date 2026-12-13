@@ -18,6 +18,10 @@ const LAYOUT_ICON: Record<Layout, typeof IconList> = { list: IconList, board: Ic
  */
 export type ViewScope = "project" | "inbox" | "agenda" | "shared";
 
+/** Layouts que o seletor oferece: a Tabela não cabe no telefone. */
+const pickableLayouts = (phone: boolean, hideBoard: boolean, hideCalendar: boolean) => (Object.keys(LAYOUT_LABEL) as Layout[])
+  .filter((layout) => !(layout === "board" && hideBoard) && !(layout === "calendar" && hideCalendar) && !(layout === "table" && phone));
+
 /** No celular não há Tabela: uma visão salva assim aparece como Lista, sem alterar o que está gravado. */
 export const visibleLayout = (layout: Layout, phone: boolean): Layout => phone && layout === "table" ? "list" : layout;
 
@@ -34,8 +38,7 @@ export function LayoutPicker({ value, onPick, label, timeline, hideBoard = false
 }) {
   const t = useT();
   const phone = useIsPhone();
-  const layouts = (Object.keys(LAYOUT_LABEL) as Layout[])
-    .filter((layout) => !(layout === "board" && hideBoard) && !(layout === "calendar" && hideCalendar) && !(layout === "table" && phone));
+  const layouts = pickableLayouts(phone, hideBoard, hideCalendar);
   const layoutIndex = value === null ? -1 : layouts.indexOf(value);
   const timelineCount = timeline ? 1 : 0;
   const activeIndex = timeline?.on ? 0 : layoutIndex < 0 ? -1 : layoutIndex + timelineCount;
@@ -77,6 +80,9 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
   const timelineOn = !!timeline?.on;
   const label = t("Mostrar: {0}", [timelineOn ? t("Agenda") : t(LAYOUT_LABEL[layout])]);
   const LayoutIcon = timelineOn ? IconClock : LAYOUT_ICON[layout];
+  // Todos os nomes que o botão pode mostrar: a faixa do desktop esconde o nome pelo mais largo deles,
+  // para que trocar de layout não decida sozinho se o nome cabe.
+  const choices = [...(timeline ? [t("Agenda")] : []), ...pickableLayouts(phone, isInbox, hideCalendar).map((option) => t(LAYOUT_LABEL[option]))];
   const close = () => { setOpen(false); setSortOpen(false); };
   const closeSort = () => setSortOpen(false);
 
@@ -142,7 +148,7 @@ export function ViewMenu({ view, scope, onChange, timeline, hideCalendar = false
         data-tooltip={label} aria-label={label} aria-haspopup="dialog" aria-expanded={open}
         onClick={() => open ? close() : setOpen(true)}>
         <LayoutIcon />
-        <span className="tool-label">{timelineOn ? t("Agenda") : t(LAYOUT_LABEL[layout])}</span>
+        <span className="tool-label" data-choices={choices.join("\n")}>{timelineOn ? t("Agenda") : t(LAYOUT_LABEL[layout])}</span>
         <IconChevronDown className="view-chev" />
       </button>
       {mobile
