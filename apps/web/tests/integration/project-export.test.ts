@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
+import { Client as PgClient } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { previewSourceImport } from "@/server/services/source-import";
 import {
@@ -86,6 +87,32 @@ describe("project export", () => {
       task.labels.includes("Fim de semana") ? { ...task, labels: ["Fim_de_semana", "casa"] } : task));
     expect(copy.tasks[0].descriptionExcerpt).toBe("Linha 1…");
     expect(copy.tasks[2].parentId).toBe(copy.tasks[1].id);
+  });
+
+  it("reads only the exported project", async () => {
+    const call = await accountFixture();
+    const project = await newProject(call, "Exportado");
+    const other = await newProject(call, "Outro");
+    const label = await newLabel(call, "casa");
+    await newTask(call, "Levar junto", { projectId: project.id, labelIds: [label.id] });
+    await newTask(call, "Fica de fora", { projectId: other.id });
+
+    const sql: string[] = [];
+    const query = PgClient.prototype.query;
+    vi.spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+      const config = args[0] as { text?: string } | string;
+      sql.push(typeof config === "string" ? config : config.text ?? "");
+      return Reflect.apply(query, this, args);
+    });
+    const { text } = await download(call, project.id, "format=todoist");
+
+    expect(text).toContain("task,Levar junto @casa,");
+    expect(text).not.toContain("Fica de fora");
+    const reads = (table: string) => sql.filter((statement) => statement.includes(`from "domain"."${table}"`));
+    expect(reads("tasks").length).toBeGreaterThan(0);
+    expect(reads("tasks").every((statement) => statement.includes('"project_id" ='))).toBe(true);
+    expect(reads("sections").every((statement) => statement.includes('"project_id" ='))).toBe(true);
+    expect(reads("projects").every((statement) => statement.includes('"id" ='))).toBe(true);
   });
 
   it("rejects unknown formats, options and projects", async () => {
