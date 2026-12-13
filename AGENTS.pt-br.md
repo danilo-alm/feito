@@ -87,6 +87,7 @@ As skills dos agentes ficam em [.agents/skills](.agents/skills), no formato aber
 | --- | --- |
 | `pnpm test` | Testes TypeScript dos dois apps. Use `pnpm --filter @feito/web test` ou `pnpm --filter @feito/desktop test` para rodar apenas um. |
 | `pnpm test:integration` | Contratos HTTP, isolamento, persistência, concorrência e migrações. Use PostgreSQL 18 e Garage descartáveis e aplique `pnpm db:migrate` antes. |
+| `pnpm --filter @feito/web exec playwright test --config playwright.desktop.config.ts [spec]` | Interface do desktop em Chromium com o núcleo nativo simulado, no servidor Vite do desktop que o Playwright inicia. Não precisa de PostgreSQL, Garage nem Docker; rode as specs de qualquer tela compartilhada que você alterar. |
 | `pnpm test:e2e` | Fluxos do web em Chromium, nos perfis de navegador desktop e celular, com build e servidor HTTPS de teste. [Configuração do Playwright](apps/web/tests/e2e/README.pt-br.md) |
 | `pnpm test:coverage` | Testes unitários e de integração com cobertura, como no CI. |
 | `pnpm typecheck` e `pnpm build` | Tipos e builds dos dois frontends, incluindo rotas geradas e limites entre cliente e servidor. |
