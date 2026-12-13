@@ -36,6 +36,7 @@ describe("feito-backup run", () => {
     const result = spawnSync("bash", [script, "run"], {
       encoding: "utf8",
       env: {
+        NODE_ENV: "test",
         PATH: `${join(directory, "bin")}:${process.env.PATH ?? ""}`,
         FEITO_BACKUP_STATE_DIR: state,
         BACKUP_S3_URL: "https://conta.r2.cloudflarestorage.com/feito-backup",
