@@ -12,7 +12,7 @@ import { AppContext, type AppContextValue, type RunOptions } from "./app-context
 import { TabStack } from "./navigation";
 import { useT } from "./ui/i18n";
 import { confirm } from "./ui/prompt";
-import { AddButton, TabBar, useTopRoute, type Tab } from "./ui/tab-bar";
+import { AddButton, TabBar, type Tab } from "./ui/tab-bar";
 import { TaskSheet, type SheetRequest } from "./ui/task-sheet";
 import { useColors } from "./ui/theme";
 import { ToastView, useToasts } from "./ui/toast";
@@ -23,8 +23,6 @@ export function Shell({ fallback }: { fallback: (retry: () => void, detail?: str
   const me = useQuery<Me>("me", api.me);
   const nav = useQuery<Navigation>("nav", api.navigation);
   const [tab, setTab] = useState<Tab>("today");
-  // Ajustes have nothing to add a task to, as on the web, where the settings page has no add button.
-  const inSettings = useTopRoute(tab) === "Settings";
   const [sheet, setSheet] = useState<SheetRequest | null>(null);
   const toasts = useToasts();
   const language = me.data?.preferences.locale;
@@ -133,7 +131,7 @@ export function Shell({ fallback }: { fallback: (retry: () => void, detail?: str
         <TabBar tab={tab} onTab={setTab}>
           {(screen) => <TabStack tab={screen} />}
         </TabBar>
-        {!inSettings && <AddButton onPress={() => setSheet({ mode: "create", defaults })} />}
+        <AddButton onPress={() => setSheet({ mode: "create", defaults })} />
         <TaskSheet request={sheet} onClose={() => setSheet(null)}
           onCreate={(input: CreateTask) => createTask(value.taskContext, input)} />
         <ToastView toast={toasts.toast} onDismiss={toasts.dismiss} />

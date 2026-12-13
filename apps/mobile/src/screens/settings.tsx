@@ -11,7 +11,7 @@ import { setQueryData } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
 import { setDeviceSettings, useDeviceSettings } from "../data/device-settings";
 import { workspace } from "../data/workspace";
-import { useStack, type SettingsSection } from "../navigation";
+import { useSettingsStack, type SettingsSection } from "../navigation";
 import zones from "../platform/time-zones.json";
 import { useT } from "../ui/i18n";
 import { NativeHost } from "../ui/native-host";
@@ -66,11 +66,11 @@ export function SettingsScreen({ route }: { route: { params?: { section?: Settin
 function SettingsIndex() {
   const t = useT();
   const app = useApp();
-  const stack = useStack();
+  const stack = useSettingsStack();
   const colors = useColors();
   const theme = themeName(useThemeName(), t);
   const locale = app.me.preferences.locale ?? "pt-BR";
-  const open = (section: SettingsSection) => stack.push("Settings", { section });
+  const open = (section: SettingsSection) => stack.push("Section", { section });
   const name = app.me.preferences.nickname || app.me.preferences.displayName;
   return (
     <>

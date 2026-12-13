@@ -16,7 +16,7 @@ import { TaskScreen } from "./screens/task";
 import { TodayScreen } from "./screens/today";
 import { UpcomingScreen } from "./screens/upcoming";
 import { useT } from "./ui/i18n";
-import { setTopRoute, type Tab } from "./ui/tab-bar";
+import type { Tab } from "./ui/tab-bar";
 import { fonts, useColors } from "./ui/theme";
 
 /** Screens each tab can push on top of its own root. */
@@ -26,7 +26,13 @@ export type Routes = {
   Label: { id: string; name: string };
   Task: { id: string; title: string };
   Completed: undefined;
-  Settings: { section?: SettingsSection } | undefined;
+  Settings: undefined;
+};
+
+/** The pages inside the Ajustes sheet: the list of sections and each section. */
+export type SettingsRoutes = {
+  Index: undefined;
+  Section: { section: SettingsSection };
 };
 
 /** The pages of Ajustes, as the web's settings sections. */
@@ -36,6 +42,7 @@ const SECTION_TITLES: Record<SettingsSection, string> = { geral: "Geral", aparen
 
 export type StackNavigation = NativeStackNavigationProp<Routes>;
 export const useStack = () => useNavigation<StackNavigation>();
+export const useSettingsStack = () => useNavigation<NativeStackNavigationProp<SettingsRoutes>>();
 
 /** Opens a task's detail in the system sheet. Tasks still being created have no detail yet. */
 export function useOpenTask() {
@@ -46,6 +53,7 @@ export function useOpenTask() {
 }
 
 const Stack = createNativeStackNavigator<Routes>();
+const SettingsStack = createNativeStackNavigator<SettingsRoutes>();
 
 const ROOTS: Record<Tab, { title: string; component: ComponentType }> = {
   inbox: { title: "Entrada", component: InboxScreen },
@@ -70,17 +78,10 @@ function useNavigationTheme(): Theme {
   }, [colors, dark]);
 }
 
-/**
- * The navigation stack of one tab: the tab's screen at the root and the screens it opens on top,
- * with the system navigation bar (large titles, back swipe) and system sheets for the task detail.
- * Each tab keeps its own history, as tabs do on iOS.
- */
-export function TabStack({ tab }: { tab: Tab }) {
-  const t = useT();
+/** The system navigation bar of the app's stacks: large titles in Fraunces over the page's background. */
+function useHeaderOptions(): NativeStackNavigationOptions {
   const colors = useColors();
-  const theme = useNavigationTheme();
-  const root = ROOTS[tab];
-  const header: NativeStackNavigationOptions = {
+  return {
     headerLargeTitle: true,
     headerTransparent: true,
     headerLargeTitleShadowVisible: false,
@@ -91,6 +92,38 @@ export function TabStack({ tab }: { tab: Tab }) {
     headerBackButtonDisplayMode: "minimal",
     contentStyle: { backgroundColor: colors.bg },
   };
+}
+
+/**
+ * Ajustes, in a sheet over the whole screen (tab bar and add button included), closed by dragging it
+ * down by its grabber. The sections open inside it, with the back button to the list.
+ */
+function SettingsSheet() {
+  const t = useT();
+  const header = useHeaderOptions();
+  return (
+    <SettingsStack.Navigator screenOptions={header}>
+      <SettingsStack.Screen name="Index" component={SettingsScreen} options={{ title: t("Ajustes") }} />
+      <SettingsStack.Screen name="Section" component={SettingsScreen} options={({ route }) => ({
+        title: t(SECTION_TITLES[route.params.section]),
+        // A section's title sits in the bar, beside the back button, rather than as a large title below it.
+        headerLargeTitle: false,
+      })} />
+    </SettingsStack.Navigator>
+  );
+}
+
+/**
+ * The navigation stack of one tab: the tab's screen at the root and the screens it opens on top,
+ * with the system navigation bar (large titles, back swipe) and system sheets for the task detail.
+ * Each tab keeps its own history, as tabs do on iOS.
+ */
+export function TabStack({ tab }: { tab: Tab }) {
+  const t = useT();
+  const colors = useColors();
+  const theme = useNavigationTheme();
+  const root = ROOTS[tab];
+  const header = useHeaderOptions();
   // The tab roots have few buttons, so their title sits in the bar itself, on the left; the screens
   // opened on top keep the large title below the bar, which holds their back button and menus.
   const inBar = (title: string): NativeStackNavigationOptions => ({
@@ -106,18 +139,18 @@ export function TabStack({ tab }: { tab: Tab }) {
   });
   return (
     <NavigationIndependentTree>
-      <NavigationContainer theme={theme}
-        onStateChange={(state) => { if (state) setTopRoute(tab, state.routes[state.index]!.name); }}>
+      <NavigationContainer theme={theme}>
         <Stack.Navigator screenOptions={header}>
           <Stack.Screen name="Root" component={root.component} options={inBar(t(root.title))} />
           <Stack.Screen name="Project" component={ProjectScreen} options={({ route }) => ({ title: route.params.name })} />
           <Stack.Screen name="Label" component={LabelScreen} options={({ route }) => ({ title: route.params.name })} />
           <Stack.Screen name="Completed" component={CompletedScreen} options={{ title: t("Concluídas") }} />
-          <Stack.Screen name="Settings" component={SettingsScreen} options={({ route }) => ({
-            title: t(route.params?.section ? SECTION_TITLES[route.params.section] : "Ajustes"),
-            // A section's title sits in the bar, beside the back button, rather than as a large title below it.
-            headerLargeTitle: !route.params?.section,
-          })} />
+          <Stack.Screen name="Settings" component={SettingsSheet} options={{
+            presentation: "formSheet",
+            sheetAllowedDetents: [1],
+            sheetGrabberVisible: true,
+            headerShown: false,
+          }} />
           <Stack.Screen name="Task" component={TaskScreen} options={{
             // The screen draws its own sheet, as the web does: see `DetailSheet`.
             presentation: "transparentModal",
