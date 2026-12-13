@@ -97,7 +97,7 @@
 .lp-chip { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 8px; background: var(--surface-sunken); border: 1px solid var(--line); color: var(--text-2); }
 
 /* Download */
-.lp-dl { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: start; }
+.lp-dl { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
 .lp-dl-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 32px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 18px; }
 .lp-dl-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--text-3); }
 .lp-dl-meta b { color: var(--text); font-weight: 600; }
@@ -110,7 +110,7 @@
 .lp-others-tog { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; }
 .lp-others-tog svg { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-out); }
 .lp-others[open]:not([data-closing]) > .lp-others-tog svg { transform: rotate(180deg); }
-.lp-table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lp-table-box { container-type: inline-size; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .lp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .lp-table th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--text-3); padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-sunken); white-space: nowrap; }
 .lp-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
@@ -120,16 +120,28 @@
 .lp-sha { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); }
 .lp-copy { min-height: 32px; min-width: 32px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text-2); cursor: pointer; }
 .lp-copy svg { width: 15px; height: 15px; }
-.lp-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.lp-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
 .lp-note { font-size: 13.5px; color: var(--text-2); padding: 14px; border-radius: 12px; background: var(--surface-sunken); border: 1px solid var(--line); }
 .lp-note b { display: block; color: var(--text); margin-bottom: 4px; }
 
-.lp-grid { min-width: 600px; font-size: 14px; }
-.lp-grid-row { display: grid; grid-template-columns: 90px 104px minmax(0, 1fr) 128px; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.lp-grid { font-size: 14px; }
+.lp-grid-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, .8fr) 136px; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 .lp-grid-row:last-child { border-bottom: 0; }
 .lp-grid-head { font-size: 12.5px; font-weight: 600; color: var(--text-3); background: var(--surface-sunken); padding-block: 10px; }
 .lp-grid .lp-os { font-weight: 600; }
 .lp-grid a { font-weight: 600; overflow-wrap: anywhere; }
+/* Tabela estreita (celular, cartão apertado): a arquitetura desce para baixo do sistema e o SHA-256 fica só no
+   botão de copiar e na dica, para tudo caber sem rolagem lateral. */
+@container (max-width: 460px) {
+  .lp-grid-row { grid-template-columns: minmax(0, 1fr) 84px 64px; column-gap: 10px; row-gap: 0; padding-inline: 12px; }
+  .lp-grid-row > :nth-child(1) { grid-area: 1 / 1; }
+  .lp-grid-row > :nth-child(2) { grid-area: 2 / 1; font-size: 13px; color: var(--text-3); }
+  .lp-grid-row > :nth-child(3) { grid-area: 1 / 2 / 3; }
+  .lp-grid-row > :nth-child(4) { grid-area: 1 / 3 / 3; justify-self: end; }
+  .lp-grid-head > :nth-child(2) { display: none; }
+  .lp-grid-head > :nth-child(1) { grid-row: 1 / 3; }
+  .lp-sha > span { display: none; }
+}
 
 /* Self-hosting */
 .lp-host { display: grid; grid-template-columns: 1fr 1.2fr; gap: 48px; align-items: start; }
@@ -262,6 +274,8 @@
   .lp-seg-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (max-width: 900px) {
+  /* Tablet: o cartão de download desce para baixo do texto, com a largura toda. */
+  .lp-dl { grid-template-columns: minmax(0, 1fr); }
   .lp-links { display: none; }
   .lp-nav-in { justify-content: space-between; }
 }
@@ -279,7 +293,7 @@
   .lp-sec-h h2 { font-size: 34px; }
   .lp-sec-h { margin-bottom: 32px; }
   .lp-frame { height: clamp(480px, calc(100svh - 88px), 700px); border-radius: 28px; max-width: 390px; margin: 0 auto; }
-  .lp-steps, .lp-modes, .lp-three, .lp-facts, .lp-dl, .lp-host, .lp-notes { grid-template-columns: minmax(0, 1fr); }
+  .lp-steps, .lp-modes, .lp-three, .lp-facts, .lp-dl, .lp-host { grid-template-columns: minmax(0, 1fr); }
   .lp-facts { gap: 0; }
   .lp-dl-card { padding: 22px; }
   .lp-foot-in { flex-direction: column; align-items: flex-start; }
@@ -311,6 +325,8 @@
 
 /* Implementação: fontes, raiz, visibilidade por sistema e estilo, e a demo num iframe. */
 html.lp { scroll-padding-top: 65px; }
+/* As fotos esperam a entrada deslocadas para o lado: o excesso não vira rolagem lateral. */
+html.lp main { overflow-x: clip; }
 body { margin: 0; }
 .lp-skip { position: absolute; left: 12px; top: -60px; z-index: 50; padding: 10px 14px; border-radius: 10px; background: var(--surface-raised); color: var(--text); box-shadow: var(--pop-shadow); }
 .lp-skip:focus { top: 12px; }
