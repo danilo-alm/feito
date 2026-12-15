@@ -83,31 +83,27 @@ export default function UpcomingPage() {
     : loadPending ? <Skeleton><div className="sk-week-load"><SkeletonBlock width={180} height={14} /></div></Skeleton> : null;
   // Rola sem mudar o endereço: no desktop, a âncora é a rota, e um `#day-…` levaria para outra tela.
   const showDay = (date: string) => document.getElementById(`day-${date}`)?.scrollIntoView();
-  const nav = (
-    <>
-      <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={first <= tomorrow}
-        onClick={previousWeek}><IconChevronLeft /></button>
-      <span style={{ fontSize: 13, fontWeight: 600, padding: "0 6px", whiteSpace: "nowrap" }}>{rangeLabel(first, last)}</span>
-      <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={nextWeek}><IconChevronRight /></button>
-    </>
-  );
+  const previous = <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={first <= tomorrow}
+    onClick={previousWeek}><IconChevronLeft /></button>;
+  const next = <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={nextWeek}><IconChevronRight /></button>;
+  const range = rangeLabel(first, last);
+  const nav = <>{previous}<span className="week-header-range">{range}</span>{next}</>;
   return (
     <>
       <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{!calendar && nav}{viewMenu}</>}
-        mobileTools={phone || calendar ? viewMenu : <>{nav}{viewMenu}</>}
-        compactTitle={phone ? <h1 className="compact-title"><span>{t("Em breve")}</span></h1> : undefined} />
+        mobileTools={calendar ? viewMenu : <>{previous}{next}{viewMenu}</>} />
       {filter.field(data?.days.reduce((sum, day) => sum + day.tasks.length, 0))}
       <ViewToolsProvider value={viewTools.slot}>
       <div ref={reveal} className={wide ? "project-content" : "content"}>
         <div className={wide ? "project-head" : "col"} style={wide ? { padding: "4px 32px 0" } : undefined}>
+          <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1></div>
           {phone ? <>
-            {!calendar && <WeekMonthBar date={wide ? first : selected} min={tomorrow} reference={app.reference} onPick={goTo}
-              onPrevious={first > tomorrow ? previousWeek : undefined} onNext={nextWeek} />}
+            {!calendar && <WeekMonthBar date={first} min={tomorrow} reference={app.reference} label={range} current={first === tomorrow}
+              onPick={goTo} onCurrent={() => goTo(tomorrow)} />}
             {summary}
             {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel} extra={dayBar}
               onPick={(date) => { setPicked(date); showDay(date); }} />}
           </> : <>
-            <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1></div>
             {summary}
             {!wide && <div className={`week${load ? " with-load" : ""}`} role="list" aria-label={t("Dias da semana")}>
               {dates.map((date) => {

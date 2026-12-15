@@ -400,9 +400,11 @@ export function useTitleAboveView(title: RefObject<HTMLElement | null>, content:
 function BackButton({ to, label }: { to: string; label?: string }) {
   const t = useT();
   const router = useRouter();
-  return label
-    ? <button type="button" className="icon-btn back-label" onClick={() => router.push(to)}><IconChevronLeft />{label}</button>
-    : <button type="button" className="icon-btn" aria-label={t("Voltar")} onClick={() => router.push(to)}><IconChevronLeft /></button>;
+  return (
+    <button type="button" className="icon-btn" aria-label={t("Voltar")} data-tooltip={label} onClick={() => router.push(to)}>
+      <IconChevronLeft />
+    </button>
+  );
 }
 
 /** Cabeçalho da página: barra superior no desktop e barra fixa no celular. */
@@ -464,7 +466,7 @@ export function PageHeader({
           <div className="tools">{mobileTools ?? tools}</div>
         </> : <>
           <span className="m-top-title" style={{ flex: 1, fontWeight: 700, fontSize: "1.0625rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} aria-hidden={!scrolled}>{mobileTitle}</span>
-          {mobileTools ?? tools}
+          <div className="tools">{mobileTools ?? tools}</div>
         </>}
       </div>
     </>

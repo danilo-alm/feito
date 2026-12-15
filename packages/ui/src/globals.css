@@ -413,7 +413,7 @@ html[data-accent="custom"]{--accent:var(--custom-accent);--accent-hover:var(--cu
 }
 :root{
   /* Medidas fixas do app. */
-  --mobile-header-height:56px;--pill-bottom:calc(12px + env(safe-area-inset-bottom,0px));--mobile-tabbar-height:calc(54px + var(--pill-bottom));--sidebar-width:272px;--toolbar-height:52px;--touch-min:44px;
+  --mobile-header-height:56px;--pill-bottom:max(21px,calc(env(safe-area-inset-bottom,0px) - 13px));--mobile-tabbar-height:calc(61px + var(--pill-bottom));--mobile-fab:58px;--mobile-fab-bottom:calc(var(--mobile-tabbar-height) + 15px);--sidebar-width:272px;--toolbar-height:52px;--touch-min:44px;
   /* Movimento: únicas durações e curvas do app (docs/04-motion-and-interaction.md).
      motion.tsx lê as durações dos componentes com presença para desmontá-los no tempo certo. */
   --dur-fast:120ms;--dur-base:180ms;--dur-slow:260ms;--dur-compact-title:500ms;
@@ -1165,26 +1165,26 @@ button.t-origin:hover{background:var(--hover)}
 .phone .chk{width:44px;height:44px;margin:-12px -10px -12px -12px}
 .phone .t-title{font-size:.9375rem;line-height:1.3125rem}
 .phone .sec-h{padding:20px 0 8px;font-size:.9375rem}
-/* Celular: abas numa pílula flutuante, acima da área de gestos, com o botão de adicionar ao lado. */
-.tabbar{--pill:54px;position:absolute;left:16px;bottom:var(--pill-bottom,12px);width:min(320px,calc(100% - 32px - var(--pill) - 10px));height:var(--pill);box-sizing:border-box;padding:4px;border-radius:calc(var(--pill) / 2);
+/* Celular: abas numa pílula flutuante de borda a borda, nas medidas da barra do iOS, com o botão de adicionar acima dela, à direita. */
+.tabbar{--pill:61px;position:absolute;left:21px;right:21px;bottom:var(--pill-bottom,21px);height:var(--pill);box-sizing:border-box;padding:4px;border-radius:calc(var(--pill) / 2);
   background:color-mix(in srgb,var(--surface-raised) 92%,transparent);border:1px solid var(--overlay-line);box-shadow:var(--pop-shadow);
   -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;z-index:5;
   transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
 .tabbar{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.tab{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:.6875rem;font-weight:500;color:var(--text-2);border-radius:22px;min-width:0;
+.tab{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.625rem;font-weight:600;color:var(--text-2);border-radius:999px;min-width:0;
   -webkit-tap-highlight-color:transparent;transition:color var(--dur-base) var(--ease-out)}
-.tab svg{width:20px;height:20px}
+.tab svg{width:24px;height:24px}
 .tab.on{color:var(--accent-text);font-weight:700}
 /* Indicador da aba escolhida: desliza na troca de aba e acompanha o dedo no arraste. */
-.tab-indicator{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--tabs) - 1) * 2px) / var(--tabs));border-radius:22px;background:var(--accent-soft);pointer-events:none;
+.tab-indicator{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--tabs) - 1) * 2px) / var(--tabs));border-radius:999px;background:var(--accent-soft);pointer-events:none;
   translate:var(--tab-x) 0;transition:translate var(--dur-slow) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
 .tab-indicator.drag{transition-duration:70ms,var(--dur-base)}
 .tab-indicator.off{opacity:0}
-.fab{position:absolute;right:16px;bottom:var(--pill-bottom,12px);width:54px;height:54px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:var(--pop-shadow);z-index:6;
+.fab{position:absolute;right:21px;bottom:var(--mobile-fab-bottom);width:var(--mobile-fab);height:var(--mobile-fab);border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:var(--pop-shadow);z-index:6;
   transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
-.fab svg{width:24px;height:24px;stroke-width:2.4}
+.fab svg{width:26px;height:26px;stroke-width:2.4}
 /* Celular deitado: pouca altura, então a pílula mostra só os ícones (o nome fica para leitores de tela via aria). */
-@media (pointer:coarse) and (max-height:499px){.tabbar{--pill:48px}.tab{font-size:0}.fab{width:48px;height:48px}}
+@media (pointer:coarse) and (max-height:499px){.tabbar{--pill:48px;bottom:12px}.tab{font-size:0}.fab{--mobile-fab:48px;bottom:calc(12px + 48px + 10px)}}
 
 /* quadros de fluxo e documentação */
 .doc{padding:56px;display:flex;flex-direction:column;gap:32px;background:var(--bg);min-height:100%}
@@ -2096,7 +2096,7 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .rec-choice,.at-tray li{min-height:48px}
   .at-row>.icon-btn,.at-play{width:44px;height:44px}
   .dialog-wrap .dialog::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line-strong);margin:8px auto 0}
-  .toast-stack{bottom:calc(var(--mobile-tabbar-height) + 12px);width:calc(100% - 32px)}
+  .toast-stack{bottom:calc(var(--mobile-fab-bottom) + var(--mobile-fab) + 12px);width:calc(100% - 32px)}
   /* Teclado aberto: a pílula e o botão saem de cena para não flutuar sobre o teclado. */
   html:has(:is(input,textarea,[contenteditable=true]):focus) :is(.tabbar,.fab){opacity:0;transform:translateY(12px);pointer-events:none}
   .toast-stack .toast{white-space:normal;height:auto;min-height:44px;padding:10px 14px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -3746,17 +3746,62 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .onb-next{grid-column:2}
 }
 
+.week-header-range{font-size:.8125rem;font-weight:600;padding-inline:6px;white-space:nowrap}
+.search-page{display:flex;flex-direction:column;gap:14px}
+.search-page-input{position:relative;margin-top:8px}
+.search-page-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (min-width:600px) and (pointer:fine), (min-width:600px) and (min-height:500px){
+  .search-page-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+}
+
 /* Celular com o desenho do app iOS: as medidas são as `--ui-*`, as mesmas do app nativo. Os botões do cabeçalho e as ações
    das seções são redondos e de vidro, o título não tem ícone e a saudação fica embaixo dele, e o nome da seção é uma pílula. */
 .sec-pill{display:contents}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
   .m-top{gap:8px;padding:0 calc(var(--ui-page-pad) - 4px)}
-  .m-top .icon-btn,.m-top .tools .tool-btn.view-btn.view-btn,.sec-h>.icon-btn{
+  .m-top .icon-btn,.m-top .tools .tool-btn,.sec-h>.icon-btn{
     border:1px solid var(--line);border-radius:999px;
     background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
     box-shadow:0 1px 2px rgba(20,20,15,.08),0 4px 12px rgba(20,20,15,.05)}
-  .m-top .icon-btn,.m-top .tools .tool-btn.view-btn.view-btn{width:var(--ui-touch);height:var(--ui-touch)}
-  .m-top .back-label{width:auto;padding:0 14px 0 10px}
+  .m-top .icon-btn,.m-top .tools .tool-btn{flex:none;width:var(--ui-touch);height:var(--ui-touch);padding:0;justify-content:center}
+  .m-top .tools{gap:6px}
+  .m-top .tools .tool-btn.view-btn.view-btn{border-color:var(--line);background:color-mix(in srgb,var(--surface) 82%,transparent)}
+  .m-top .compact-title>svg{display:none}
+  .project-content>.project-head{padding-inline:var(--ui-page-pad)!important}
+  .project-content>.project-head>.col{padding-inline:0}
+  .project-title-row{align-items:center;gap:2px;margin-left:-6px}
+  .project-style-btn{width:36px;height:40px}
+  .project-title-row .project-heading-field.title,.project-title-text>.title{font-size:var(--ui-large-title)}
+  .week-bar{gap:8px;justify-content:space-between;margin:4px 0 0}
+  .week-month{min-height:0;height:var(--ui-control);margin:0;padding-inline:14px;border:1px solid var(--line);border-radius:999px;
+    background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    font-size:.9375rem;font-weight:600}
+  .week-current:disabled{opacity:.5}
+  /* Cada dia é um cartão, como no app: a semana deixa de ser uma faixa de borda a borda. */
+  .week-strip{gap:var(--ui-section-gap);margin:0;padding:10px 0;border:0;background:none}
+  .week-strip .day-btn{gap:2px;min-height:0;padding:8px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+  .week-strip .day-btn .w{font-size:.6875rem;font-weight:500;color:var(--text-2);text-transform:uppercase}
+  .week-strip .day-btn .n{width:auto;height:auto;border:0;border-radius:0;font-weight:600}
+  .week-strip .day-btn.on{border-color:var(--accent);background:var(--accent)}
+  .week-strip .day-btn.on .w,.week-strip .day-btn.on .n{background:none;color:var(--on-accent)}
+  .week-strip .day-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .week-strip .day-btn:focus-visible .n{outline:0}
+  .search-page-title{margin:0;font-size:var(--ui-large-title)}
+  .search-page-input>.input{border-radius:var(--ui-field-radius);background:var(--surface)}
+  .search-page-filters{padding-block:4px}
+  /* Os grupos da busca são cartões, como no Buscar do app: título fora, opções dentro com divisórias. */
+  .search-dialog .search-option-group{padding:0}
+  .search-dialog .search-option-group+.search-option-group{margin-top:0;border-top:0}
+  .search-dialog .search-option-group h2{padding:14px 4px 6px}
+  .search-dialog .search-option{min-height:44px;padding:2px 14px;gap:0 12px;border:1px solid var(--line);border-top-width:0;border-radius:0;background:var(--surface)}
+  .search-dialog .search-option-group>h2+.search-option{border-top-width:1px;border-radius:14px 14px 0 0}
+  .search-dialog .search-option:last-child{border-radius:0 0 14px 14px}
+  .search-dialog .search-option-group>h2+.search-option:last-child{border-radius:14px}
+  .search-dialog .search-option[aria-selected=true]{background:var(--surface)}
+  @media (hover:hover){.search-dialog .search-option[aria-selected=true]{background:var(--accent-soft)}}
+  .search-dialog .search-option:active{background:var(--hover)}
+  .search-dialog .search-option-icon{width:22px;height:22px;border:0;background:none}
+  .search-dialog .search-option-icon svg{width:18px;height:18px}
   .dark .m-top .icon-btn,.dark .m-top .tools .tool-btn.view-btn.view-btn,.dark .sec-h>.icon-btn,.dark .sec-pill{box-shadow:none}
 
   .page-h{gap:6px}
