@@ -4,7 +4,7 @@ import { Text } from "./text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAmbience } from "../data/ambience";
 import { WallpaperLayer } from "./wallpaper";
-import { fonts, useColors } from "./theme";
+import { fonts, useColors, SIZES } from "./theme";
 
 type Props = {
   /** A line above the content, such as Today's greeting. */
@@ -152,10 +152,10 @@ function useKeyboardHeight() {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   wallpaper: { position: "absolute", top: 0, left: 0, right: 0 },
-  content: { paddingHorizontal: 16 },
+  content: { paddingHorizontal: SIZES.pagePad },
   native: { paddingBottom: 96 },
   spaced: { height: 14 },
-  eyebrow: { fontSize: 16, lineHeight: 22, paddingHorizontal: 4, marginTop: 2 },
+  eyebrow: { fontSize: SIZES.greeting, lineHeight: 22, paddingHorizontal: 4, marginTop: 2 },
   empty: { alignItems: "center", paddingTop: 24, paddingBottom: 32, paddingHorizontal: 16, gap: 4 },
   art: { marginBottom: 12 },
   emptyTitle: { fontFamily: fonts.semibold, fontSize: 16, textAlign: "center" },

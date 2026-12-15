@@ -401,6 +401,17 @@ html[data-accent="custom"]{--accent:var(--custom-accent);--accent-hover:var(--cu
 /* No Feito Claro com o verde padrão, o fundo de destaque usa o verde claro da marca: o verde do texto é escuro demais para virar tinta. */
 :root:not([data-theme]):not(.dark):not([data-accent]),[data-theme="feito-light"]:not([data-accent]){--accent-soft:color-mix(in srgb,#8CD1AB 35%,transparent)}
 :root{
+  /* Medidas do celular, iguais no web e no app nativo: scripts/themes.mjs do apps/mobile as gera em números
+     (SIZES em themes.generated.ts). Só valores em px; mude aqui e rode `pnpm --filter @feito/mobile themes`. */
+  --ui-page-pad:16px;
+  --ui-control:34px;--ui-touch:44px;
+  --ui-card-radius:14px;--ui-sheet-radius:32px;--ui-field-radius:20px;--ui-field-height:40px;
+  --ui-section-top:22px;--ui-section-bottom:10px;--ui-section-gap:8px;--ui-pill-pad:12px;--ui-count:20px;
+  --ui-row-pad:12px;--ui-row-gap:12px;--ui-check:20px;--ui-add-pad:14px;
+  --ui-task-title:15px;--ui-task-title-line:21px;--ui-task-desc:13px;--ui-task-desc-line:18px;--ui-task-meta:12px;--ui-task-meta-line:16px;
+  --ui-section-title:15px;--ui-greeting:16px;--ui-large-title:34px;--ui-inline-title:17px;
+}
+:root{
   /* Medidas fixas do app. */
   --mobile-header-height:56px;--pill-bottom:calc(12px + env(safe-area-inset-bottom,0px));--mobile-tabbar-height:calc(54px + var(--pill-bottom));--sidebar-width:272px;--toolbar-height:52px;--touch-min:44px;
   /* Movimento: únicas durações e curvas do app (docs/04-motion-and-interaction.md).
@@ -1878,7 +1889,7 @@ h1.compact-title{font-size:inherit}
 .section-collapse{flex:none;width:24px;height:24px;margin-inline-start:-4px;color:var(--text-2)}
 .section-collapse svg{width:15px;height:15px;transition:transform var(--dur-base) var(--ease-out)}
 .section-collapse[aria-expanded=false] svg{transform:rotate(-90deg)}
-.sec-h>.section-collapse{margin-inline-start:-4px;margin-inline-end:0}
+.sec-h .section-collapse{margin-inline-start:-4px;margin-inline-end:0}
 .ptable-group .section-collapse{vertical-align:middle;margin-inline-end:4px}
 .ptable-group .section-grip{margin-inline-end:4px}
 .qa-title:focus-visible,.qa-desc:focus-visible,.title-input:focus-visible,.desc-input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--focus);border-radius:6px 6px 0 0}
@@ -3733,4 +3744,62 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .onb-dots{grid-column:1/-1;grid-row:1}
   .onb-back,.onb-next{grid-row:2}
   .onb-next{grid-column:2}
+}
+
+/* Celular com o desenho do app iOS: as medidas são as `--ui-*`, as mesmas do app nativo. Os botões do cabeçalho e as ações
+   das seções são redondos e de vidro, o título não tem ícone e a saudação fica embaixo dele, e o nome da seção é uma pílula. */
+.sec-pill{display:contents}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
+  .m-top{gap:8px;padding:0 calc(var(--ui-page-pad) - 4px)}
+  .m-top .icon-btn,.m-top .tools .tool-btn.view-btn.view-btn,.sec-h>.icon-btn{
+    border:1px solid var(--line);border-radius:999px;
+    background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    box-shadow:0 1px 2px rgba(20,20,15,.08),0 4px 12px rgba(20,20,15,.05)}
+  .m-top .icon-btn,.m-top .tools .tool-btn.view-btn.view-btn{width:var(--ui-touch);height:var(--ui-touch)}
+  .m-top .back-label{width:auto;padding:0 14px 0 10px}
+  .dark .m-top .icon-btn,.dark .m-top .tools .tool-btn.view-btn.view-btn,.dark .sec-h>.icon-btn,.dark .sec-pill{box-shadow:none}
+
+  .page-h{gap:6px}
+  .page-h .title{font-size:var(--ui-large-title);line-height:1.15}
+  .page-h .nav-title>svg{display:none}
+  .page-h .greet{order:1;margin:0;font-size:var(--ui-greeting);line-height:1.4}
+
+  .sec-h,.task-group>.sec-h,.list-group .sec-h,.agenda-read .sec-h{
+    gap:var(--ui-section-gap);padding:var(--ui-section-top) 0 var(--ui-section-bottom);border-bottom:0;font-size:var(--ui-section-title)}
+  .list-group~.list-group .sec-h{padding-top:var(--ui-section-top)}
+  .sec-pill{display:inline-flex;align-items:center;gap:var(--ui-section-gap);min-width:0;height:var(--ui-control);box-sizing:border-box;
+    padding:0 var(--ui-pill-pad);border:1px solid var(--line);border-radius:999px;background:var(--surface);
+    box-shadow:0 1px 2px rgba(20,20,15,.06)}
+  .sec-pill .section-grip{width:20px;height:24px;margin-inline-start:-6px}
+  .sec-pill .count{min-width:var(--ui-count);height:var(--ui-count)}
+  .sec-h>.icon-btn{width:var(--ui-control);height:var(--ui-control);flex:none}
+  .sec-pill+*{margin-left:auto}
+
+  .task-card{border-radius:var(--ui-card-radius)}
+  .task-card>.task:first-child{border-start-start-radius:calc(var(--ui-card-radius) - 1px);border-start-end-radius:calc(var(--ui-card-radius) - 1px)}
+  .task-card>.task:last-child{border-end-start-radius:calc(var(--ui-card-radius) - 1px);border-end-end-radius:calc(var(--ui-card-radius) - 1px)}
+  .task-card .task{padding:var(--ui-row-pad)}
+  .task-card .add-task{height:auto;padding:13px var(--ui-add-pad);font-size:var(--ui-task-title);color:var(--text-2)}
+  .t-title{font-size:var(--ui-task-title);line-height:var(--ui-task-title-line)}
+  .t-desc{font-size:var(--ui-task-desc);line-height:var(--ui-task-desc-line)}
+  .task-card .task .t-meta{column-gap:12px;font-size:var(--ui-task-meta);line-height:var(--ui-task-meta-line)}
+  .task-card .task .t-meta>.t-origin{margin-inline-start:0}
+  .task-card .task .t-meta>.t-origin svg{order:0}
+
+  /* Criar tarefa: o cartão flutuante do app, com as pílulas numa fileira que rola de lado e o botão ↑ no fim. */
+  .dialog-wrap:has(>.quick-add-dialog){padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+  .dialog-wrap .dialog.quick-add-dialog{border:1px solid var(--line);border-radius:var(--ui-sheet-radius);box-shadow:var(--lift)}
+  .dialog-wrap .dialog.quick-add-dialog::before{display:none}
+  .quick-add-dialog .t-editor.te-dialog{padding:18px var(--ui-page-pad) 14px;gap:12px}
+  .quick-add-dialog .qa-title{font-size:17px;font-weight:500}
+  .te-row{display:flex;align-items:center;gap:8px}
+  .te-row .chips{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent)}
+  .te-row .chips::-webkit-scrollbar{display:none}
+  .te-row .pill{flex:none;height:var(--ui-control);padding:0 14px;border-radius:999px;font-size:14px}
+  .te-row .te-plus{width:var(--ui-control);padding:0}
+  .te-send{flex:none;display:grid;place-items:center;width:var(--ui-touch);height:var(--ui-touch);padding:0;border:0;border-radius:50%;
+    background:var(--accent);color:var(--on-accent);transition:opacity var(--dur-fast) var(--ease-out)}
+  .te-send svg{width:22px;height:22px}
+  .te-send:disabled{opacity:.45}
 }

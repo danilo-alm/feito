@@ -62,6 +62,8 @@ export const IconArchive = make(<><rect x="3" y="4" width="18" height="5" rx="1.
 export const IconMove = make(<><path d="M4 12h12M12 7l5 5-5 5" /><path d="M20 5v14" /></>);
 export const IconTrash = make(<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />);
 export const IconArrowUp = make(<path d="M12 19V5M6 11l6-6 6 6" />);
+/** Linhas de texto: a descrição da tarefa. */
+export const IconText = make(<path d="M4 6h16M4 11h16M4 16h10" />);
 export const IconArrowDown = make(<path d="M12 5v14M6 13l6 6 6-6" />);
 export const IconPromote = make(<><path d="M19 20v-7a4 4 0 0 0-4-4H5" /><path d="M9 13L5 9l4-4" /></>);
 export const IconBan = make(<><circle cx="12" cy="12" r="8" /><path d={datePickerIconPaths.clear} /></>);

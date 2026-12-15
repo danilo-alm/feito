@@ -9,7 +9,7 @@ import { IconChevronDown, IconPlus } from "./icons";
 import { useT } from "./i18n";
 import { DropGap, useDropGroup } from "./task-drag";
 import { TaskRow } from "./task-row";
-import { fonts, useColors } from "./theme";
+import { fonts, useColors, SIZES } from "./theme";
 
 type Props = {
   title?: string;
@@ -137,18 +137,18 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  pillRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 22, paddingBottom: 10 },
-  pill: { gap: 8, paddingLeft: 12, paddingRight: 12 },
-  pillTitle: { fontFamily: fonts.bold, fontSize: 15 },
+  pillRow: { flexDirection: "row", alignItems: "center", gap: SIZES.sectionGap, paddingTop: SIZES.sectionTop, paddingBottom: SIZES.sectionBottom },
+  pill: { gap: SIZES.sectionGap, paddingLeft: SIZES.pillPad, paddingRight: SIZES.pillPad },
+  pillTitle: { fontFamily: fonts.bold, fontSize: SIZES.sectionTitle },
   grow: { flex: 1 },
   boardTitle: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 },
   headerRow: { flexDirection: "row", alignItems: "flex-end" },
   header: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 22, paddingBottom: 8, paddingHorizontal: 4 },
   title: { fontFamily: fonts.bold, fontSize: 14 },
-  count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  count: { minWidth: SIZES.count, height: SIZES.count, borderRadius: SIZES.count / 2, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
   countText: { fontFamily: fonts.semibold, fontSize: 11 },
-  card: { borderWidth: 1, borderRadius: 14, overflow: "hidden" },
-  add: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 13 },
+  card: { borderWidth: 1, borderRadius: SIZES.cardRadius, overflow: "hidden" },
+  add: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: SIZES.addPad, paddingVertical: 13 },
   classicAdd: { paddingHorizontal: 4 },
   addText: { fontFamily: fonts.text, fontSize: 15 },
 });

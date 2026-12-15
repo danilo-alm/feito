@@ -3,17 +3,22 @@ import type { Layout, Me, Preferences } from "@feito/core/types";
 import { api } from "../client/api";
 import { setQueryData } from "../client/store";
 import { useApp } from "./app";
+import { useIsPhone } from "./ui";
 
 type AgendaKey = "todayLayout" | "upcomingLayout";
 
 /** Layout de uma agenda; Hoje também tem a Agenda por horário. */
 export type AgendaView = Layout | "timeline";
 
-/** Layout de Hoje ou Em breve, guardado nas preferências da conta e aplicado na hora. Hoje abre na Agenda. */
+/**
+ * Layout de Hoje ou Em breve, guardado nas preferências da conta e aplicado na hora. Sem escolha, Hoje abre na Agenda; no
+ * celular, abre na Lista, como no app nativo.
+ */
 export function useAgendaLayout(key: AgendaKey) {
   const app = useApp();
+  const phone = useIsPhone();
   const preferences = app.me.preferences;
-  const timeline = key === "todayLayout" && preferences.todayTimeline !== false;
+  const timeline = key === "todayLayout" && (preferences.todayTimeline ?? !phone);
   const savedLayout = preferences[key] ?? "list";
   const layout: AgendaView = timeline ? "timeline" : key === "todayLayout" && savedLayout === "calendar" ? "list" : savedLayout;
   const setLayout = (next: AgendaView) => {

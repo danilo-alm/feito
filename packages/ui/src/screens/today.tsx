@@ -92,6 +92,10 @@ export default function TodayPage() {
               <>
                 {data.overdue.length > 0 && <FlatGroup title={t("Atrasadas")} late count={data.overdue.length} tasks={data.overdue} actions={actions} rescheduleAll collapsible />}
                 <FlatGroup title={t("Hoje · {0}", [shortDate(data.referenceDate)])} count={data.today.length} tasks={data.today} actions={actions} timeOnly
+                  collapsible={phone} aside={phone && (
+                    <button type="button" className="icon-btn" aria-label={t("Adicionar tarefa para hoje")}
+                      onClick={() => app.openQuickAdd({ dueDate: data.referenceDate })}><IconPlus /></button>
+                  )}
                   empty={filter.active ? !total && !data.completedToday?.length && filter.empty : clear}
                   footer={(
                     <AddTaskSlot slot="add:today" defaults={{ dueDate: data.referenceDate }}>

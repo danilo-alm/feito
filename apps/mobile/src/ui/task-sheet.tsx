@@ -25,7 +25,7 @@ import { useT } from "./i18n";
 import { prompt } from "./prompt";
 import { PRIORITIES, usePriorityLabel } from "./task-menu";
 import { PillLabel, PillMenu, soft } from "./pill";
-import { fonts, priorityColor, useColors, useDueTone } from "./theme";
+import { fonts, priorityColor, useColors, useDueTone, SIZES } from "./theme";
 
 export type SheetRequest = { mode: "create"; defaults: Pick<CreateTask, "projectId" | "sectionId" | "dueDate" | "labelIds"> };
 
@@ -338,7 +338,7 @@ const GAP = 8;
 
 const styles = StyleSheet.create({
   anchor: { flex: 1, justifyContent: "flex-end", paddingBottom: GAP },
-  sheet: { marginHorizontal: 8, borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
+  sheet: { marginHorizontal: 8, borderRadius: SIZES.sheetRadius, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
   title: { fontFamily: fonts.medium, fontSize: 20, paddingHorizontal: 4, paddingVertical: 6 },
   added: { fontFamily: fonts.text, fontSize: 13, paddingHorizontal: 4, paddingBottom: 2 },
   description: { fontFamily: fonts.text, fontSize: 15, minHeight: 36, maxHeight: 160, paddingHorizontal: 4, paddingVertical: 4 },
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   fileName: { fontFamily: fonts.medium, fontSize: 13, flexShrink: 1 },
   bar: { marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
   chips: { flex: 1, minWidth: 0, overflow: "hidden", paddingVertical: 2 },
-  send: { flexShrink: 0, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
+  send: { flexShrink: 0, width: SIZES.touch, height: SIZES.touch, borderRadius: SIZES.touch / 2, alignItems: "center", justifyContent: "center",
     shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   sendIdle: { opacity: 0.45, shadowOpacity: 0 },
 });

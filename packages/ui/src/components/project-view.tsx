@@ -943,10 +943,12 @@ function SectionHeader({ sectionId, name, count, archived, renameSection, sectio
   return (
     <div className={board ? "col-h" : "sec-h"} data-flip={`sec:${sectionId ?? "none"}`}
       style={name === null ? { color: "var(--text-2)" } : undefined} onContextMenu={contextMenu.onContextMenu}>
-      <SectionGrip id={sectionId} title={title} />
-      {onToggle && <SectionCollapseButton collapsed={collapsed} onToggle={onToggle} />}
-      <SectionTitle sectionId={sectionId} name={name} archived={archived} renameSection={renameSection} />
-      <span className="count">{count}</span>
+      <span className="sec-pill">
+        <SectionGrip id={sectionId} title={title} />
+        {onToggle && <SectionCollapseButton collapsed={collapsed} onToggle={onToggle} />}
+        <SectionTitle sectionId={sectionId} name={name} archived={archived} renameSection={renameSection} />
+        <span className="count">{count}</span>
+      </span>
       {showMenu && (
         <MenuButton label={t("Ações da seção {0}", [title])} title={title} items={() => sectionMenu(sectionId)} contextMenu={contextMenu}><IconMore /></MenuButton>
       )}

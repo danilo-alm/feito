@@ -14,7 +14,7 @@ import { useT } from "./i18n";
 import { MarkdownExcerpt } from "./markdown";
 import { pressSwallowed, useDragRow, useLeavingRow } from "./task-drag";
 import { useTaskRowMenu, type NativeMenuItem } from "./task-menu";
-import { fonts, priorityColor, useColors, type Colors } from "./theme";
+import { fonts, priorityColor, useColors, type Colors, SIZES } from "./theme";
 
 type Props = {
   task: TaskItem;
@@ -190,17 +190,17 @@ export const TaskRow = memo(function TaskRow(props: Props) {
 const styles = StyleSheet.create({
   host: { alignSelf: "stretch" },
   preview: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
-  row: { flexDirection: "row", gap: 12, padding: 12 },
+  row: { flexDirection: "row", gap: SIZES.rowGap, padding: SIZES.rowPad },
   classic: { paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   check: { width: 24, height: 24, alignItems: "center", justifyContent: "center", marginTop: -1 },
-  ring: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  ring: { width: SIZES.check, height: SIZES.check, borderRadius: SIZES.check / 2, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 1 },
-  title: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21 },
+  title: { fontFamily: fonts.text, fontSize: SIZES.taskTitle, lineHeight: SIZES.taskTitleLine },
   struck: { textDecorationLine: "line-through" },
-  description: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18 },
+  description: { fontFamily: fonts.text, fontSize: SIZES.taskDesc, lineHeight: SIZES.taskDescLine },
   meta: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 4, marginTop: 4 },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { fontFamily: fonts.text, fontSize: 12, lineHeight: 16 },
+  metaText: { fontFamily: fonts.text, fontSize: SIZES.taskMeta, lineHeight: SIZES.taskMetaLine },
   due: { fontFamily: fonts.semibold },
 });
