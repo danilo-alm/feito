@@ -7,7 +7,8 @@ test.use({ reducedMotion: "no-preference" });
 
 const height = (dialog: Locator) => dialog.evaluate((node) => (node as HTMLElement).offsetHeight);
 
-for (const width of [1180, 390]) {
+// No celular as setas ficam no menu ⋯, como no app: o teste do menu está mais abaixo.
+for (const width of [1180]) {
   test(`troca de tarefa reaproveita o detalhe e anima a altura em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
@@ -156,4 +157,30 @@ test("anima a altura mesmo quando a troca chega no fim exato da animação anter
   });
   expect(parseFloat(String(frames.targetHeight))).toBeGreaterThan(shortHeight);
   expect(frames.heights).toEqual([frames.targetHeight, `${shortHeight}px`]);
+});
+
+test("no celular a tarefa anterior e a próxima ficam no menu ⋯ e trocam no mesmo detalhe", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const first = await handleLocal(newPortugueseWorkspace(), { method: "POST", path: "/tasks", body: { title: "Tarefa breve" } });
+  const second = await handleLocal(first.workspace, { method: "POST", path: "/tasks", body: { title: "Tarefa longa" } });
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: second.workspace } });
+  await page.goto("/#/inbox");
+  await page.getByRole("main").locator(".t-title").getByText("Tarefa breve", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const title = dialog.getByRole("textbox", { name: "Título", exact: true });
+  await expect(title).toHaveValue("Tarefa breve");
+  // O cabeçalho do celular tem só o ✕ e o ⋯.
+  await expect(dialog.getByRole("button", { name: "Mostrar próxima tarefa" })).toHaveCount(0);
+  const original = await title.elementHandle();
+
+  await dialog.getByRole("button", { name: "Ações da tarefa" }).click();
+  await expect(page.getByRole("menuitem", { name: "Mostrar tarefa anterior" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Mostrar próxima tarefa" }).click();
+  await expect(title).toHaveValue("Tarefa longa");
+  expect(await title.evaluate((node, element) => node === element, original)).toBe(true);
+
+  await dialog.getByRole("button", { name: "Ações da tarefa" }).click();
+  await expect(page.getByRole("menuitem", { name: "Mostrar próxima tarefa" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Mostrar tarefa anterior" }).click();
+  await expect(title).toHaveValue("Tarefa breve");
 });
