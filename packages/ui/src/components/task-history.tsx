@@ -7,23 +7,9 @@ import type { Frequency, HistorySlot, TaskHistory as History } from "@feito/core
 import { api, errorMessage } from "../client/api";
 import { addDays, monthShort, monthStart, shortDate, weekday } from "../client/dates";
 import { useQuery } from "../client/store";
-import { ActivityLegend, ActivityMap, type ActivityLevel } from "./activity-map";
+import { byDay, detail, DONE_LEVELS, headline, isDone, LEVEL, MONTHS, stateText } from "../client/task-history";
+import { ActivityLegend, ActivityMap } from "./activity-map";
 import { useT } from "./language";
-
-type Translate = ReturnType<typeof useT>;
-
-const DONE_LEVELS = [1, 1, 1, 1] as const;
-const LEVEL: Record<HistorySlot["state"], ActivityLevel> = { done: 4, late: 2, missed: 0, pending: 0 };
-const MONTHS = 12;
-const RECENT: Record<Frequency, { slots: number; text: string }> = {
-  daily: { slots: 30, text: "Feita em {0} dos últimos {1} dias" },
-  weekdays: { slots: 30, text: "Feita em {0} dos últimos {1} dias úteis" },
-  weekly: { slots: 12, text: "Feita em {0} das últimas {1} semanas" },
-  monthly: { slots: 12, text: "Feita em {0} dos últimos {1} meses" },
-  yearly: { slots: 12, text: "Feita em {0} dos últimos {1} anos" },
-};
-/** A task done on work days shows each day, like a daily one. */
-const byDay = (frequency: Frequency) => frequency === "daily" || frequency === "weekdays";
 
 /** Histórico de uma tarefa recorrente, no detalhe. */
 export function TaskHistory({ taskId, frequency, variant }: {
@@ -67,39 +53,6 @@ function Content({ history }: { history: History }) {
       {byDay(frequency) ? <DailyMap history={history} /> : <OccurrenceMap history={history} frequency={frequency} />}
     </>
   );
-}
-
-const isDone = ({ state }: HistorySlot) => state === "done" || state === "late";
-
-function headline(closed: HistorySlot[], frequency: Frequency, t: Translate) {
-  const { slots, text } = RECENT[frequency];
-  const recent = closed.slice(-slots);
-  const done = recent.filter(isDone).length;
-  if (recent.length === 1) return done ? t("Feita uma vez até agora") : t("Ainda não foi feita");
-  return t(text, [done, recent.length]);
-}
-
-function detail(closed: HistorySlot[], frequency: Frequency, t: Translate) {
-  const { slots } = RECENT[frequency];
-  if (byDay(frequency)) {
-    const before = closed.slice(-2 * slots, -slots);
-    return before.length === slots ? t("Nos 30 dias anteriores, foram {0}.", [before.filter(isDone).length]) : null;
-  }
-  const done = closed.slice(-slots).filter(isDone);
-  const late = done.filter(({ state }) => state === "late").length;
-  if (done.length < 2) return null;
-  if (!late) return t("Todas no prazo.");
-  return late === 1 ? t("Uma delas com atraso.") : t("{0} delas com atraso.", [late]);
-}
-
-function stateText(slot: HistorySlot | undefined, frequency: Frequency, t: Translate) {
-  if (!slot) return t("sem repetição prevista");
-  if (slot.state === "pending") return t("em aberto");
-  if (slot.state === "missed") return t("não concluída");
-  if (slot.state === "late") {
-    return slot.daysLate === 1 ? t("concluída com 1 dia de atraso") : t("concluída com {0} dias de atraso", [slot.daysLate]);
-  }
-  return byDay(frequency) ? t("concluída") : t("concluída no prazo");
 }
 
 function DailyMap({ history }: { history: History }) {

@@ -1,3 +1,4 @@
+import { datePickerIconPaths } from "../client/date-picker";
 import type { SVGProps } from "react";
 import { MARK_PATHS, MARK_SMALL_PATHS, MARK_SMALL_STROKE, MARK_STROKE } from "./brand-mark";
 
@@ -63,10 +64,10 @@ export const IconTrash = make(<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />);
 export const IconArrowUp = make(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const IconArrowDown = make(<path d="M12 5v14M6 13l6 6 6-6" />);
 export const IconPromote = make(<><path d="M19 20v-7a4 4 0 0 0-4-4H5" /><path d="M9 13L5 9l4-4" /></>);
-export const IconBan = make(<><circle cx="12" cy="12" r="8" /><path d="M6.5 6.5l11 11" /></>);
+export const IconBan = make(<><circle cx="12" cy="12" r="8" /><path d={datePickerIconPaths.clear} /></>);
 export const IconAlert = make(<><circle cx="12" cy="12" r="8" /><path d="M12 8v5M12 16v.1" /></>);
 export const IconHelp = make(<><circle cx="12" cy="12" r="8.5" /><path d="M9.8 9.5a2.3 2.3 0 0 1 4.4.8c0 1.6-2.2 1.9-2.2 3.2M12 16.6v.1" /></>);
-export const IconSun = make(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5" /></>);
+export const IconSun = make(<><circle cx="12" cy="12" r="4" /><path d={datePickerIconPaths.tomorrow} /></>);
 export const IconMoon = make(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />);
 export const IconColumnWidth = make(<path d="M4 5v14M20 5v14M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" />);
 export const IconMonitor = make(<><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>);
@@ -88,8 +89,8 @@ export const IconLock = make(<><rect x="5" y="11" width="14" height="9" rx="2" /
 export const IconEdit = make(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
 export const IconInsertAbove = make(<><path d="M8 20V6M4 10l4-4 4 4" /><path d="M17 15v6M14 18h6" /></>);
 export const IconInsertBelow = make(<><path d="M8 4v14M4 14l4 4 4-4" /><path d="M17 3v6M14 6h6" /></>);
-export const IconSofa = make(<><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" /><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z" /><path d="M6 18v2M18 18v2" /></>);
-export const IconNextWeek = make(<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 8h16M8.5 14h7M13 11.5l2.5 2.5-2.5 2.5" /></>);
+export const IconSofa = make(<><path d={datePickerIconPaths.weekend} /></>);
+export const IconNextWeek = make(<><rect x="4" y="4" width="16" height="16" rx="2" /><path d={datePickerIconPaths.nextWeek} /></>);
 export const IconClipboardCopy = make(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>);
 export const IconCopy = make(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /><path d="M14 11v6M11 14h6" /></>);
 
@@ -98,7 +99,7 @@ export function IconCalendarDay({ day, className, ...rest }: SVGProps<SVGSVGElem
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false" {...rest}>
       <rect x="4" y="4" width="16" height="16" rx="2" />
-      <path d="M4 8.5h16" />
+      <path d={datePickerIconPaths.today} />
       <text x="12" y="17.6" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="currentColor" stroke="none">{day}</text>
     </svg>
   );

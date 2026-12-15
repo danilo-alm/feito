@@ -1,4 +1,6 @@
-import Svg, { Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, Path, Rect, Text as SvgText } from "react-native-svg";
+
+import { datePickerIconPaths } from "@feito/ui/client/date-picker";
 
 // Same paths as packages/ui/src/components/icons.tsx: 24×24, stroked.
 type Props = { size?: number; color: string; strokeWidth?: number };
@@ -43,8 +45,19 @@ export const IconRepeat = (props: Props) => <Icon {...props}>
 export function IconDay({ day, size = 14, color }: Props & { day: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8}>
-      <Rect x={4} y={4} width={16} height={16} rx={2} /><Path d="M4 8.5h16" />
+      <Rect x={4} y={4} width={16} height={16} rx={2} /><Path d={datePickerIconPaths.today} />
       <SvgText x={12} y={17.6} textAnchor="middle" fontSize={8.5} fontWeight="700" fill={color} stroke="none">{day}</SvgText>
     </Svg>
+  );
+}
+
+export function IconDateShortcut({ kind, ...props }: Props & { kind: Exclude<keyof typeof datePickerIconPaths, "today"> }) {
+  return (
+    <Icon {...props}>
+      {kind === "tomorrow" && <Circle cx={12} cy={12} r={4} />}
+      {kind === "clear" && <Circle cx={12} cy={12} r={8} />}
+      {kind === "nextWeek" && <Rect x={4} y={4} width={16} height={16} rx={2} />}
+      <Path d={datePickerIconPaths[kind]} />
+    </Icon>
   );
 }

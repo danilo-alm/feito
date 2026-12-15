@@ -5,7 +5,7 @@ import { customAccentTokens } from "@feito/ui/client/accent-colors";
 import type { DueTone } from "@feito/ui/client/dates";
 import { chosenAccent, chosenDark, chosenLight, isFeitoTheme, isLightTheme, type ThemeName } from "@feito/ui/client/themes";
 import { useDeviceSettings } from "../data/device-settings";
-import { ACCENT_TOKENS, TAG_TONES, THEMES, type AccentTokens } from "./themes.generated";
+import { ACCENT_TOKENS, THEMES, type AccentTokens } from "./themes.generated";
 
 /**
  * The app's colors: the tokens of the theme in use, from the same table as the web (`themes.generated.ts`,
@@ -70,13 +70,15 @@ export function useThemeName(): ThemeName {
   return useColorScheme() === "dark" ? chosenDark(settings) : chosenLight(settings);
 }
 
+const TAGS = ["verde", "azul", "violeta", "ambar", "turquesa", "rosa", "oliva", "terracota"] as const;
+
 /**
  * The color of a project or label: its own color, or the `--tag-1…8` tone of its place in the
  * navigation, as `packages/ui/src/client/colors.ts` gives it on the web.
  */
 export function useProjectColor() {
   const { project } = useColors();
-  return (color: ProjectColor | null, index: number) => project[color ?? TAG_TONES[index % TAG_TONES.length]!];
+  return (color: ProjectColor | null, index: number) => project[color ?? TAGS[index % TAGS.length]!];
 }
 
 export const fonts = {
@@ -86,6 +88,9 @@ export const fonts = {
   bold: "Inter_700Bold",
   title: "Literata_600SemiBold",
   greeting: "Literata_400Regular",
+  /** The OpenDyslexic font of Ajustes › Aparência, which stands in for all of these: see `ui/text.tsx`. */
+  dyslexic: "OpenDyslexic_400Regular",
+  dyslexicBold: "OpenDyslexic_700Bold",
 };
 
 export function useColors(): Colors {

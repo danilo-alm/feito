@@ -25,6 +25,9 @@ export class ApiFailure extends Error {
   }
 }
 
+/** Um arquivo a importar: um Blob, ou os bytes no celular, onde o Blob do React Native não se lê. */
+export type ImportBody = Blob | Uint8Array<ArrayBuffer>;
+
 /** `onProgress` recebe a fração enviada, de 0 a 1. O transporte que não mede o envio a ignora. */
 export type ApiInit = RequestInit & { onProgress?: (fraction: number) => void };
 
@@ -312,13 +315,13 @@ export const api = {
     downloadBackup: async () => await config.saveBackup?.() ?? download("/export", "feito-dados.json"),
     downloadProject: (projectId: string, format: string, options: Record<string, boolean>, fallback: string) =>
       download(projectExportPath(projectId, format, options), fallback),
-    preview: async (file: Blob, operationId: string) => {
+    preview: async (file: ImportBody, operationId: string) => {
       const response = await send("POST", "/import/preview", {
         body: file, headers: { "Content-Type": "application/json", "X-Operation-Id": operationId },
       });
       return await response.json() as ImportPreview;
     },
-    confirm: async (file: Blob, previewToken: string, operationId: string, options: RestoreOptions) => {
+    confirm: async (file: ImportBody, previewToken: string, operationId: string, options: RestoreOptions) => {
       const response = await send("POST", "/import/confirm", {
         body: file,
         headers: {
@@ -335,13 +338,13 @@ export const api = {
       files: await Promise.all(files.map(async (file) => ({ name: file.name, content: await file.text() }))),
       ...(projectId && { projectId }),
     })], { type: "application/json" }),
-    sourcePreview: async (source: string, body: Blob, operationId: string) => {
+    sourcePreview: async (source: string, body: ImportBody, operationId: string) => {
       const response = await send("POST", `/import/sources/${enc(source)}/preview`, {
         body, headers: { "Content-Type": "application/json", "X-Operation-Id": operationId },
       });
       return await response.json() as SourceImportPreview;
     },
-    sourceConfirm: async (source: string, body: Blob, previewToken: string, operationId: string) => {
+    sourceConfirm: async (source: string, body: ImportBody, previewToken: string, operationId: string) => {
       const response = await send("POST", `/import/sources/${enc(source)}/confirm`, {
         body,
         headers: { "Content-Type": "application/json", "X-Preview-Token": previewToken, "X-Operation-Id": operationId },

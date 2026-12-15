@@ -1,23 +1,24 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
-import { configureAmbienceSounds, type AmbienceSound } from "@feito/ui/client/ambience-events";
+import { createAudioPlayer, type AudioPlayer } from "expo-audio";
+import type { AmbienceReaction } from "@feito/ui/client/ambience-events";
+import { getAmbience } from "./ambience";
+import { audioReady } from "./audio-session";
 
-// The ambience's soft sounds on this device. When they play, and the mascot's reactions, come from
-// `@feito/ui/client/ambience-events`, as on the web; the tones come from `scripts/sounds.mjs`.
-const SOURCES: Record<AmbienceSound, number> = {
+// Reações do ambiente às tarefas, como `client/ambience-events.ts` no web: o mascote olha quando uma tarefa é criada e
+// comemora quando uma é concluída, e os sons suaves tocam junto. Os toques vêm de `scripts/sounds.mjs`.
+const SOURCES = {
   create: require("../../assets/sounds/create.wav"),
   complete: require("../../assets/sounds/complete.wav"),
   poke: require("../../assets/sounds/poke.wav"),
 };
+type Sound = keyof typeof SOURCES;
 
-const players = new Map<AmbienceSound, AudioPlayer>();
-let audioMode: Promise<void> | undefined;
+const players = new Map<Sound, AudioPlayer>();
+const listeners = new Set<(reaction: AmbienceReaction) => void>();
 
-async function play(sound: AmbienceSound) {
+async function play(sound: Sound) {
   try {
-    // Respect the silent switch and the audio already playing in other apps.
-    audioMode ??= setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers" })
-      .catch((error) => { audioMode = undefined; throw error; });
-    await audioMode;
+    // Respect the silent switch and the audio already playing in other apps, unless an attachment is playing or recording.
+    await audioReady();
     let player = players.get(sound);
     if (!player) {
       player = createAudioPlayer(SOURCES[sound]);
@@ -26,8 +27,25 @@ async function play(sound: AmbienceSound) {
     await player.seekTo(0);
     player.play();
   } catch {
-    // No audio available: carry on in silence.
+    // Sem áudio disponível: segue em silêncio.
   }
 }
 
-configureAmbienceSounds((sound) => void play(sound));
+export function playTaskSound(reaction: AmbienceReaction) {
+  void play(reaction);
+}
+
+export function reactToTask(reaction: AmbienceReaction) {
+  if (getAmbience().sounds) playTaskSound(reaction);
+  listeners.forEach((listener) => listener(reaction));
+}
+
+export function onTaskReaction(listener: (reaction: AmbienceReaction) => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** O "boop" do mascote quando alguém o cutuca. */
+export function playPokeSound() {
+  if (getAmbience().sounds) void play("poke");
+}

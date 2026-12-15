@@ -2586,6 +2586,3 @@ export const ACCENT_TOKENS: Record<string, Partial<Record<ThemeName, AccentToken
     }
   }
 };
-
-/** The project tones of `--tag-1`…`--tag-8`, in order. */
-export const TAG_TONES = ["verde","azul","violeta","ambar","turquesa","rosa","oliva","terracota"] as const;

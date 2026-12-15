@@ -20,10 +20,23 @@ module.exports = function withHorizontalIosBars(config) {
   }
 
   override func createRootViewController() -> UIViewController {
+    if #available(iOS 27.2, *) {
+      centerNavigationTitles()
+    }
     if #available(iOS 27.1, *) {
       return HorizontalBarsRoot()
     }
     return super.createRootViewController()
+  }
+
+  // A wide window puts the title of the navigation bar at its leading edge. Feito's, as the desktop's
+  // compact title, sits centered in the space beside the sidebar.
+  @available(iOS 27.2, *)
+  private func centerNavigationTitles() {
+    let selector = #selector(getter: UINavigationItem.titleAlignment)
+    guard let method = class_getInstanceMethod(UINavigationItem.self, selector) else { return }
+    let center: @convention(block) (UINavigationItem) -> UINavigationItem.TitleAlignment = { _ in .center }
+    method_setImplementation(method, imp_implementationWithBlock(center))
   }`,
       tag: "feito-horizontal-bars",
       anchor: /^class ReactNativeDelegate: ExpoReactNativeFactoryDelegate \{$/,

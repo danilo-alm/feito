@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./assets/*": "./src/assets/*",
     "./client/*": "./src/client/*.ts",
     "./components/brand-mark": "./src/components/brand-mark.ts",
     "./components/*": "./src/components/*.tsx",

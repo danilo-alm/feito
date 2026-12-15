@@ -95,6 +95,7 @@ test.describe("faixa de dias no celular", () => {
 
     await month.tap();
     await dialog.getByRole("button", { name: "Quinta, 10 de dezembro" }).tap();
+    await dialog.getByRole("button", { name: "Salvar", exact: true }).tap();
     await expect(dialog).toBeHidden();
     await expect(day(page, "Qui 10 dez")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "Dez 2026, escolher data" })).toBeFocused();

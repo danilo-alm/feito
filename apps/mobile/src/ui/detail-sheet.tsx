@@ -1,10 +1,15 @@
-import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { GestureDetector, ScrollView as GestureScrollView, usePanGesture } from "react-native-gesture-handler";
+import Reanimated, {
+  cancelAnimation, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, type SharedValue,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useStack } from "../navigation";
+import { useStack } from "../routes";
 import { useT } from "./i18n";
+import { useWide } from "./layout";
 import { useColors } from "./theme";
 
 /** Height of the grab handle row, as `.sheet-grab`. */
@@ -12,22 +17,90 @@ const GRAB = 24;
 /** The resting height of the sheet, as `max-height: min(68dvh, …)` of `.sheet-x`. */
 const HALF = 0.68;
 
-const SheetContext = createContext<{ close: () => void } | null>(null);
+export type DetailSheetControls = { close: () => void };
 
-/** Closes the task sheet with its own animation, then leaves the route. */
-export function useDetailSheet() {
-  const sheet = useContext(SheetContext);
-  if (!sheet) throw new Error("useDetailSheet outside DetailSheet");
-  return sheet;
-}
+type SheetProps = {
+  children: ReactNode;
+  header?: ReactNode;
+  editing?: boolean;
+  controls?: Ref<DetailSheetControls>;
+  onDismiss?: () => void;
+};
 
 /**
  * The task detail as the web's phone sheet (`.dialog.sheet-x`): attached to the bottom, it opens at
  * 68% of the screen, or at the height of its content when that is shorter, and a drag up takes it to
  * the full screen. A drag down from there, or from the top of the content, brings it back or closes it.
- * The scrim is `.scrim`: its color over a light blur of the page.
+ * The controls and handle overlay the scroll view, leaving the sheet surface continuous.
  */
-export function DetailSheet({ children }: { children: ReactNode }) {
+export function DetailSheet(props: SheetProps) {
+  // Where there is room, as on the iPhone Duo and the iPad, the detail is the desktop's dialog instead.
+  return useWide() ? <DetailDialog {...props} /> : <PhoneSheet {...props} />;
+}
+
+/**
+ * The task detail as the web's desktop dialog (`.pop.dialog.wide`): centred over the scrim, up to 840 points
+ * wide, as tall as its content up to the screen less 32 points, scrolling inside past that. It opens rising
+ * and growing slightly and closes the other way, as `.dialog-wrap[data-state]` does.
+ */
+function DetailDialog({ children, header, controls, onDismiss }: SheetProps) {
+  const t = useT();
+  const colors = useColors();
+  const stack = useStack();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const shown = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
+  useEffect(() => {
+    Animated.timing(shown, { toValue: 1, duration: 200, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  }, [shown]);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(shown, { toValue: 0, duration: 140, easing: Easing.bezier(0.4, 0, 1, 1), useNativeDriver: true })
+      .start(() => stack.goBack());
+  };
+  useImperativeHandle(controls, () => ({ close }));
+  const maxHeight = height - Math.max(insets.top, 16) - Math.max(insets.bottom, 16);
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.center]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss ?? close} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
+      </Animated.View>
+      <Animated.View accessibilityViewIsModal style={[styles.dialog, {
+        width: Math.min(840, width - 32), maxHeight, opacity: shown,
+        transform: [
+          { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
+          { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
+        ],
+      }]}>
+        <View style={[styles.clip, { maxHeight, backgroundColor: colors.surfaceSunken }]}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
+            contentContainerStyle={header ? styles.dialogInset : undefined}>
+            {children}
+          </ScrollView>
+          {header && <View style={styles.dialogHeader} pointerEvents="box-none">{header}</View>}
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+const FULL = 0;
+const REST = 1;
+const CLOSED = 2;
+type Stage = typeof FULL | typeof REST | typeof CLOSED;
+
+/** Moves the sheet to a stage with the system sheet's spring. Runs on the UI thread from the drag, and on JS otherwise. */
+function settle(y: SharedValue<number>, stage: SharedValue<Stage>, to: Stage, target: number, velocity: number, closed: () => void) {
+  "worklet";
+  stage.value = to;
+  y.value = withSpring(target, { velocity, damping: 32, stiffness: 320, mass: 1, overshootClamping: to === CLOSED },
+    (finished) => { if (finished && to === CLOSED) scheduleOnRN(closed); });
+}
+
+function PhoneSheet({ children, header, editing = false, controls, onDismiss }: SheetProps) {
   const t = useT();
   const colors = useColors();
   const stack = useStack();
@@ -35,90 +108,120 @@ export function DetailSheet({ children }: { children: ReactNode }) {
   const { height } = useWindowDimensions();
   const full = height - insets.top - 8;
   const [contentHeight, setContentHeight] = useState(full);
-  const halfY = full - Math.min(height * HALF, contentHeight + GRAB);
+  const restY = full - Math.min(height * HALF, contentHeight);
 
-  const y = useRef(new Animated.Value(full)).current;
-  const stage = useRef<"half" | "full" | "closed">("half");
+  // The position and the drag live on the UI thread, so the sheet follows the finger at the screen's own rate.
+  const y = useSharedValue(full);
+  const stage = useSharedValue<Stage>(REST);
+  const positions = useSharedValue({ full, rest: restY });
+  const scrollY = useSharedValue(0);
+  const start = useSharedValue(0);
+  const tracking = useSharedValue(false);
   const [expanded, setExpanded] = useState(false);
-  const scrollY = useRef(0);
-  const start = useRef(0);
-  const positions = useRef({ full, halfY });
-  positions.current = { full, halfY };
+  const goBack = stack.goBack;
 
-  const snap = (to: "half" | "full" | "closed", velocity = 0) => {
-    stage.current = to;
-    setExpanded(to === "full");
-    const { full: closedY, halfY: restY } = positions.current;
-    Animated.spring(y, {
-      toValue: to === "full" ? 0 : to === "half" ? restY : closedY,
-      velocity, damping: 32, stiffness: 320, mass: 1, overshootClamping: to === "closed", useNativeDriver: true,
-    }).start(({ finished }) => { if (finished && to === "closed") stack.goBack(); });
+  const snap = (to: Stage) => {
+    setExpanded(to === FULL);
+    settle(y, stage, to, to === FULL ? 0 : to === REST ? restY : full, 0, goBack);
   };
-  const close = () => snap("closed");
+  const close = () => snap(CLOSED);
+  useImperativeHandle(controls, () => ({ close }));
 
   // Opens at rest, and follows the content while it is at rest and its height changes.
-  useEffect(() => { if (stage.current === "half") snap("half"); }, [halfY]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    positions.value = { full, rest: restY };
+    if (editing && stage.value !== FULL) snap(FULL);
+    else if (stage.value === REST) snap(REST);
+  }, [restY, full, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pan = useMemo(() => {
-    const vertical = (dx: number, dy: number) => Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.5;
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      // At rest every vertical drag moves the sheet; at full screen only a drag down from the top of the content.
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => vertical(dx, dy)
-        && (stage.current === "half" || (dy > 0 && scrollY.current <= 0)),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => { y.stopAnimation((value) => { start.current = value; }); },
-      onPanResponderMove: (_, { dy }) => {
-        const next = start.current + dy;
-        // Past the top it resists, as system sheets do.
-        y.setValue(next < 0 ? next / 3 : Math.min(next, positions.current.full));
-      },
-      onPanResponderRelease: (_, { dy, vy }) => {
-        const { full: closedY, halfY: restY } = positions.current;
-        const projected = start.current + dy + vy * 180;
-        const targets = [["full", 0], ["half", restY], ["closed", closedY]] as const;
-        const [to] = targets.reduce((best, item) => Math.abs(item[1] - projected) < Math.abs(best[1] - projected) ? item : best);
-        if (to !== stage.current) void Haptics.selectionAsync();
-        snap(to, vy);
-      },
-      onPanResponderTerminate: () => snap(stage.current === "closed" ? "half" : stage.current),
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const landed = (to: Stage, changed: boolean) => {
+    setExpanded(to === FULL);
+    if (changed) void Haptics.selectionAsync();
+  };
 
-  // The content scrolls only at full screen and when it does not fit: otherwise every drag moves the sheet.
-  const scrolls = expanded && contentHeight > full - GRAB;
-  const scrim = y.interpolate({ inputRange: [halfY, full], outputRange: [1, 0], extrapolate: "clamp" });
+  const scroll = useAnimatedScrollHandler((event) => { scrollY.value = event.contentOffset.y; });
+  const pan = usePanGesture({
+    enabled: !editing,
+    activeOffsetY: [-6, 6],
+    failOffsetX: [-14, 14],
+    onActivate: () => {
+      // At rest every vertical drag moves the sheet; at full screen only one that starts at the top of the content.
+      tracking.value = stage.value === REST || scrollY.value <= 0;
+      cancelAnimation(y);
+      start.value = y.value;
+    },
+    onUpdate: (event) => {
+      if (!tracking.value) return;
+      if (stage.value === FULL && scrollY.value > 0) return;
+      const next = start.value + event.translationY;
+      // Past the top it resists, as system sheets do; at full screen the content scrolls instead.
+      if (next < 0) y.value = stage.value === FULL ? 0 : next / 3;
+      else y.value = Math.min(next, positions.value.full);
+    },
+    onDeactivate: (event) => {
+      if (!tracking.value) return;
+      tracking.value = false;
+      const { full: closedY, rest } = positions.value;
+      const projected = y.value + event.velocityY * 0.18;
+      const targets: [Stage, number][] = [[FULL, 0], [REST, rest], [CLOSED, closedY]];
+      let best = targets[0]!;
+      for (const item of targets) if (Math.abs(item[1] - projected) < Math.abs(best[1] - projected)) best = item;
+      const changed = best[0] !== stage.value;
+      settle(y, stage, best[0], best[1], event.velocityY, goBack);
+      scheduleOnRN(landed, best[0], changed);
+    },
+  });
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(y.value, [positions.value.rest, positions.value.full], [1, 0], Extrapolation.CLAMP),
+  }));
   return (
-    <SheetContext.Provider value={{ close }}>
-      <View style={StyleSheet.absoluteFill}>
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: scrim }]}>
-          <BlurView intensity={8} tint="default" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
-        </Animated.View>
-        <Animated.View {...pan.panHandlers}
-          style={[styles.sheet, { height: full, backgroundColor: colors.bg, transform: [{ translateY: y }] }]}>
-          <Pressable onPress={() => snap(expanded ? "half" : "full")} style={styles.grab} accessibilityRole="button"
-            accessibilityLabel={expanded ? t("Recolher") : t("Expandir")}>
-            <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
-          </Pressable>
-          <ScrollView scrollEnabled={scrolls} bounces={false} scrollEventThrottle={16} keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={scrolls}
-            onScroll={({ nativeEvent }) => { scrollY.current = nativeEvent.contentOffset.y; }}
-            onContentSizeChange={(_, contentSize) => setContentHeight(contentSize)}>
+    <View style={StyleSheet.absoluteFill}>
+      <Reanimated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss ?? close} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
+      </Reanimated.View>
+      <GestureDetector gesture={pan}>
+        <Reanimated.View style={[styles.sheet, { height: full, backgroundColor: colors.bg }, sheetStyle]}>
+          {/* The scroll view fills the sheet. Only the controls receive touches above it. */}
+          <SheetScroll scrollEnabled={expanded || editing} bounces={false} scrollEventThrottle={16} keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} simultaneousWith={pan}
+            contentContainerStyle={header ? styles.sheetInset : styles.loadingInset}
+            onScroll={scroll} onContentSizeChange={(_, contentSize) => setContentHeight(contentSize)}>
             {children}
-          </ScrollView>
-        </Animated.View>
-      </View>
-    </SheetContext.Provider>
+          </SheetScroll>
+          <View style={styles.controls} pointerEvents="box-none">
+            <Pressable onPress={() => snap(expanded ? REST : FULL)} disabled={editing} style={styles.grab} accessibilityRole="button"
+              accessibilityLabel={expanded ? t("Recolher") : t("Expandir")}>
+              <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
+            </Pressable>
+            {header}
+          </View>
+        </Reanimated.View>
+      </GestureDetector>
+    </View>
   );
 }
 
+const SheetScroll = Reanimated.createAnimatedComponent(GestureScrollView);
+
 const styles = StyleSheet.create({
+  center: { alignItems: "center", justifyContent: "center" },
+  clip: { borderRadius: 16, overflow: "hidden" },
+  dialogInset: { paddingTop: 56 },
+  dialogHeader: { position: "absolute", top: 8, left: 0, right: 0 },
+  sheetInset: { paddingTop: GRAB + 48 },
+  loadingInset: { paddingTop: GRAB },
+  controls: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "stretch" },
+  dialog: {
+    borderRadius: 16,
+    shadowColor: "#14140F", shadowOpacity: 0.22, shadowRadius: 32, shadowOffset: { width: 0, height: 12 },
+  },
   sheet: {
     position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: "hidden",
     shadowColor: "#14140F", shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: -6 },
   },
-  grab: { height: GRAB, alignItems: "center", justifyContent: "center" },
+  grab: { alignSelf: "center", width: 72, height: GRAB, alignItems: "center", justifyContent: "center" },
   handle: { width: 40, height: 5, borderRadius: 3 },
 });

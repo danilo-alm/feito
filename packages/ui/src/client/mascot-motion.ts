@@ -7,7 +7,7 @@ const ticks = (min: number, max: number) => Math.round(between(min, max) * 1000 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 // Brincadeira: o arrasto começa depois de 6 px; quatro toques em 1,4 s deixam o mascote tonto.
-const DRAG_START = 6;
+export const DRAG_START = 6;
 const DIZZY_TAPS = 4;
 const DIZZY_WINDOW = 1400;
 const GRAVITY = 2600;

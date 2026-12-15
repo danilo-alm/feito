@@ -1,10 +1,11 @@
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fonts, useColors } from "./theme";
 
-export type ToastAction = { label: string; onClick: () => void };
+export type ToastAction = { label: string; onPress: () => void };
 type Toast = { id: number; message: string; action?: ToastAction; bad?: boolean };
 
 const SHOWN_MS = 4000;
@@ -50,7 +51,7 @@ export function ToastView({ toast, onDismiss }: { toast: Toast | null; onDismiss
         <Text style={[styles.message, { color: colors.onToast }]} numberOfLines={2}>{current.message}</Text>
         {current.action && (
           <Pressable hitSlop={10} accessibilityRole="button" onPress={() => {
-            current.action!.onClick();
+            current.action!.onPress();
             onDismiss(current.id);
           }}>
             <Text style={[styles.action, { color: colors.onToast }]}>{current.action.label}</Text>

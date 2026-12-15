@@ -140,7 +140,9 @@ for (const narrow of [false, true]) {
       await page.screenshot({ path: test.info().outputPath(`formatting-${colorScheme}.png`), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
-    await detail.getByRole("textbox", { name: "Título", exact: true }).click();
+    // No celular a descrição abre o modo Editar tarefa, que só termina ao salvar.
+    if (narrow) await detail.getByRole("button", { name: "Salvar alterações", exact: true }).click();
+    else await detail.getByRole("textbox", { name: "Título", exact: true }).click();
     await expect(tools).toHaveCount(0);
     await expect(detail.getByRole("region", { name: "Descrição", exact: true }).locator("strong")).toHaveText("Desfazer");
     await page.keyboard.press("Escape");
@@ -183,7 +185,8 @@ for (const narrow of [false, true]) {
     await expect(input).toBeFocused();
     await expect(input).toHaveValue(markdown);
     await input.fill(`${markdown}\n\n~~Antigo~~ **Novo**`);
-    await detail.getByRole("textbox", { name: "Título", exact: true }).click();
+    if (narrow) await detail.getByRole("button", { name: "Salvar alterações", exact: true }).click();
+    else await detail.getByRole("textbox", { name: "Título", exact: true }).click();
     await expect(preview.locator("del")).toHaveText("Antigo");
     await page.keyboard.press("Escape");
     await page.goto(`/#/inbox?task=${task.id}`);

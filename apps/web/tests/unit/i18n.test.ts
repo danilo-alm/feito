@@ -217,7 +217,7 @@ describe("idiomas compartilhados", () => {
       const path = resolve(dir, entry.name);
       return entry.isDirectory() ? walk(path) : /\.tsx?$/.test(path) ? [path] : [];
     });
-    for (const root of ["packages/ui/src", "apps/web/src/components", "apps/desktop/src"]) {
+    for (const root of ["packages/ui/src", "apps/web/src/components", "apps/desktop/src", "apps/mobile/src"]) {
       for (const path of walk(fileURLToPath(new URL(`../../../../${root}`, import.meta.url)))) {
         for (const match of readFileSync(path, "utf8").matchAll(/\bt\(("(?:[^"\\]|\\.)*")/g)) {
           const key = JSON.parse(match[1]) as string;

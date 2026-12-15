@@ -2,19 +2,29 @@ import { Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../ui/text";
 import type { CompletedEntry, CompletedPage } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { addDays, dateLabel, monthStart, monthTitle, periodRange, rangeLabel, recurrenceLabel } from "@feito/ui/client/dates";
+import { addDays, dateLabel, daysInMonth, monthStart, monthTitle, rangeLabel, recurrenceLabel, weekday } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { useOpenTask, useStack } from "../navigation";
+import { useOpenTask, useStack } from "../routes";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { fonts, useColors } from "../ui/theme";
 
 type Mode = "week" | "month";
+
+function periodOf(mode: Mode, date: string) {
+  if (mode === "week") {
+    const from = addDays(date, -((weekday(date) + 6) % 7));
+    return { from, to: addDays(from, 6) };
+  }
+  const from = monthStart(date);
+  return { from, to: addDays(from, daysInMonth(from) - 1) };
+}
 
 /** Tasks completed in a week or a month, most recent first, grouped by day. */
 export function CompletedScreen() {
@@ -25,7 +35,7 @@ export function CompletedScreen() {
   const open = useOpenTask();
   const [mode, setMode] = useState<Mode>("week");
   const [anchor, setAnchor] = useState(app.reference);
-  const { from, to } = periodRange(mode, anchor);
+  const { from, to } = periodOf(mode, anchor);
   const query = useQuery<CompletedPage>(`history:completed:${from}:${to}`, () => api.views.completed(from, to));
   const data = query.data?.from === from && query.data.to === to ? query.data : undefined;
   const current = to >= app.reference;
@@ -57,7 +67,7 @@ export function CompletedScreen() {
       )}
       <Text style={[styles.period, { color: colors.text2 }]}>{mode === "week" ? rangeLabel(from, to) : monthTitle(from)}</Text>
       {!data ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} />
-        : data.entries.length === 0 ? <EmptyState title={t("Nada concluído neste período")} />
+        : data.entries.length === 0 ? <EmptyState image="completed" title={t("Nada concluído neste período")} />
           : [...days].map(([date, entries]) => (
             <View key={date}>
               <Text style={[styles.day, { color: colors.text }]} accessibilityRole="header">

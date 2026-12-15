@@ -24,7 +24,7 @@ import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import { historySwipeEntrance, listenForHistorySwipe } from "./platform/history-swipe";
 import Link from "./platform/link";
 import { restoreMcp } from "./mcp/native";
-import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { pendingLabel } from "@feito/ui/client/queue-labels";
 import { openSpaceLabel, openSpaceState, SpaceQueue } from "./space-queue";
 import { SpaceManager } from "./spaces";
 import { serverName } from "./space-storage";

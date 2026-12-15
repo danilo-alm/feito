@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Animated, Easing } from "react-native";
 import { G, parse, SvgAst, type XmlAST } from "react-native-svg";
-import { useAmbience, type Mascot } from "@feito/ui/client/ambience";
+import type { Mascot } from "@feito/ui/client/ambience";
 import type { MascotMood } from "@feito/ui/client/mascot-motion";
 import { mascotMotions, mascotPart } from "@feito/ui/client/mascot-poses";
 import { accessoryArt, dressRig, MASCOT_MOOD_EFFECTS, MASCOT_RIG } from "@feito/ui/client/mascot-art";
 import { seasonalAccessory } from "@feito/ui/client/seasonal";
 import { useApp } from "../app-context";
+import { useAmbience } from "../data/ambience";
 
 // The web shows each species and mood with CSS classes over one drawing (`.mascot` in globals.css). SVG on the
 // phone has no stylesheet, so the drawing is cut down here to what that CSS would show, with the same rules.
@@ -34,6 +35,9 @@ function ruleFor(species: Mascot, mood: MascotMood): Rule {
   if (mood !== "yawn" || !BEAKS.includes(species)) return rule;
   return { hide: [...rule.hide, "mc-mo-o"], show: [...rule.show.filter((name) => name !== "mc-mo-o"), "mc-mo-open"] };
 }
+
+/** Room around the 80×80 drawing for what goes past it: hats, confetti, the sleeping Zs. */
+const PAD = 16;
 
 const TAG = /<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"]*")*)\s*(\/?)>|[^<]+/g;
 
@@ -70,7 +74,7 @@ function mascotXml(species: Mascot, mood: MascotMood, accessory: string) {
     out += `<${name}${kept}${artClass}${delay ? ` data-delay="${delay}"` : ""}${selfClosing ? "/" : ""}>`;
     if (!selfClosing) parents.push(classes);
   }
-  return `<svg viewBox="0 0 80 80" overflow="visible">${out}</svg>`;
+  return `<svg viewBox="${-PAD} ${-PAD} ${80 + 2 * PAD} ${80 + 2 * PAD}">${out}</svg>`;
 }
 
 /** The seasonal accessory for today, as `useMascotAccessory` on the web. */
@@ -129,7 +133,10 @@ function FigureArt({ species, mood, accessory, size }: { species: Mascot; mood: 
       return svg;
     });
   }, [species, mood, accessory]);
-  return <SvgAst ast={ast} override={{ width: size, height: size }} />;
+  // The hats and the party effects go past the 80×80 box, which the web leaves visible: the native SVG clips at its
+  // frame, so the drawing gets a margin around the box and spills out of the figure's place by the same amount.
+  const margin = (size * PAD) / 80;
+  return <SvgAst ast={ast} override={{ width: size + 2 * margin, height: size + 2 * margin, style: { margin: -margin } }} />;
 }
 
 function MotionClock({ running, children }: { running: boolean; children: React.ReactNode }) {

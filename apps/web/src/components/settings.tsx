@@ -17,7 +17,7 @@ import { persistBrowserData, useWorkspaceStatus, workspace } from "@/browser/cli
 import { browserRouter, useBrowserRoute } from "@/browser/navigation";
 import { OfflineStatus } from "./offline-status";
 import { ConnectionSettings } from "./connection-settings";
-import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { pendingLabel } from "@feito/ui/client/queue-labels";
 import { AccountQueue, useDiscardRejected } from "./account-queue";
 import { syncLabels } from "./sync-labels";
 import { AccountPage } from "@feito/ui/components/account-pages";

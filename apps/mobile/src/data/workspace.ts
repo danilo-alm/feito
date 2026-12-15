@@ -7,7 +7,6 @@ import { createSqliteProfile } from "@feito/core/sqlite/profile-store";
 import { migrateSqlite } from "@feito/core/sqlite/storage";
 import { downloadReplica } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
-import { starterIdCount } from "@feito/core/product/starter";
 import { api, configureApi } from "@feito/ui/client/api";
 import { DEFAULT_LOCALE, matchLocale, setLocale } from "@feito/ui/client/locale";
 import { clearCache, invalidate } from "@feito/ui/client/store";
@@ -210,13 +209,8 @@ export async function startWorkspace() {
   configureApi({ fetch: workspace.fetch });
   configureDrafts(draftStore(storage));
   await workspace.refresh();
-  if (workspace.getStatus().space.kind === "none") {
-    const locale = deviceLocale();
-    await workspace.openLocal(locale);
-    // A new space starts with the same sample tasks the web onboarding adds.
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await api.starter({ locale, timezone, ids: Array.from({ length: starterIdCount }, () => crypto.randomUUID()) });
-  }
+  // A new space gets its sample tasks at the end of the introduction, as on the web.
+  if (workspace.getStatus().space.kind === "none") await workspace.openLocal(deviceLocale());
   // The screens speak the space's language from the first frame.
   await setLocale((await api.me()).preferences.locale ?? DEFAULT_LOCALE);
   followAppState(AppState.currentState ?? "active");

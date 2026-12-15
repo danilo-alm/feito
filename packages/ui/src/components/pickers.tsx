@@ -5,11 +5,12 @@ import { useT } from "./language";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  addDays, dateLabel, dayMonth, dayMonthLong, dayOfMonth, daysBetween, daysInMonth, dueTone, durationLabel, formatTime, longDate, monthHeading,
+  dateLabel, dayMonthLong, dayOfMonth, daysBetween, dueTone, durationLabel, formatTime, longDate, monthHeading,
   monthShort, monthStart, parseDueInput, recurrenceLabel, shortDate, timeRange, timeSuggestions, clockNow,
   durationAmount, durationUnit, parseDuration, timeEnd, type DurationUnit,
-  weekday, weekdayLong, weekdayShort, weekHead,
+  weekdayLong, weekdayShort, weekHead,
 } from "../client/dates";
+import { DATE_SHEET_HEIGHT, datePickerDays, datePickerMonths, useDatePickerDraft } from "../client/date-picker";
 import { moveFocus } from "../client/focus-modality";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
@@ -24,7 +25,7 @@ import {
 import { SelectMenu } from "./select-menu";
 import { ProjectGlyph } from "./project-style";
 import { Collapse } from "./motion";
-import { Popover, ReadFallback, useIsMobile, useIsTouch, useSheet } from "./ui";
+import { Popover, ReadFallback, useExpandableSheet, useIsMobile, useIsTouch, usePopoverSheet, useSheet } from "./ui";
 
 export { PRIORITY_NAMES };
 
@@ -471,6 +472,7 @@ export type Schedule = {
 function ScheduleFoot({ schedule, date }: { schedule: Schedule; date: string }) {
   const t = useT();
   const { timeFormat } = useApp();
+  const inSheet = !!useSheet();
   const [open, setOpen] = useState<"time" | "repeat" | "custom" | null>(null);
   const timeButton = useRef<HTMLButtonElement>(null);
   const repeatButton = useRef<HTMLButtonElement>(null);
@@ -486,20 +488,22 @@ function ScheduleFoot({ schedule, date }: { schedule: Schedule; date: string }) 
     <div className="due-foot">
       <div className="due-foot-item">
         <button ref={timeButton} type="button" className={`due-foot-btn${time ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={open === "time"}
-          aria-label={time ? t("Hora: {0}", [timeRange(time, durationMinutes, timeFormat)]) : undefined} onClick={() => toggle("time")}>
-          <IconClock /><span>{time ? timeRange(time, durationMinutes, timeFormat) : t("Hora")}</span>
+          aria-label={time ? t("Hora: {0}", [timeRange(time, durationMinutes, timeFormat)]) : t("Hora")} onClick={() => toggle("time")}>
+          <IconClock /><span>{inSheet || !time ? t("Hora") : timeRange(time, durationMinutes, timeFormat)}</span>
+          {inSheet && <span className="due-foot-value" aria-hidden="true">{time ? timeRange(time, durationMinutes, timeFormat) : t("Nenhum")}</span>}
         </button>
         {time && (
           <button type="button" className="icon-btn due-foot-clear" aria-label={t("Remover horário")} data-tooltip={t("Remover horário")}
             onClick={() => done(timeButton.current, () => schedule.onTime(null, null))}><IconX /></button>
         )}
       </div>
-      {schedule.canRepeat && (
+      {(inSheet || schedule.canRepeat) && (
         <div className="due-foot-item">
           <button ref={repeatButton} type="button" className={`due-foot-btn${repeat ? " on" : ""}`} aria-haspopup="listbox"
-            aria-expanded={open === "repeat" || open === "custom"}
-            aria-label={repeat ? t("Repetir: {0}", [recurrenceLabel(repeat)]) : undefined} onClick={() => toggle("repeat")}>
-            <IconRepeat /><span>{repeat ? recurrenceLabel(repeat) : t("Repetir")}</span>
+            aria-expanded={open === "repeat" || open === "custom"} disabled={!schedule.canRepeat}
+            aria-label={repeat ? t("Repetir: {0}", [recurrenceLabel(repeat)]) : t("Repetir")} onClick={() => toggle("repeat")}>
+            <IconRepeat /><span>{inSheet || !repeat ? t("Repetir") : recurrenceLabel(repeat)}</span>
+            {inSheet && <span className="due-foot-value" aria-hidden="true">{repeat ? recurrenceLabel(repeat) : t("Nenhum")}</span>}
           </button>
           {repeat && (
             <button type="button" className="icon-btn due-foot-clear" aria-label={t("Não repetir")} data-tooltip={t("Não repetir")}
@@ -655,15 +659,14 @@ export function destinationLabel(app: ReturnType<typeof useApp>, projectId: stri
   return sectionName ? `${project?.name ?? t("Projeto")} / ${sectionName}` : project?.name ?? t("Projeto");
 }
 
-const CALENDAR_MONTHS = 18;
-
 /**
  * Seletor de vencimento: campo de texto ("sexta", "25/12"…), atalhos e um calendário rolável
  * com os meses em sequência. É o mesmo no editor, no detalhe e no "Escolher data…" do menu da tarefa.
  * No toque, o foco inicial fica no painel: o teclado só abre quando a pessoa toca no campo.
  */
-export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false, clearLabel, schedule }: {
+export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false, clearLabel, schedule, min }: {
   value: string | null; reference: string; onPick: (date: string | null) => void; onClose: () => void; allowClear?: boolean; autoFocus?: boolean;
+  min?: string;
   /** Name of the empty choice. Defaults to “Sem vencimento”. */
   clearLabel?: string;
   /** Time, duration and repetition of the task, at the foot of the picker. */
@@ -672,14 +675,21 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
   const t = useT();
   const [text, setText] = useState("");
   const touch = useIsTouch();
-  const sheet = !!useSheet();
+  const sheet = usePopoverSheet();
   const panel = useRef<HTMLDivElement>(null);
+  const drawer = useExpandableSheet(sheet?.panel ?? panel, !!sheet, onClose);
+  const draft = useDatePickerDraft(value, reference, min);
+  const shownDate = sheet ? draft.date : value;
   // Quando o seletor substitui o conteúdo de um popover já aberto, o foco precisa entrar nele.
   useEffect(() => {
     if (autoFocus && touch) panel.current?.focus({ preventScroll: true });
   }, []);
-  const typed = text.trim() ? parseDueInput(text, reference) : null;
-  const pick = (date: string | null) => { onPick(date); onClose(); };
+  const parsed = !sheet && text.trim() ? parseDueInput(text, reference) : null;
+  const typed = sheet ? draft.typed : parsed && (!min || parsed >= min) ? parsed : null;
+  const apply = (date: string | null) => { onPick(date); onClose(); };
+  const pick = sheet ? draft.choose : apply;
+  const canSave = draft.canSave && (allowClear || draft.date !== null);
+  const save = () => { if (canSave) apply(draft.date); };
 
   const looks = {
     today: { icon: <IconCalendarDay day={dayOfMonth(reference)} />, className: "c-today" },
@@ -687,66 +697,78 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
     weekend: { icon: <IconSofa />, className: "c-weekend" },
     nextWeek: { icon: <IconNextWeek />, className: "c-week", full: true },
   };
-  const options = quickDates(reference).map(({ key, label, date }) => ({
-    ...looks[key], date, label: key === "weekend" && !sheet ? t("Este fim de semana") : t(label),
+  const options = quickDates(reference).filter(({ date }) => !min || date >= min).map(({ key, label, date }) => ({
+    ...looks[key], date, label: key === "weekend" ? t("Este fim de semana") : t(label),
   }));
 
-  // Na folha, "Sem vencimento" vai para o pé, abaixo do calendário.
-  const clear = (
-    <button type="button" className={`due-option due-clear${value ? "" : " on"}`} onClick={() => pick(null)}>
-      <span className="due-icon"><IconBan /></span><span className="due-name">{clearLabel ?? t("Sem vencimento")}</span>
-    </button>
-  );
-
   return (
-    <div ref={panel} className="due-pop" tabIndex={-1} data-autofocus={touch || undefined}>
-      {/* Portal: eventos React ainda sobem até o formulário do editor; o Enter daqui não pode salvar a tarefa. */}
-      <form className="due-input" onKeyDown={(event) => event.stopPropagation()}
-        onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); if (typed) pick(typed); }}>
-        <input value={text} onChange={(event) => setText(event.target.value)}
-          placeholder={sheet ? t("Digite um vencimento: sexta, 25/12…") : t("Digite um vencimento")}
-          aria-label={t("Digite um vencimento")} data-autofocus={!touch || undefined} autoFocus={autoFocus && !touch} autoComplete="off" spellCheck={false} />
-        {text.trim() && (
-          typed
-            ? <button type="submit" className={`due-typed tone-${dueTone(typed, reference)}`} aria-label={longDate(typed)}>
-              <DueIcon tone={dueTone(typed, reference)} day={dayOfMonth(typed)} />
-              <span>{`${shortDate(typed)} ${typed.slice(0, 4)}`}</span>
-              {Math.abs(daysBetween(reference, typed)) <= 1 && <span className="sub">{dateLabel(typed, reference)}</span>}</button>
-            : <p className="due-typed none">{t("Não reconheci essa data")}</p>
-        )}
-      </form>
-      <div className="due-options">
-        {options.map((option) => (
-          <button key={t(option.label)} type="button" className={`due-option${value === option.date ? " on" : ""}`}
-            onClick={() => pick(option.date)}>
-            <span className={`due-icon ${option.className}`}>{option.icon}</span>
-            <span className="due-name">{t(option.label)}</span>
-            <span className="sub">{sheet
-              ? "full" in option ? dayMonth(option.date) : weekdayShort(option.date).toLowerCase()
-              : "full" in option ? shortDate(option.date) : weekdayShort(option.date)}</span>
-          </button>
-        ))}
-        {allowClear && !sheet && clear}
+    <div ref={panel} className={sheet ? "due-pop date-sheet" : "due-pop"} tabIndex={-1} data-autofocus={touch || !!sheet || undefined}
+      data-expanded={sheet ? drawer.expanded : undefined} style={sheet ? { "--date-sheet-rest": `${DATE_SHEET_HEIGHT * 100}dvh` } as React.CSSProperties : undefined}>
+      {sheet && (
+        <div className="date-sheet-header">
+          <button type="button" className="sheet-grab" {...drawer.grabProps} aria-expanded={drawer.expanded}
+            aria-label={drawer.expanded ? t("Reduzir painel") : t("Expandir painel")} />
+          <div className="date-sheet-top">
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")}><IconX /></button>
+            <strong>{sheet.label}</strong>
+            <button type="button" className="icon-btn date-sheet-save" onClick={save} disabled={!canSave}
+              aria-label={t("Salvar")}><IconCheck /></button>
+          </div>
+        </div>
+      )}
+      <div className={sheet ? "date-sheet-body" : "due-body"}>
+        {/* O Enter do seletor não pode salvar a tarefa. */}
+        <form className="due-input" onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}
+          onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); if (typed) sheet ? save() : apply(typed); }}>
+          <input value={sheet ? draft.text : text} onChange={(event) => sheet ? draft.setInput(event.target.value) : setText(event.target.value)}
+            placeholder={sheet ? t("Digite um vencimento: sexta, 25/12…") : t("Digite um vencimento")}
+            aria-label={t("Digite um vencimento")} data-autofocus={!touch && !sheet || undefined}
+            onFocus={sheet ? drawer.expand : undefined}
+            autoFocus={autoFocus && !touch && !sheet} autoComplete="off" spellCheck={false} />
+          {(!sheet ? text.trim() : draft.editing && draft.text.trim()) && (
+            typed
+              ? <button type="submit" className={`due-typed tone-${dueTone(typed, reference)}`} aria-label={longDate(typed)}>
+                  <DueIcon tone={dueTone(typed, reference)} day={dayOfMonth(typed)} />
+                  <span>{`${shortDate(typed)} ${typed.slice(0, 4)}`}</span>
+                  {Math.abs(daysBetween(reference, typed)) <= 1 && <span className="sub">{dateLabel(typed, reference)}</span>}</button>
+              : <p className="due-typed none">{t("Não reconheci essa data")}</p>
+          )}
+        </form>
+        <div className="due-options">
+          {options.map((option) => (
+            <button key={option.label} type="button" className={`due-option${shownDate === option.date ? " on" : ""}`}
+              aria-pressed={sheet ? shownDate === option.date : undefined} onClick={() => pick(option.date)}>
+              <span className={`due-icon ${option.className}`}>{option.icon}</span>
+              <span className="due-name">{option.label}</span>
+              <span className="sub">{sheet ? weekdayShort(option.date).toLowerCase()
+                : "full" in option ? shortDate(option.date) : weekdayShort(option.date)}</span>
+            </button>
+          ))}
+          {allowClear && (
+            <button type="button" className={`due-option due-clear${shownDate ? "" : " on"}`}
+              aria-pressed={sheet ? !shownDate && !draft.editing : undefined} onClick={() => pick(null)}>
+              <span className="due-icon"><IconBan /></span><span className="due-name">{clearLabel ?? t("Sem vencimento")}</span>
+            </button>
+          )}
+        </div>
+        <MonthScroller value={shownDate} reference={reference} min={min} onPick={pick} integrated={!!sheet} />
       </div>
-      <MonthScroller value={value} reference={reference} onPick={pick} />
-      {allowClear && sheet && clear}
       {schedule && <ScheduleFoot schedule={schedule} date={value ?? reference} />}
     </div>
   );
 }
 
 /** Calendário com os meses em sequência. `min` desabilita os dias anteriores. */
-export function MonthScroller({ value, reference, onPick, min }: {
+export function MonthScroller({ value, reference, onPick, min, integrated = false }: {
   value: string | null; reference: string; onPick: (date: string) => void; min?: string;
+  integrated?: boolean;
 }) {
   const t = useT();
   // Na folha, os meses aparecem por extenso: "Dezembro 2026".
   const sheet = !!useSheet();
   const title = (month: string, withYear = true) => sheet ? monthHeading(month, withYear) : monthShort(month, withYear);
-  const first = monthStart(value && value < reference ? value : reference);
-  const last = monthStart(value && value > reference ? value : reference, CALENDAR_MONTHS - 1);
-  const months: string[] = [];
-  for (let month = first; month <= last; month = monthStart(month, 1)) months.push(month);
+  // Keep the initial month range while a selection is being edited in the sheet.
+  const [months] = useState(() => datePickerMonths(value, reference));
 
   const scroller = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(monthStart(value ?? reference));
@@ -757,9 +779,9 @@ export function MonthScroller({ value, reference, onPick, min }: {
     if (node && scroller.current) scroller.current.scrollTo({ top: node.offsetTop, behavior });
   };
 
-  // Abre no mês da data escolhida (ou no atual), sem animação.
+  // A folha mostra os atalhos primeiro. Só o calendário isolado abre já no mês da seleção.
   useLayoutEffect(() => {
-    scrollTo(monthStart(value ?? reference), "instant");
+    if (!integrated) scrollTo(monthStart(value ?? reference), "instant");
   }, []);
 
   const onScroll = () => {
@@ -774,6 +796,24 @@ export function MonthScroller({ value, reference, onPick, min }: {
   };
 
   const index = months.indexOf(visible);
+  const headings = <div className="cal-week" aria-hidden="true">{weekHead().map((day, i) => <span key={i}>{day}</span>)}</div>;
+  const sections = months.map((month, position) => (
+    <section key={month} data-month={month} aria-label={title(month)}>
+      {(integrated || position > 0) && <h4 className="cal-month">{title(month, sheet || month.slice(0, 4) !== reference.slice(0, 4))}</h4>}
+      <div className="cal-grid">
+        {datePickerDays(month).map((date, index) => {
+          if (!date) return <span key={`pad-${index}`} />;
+          const state = date === value ? "picked" : date === reference ? "today" : date < reference ? "past" : "";
+          return (
+            <button key={date} type="button" className={`cal-day ${state}`} aria-label={longDate(date)}
+              aria-pressed={date === value} aria-current={date === reference ? "date" : undefined}
+              disabled={min !== undefined && date < min} onClick={() => onPick(date)}>{dayOfMonth(date)}</button>
+          );
+        })}
+      </div>
+    </section>
+  ));
+  if (integrated) return <div className="cal date-sheet-calendar">{headings}{sections}</div>;
   return (
     <div className="cal">
       <div className="cal-head">
@@ -782,32 +822,13 @@ export function MonthScroller({ value, reference, onPick, min }: {
           <button type="button" className="icon-btn" aria-label={t("Mês anterior")} disabled={index <= 0}
             onClick={() => scrollTo(months[index - 1])}><IconChevronLeft /></button>
           <button type="button" className="icon-btn cal-today" aria-label={t("Voltar para hoje")} data-tooltip={t("Hoje")}
-            onClick={() => scrollTo(monthStart(reference))}><span /></button>
+            onClick={() => scrollTo(monthStart(min ?? reference))}><span /></button>
           <button type="button" className="icon-btn" aria-label={t("Próximo mês")} disabled={index >= months.length - 1}
             onClick={() => scrollTo(months[index + 1])}><IconChevronRight /></button>
         </div>
       </div>
-      <div className="cal-week" aria-hidden="true">{weekHead().map((day, i) => <span key={i}>{day}</span>)}</div>
-      <div className="cal-scroll" ref={scroller} onScroll={onScroll}>
-        {months.map((month, position) => (
-          <section key={month} data-month={month} aria-label={title(month)}>
-            {position > 0 && <h4 className="cal-month">{title(month, sheet || month.slice(0, 4) !== reference.slice(0, 4))}</h4>}
-            <div className="cal-grid">
-              {Array.from({ length: weekday(month) }, (_, i) => <span key={`pad-${i}`} />)}
-              {Array.from({ length: daysInMonth(month) }, (_, i) => {
-                const date = addDays(month, i);
-                const state = date === value ? "picked" : date === reference ? "today" : date < reference ? "past" : "";
-                return (
-                  <button key={date} type="button" className={`cal-day ${state}`} aria-label={longDate(date)}
-                    aria-pressed={date === value} aria-current={date === reference ? "date" : undefined}
-                    disabled={min !== undefined && date < min}
-                    onClick={() => onPick(date)}>{i + 1}</button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-      </div>
+      {headings}
+      <div className="cal-scroll" ref={scroller} onScroll={onScroll}>{sections}</div>
     </div>
   );
 }
