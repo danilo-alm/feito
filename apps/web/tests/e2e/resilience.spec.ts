@@ -42,7 +42,7 @@ test.describe("recuperação e concorrência na interface", () => {
     await expect(row(page, live.title)).toBeVisible();
   });
 
-  test("preserva a descrição em edição enquanto recebe outra revisão", async ({ page, api }) => {
+  test("preserva a descrição em edição enquanto recebe outra revisão", async ({ page, api, isMobile }) => {
     const task = await api<TaskDetail>("POST", "/tasks", { title: "Revisar relatório", description: "Antes da edição" });
     await page.goto("/inbox");
     await row(page, task.title).getByRole("button", { name: /^Revisar relatório/ }).click();
@@ -52,10 +52,19 @@ test.describe("recuperação e concorrência na interface", () => {
     await description.fill("Meu rascunho");
 
     await api("PATCH", `/tasks/${task.id}`, { revision: task.revision, priority: 1 });
-    await expect(detail.getByRole("button", { name: /^Prioridade:/ })).toHaveText("P1");
-    await expect(description).toHaveValue("Meu rascunho");
-    // O Tab leva à barra de formatação, ainda dentro da descrição; mover o foco para fora confirma a edição.
-    await detail.getByRole("button", { name: /^Prioridade:/ }).focus();
+    const priority = detail.getByRole("button", { name: /^Prioridade:/ });
+    if (isMobile) {
+      // O modo Editar tarefa mostra só o texto; a nova revisão chega sem apagar o rascunho, e salvar o grava.
+      await expect(row(page, task.title).getByText("P1", { exact: true })).toBeVisible();
+      await expect(description).toHaveValue("Meu rascunho");
+      await detail.getByRole("button", { name: "Salvar alterações", exact: true }).click();
+      await expect(priority).toHaveText(/P1|Prioridade 1/);
+    } else {
+      await expect(priority).toHaveText("P1");
+      await expect(description).toHaveValue("Meu rascunho");
+      // O Tab leva à barra de formatação, ainda dentro da descrição; mover o foco para fora confirma a edição.
+      await priority.focus();
+    }
 
     await expect.poll(() => api<TaskDetail>("GET", `/tasks/${task.id}`))
       .toMatchObject({ description: "Meu rascunho", priority: 1 });

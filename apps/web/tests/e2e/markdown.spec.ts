@@ -1,7 +1,7 @@
 import { expect, row, test } from "./fixtures";
 import type { TaskDetail } from "@feito/core/types";
 
-test("renderiza Markdown e preserva a fonte ao editar a descrição", async ({ page, api }) => {
+test("renderiza Markdown e preserva a fonte ao editar a descrição", async ({ page, api, isMobile }) => {
   const source = "## Planejamento\n\n**Materiais**\n\n- Madeira\n- Parafusos\n\n[Referência](https://example.com)";
   const task = await api<TaskDetail>("POST", "/tasks", { title: "Descrição em Markdown", description: source });
   await page.goto(`/inbox?task=${task.id}`);
@@ -20,7 +20,9 @@ test("renderiza Markdown e preserva a fonte ao editar a descrição", async ({ p
   await expect(input).toBeFocused();
   await expect(input).toHaveValue(source);
   await input.fill(`${source}\n\n~~Revisado~~`);
-  await detail.getByRole("textbox", { name: "Título", exact: true }).click();
+  // No celular a descrição abre o modo Editar tarefa, que só termina ao salvar.
+  if (isMobile) await detail.getByRole("button", { name: "Salvar alterações", exact: true }).click();
+  else await detail.getByRole("textbox", { name: "Título", exact: true }).click();
   await expect(preview.locator("del")).toHaveText("Revisado");
   await expect.poll(() => api<TaskDetail>("GET", `/tasks/${task.id}`)).toMatchObject({ description: `${source}\n\n~~Revisado~~` });
   await page.reload();

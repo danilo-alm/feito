@@ -234,6 +234,12 @@ test("expande o seletor por cima do detalhe e só aplica a data ao salvar", asyn
   await expect.poll(async () => (await picker.boundingBox())!.height).toBeGreaterThan(670);
   await expect.poll(() => scrollTop(scroller)).toBeGreaterThan(100);
 
+  // Um toque durante a inércia do arraste só para a rolagem; o dia é tocado com a folha parada.
+  await expect.poll(async () => {
+    const before = [await scrollTop(scroller), (await picker.boundingBox())!.height];
+    await page.waitForTimeout(150);
+    return before[0] === await scrollTop(scroller) && before[1] === (await picker.boundingBox())!.height;
+  }).toBe(true);
   const today = picker.locator('button[aria-current="date"]');
   const next = today.locator("xpath=following::button[contains(@class, 'cal-day')][1]");
   await next.tap();
