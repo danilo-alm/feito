@@ -1,4 +1,8 @@
-import { addDays, daysInMonth, monthStart, weekday } from "./dates";
+import { useState } from "react";
+import { addDays, dayMonth, dayOfMonth, daysInMonth, monthStart, parseDueInput, weekday } from "./dates";
+
+export const DATE_SHEET_HEIGHT = 0.68;
+export const DATE_SHEET_SCROLL_THRESHOLD = 8;
 
 const CALENDAR_MONTHS = 18;
 
@@ -8,6 +12,36 @@ export function datePickerRange(value: string | null, reference: string, min = r
     first: monthStart(value && value < min ? value : min),
     last: monthStart(value && value > reference ? value : reference, CALENDAR_MONTHS - 1),
   };
+}
+
+export function datePickerMonths(value: string | null, reference: string, min?: string) {
+  const { first, last } = datePickerRange(value, reference, min);
+  const months: string[] = [];
+  for (let month = first; month <= last; month = monthStart(month, 1)) months.push(month);
+  return months;
+}
+
+/** Sheet choices stay local until the user confirms. Typed dates use the same parser on each platform. */
+export function useDatePickerDraft(value: string | null, reference: string, min?: string) {
+  const [selected, setSelected] = useState(value);
+  const [input, setInput] = useState<string | null>(null);
+  const parsed = input?.trim() ? parseDueInput(input, reference) : null;
+  const typed = parsed && (!min || parsed >= min) ? parsed : null;
+  const date = input === null ? selected : typed;
+  return {
+    date,
+    typed,
+    editing: input !== null,
+    text: input ?? (selected ? `${dayMonth(selected)} ${selected.slice(0, 4)}` : ""),
+    canSave: date !== value && (input === null || typed !== null),
+    setInput,
+    choose: (next: string | null) => { setSelected(next); setInput(null); },
+  };
+}
+
+/** Index of the row containing the date in a Sunday-first month. */
+export function datePickerWeek(date: string) {
+  return Math.floor((weekday(monthStart(date)) + dayOfMonth(date) - 1) / 7);
 }
 
 /** Sunday-first cells, including blanks before the first day. */

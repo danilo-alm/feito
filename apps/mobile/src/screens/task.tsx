@@ -1,5 +1,5 @@
-import { Button, DatePicker, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Text as SwiftText, Toggle } from "@expo/ui/swift-ui";
-import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize, datePickerStyle, labelsHidden, padding, tag, tint } from "@expo/ui/swift-ui/modifiers";
+import { Button, DatePicker, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Spacer, Text as SwiftText, Toggle, VStack } from "@expo/ui/swift-ui";
+import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize, datePickerStyle, font, foregroundStyle, labelsHidden, lineLimit, padding, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
@@ -78,6 +78,19 @@ export function TaskScreen({ route }: { route: { params: { id: string } } }) {
   );
 }
 
+function ScheduleRow({ icon, label, value }: { icon: "clock" | "repeat"; label: string; value: string }) {
+  const colors = useColors();
+  return (
+    <HStack spacing={10} modifiers={[frame({ height: 40 })]}>
+      <Image systemName={icon} size={18} color={colors.text2} />
+      <SwiftText modifiers={[font({ family: "Inter", size: 15, weight: "semibold" }), foregroundStyle(colors.text)]}>{label}</SwiftText>
+      <Spacer />
+      <SwiftText modifiers={[font({ family: "Inter", size: 14 }), foregroundStyle(colors.text2), lineLimit(1)]}>{value}</SwiftText>
+      <Image systemName="chevron.right" size={12} color={colors.text2} />
+    </HStack>
+  );
+}
+
 function Detail({ task }: { task: TaskDetail }) {
   const { spellcheck } = useDeviceSettings();
   const app = useApp();
@@ -92,6 +105,7 @@ function Detail({ task }: { task: TaskDetail }) {
   const [description, setDescription] = useState<string | null>(null);
   const descriptionList = useListContinuation(description ?? "", setDescription);
   const [subtask, setSubtask] = useState("");
+  const [customTime, setCustomTime] = useState<string | null>(null);
   const [picking, setPicking] = useState<"date" | "time" | "deadline" | null>(null);
   const [subsOpen, setSubsOpen] = useState(true);
   const [recording, setRecording] = useState(false);
@@ -213,21 +227,30 @@ function Detail({ task }: { task: TaskDetail }) {
     Keyboard.dismiss();
     setPicking(target);
   };
-  const timeMenu = (
-    <Menu label={<LinkLabel icon="clock" size={15} color={colors.text2}
-      text={task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : t("Hora")} />}>
+  const timeLabel = task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : null;
+  const repeatLabel = rule ? recurrenceLabel(rule) : null;
+  const timeMenu = (inDateSheet = false) => (
+    <Menu label={inDateSheet
+      ? <ScheduleRow icon="clock" label={t("Hora")} value={timeLabel ?? t("Nenhum")} />
+      : <LinkLabel icon="clock" size={15} color={colors.text2} text={timeLabel ?? t("Hora")} />}>
       {TIMES.map((time) => <Button key={time} label={formatTime(time, app.timeFormat)} onPress={() => setTime(time)} />)}
-      <Button label={t("Escolher horário…")} systemImage="clock" onPress={() => { Keyboard.dismiss(); setPicking("time"); }} />
+      <Button label={t("Escolher horário…")} systemImage="clock" onPress={() => {
+        Keyboard.dismiss();
+        if (inDateSheet) setCustomTime(task.dueTime ?? "09:00");
+        else setPicking("time");
+      }} />
       {task.dueTime && <Button label={t("Remover horário")} systemImage="xmark" role="destructive" onPress={() => setTime(null)} />}
     </Menu>
   );
+  const repeatChoices = (
+    <Picker selection={rule?.frequency ?? NONE} onSelectionChange={(value: Frequency | typeof NONE) => repeat(value)}>
+      <SwiftText modifiers={[tag(NONE)]}>{t("Não repete")}</SwiftText>
+      {FREQUENCIES.map((item) => <SwiftText key={item.value} modifiers={[tag(item.value)]}>{t(item.label)}</SwiftText>)}
+    </Picker>
+  );
   const repeatMenu = (rule || canRepeat) && (
-    <PillMenu icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined}
-      text={rule ? recurrenceLabel(rule) : t("Repetir")}>
-      <Picker selection={rule?.frequency ?? NONE} onSelectionChange={(value: Frequency | typeof NONE) => repeat(value)}>
-        <SwiftText modifiers={[tag(NONE)]}>{t("Não repete")}</SwiftText>
-        {FREQUENCIES.map((item) => <SwiftText key={item.value} modifiers={[tag(item.value)]}>{t(item.label)}</SwiftText>)}
-      </Picker>
+    <PillMenu icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined} text={repeatLabel ?? t("Repetir")}>
+      {repeatChoices}
     </PillMenu>
   );
 
@@ -332,7 +355,7 @@ function Detail({ task }: { task: TaskDetail }) {
             </Button>
           </NativeHost>
           <View style={styles.grow} />
-          {task.dueDate && <NativeHost matchContents>{timeMenu}</NativeHost>}
+          {task.dueDate && <NativeHost matchContents>{timeMenu()}</NativeHost>}
         </View>
         {picking === "time" && (
           <NativeHost matchContents={{ vertical: true }} style={styles.picker}>
@@ -341,11 +364,28 @@ function Detail({ task }: { task: TaskDetail }) {
           </NativeHost>
         )}
         {picking === "date" && (
-          <DatePickerSheet label={t("Vencimento")} value={task.dueDate} reference={app.reference}
+          <DatePickerSheet label={t("Data")} value={task.dueDate} reference={app.reference}
             clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
             onPick={(value) => { if (value !== task.dueDate) app.reschedule(task, value); }}
-            onClose={() => setPicking(null)}
-            footer={<NativeHost matchContents={{ vertical: true }}><HStack spacing={16}>{timeMenu}{repeatMenu}</HStack></NativeHost>} />
+            onClose={() => { setCustomTime(null); setPicking(null); }}
+            accessory={customTime === null ? undefined : {
+              label: t("Hora"), onClose: () => setCustomTime(null),
+              onSave: () => { setTime(customTime); setCustomTime(null); },
+              content: <NativeHost matchContents={{ vertical: true }}>
+                <DatePicker selection={fromCivil(date, customTime)} displayedComponents={["hourAndMinute"]}
+                  modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(value) => setCustomTime(civilTime(value))} />
+              </NativeHost>,
+            }}
+            footer={<NativeHost matchContents={{ vertical: true }}>
+              <VStack spacing={0}>
+                {timeMenu(true)}
+                {(rule || canRepeat) && (
+                  <Menu label={<ScheduleRow icon="repeat" label={t("Repetir")} value={repeatLabel ?? t("Nenhum")} />}>
+                    {repeatChoices}
+                  </Menu>
+                )}
+              </VStack>
+            </NativeHost>} />
         )}
         {picking === "deadline" && (
           <DatePickerSheet label={t("Prazo")} value={task.deadline} reference={app.reference} clearLabel={t("Sem prazo")}

@@ -195,7 +195,7 @@ function shouldDismissSheet(distance: number, elapsed: number) {
  * Arrastar a alça para baixo ou puxar o conteúdo para baixo a partir do topo fecha a folha.
  * Tocar na alça alterna os tamanhos (teclado também).
  */
-function useExpandableSheet(ref: RefObject<HTMLDivElement | null>, active: boolean, onClose: () => void) {
+export function useExpandableSheet(ref: RefObject<HTMLDivElement | null>, active: boolean, onClose: () => void) {
   const [expanded, setExpanded] = useState(false);
   const [wasActive, setWasActive] = useState(active);
   if (wasActive !== active) {
@@ -264,7 +264,7 @@ function useExpandableSheet(ref: RefObject<HTMLDivElement | null>, active: boole
   const onScroll = active && !expanded
     ? (event: React.UIEvent<HTMLDivElement>) => { if (event.currentTarget.scrollTop > 8) setExpanded(true); }
     : undefined;
-  return { active, expanded: active && expanded, grabProps, onScroll };
+  return { active, expanded: active && expanded, expand: () => setExpanded(true), grabProps, onScroll };
 }
 
 function resetSheet(node: HTMLElement) {
@@ -357,11 +357,15 @@ function swallowNextClick() {
 
 type MenuPoint = { x: number; y: number };
 
-const SheetClose = createContext<(() => void) | null>(null);
+const PopoverSheet = createContext<{ close: () => void; label: string; panel: RefObject<HTMLDivElement | null> } | null>(null);
+
+export function usePopoverSheet() {
+  return useContext(PopoverSheet);
+}
 
 /** Dentro de um Popover aberto como folha, devolve a função que a fecha; fora dela, `null`. */
 export function useSheet() {
-  return useContext(SheetClose);
+  return usePopoverSheet()?.close ?? null;
 }
 
 export function Popover({
@@ -535,7 +539,7 @@ export function Popover({
       <div ref={ref} id={id} className={`pop popover${asSheet ? " pop-sheet" : ""}`} style={style} role={role} aria-label={label}
         aria-modal={asSheet || undefined} data-state={state} {...exitingProps(state)}>
         {asSheet && <div className="pop-sheet-head" aria-hidden="true">{label}</div>}
-        {asSheet ? <SheetClose.Provider value={onClose}>{content}</SheetClose.Provider> : content}
+        {asSheet ? <PopoverSheet.Provider value={{ close: onClose, label, panel: ref }}>{content}</PopoverSheet.Provider> : content}
       </div>
     </>,
     document.body,

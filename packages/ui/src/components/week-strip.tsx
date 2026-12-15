@@ -1,10 +1,11 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { dayOfMonth, monthShort, weekday, weekHead } from "../client/dates";
+import { moveFocus } from "../client/focus-modality";
 import { IconChevronLeft, IconChevronRight } from "./icons";
 import { useT } from "./language";
-import { MonthScroller } from "./pickers";
-import { Dialog } from "./ui";
+import { DatePicker, MonthScroller } from "./pickers";
+import { Dialog, Popover, useIsMobile } from "./ui";
 
 /** Abre o seletor da data que inicia a semana de Em breve. */
 export function WeekDatePicker({ date, min, reference, onPick }: {
@@ -12,17 +13,27 @@ export function WeekDatePicker({ date, min, reference, onPick }: {
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const mobile = useIsMobile();
+  const close = () => { setOpen(false); moveFocus(anchor.current); };
   return (
     <>
-      <button type="button" className="week-month" aria-haspopup="dialog" aria-expanded={open}
+      <button ref={anchor} type="button" className="week-month" aria-haspopup="dialog" aria-expanded={open}
         aria-label={t("{0}, escolher data", [monthShort(date)])} onClick={() => setOpen(true)}>
         {monthShort(date)}<IconChevronRight />
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={t("Escolher data")}>
-        <div className="week-picker">
-          <MonthScroller value={date} reference={reference} min={min} onPick={(next) => { onPick(next); setOpen(false); }} />
-        </div>
-      </Dialog>
+      {mobile ? (
+        <Popover anchor={anchor.current} open={open} onClose={close} label={t("Escolher data")} sheet>
+          <DatePicker value={date} reference={reference} min={min} allowClear={false} onClose={close}
+            onPick={(next) => { if (next) onPick(next); }} />
+        </Popover>
+      ) : (
+        <Dialog open={open} onClose={close} title={t("Escolher data")}>
+          <div className="week-picker">
+            <MonthScroller value={date} reference={reference} min={min} onPick={(next) => { onPick(next); close(); }} />
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

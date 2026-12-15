@@ -185,12 +185,48 @@ test("data, prioridade, repetição e etiquetas abrem como folhas presas à base
 
   await sheet.getByRole("button", { name: "Hoje", exact: true }).tap();
   const date = await expectBottomSheet(page, "Data");
-  // "Sem vencimento" fica no pé da folha, abaixo do calendário. Tarefa que repete não pode ficar sem data.
+  // Tarefa que repete não pode ficar sem data.
   await expect(date.getByRole("button", { name: "Sem vencimento" })).toHaveCount(0);
   await date.getByRole("button", { name: /^Amanhã/ }).tap();
+  await date.getByRole("button", { name: "Salvar", exact: true }).tap();
   await expect(date).toBeHidden();
   await expect(sheet.getByRole("button", { name: "Amanhã", exact: true })).toBeVisible();
 });
+
+test("expande o seletor por cima do detalhe e só aplica a data ao salvar", async ({ page }) => {
+  const detail = await openSheet(page, 0);
+  await detail.getByRole("button", { name: "Hoje", exact: true }).tap();
+
+  const picker = page.getByRole("dialog", { name: "Data", exact: true });
+  await expect(picker.getByLabel("Digite um vencimento")).not.toBeFocused();
+  for (const name of [/^Hoje/, /^Amanhã/, /^Este fim de semana/, /^Próxima semana/, /^Sem vencimento/]) {
+    await expect(picker.getByRole("button", { name })).toBeVisible();
+  }
+  await expect(picker.getByRole("button", { name: "Hora", exact: true })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Repetir", exact: true })).toBeVisible();
+
+  const save = picker.getByRole("button", { name: "Salvar", exact: true });
+  await expect(save).toBeDisabled();
+  await expect.poll(async () => Math.round((await picker.boundingBox())!.height / 700 * 100)).toBe(68);
+  await swipe(page, picker.getByRole("button", { name: "Expandir painel" }), -105);
+  await expect(picker.getByRole("button", { name: "Reduzir painel" })).toBeVisible();
+  await expect.poll(async () => (await picker.boundingBox())!.height).toBeGreaterThan(670);
+  await expect(picker.getByRole("button", { name: /^Amanhã/ })).toBeVisible();
+
+  await swipe(page, picker.locator(".cal-scroll"), -105);
+  await expect(picker.getByRole("button", { name: "Mais opções" })).toBeVisible();
+  await expect(picker.getByRole("button", { name: /^Amanhã/ })).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: "Hora", exact: true })).toBeInViewport();
+  await picker.getByRole("button", { name: "Mais opções" }).tap();
+
+  await picker.getByRole("button", { name: /^Amanhã/ }).tap();
+  await expect(save).toBeEnabled();
+  await expect(picker).toBeVisible();
+  await save.tap();
+  await expect(picker).toBeHidden();
+  await expect(detail.getByRole("button", { name: "Amanhã", exact: true })).toBeVisible();
+});
+
 
 test.describe("janela estreita com mouse", () => {
   test.use({ viewport: { width: 390, height: 700 }, hasTouch: false, isMobile: false });

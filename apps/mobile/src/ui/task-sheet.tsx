@@ -294,7 +294,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
         </Animated.View>
       </View>
       {picking && (
-        <DatePickerSheet inline key={picking} label={t(picking === "date" ? "Vencimento" : "Prazo")}
+        <DatePickerSheet inline key={picking} label={t(picking === "date" ? "Data" : "Prazo")}
           value={picking === "date" ? dueDate : deadline} reference={app.reference}
           clearLabel={t(picking === "date" ? "Sem vencimento" : "Sem prazo")}
           onPick={picking === "date" ? setDueDate : setDeadline} onClose={closePicker} />

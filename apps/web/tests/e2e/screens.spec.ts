@@ -347,7 +347,7 @@ test.describe("telas do dia a dia", () => {
     await expect(page.getByRole("status").getByText("Tarefa reaberta")).toBeVisible();
   });
 
-  test("abre o detalhe pela descrição, edita e encontra pela busca sem acento", async ({ page, api }) => {
+  test("abre o detalhe pela descrição, edita e encontra pela busca sem acento", async ({ page, api }, testInfo) => {
     const seed = await seedProject(api, `Detalhe ${Date.now()}`);
     await page.goto(`/projects/${seed.id}`);
     await row(page, "Definir orçamento da reforma").getByText("Teto de R$ 8 mil", { exact: true }).click();
@@ -359,7 +359,9 @@ test.describe("telas do dia a dia", () => {
     await page.getByRole("dialog", { name: "Prioridade" }).getByRole("option", { name: /Prioridade 2/ }).click();
     await expect(detail.getByRole("button", { name: "Prioridade: Prioridade 2" })).toBeVisible();
     await detail.getByRole("button", { name: "Adicionar data" }).click();
-    await page.getByRole("dialog", { name: "Data" }).getByRole("button", { name: /Amanhã/ }).click();
+    const date = page.getByRole("dialog", { name: "Data", exact: true });
+    await date.getByRole("button", { name: /Amanhã/ }).click();
+    if (testInfo.project.name === "celular") await date.getByRole("button", { name: "Salvar", exact: true }).tap();
     await expect(detail.getByRole("button", { name: "Amanhã" })).toBeVisible();
     await page.keyboard.press("Escape");
     const updated = row(page, "Definir orçamento final");

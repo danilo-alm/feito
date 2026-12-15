@@ -19,27 +19,6 @@ async function openList(page: Page) {
 test.describe("celular com toque", () => {
   test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
 
-  test("escolhe uma data no calendário sem fechar o detalhe da tarefa", async ({ page }) => {
-    const excerpt = await openList(page);
-    await excerpt.tap();
-    const detail = page.getByRole("dialog", { name: title, exact: true });
-    await detail.getByRole("button", { name: "Hoje", exact: true }).tap();
-
-    const picker = page.getByRole("dialog", { name: "Data", exact: true });
-    await expect(picker.getByLabel("Digite um vencimento")).not.toBeFocused();
-    for (const name of [/^Hoje/, /^Amanhã/, /^Fim de semana/, /^Próxima semana/]) {
-      await expect(picker.getByRole("button", { name })).toBeVisible();
-    }
-    await expect(picker.getByRole("button", { name: "Hora", exact: true })).toBeVisible();
-    await expect(picker.getByRole("button", { name: "Repetir", exact: true })).toBeVisible();
-
-    const today = picker.locator('button[aria-current="date"]');
-    const next = today.locator("xpath=following::button[contains(@class, 'cal-day')][1]");
-    await next.tap();
-    await expect(picker).toBeHidden();
-    await expect(detail.getByRole("button", { name: "Amanhã", exact: true })).toBeVisible();
-  });
-
   test("tocar na descrição da lista abre a tarefa em leitura, sem focar um campo", async ({ page }) => {
     const excerpt = await openList(page);
     const sheet = page.getByRole("dialog", { name: title, exact: true });

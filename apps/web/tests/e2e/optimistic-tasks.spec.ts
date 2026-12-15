@@ -196,7 +196,7 @@ test("captura rápida aparece em Hoje e o rollback de uma conclusão preserva a 
   }
 });
 
-test("reagendamento remove de Hoje e inclui em Em breve antes da sincronização", async ({ page, api }) => {
+test("reagendamento remove de Hoje e inclui em Em breve antes da sincronização", async ({ page, api }, testInfo) => {
   const { referenceDate } = await api<{ referenceDate: string }>("GET", "/views/today");
   const task = await api<TaskDetail>("POST", "/tasks", { title: "Separar as ferramentas", dueDate: referenceDate });
   const tomorrow = page.getByRole("region", { name: /^Amanhã · / });
@@ -210,7 +210,9 @@ test("reagendamento remove de Hoje e inclui em Em breve antes da sincronização
   const push = await holdPush(page, "PATCH", `/tasks/${task.id}`);
   try {
     await detail.getByRole("button", { name: "Hoje", exact: true }).click();
-    await page.getByRole("dialog", { name: "Data", exact: true }).getByRole("button", { name: /Amanhã/ }).click();
+    const date = page.getByRole("dialog", { name: "Data", exact: true });
+    await date.getByRole("button", { name: /Amanhã/ }).click();
+    if (testInfo.project.name === "celular") await date.getByRole("button", { name: "Salvar", exact: true }).tap();
     await push.received;
     await expect(detail.getByRole("button", { name: "Amanhã", exact: true })).toBeVisible();
     await detail.getByRole("button", { name: "Fechar (Esc)" }).click();
