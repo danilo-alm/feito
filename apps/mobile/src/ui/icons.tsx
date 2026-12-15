@@ -1,6 +1,10 @@
 import Svg, { Circle, Path, Rect, Text as SvgText } from "react-native-svg";
 
+import { SymbolView, type SFSymbol } from "expo-symbols";
+import { View, type StyleProp, type ViewStyle } from "react-native";
+import type { ProjectIcon } from "@feito/core/validation/project-style";
 import { datePickerIconPaths } from "@feito/ui/client/date-picker";
+import { PROJECT_ICON_PATHS } from "@feito/ui/client/project-icon-paths";
 
 // Same paths as packages/ui/src/components/icons.tsx: 24×24, stroked.
 type Props = { size?: number; color: string; strokeWidth?: number };
@@ -60,4 +64,17 @@ export function IconDateShortcut({ kind, ...props }: Props & { kind: Exclude<key
       <Path d={datePickerIconPaths[kind]} />
     </Icon>
   );
+}
+
+/** A project's own icon, with the same Tabler paths as the web's `Glyph`. */
+export function ProjectGlyph({ icon, size = 18, color }: { icon: ProjectIcon; size?: number; color: string }) {
+  return <Icon size={size} color={color}><Path d={PROJECT_ICON_PATHS[icon] ?? PROJECT_ICON_PATHS.hash} /></Icon>;
+}
+
+/** An SF Symbol, or a project's icon where the row stands for a project. */
+export type RowIcon = SFSymbol | { project: ProjectIcon };
+
+export function RowIconView({ icon, size = 17, tint, style }: { icon: RowIcon; size?: number; tint: string; style?: StyleProp<ViewStyle> }) {
+  if (typeof icon === "string") return <SymbolView name={icon} size={size} tintColor={tint} style={style} />;
+  return <View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center" }, style]}><ProjectGlyph icon={icon.project} size={size} color={tint} /></View>;
 }

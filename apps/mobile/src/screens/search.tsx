@@ -14,13 +14,14 @@ import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { fonts, useColors, useProjectColor } from "../ui/theme";
 import { projectTree } from "../data/project-tree";
+import { RowIconView, type RowIcon } from "../ui/icons";
 
 const TASK_LIMIT = 12;
 
 type Option = {
   id: string;
   label: string;
-  icon: SFSymbol;
+  icon: RowIcon;
   tint?: string;
   detail?: ReactNode;
   snippet?: string | null;
@@ -74,7 +75,7 @@ export function SearchScreen() {
   const addTask: Option = { id: "add", label: t("Adicionar tarefa"), icon: "plus", tint: colors.accentText,
     onSelect: () => app.openSheet({ mode: "create", defaults: {} }) };
   const projects = matching((app.nav ? projectTree(app.nav.projects) : []).map(({ project }, index) => ({
-    id: `project-${project.id}`, label: project.name, icon: "number" as const, tint: projectColor(project.color, index),
+    id: `project-${project.id}`, label: project.name, icon: { project: project.icon }, tint: projectColor(project.color, index),
     onSelect: () => stack.navigate("Project", { id: project.id, name: project.name }),
   })), normalized).slice(0, normalized ? 6 : 4);
   const labels = normalized ? matching((app.nav?.labels ?? []).map((label, index) => ({
@@ -152,7 +153,7 @@ function OptionRow({ option, term, first }: { option: Option; term: string; firs
       style={({ pressed }) => [styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
         pressed && { backgroundColor: colors.hover }]}>
       <View style={styles.line}>
-        <SymbolView name={option.icon} size={17} tintColor={option.tint ?? colors.text2} style={styles.icon} />
+        <RowIconView icon={option.icon} tint={option.tint ?? colors.text2} style={styles.icon} />
         <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}><Highlight text={option.label} term={term} /></Text>
         {option.detail}
         <SymbolView name="chevron.right" size={12} tintColor={colors.text3} weight="semibold" />

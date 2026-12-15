@@ -18,6 +18,7 @@ import { prompt } from "./prompt";
 import type { Tab } from "./tab-bar";
 import { fonts, useColors, useProjectColor, useThemeName, withAlpha } from "./theme";
 import { THEMES } from "./themes.generated";
+import { RowIconView, type RowIcon } from "./icons";
 
 /** The place the content area shows, as the sidebar marks it. */
 export type SidebarPlace =
@@ -103,7 +104,7 @@ export function Sidebar({ place, onTab, onSearch, onCompleted, onFocus, onProjec
         {projects.map(({ project, depth }, index) => {
           const color = projectColor(project.color, index);
           return (
-            <NavRow key={project.id} icon="number" iconTint={color} label={project.name} count={project.activeCount} depth={depth}
+            <NavRow key={project.id} icon={{ project: project.icon }} iconTint={color} label={project.name} count={project.activeCount} depth={depth}
               active={is("project", project.id)} activeBackground={withAlpha(color, tint)}
               onPress={() => onProject(project.id, project.name)} />
           );
@@ -144,7 +145,7 @@ function useTint() {
 }
 
 function NavRow({ icon, iconTint, label, count, aside, depth = 0, active, activeBackground, onPress }: {
-  icon: SFSymbol; iconTint?: string; label: string; count?: number; aside?: { text: string; due: boolean }; depth?: number;
+  icon: RowIcon; iconTint?: string; label: string; count?: number; aside?: { text: string; due: boolean }; depth?: number;
   active: boolean; activeBackground?: string; onPress: () => void;
 }) {
   const colors = useColors();
@@ -157,7 +158,7 @@ function NavRow({ icon, iconTint, label, count, aside, depth = 0, active, active
       accessibilityLabel={count ? `${label}, ${count}` : label}
       style={({ pressed }) => [styles.nav, { paddingLeft: 10 + depth * 18 },
         active ? { backgroundColor: activeBackground ?? colors.accentSoft } : pressed && { backgroundColor: colors.hover }]}>
-      <SymbolView name={icon} size={17} tintColor={tint} style={styles.icon} />
+      <RowIconView icon={icon} tint={tint} style={styles.icon} />
       <Text style={[styles.navText, { color: text, fontFamily: active && !own ? fonts.semibold : fonts.text }]} numberOfLines={1}>{label}</Text>
       {!!count && <Text style={[styles.count, { color: colors.text2 }]}>{count}</Text>}
       {aside && <Text style={[styles.count, styles.clock, { color: aside.due ? colors.accentText : colors.text2 }]}>{aside.text}</Text>}

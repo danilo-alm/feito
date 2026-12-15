@@ -24,6 +24,7 @@ import { EmptyState, Page } from "../ui/page";
 import { confirm } from "../ui/prompt";
 import { fonts, useColors, useProjectColor } from "../ui/theme";
 import { projectTree } from "../data/project-tree";
+import { RowIconView, type RowIcon } from "../ui/icons";
 
 export const PHASE_NAMES: Record<FocusPhase, string> = { focus: "Foco", break: "Pausa", longBreak: "Pausa longa" };
 const START_LABELS: Record<FocusPhase, string> = { focus: "Começar foco", break: "Começar pausa", longBreak: "Começar pausa longa" };
@@ -331,9 +332,9 @@ function FocusStart({ projectId: initialProject }: { projectId?: string }) {
   };
   const ready = scope === "free" || (scope === "tasks" ? picked.length > 0 : !!projectId);
   const projects = nav ? [
-    { id: nav.inbox.projectId, name: t("Entrada"), count: nav.inbox.activeCount, depth: 0, icon: "tray" as const, tint: colors.text2 },
+    { id: nav.inbox.projectId, name: t("Entrada"), count: nav.inbox.activeCount, depth: 0, icon: "tray" as RowIcon, tint: colors.text2 },
     ...projectTree(nav.projects).map(({ project, depth }, index) => ({
-      id: project.id, name: project.name, count: project.activeCount, depth, icon: "number" as const, tint: projectColor(project.color, index),
+      id: project.id, name: project.name, count: project.activeCount, depth, icon: { project: project.icon } as RowIcon, tint: projectColor(project.color, index),
     })),
   ] : [];
 
@@ -406,7 +407,7 @@ function FocusStart({ projectId: initialProject }: { projectId?: string }) {
                 accessibilityRole="radio" accessibilityState={{ checked: on }}
                 style={({ pressed }) => [styles.row, { paddingLeft: 14 + project.depth * 18 },
                   index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, pressed && { backgroundColor: colors.hover }]}>
-                <SymbolView name={project.icon} size={17} tintColor={project.tint} />
+                <RowIconView icon={project.icon} tint={project.tint} />
                 <Text style={[styles.rowText, { color: colors.text }]} numberOfLines={1}>{project.name}</Text>
                 <Text style={[styles.meta, { color: colors.text2 }]}>{project.count === 1 ? t("1 aberta") : t("{0} abertas", [project.count])}</Text>
                 <SymbolView name="checkmark" size={14} weight="semibold" tintColor={on ? colors.accentText : "transparent"} />
