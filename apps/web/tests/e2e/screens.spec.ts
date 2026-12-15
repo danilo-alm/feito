@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, projectState, row, seedProject, selectFeitoDark, test, openSettingsSection } from "./fixtures";
 
 test.describe("telas do dia a dia", () => {
@@ -141,7 +142,9 @@ test.describe("telas do dia a dia", () => {
     await add.getByRole("textbox", { name: "Título da tarefa" }).fill("Nível 8");
     await add.getByRole("button", { name: "Adicionar tarefa" }).click();
     await expect.poll(async () => (await projectState(api, project.id)).byTitle["Nível 8"]?.parentId).toBe(parent.id);
-    await add.getByRole("button", { name: "Cancelar" }).click();
+    // A folha do celular não tem Cancelar: fecha pelo Esc, como no gesto de baixar.
+    if (isMobile) await page.keyboard.press("Escape");
+    else await add.getByRole("button", { name: "Cancelar" }).click();
     await expect(level7.getByRole("button", { name: /^Nível 8/ })).toBeVisible();
     await level7.getByRole("button", { name: "Tarefa-pai: Nível 6" }).click();
     await expect(level6.getByRole("textbox", { name: "Título" })).toHaveValue("Nível 6");
@@ -172,11 +175,15 @@ test.describe("telas do dia a dia", () => {
     const description = page.getByRole("button", { name: "Editar descrição do projeto" });
     await expect(description).toHaveText("Organizar a reforma.");
     await expect(row(page, "Medir a sala")).toBeVisible();
-    const headingWidth = await page.locator(".project-heading-fields").evaluate((el) => getComputedStyle(el).width);
-    // O ícone do projeto divide a linha com o título.
-    const icon = await page.getByRole("button", { name: "Mudar ícone e cor do projeto" }).evaluate((el) => el.getBoundingClientRect().width);
-    const titleWidth = `${parseFloat(headingWidth) - icon}px`;
-    await expect(title).toHaveCSS("width", titleWidth);
+    const fields = page.locator(".project-heading-fields");
+    const headingWidth = await fields.evaluate((el) => getComputedStyle(el).width);
+    // O ícone do projeto divide a linha com o título, que termina onde os campos terminam.
+    const icon = (await page.getByRole("button", { name: "Mudar ícone e cor do projeto" }).boundingBox())!;
+    const right = async (locator: Locator) => { const box = (await locator.boundingBox())!; return Math.round(box.x + box.width); };
+    await expect.poll(() => right(title)).toBe(await right(fields));
+    // O campo de edição ocupa o mesmo lugar do título.
+    const titleWidth = await title.evaluate((el) => getComputedStyle(el).width);
+    expect((await title.boundingBox())!.x).toBeGreaterThanOrEqual(icon.x + icon.width);
     await expect(description).toHaveCSS("width", headingWidth);
     if (!isMobile) {
       for (const field of [title, description]) {

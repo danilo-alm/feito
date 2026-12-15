@@ -16,7 +16,7 @@ test("Ajustes no celular: lista, seção em tela própria e link direto", async 
   await expect(title("Aparência")).toBeFocused();
   await expect(title("Aparência")).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "/tmp/feito-web-settings-appearance.png" });
-  await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+  await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(appearance).toBeFocused();
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(page).toHaveURL(/\/browse$/);

@@ -1,4 +1,4 @@
-import { openSettingsSection } from "./fixtures";
+import { openSettingsSection, showDescription } from "./fixtures";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, freshTest as test } from "./fixtures";
@@ -38,6 +38,7 @@ async function addDescription(page: Page, isMobile: boolean, source: string) {
   else await page.keyboard.press("q");
   const dialog = page.getByRole("dialog", { name: "Add task", exact: true });
   await dialog.getByRole("textbox", { name: "Task title", exact: true }).fill("Lazy description");
+  await showDescription(page, dialog, { more: "More options", description: "Description" });
   await dialog.getByRole("textbox", { name: "Description", exact: true }).fill(source);
   return dialog;
 }

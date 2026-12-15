@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import type { TaskDetail } from "@feito/core/types";
-import { expect, row, test } from "./fixtures";
+import { expect, row, showDescription, test } from "./fixtures";
 import { syncIndicator } from "./sync-indicator";
 
 // Os testes de abertura offline cobrem o service worker. Aqui controlamos o transporte da fila.
@@ -99,7 +99,7 @@ test("Enter insere a tarefa na seção e mantém seu ID local ao sincronizar", a
   }
 });
 
-test("limpa o campo ao enviar e devolve o texto quando a gravação local falha", async ({ page, api }) => {
+test("limpa o campo ao enviar e devolve o texto quando a gravação local falha", async ({ page, api, isMobile }) => {
   const { id: projectId } = await api<{ id: string }>("POST", "/projects", { name: "Projeto da criação recuperada" });
   await page.goto(`/projects/${projectId}`);
   await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().click();
@@ -109,18 +109,22 @@ test("limpa o campo ao enviar e devolve o texto quando a gravação local falha"
   // Ao perder o foco, a descrição vira pré-visualização: o texto devolvido aparece na região, não no campo.
   const preview = page.getByRole("region", { name: "Descrição", exact: true });
   await input.fill("Revisar orçamento");
+  await showDescription(page, page);
   await description.fill("Conferir as três cotações");
 
   try {
     await input.press("Enter");
     await write.received();
     await expect(input).toHaveValue("");
-    await expect(preview).not.toContainText("Conferir as três cotações");
+    // No celular a descrição vazia sai da folha; em qualquer tela, o texto enviado não fica nela.
+    await expect(preview.filter({ hasText: "Conferir as três cotações" })).toHaveCount(0);
     await expect(row(page, "Revisar orçamento")).toBeVisible();
     await write.release();
     await expect(row(page, "Revisar orçamento")).toBeHidden();
     await expect(input).toHaveValue("Revisar orçamento");
-    await expect(preview).toContainText("Conferir as três cotações");
+    // No celular a descrição devolvida volta como campo; no desktop, como prévia.
+    if (isMobile) await expect(description).toHaveValue("Conferir as três cotações");
+    else await expect(preview).toContainText("Conferir as três cotações");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Projeto da criação recuperada" })).toBeVisible();
     await expect(row(page, "Revisar orçamento")).toHaveCount(0);
@@ -136,6 +140,7 @@ test("mostra o texto da criação que falhou quando o campo já tem texto novo",
   const write = await holdWrite(page, "POST", "/tasks", true);
   const input = page.getByRole("textbox", { name: "Título da tarefa" });
   await input.fill("Ligar para o fornecedor");
+  await showDescription(page, page);
   await page.getByRole("textbox", { name: "Descrição" }).fill("Pedir o prazo de entrega");
 
   try {

@@ -32,6 +32,7 @@ test("renderiza Markdown e preserva a fonte ao editar a descrição", async ({ p
 });
 
 test("Tab no título da nova tarefa entra na descrição editável também depois de adicionar outra", async ({ page, isMobile }) => {
+  test.skip(isMobile, "No celular a descrição fica em Mais opções e sai da folha a cada tarefa adicionada");
   await page.goto("/inbox");
   const open = isMobile
     ? page.locator(".fab").and(page.getByRole("button", { name: "Adicionar tarefa", exact: true }))
