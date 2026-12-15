@@ -660,14 +660,14 @@ export function destinationLabel(app: ReturnType<typeof useApp>, projectId: stri
 }
 
 /**
- * Seletor de vencimento: campo de texto ("sexta", "25/12"…), atalhos e um calendário rolável
+ * Seletor de data: campo de texto ("sexta", "25/12"…), atalhos e um calendário rolável
  * com os meses em sequência. É o mesmo no editor, no detalhe e no "Escolher data…" do menu da tarefa.
  * No toque, o foco inicial fica no painel: o teclado só abre quando a pessoa toca no campo.
  */
 export function DatePicker({ value, reference, onPick, onClose, allowClear = true, autoFocus = false, clearLabel, schedule, min }: {
   value: string | null; reference: string; onPick: (date: string | null) => void; onClose: () => void; allowClear?: boolean; autoFocus?: boolean;
   min?: string;
-  /** Name of the empty choice. Defaults to “Sem vencimento”. */
+  /** Name of the empty choice. Defaults to “Sem data”. */
   clearLabel?: string;
   /** Time, duration and repetition of the task, at the foot of the picker. */
   schedule?: Schedule;
@@ -721,8 +721,8 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
         <form className="due-input" onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}
           onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); if (typed) sheet ? save() : apply(typed); }}>
           <input value={sheet ? draft.text : text} onChange={(event) => sheet ? draft.setInput(event.target.value) : setText(event.target.value)}
-            placeholder={sheet ? t("Digite um vencimento: sexta, 25/12…") : t("Digite um vencimento")}
-            aria-label={t("Digite um vencimento")} data-autofocus={!touch && !sheet || undefined}
+            placeholder={sheet ? t("Digite uma data: sexta, 25/12…") : t("Digite uma data")}
+            aria-label={t("Digite uma data")} data-autofocus={!touch && !sheet || undefined}
             onFocus={sheet ? drawer.expand : undefined}
             autoFocus={autoFocus && !touch && !sheet} autoComplete="off" spellCheck={false} />
           {(!sheet ? text.trim() : draft.editing && draft.text.trim()) && (
@@ -747,7 +747,7 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
           {allowClear && (
             <button type="button" className={`due-option due-clear${shownDate ? "" : " on"}`}
               aria-pressed={sheet ? !shownDate && !draft.editing : undefined} onClick={() => pick(null)}>
-              <span className="due-icon"><IconBan /></span><span className="due-name">{clearLabel ?? t("Sem vencimento")}</span>
+              <span className="due-icon"><IconBan /></span><span className="due-name">{clearLabel ?? t("Sem data")}</span>
             </button>
           )}
         </div>

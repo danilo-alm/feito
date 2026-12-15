@@ -254,7 +254,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
                       )}
                     </Menu>
                     <Button onPress={() => chooseDate("date")} modifiers={[buttonStyle("plain")]}>
-                      <PillLabel icon="calendar" text={due ?? t("Vencimento")}
+                      <PillLabel icon="calendar" text={due ?? t("Data")}
                         tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined} />
                     </Button>
                     <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
@@ -297,7 +297,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
       </View>
       {picking === "date" && (
         <DatePickerSheet inline label={t("Data")} value={dueDate} reference={app.reference}
-          clearLabel={frequency ? undefined : t("Sem vencimento")}
+          clearLabel={frequency ? undefined : t("Sem data")}
           onPick={(date) => { setDueDate(date); if (!date) setDueTime(null); }} onClose={closePicker}
           schedule={{
             time: dueTime, repeat: frequency ? { frequency } : null, canRepeat: true,

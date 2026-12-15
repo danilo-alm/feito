@@ -99,6 +99,26 @@ describe("optimistic tasks", () => {
     expect(network.fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("moves a task with a near deadline ahead in Today, as the server orders it", async () => {
+    const early = task("early", { dueTime: "08:00", priority: 1 });
+    const plain = task("plain");
+    const { today } = fixtures(early, plain);
+    const network = delayedWrites();
+
+    const saving = editTask(context, plain, { deadline: "2026-11-24" });
+    expect(today().today.map(({ id }) => id)).toEqual(["plain", "early"]);
+    const saved = { ...plain, revision: 2, deadline: "2026-11-24" };
+    network.respond(0, saved, { revision: 2, rows: [{ before: plain, after: saved }] });
+    await saving;
+    expect(today().today.map(({ id }) => id)).toEqual(["plain", "early"]);
+
+    const distant = editTask(context, saved, { deadline: "2026-12-20" });
+    expect(today().today.map(({ id }) => id)).toEqual(["early", "plain"]);
+    const later = { ...saved, revision: 3, deadline: "2026-12-20" };
+    network.respond(1, later, { revision: 3, rows: [{ before: saved, after: later }] });
+    await distant;
+  });
+
   it("rebases a later edit on the same task after rolling back only the failed field", async () => {
     const original = task("first");
     const { project, today, upcoming, nav } = fixtures(original);

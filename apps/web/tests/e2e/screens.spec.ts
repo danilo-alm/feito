@@ -398,7 +398,7 @@ test.describe("telas do dia a dia", () => {
       }
       const dateButton = task.getByRole("button", { name: "Data: Hoje" });
       await dateButton.click();
-      await expect(date.getByLabel("Digite um vencimento")).toBeFocused();
+      await expect(date.getByLabel("Digite uma data")).toBeFocused();
       await expect(detail).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(dateButton).toBeFocused();

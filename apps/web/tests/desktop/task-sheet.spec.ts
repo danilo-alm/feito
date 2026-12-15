@@ -186,7 +186,7 @@ test("data, prioridade, repetição e etiquetas abrem como folhas presas à base
   await sheet.getByRole("button", { name: "Hoje", exact: true }).tap();
   const date = await expectBottomSheet(page, "Data");
   // Tarefa que repete não pode ficar sem data.
-  await expect(date.getByRole("button", { name: "Sem vencimento" })).toHaveCount(0);
+  await expect(date.getByRole("button", { name: "Sem data" })).toHaveCount(0);
   await date.getByRole("button", { name: /^Amanhã/ }).tap();
   await date.getByRole("button", { name: "Salvar", exact: true }).tap();
   await expect(date).toBeHidden();
@@ -198,8 +198,8 @@ test("expande o seletor por cima do detalhe e só aplica a data ao salvar", asyn
   await detail.getByRole("button", { name: "Hoje", exact: true }).tap();
 
   const picker = page.getByRole("dialog", { name: "Data", exact: true });
-  await expect(picker.getByLabel("Digite um vencimento")).not.toBeFocused();
-  for (const name of [/^Hoje/, /^Amanhã/, /^Este fim de semana/, /^Próxima semana/, /^Sem vencimento/]) {
+  await expect(picker.getByLabel("Digite uma data")).not.toBeFocused();
+  for (const name of [/^Hoje/, /^Amanhã/, /^Este fim de semana/, /^Próxima semana/, /^Sem data/]) {
     await expect(picker.getByRole("button", { name })).toBeVisible();
   }
   await expect(picker.getByRole("button", { name: "Hora", exact: true })).toBeVisible();

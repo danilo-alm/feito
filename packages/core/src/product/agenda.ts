@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { collectToday, compareAgenda } from "../domain/agenda";
+import { agendaComparator, collectToday } from "../domain/agenda";
 import { agendaDate, isActive, type Task } from "../domain/product";
 import { civilDate } from "../validation/product";
 import { taskItemsWithOrigin } from "./product-dto";
@@ -37,12 +37,13 @@ export function createAgendaService<Access>({ readTaskView }: Pick<ProductPort<A
         const date = agendaDate(task.data);
         if (isActive(task) && date) tasksByDate.get(date)?.push(task);
       }
+      const byAgenda = agendaComparator(view.referenceDate);
       const product = await view.contextFor([...tasksByDate.values()].flat());
       const items = taskItemsWithOrigin(product);
       return {
         referenceDate: view.referenceDate,
         start,
-        days: [...tasksByDate].map(([date, tasks]) => ({ date, tasks: tasks.sort(compareAgenda).map(items) })),
+        days: [...tasksByDate].map(([date, tasks]) => ({ date, tasks: tasks.sort(byAgenda).map(items) })),
       };
     });
   }

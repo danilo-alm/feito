@@ -306,7 +306,7 @@ function Detail({ task }: { task: TaskDetail }) {
             <View style={styles.row}>
               <NativeHost matchContents>
                 <Button onPress={() => choose("date")} modifiers={[buttonStyle("plain")]}>
-                  <LinkLabel icon="calendar" text={task.dueDate ? dateLabel(task.dueDate, app.reference) : t("Vencimento")}
+                  <LinkLabel icon="calendar" text={task.dueDate ? dateLabel(task.dueDate, app.reference) : t("Data")}
                     color={tone?.color ?? colors.text2} />
                 </Button>
               </NativeHost>
@@ -403,7 +403,7 @@ function Detail({ task }: { task: TaskDetail }) {
         </View>
         {picking === "date" && (
           <DatePickerSheet label={t("Data")} value={task.dueDate} reference={app.reference}
-            clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
+            clearLabel={task.recurrence ? undefined : t("Sem data")}
             onPick={(value) => { if (value !== task.dueDate) app.reschedule(task, value); }}
             onClose={() => setPicking(null)} schedule={schedule} />
         )}
