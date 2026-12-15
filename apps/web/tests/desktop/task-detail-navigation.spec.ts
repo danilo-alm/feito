@@ -72,7 +72,8 @@ for (const width of [1180, 390]) {
     await title.click();
     await page.keyboard.press("ArrowDown");
     await expect(title).toHaveValue("Tarefa breve");
-    await expect(next).toBeEnabled();
+    if (width === 390) await expect(dialog.getByRole("heading", { name: "Editar tarefa" })).toBeVisible();
+    else await expect(next).toBeEnabled();
     await title.press("Escape");
     await title.focus();
     await page.keyboard.press("ArrowDown");

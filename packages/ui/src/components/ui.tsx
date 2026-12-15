@@ -845,6 +845,7 @@ export function ReadFallback({ error, loading, onRetry, skeleton }: { error: unk
 export function useAutoGrow(value: string) {
   const node = useRef<HTMLTextAreaElement | null>(null);
   const observer = useRef<ResizeObserver | null>(null);
+  const resizeFrame = useRef<number | null>(null);
   const fit = useCallback(() => {
     const element = node.current;
     if (!element) return;
@@ -855,13 +856,21 @@ export function useAutoGrow(value: string) {
   // Ref de callback: o campo pode montar depois do diálogo (após carregar a tarefa).
   return useCallback((element: HTMLTextAreaElement | null) => {
     observer.current?.disconnect();
+    if (resizeFrame.current !== null) cancelAnimationFrame(resizeFrame.current);
+    resizeFrame.current = null;
     node.current = element;
     if (!element) return;
     fit();
     if (typeof ResizeObserver === "undefined") return;
     let width = element.clientWidth;
     observer.current = new ResizeObserver(() => {
-      if (element.clientWidth !== width) { width = element.clientWidth; fit(); }
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      if (resizeFrame.current !== null) return;
+      resizeFrame.current = requestAnimationFrame(() => {
+        resizeFrame.current = null;
+        fit();
+      });
     });
     observer.current.observe(element);
   }, [fit]);

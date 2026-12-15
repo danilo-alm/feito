@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { addDays, dayMonth, dayOfMonth, daysInMonth, monthStart, parseDueInput, weekday } from "./dates";
+import { addDays, dayMonth, daysInMonth, monthStart, parseDueInput, weekday } from "./dates";
 
 export const DATE_SHEET_HEIGHT = 0.68;
-export const DATE_SHEET_SCROLL_THRESHOLD = 8;
 
 const CALENDAR_MONTHS = 18;
 
@@ -37,11 +36,6 @@ export function useDatePickerDraft(value: string | null, reference: string, min?
     setInput,
     choose: (next: string | null) => { setSelected(next); setInput(null); },
   };
-}
-
-/** Index of the row containing the date in a Sunday-first month. */
-export function datePickerWeek(date: string) {
-  return Math.floor((weekday(monthStart(date)) + dayOfMonth(date) - 1) / 7);
 }
 
 /** Sunday-first cells, including blanks before the first day. */

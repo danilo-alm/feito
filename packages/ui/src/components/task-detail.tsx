@@ -10,6 +10,7 @@ import { tagColor } from "../client/colors";
 import { dateInSentence, dateLabel, dayOfMonth, dueTone, recurrenceLabel, timeRange } from "../client/dates";
 import { useSidewaysScroll } from "../client/sideways-scroll";
 import { useQuery } from "../client/store";
+import { taskTextPatch } from "../client/task-text";
 import { editTask } from "../client/task-mutations";
 import type { DraftFields } from "@feito/core/types";
 import { useTaskDraft } from "../client/task-drafts";
@@ -18,7 +19,7 @@ import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
 import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import {
-  DueIcon, IconCalendar, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconDeadline, IconExternal, IconFocus, IconFlag, IconInbox, IconLink,
+  DueIcon, IconCalendar, IconCheck, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconDeadline, IconExternal, IconFocus, IconFlag, IconInbox, IconLink,
   IconMenu, IconMore, IconPaperclip, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
 } from "./icons";
 import { ProjectGlyph } from "./project-style";
@@ -90,6 +91,10 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   }, [draft, draftTaskId, saveStoredDraft]);
   const [pop, setPop] = useState<Pop>(null);
   const mobile = useIsMobile();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const mobileEditing = mobile && !!displayedId && editingId === displayedId && task?.status !== "completed";
+  const editSavePending = useRef(false);
   // Em telas de toque, o foco inicial fica no diálogo para manter o teclado recolhido.
   const touch = useIsTouch();
   const [subtasksOpen, setSubtasksOpen] = useState(true);
@@ -112,11 +117,11 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     if (!area) return;
     area.style.height = "auto";
     area.style.height = `${area.scrollHeight}px`;
-  }, [title, mobile, displayedId]);
+  }, [title, mobile, mobileEditing, displayedId]);
   useContentResize(panel, !!taskId, displayedId);
   useLayoutEffect(() => {
     if (displayedId && panel.current) panel.current.scrollTop = 0;
-  }, [displayedId]);
+  }, [displayedId, mobileEditing]);
 
   useEffect(() => {
     if (query.error instanceof ApiFailure && query.error.code === "NOT_FOUND") {
@@ -163,6 +168,42 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     });
   };
 
+  const textChanges = task ? taskTextPatch(task, { title: draft.title?.value, description: draft.description?.value }) : {};
+  const editingChanged = textChanges.title !== undefined || textChanges.description !== undefined || !!draft.title && !title.trim();
+  const enterEdit = () => {
+    if (mobile && displayedId && !completed && !switching) {
+      setPop(null);
+      setEditingId(displayedId);
+    }
+  };
+  const endEdit = () => {
+    setEditingId((id) => id === displayedId ? null : id);
+    if (currentTaskId.current === displayedId) panel.current?.focus({ preventScroll: true });
+  };
+  const saveEdit = async () => {
+    if (editSavePending.current || !title.trim()) return;
+    if (!editingChanged) { endEdit(); return; }
+    editSavePending.current = true;
+    setSavingEdit(true);
+    const saved = await save(textChanges);
+    editSavePending.current = false;
+    setSavingEdit(false);
+    if (saved === undefined) return;
+    setDraft((current) => current === draft ? { taskId: displayedId } : current);
+    endEdit();
+  };
+  const closeDetail = async () => {
+    if (!mobileEditing) { onClose(); return; }
+    if (editSavePending.current) return;
+    if (editingChanged && !await app.confirm({
+      title: t("Descartar alterações"), confirmLabel: t("Descartar alterações"), danger: true,
+      alternative: title.trim() ? { label: t("Salvar alterações"), onSelect: () => void saveEdit() } : undefined,
+    })) return;
+    setDraft((current) => current.taskId === displayedId ? { taskId: displayedId } : current);
+    storedDraft.discard();
+    endEdit();
+  };
+
   const closePop = () => setPop(null);
   const anchorRef = (key: string) => (node: HTMLButtonElement | null) => { anchors.current[key] = node; };
   const recurrenceBlocked = !!task && (!!task.parentId || task.subtasks.total > 0);
@@ -173,7 +214,13 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     app.openTask(id, relatedOrder);
   };
   const navigateWithArrows = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    if (mobileEditing && (event.key === "Escape" || event.key === "Enter" && (event.metaKey || event.ctrlKey)) && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      void saveEdit();
+      return;
+    }
+    if (mobileEditing || event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target;
     if (!(target instanceof HTMLElement) || !event.currentTarget.contains(target)) return;
@@ -216,17 +263,23 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   type TitleElement = HTMLInputElement | HTMLTextAreaElement;
   const spellCheck = useSpellcheck();
   const titleProps = {
-    value: title, readOnly: completed, maxLength: 500, spellCheck,
+    value: title, readOnly: completed || mobileEditing && savingEdit, maxLength: 500, spellCheck,
+    onClick: enterEdit,
     onPointerDown: () => { editingTitle.current = true; },
-    onChange: (event: React.ChangeEvent<TitleElement>) => { editingTitle.current = true; updateText("title", event.target.value); },
+    onChange: (event: React.ChangeEvent<TitleElement>) => { editingTitle.current = true; enterEdit(); updateText("title", event.target.value); },
     onBlur: (event: React.FocusEvent<TitleElement>) => {
       // Trocar de janela dispara blur, mas o cursor continua no campo.
       if (document.activeElement !== event.currentTarget) editingTitle.current = false;
-      commitText("title");
+      if (!mobile) commitText("title");
     },
     onKeyDown: (event: React.KeyboardEvent<TitleElement>) => {
-      if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
-      if (event.key !== "Escape" || !editingTitle.current || completed) return;
+      if (event.key === "Enter" && !event.nativeEvent.isComposing && !(mobile && (event.ctrlKey || event.metaKey))) {
+        event.preventDefault();
+        if (mobileEditing) void saveEdit();
+        else if (mobile) enterEdit();
+        else event.currentTarget.blur();
+      }
+      if (mobile || event.key !== "Escape" || !editingTitle.current || completed) return;
       // Esc salva e sai do campo; o diálogo só fecha no Esc seguinte.
       event.preventDefault();
       event.stopPropagation();
@@ -246,7 +299,8 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   const descriptionField = (current: Detail) => (
     <TaskDescription key={current.id} defaultPreview toolbar id="detail-desc" className="desc-input" value={description} readOnly={completed} rows={1}
       placeholder={t("Descrição")} maxLength={10_000} style={{ color: description ? "var(--text)" : undefined }}
-      onValueChange={(value) => updateText("description", value)} onCommit={() => commitText("description")} />
+      editing={mobileEditing} onEdit={mobile ? enterEdit : undefined} disabled={mobileEditing && savingEdit}
+      onValueChange={(value) => updateText("description", value)} onCommit={mobile ? undefined : () => commitText("description")} />
   );
   const draftNote = storedDraft.restored && (
     <DraftRestoredNote onDiscard={() => {
@@ -289,100 +343,104 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
         {completedBanner(current)}
         <div className="md-card">
           <div className="md-title">
-            <Checkbox task={current} onToggle={() => actions.toggle(current)} />
+            {!mobileEditing && <Checkbox task={current} onToggle={() => actions.toggle(current)} />}
             <div className="md-grow">{titleInput}</div>
           </div>
           <div className="md-row md-desc">
-            <IconMenu className="md-ic" aria-hidden="true" />
+            {!mobileEditing && <IconMenu className="md-ic" aria-hidden="true" />}
             <div className="md-grow">{descriptionField(current)}{draftNote}</div>
           </div>
-          <div className="md-row md-origin">
-            <button type="button" className="md-link" disabled={completed} onClick={() => actions.openMove(current)}
-              aria-label={t("Projeto: {0}. Mover para…", [project?.name ?? ""])}>
-              {project?.inbox ? <IconInbox className="ic-inbox" /> : <ProjectGlyph id={current.projectId} />}
-              <span className="d-text">{project?.name}</span>
-            </button>
-            {current.parentId && current.origin?.parentTitle && (
-              <>
-                <IconChevronRight className="md-sep" aria-hidden="true" />
-                <button type="button" className="md-link md-parent" onClick={() => openRelatedTask(current.parentId!)}
-                  aria-label={t("Tarefa-pai: {0}", [current.origin.parentTitle])}>
-                  <span className="d-text">{current.origin.parentTitle}</span>
-                </button>
-              </>
-            )}
-          </div>
-          <div className="md-row md-date">
-            <button type="button" ref={anchorRef("date")} className={`md-link${tone ? ` tone-${tone}` : " md-placeholder"}`} disabled={completed}
-              aria-haspopup="dialog" aria-expanded={pop === "date"} aria-label={current.dueDate ? undefined : t("Adicionar data")}
-              onClick={() => togglePop("date")}>
-              {current.dueDate && tone ? <DueIcon tone={tone} day={dayOfMonth(current.dueDate)} /> : <IconCalendar />}
-              <span className="d-text">{current.dueDate ? dateLabel(current.dueDate, app.reference) : t("Data")}</span>
-            </button>
-            {current.dueDate && (
-              <button type="button" ref={anchorRef("time")} className="md-link md-time" disabled={completed} aria-haspopup="dialog"
-                aria-label={current.dueTime ? t("Hora: {0}", [timeRange(current.dueTime, current.durationMinutes, app.timeFormat)]) : t("Adicionar horário")} onClick={() => togglePop("time")}>
-                <IconClock /><span className="d-text">{current.dueTime ? timeRange(current.dueTime, current.durationMinutes, app.timeFormat) : t("Hora")}</span>
+          <div className="md-secondary" hidden={mobileEditing}>
+            <div className="md-row md-origin">
+              <button type="button" className="md-link" disabled={completed} onClick={() => actions.openMove(current)}
+                aria-label={t("Projeto: {0}. Mover para…", [project?.name ?? ""])}>
+                {project?.inbox ? <IconInbox className="ic-inbox" /> : <ProjectGlyph id={current.projectId} />}
+                <span className="d-text">{project?.name}</span>
               </button>
-            )}
-          </div>
-          <div className="md-chips">
-            <button type="button" ref={anchorRef("priority")} className={`pill p${current.priority}${current.priority < 4 ? " on" : ""}`} disabled={completed}
-              aria-haspopup="listbox" aria-label={t("Prioridade: {0}", [t(PRIORITY_NAMES[current.priority])])} onClick={() => togglePop("priority")}>
-              <IconFlag style={{ color: "var(--pc)" }} />{current.priority < 4 ? `P${current.priority}` : t("Prioridade")}
-            </button>
-            <button type="button" ref={anchorRef("deadline")} className={`pill${current.deadline ? ` on tone-${deadlineTone(current.deadline)}` : ""}`}
-              disabled={completed} aria-haspopup="dialog" aria-expanded={pop === "deadline"}
-              aria-label={current.deadline ? t("Prazo: {0}", [dateLabel(current.deadline, app.reference)]) : t("Adicionar prazo")}
-              onClick={() => togglePop("deadline")}>
-              <IconDeadline />{current.deadline ? dateLabel(current.deadline, app.reference) : t("Prazo")}
-            </button>
-            {(current.recurrenceRule || !recurrenceBlocked) && (
-              <button type="button" ref={anchorRef("repeat")} className={`pill${current.recurrenceRule ? " on" : ""}`} disabled={completed}
-                aria-haspopup="listbox" aria-label={current.recurrenceRule ? undefined : t("Repetir: definir repetição")} onClick={() => togglePop("repeat")}>
-                <IconRepeat />{current.recurrenceRule ? recurrenceLabel(current.recurrenceRule) : t("Repetir")}
+              {current.parentId && current.origin?.parentTitle && (
+                <>
+                  <IconChevronRight className="md-sep" aria-hidden="true" />
+                  <button type="button" className="md-link md-parent" onClick={() => openRelatedTask(current.parentId!)}
+                    aria-label={t("Tarefa-pai: {0}", [current.origin.parentTitle])}>
+                    <span className="d-text">{current.origin.parentTitle}</span>
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="md-row md-date">
+              <button type="button" ref={anchorRef("date")} className={`md-link${tone ? ` tone-${tone}` : " md-placeholder"}`} disabled={completed}
+                aria-haspopup="dialog" aria-expanded={pop === "date"} aria-label={current.dueDate ? undefined : t("Adicionar data")}
+                onClick={() => togglePop("date")}>
+                {current.dueDate && tone ? <DueIcon tone={tone} day={dayOfMonth(current.dueDate)} /> : <IconCalendar />}
+                <span className="d-text">{current.dueDate ? dateLabel(current.dueDate, app.reference) : t("Data")}</span>
               </button>
-            )}
-            <button type="button" ref={anchorRef("labels")} className={`pill${current.labels.length ? " on" : ""}`} disabled={completed}
-              aria-haspopup="dialog" aria-expanded={pop === "labels"}
-              aria-label={current.labels.length ? t("Etiquetas: {0}", [labelNames]) : t("Etiquetas: adicionar etiqueta")} onClick={() => togglePop("labels")}>
-              {current.labels.length
-                ? current.labels.map((label) => <IconTag key={label.id} style={{ color: tagColor(label.id) }} />)
-                : <IconTag />}
-              {current.labels.length ? labelNames : t("Etiquetas")}
-            </button>
-            {canAttach && (
-              <AttachButton className="pill" label={t("Anexar")} onFiles={(files) => attachFiles(current.id, files)}>
-                <IconPaperclip />{t("Anexar")}
-              </AttachButton>
-            )}
-          </div>
-        </div>
-        {current.recurrenceRule && (
-          <TaskHistory key={`history:${current.id}`} taskId={current.id} frequency={current.recurrenceRule.frequency} variant="mobile" />
-        )}
-        {(!completed || current.children.length > 0) && (
-          <section className="md-subs" aria-label={t("Subtarefas")}>
-            <div className="md-subs-h">
-              <h3>{t("Subtarefas")}</h3>
-              {current.subtasks.total > 0 && <span className="sub">{current.subtasks.completed}/{current.subtasks.total}</span>}
-              {current.children.length > 0 && (
-                <button type="button" className="icon-btn" aria-expanded={subtasksOpen}
-                  aria-label={subtasksOpen ? t("Recolher subtarefas de “{0}”", [current.title]) : t("Mostrar subtarefas de “{0}”", [current.title])}
-                  onClick={() => setSubtasksOpen((value) => !value)}>
-                  <IconChevronDown className={subtasksOpen ? undefined : "md-rot"} />
+              {current.dueDate && (
+                <button type="button" ref={anchorRef("time")} className="md-link md-time" disabled={completed} aria-haspopup="dialog"
+                  aria-label={current.dueTime ? t("Hora: {0}", [timeRange(current.dueTime, current.durationMinutes, app.timeFormat)]) : t("Adicionar horário")} onClick={() => togglePop("time")}>
+                  <IconClock /><span className="d-text">{current.dueTime ? timeRange(current.dueTime, current.durationMinutes, app.timeFormat) : t("Hora")}</span>
                 </button>
               )}
             </div>
-            <Collapse open={subtasksOpen || current.children.length === 0} appear={false}>
-              <div className="md-card md-list">{subtaskRows(current)}</div>
-            </Collapse>
-            {current.recurrence && <p className="hint">{t("Tarefas recorrentes não recebem subtarefas.")}</p>}
-          </section>
-        )}
-        {hasAttachments && <TaskAttachments key={`attachments:${current.id}`} task={current} variant="mobile" />}
-        <TaskComments key={`comments:${current.id}`} task={current} variant="mobile" />
-        <CommentComposer key={`composer:${current.id}`} taskId={current.id} />
+            <div className="md-chips">
+              <button type="button" ref={anchorRef("priority")} className={`pill p${current.priority}${current.priority < 4 ? " on" : ""}`} disabled={completed}
+                aria-haspopup="listbox" aria-label={t("Prioridade: {0}", [t(PRIORITY_NAMES[current.priority])])} onClick={() => togglePop("priority")}>
+                <IconFlag style={{ color: "var(--pc)" }} />{current.priority < 4 ? `P${current.priority}` : t("Prioridade")}
+              </button>
+              <button type="button" ref={anchorRef("deadline")} className={`pill${current.deadline ? ` on tone-${deadlineTone(current.deadline)}` : ""}`}
+                disabled={completed} aria-haspopup="dialog" aria-expanded={pop === "deadline"}
+                aria-label={current.deadline ? t("Prazo: {0}", [dateLabel(current.deadline, app.reference)]) : t("Adicionar prazo")}
+                onClick={() => togglePop("deadline")}>
+                <IconDeadline />{current.deadline ? dateLabel(current.deadline, app.reference) : t("Prazo")}
+              </button>
+              {(current.recurrenceRule || !recurrenceBlocked) && (
+                <button type="button" ref={anchorRef("repeat")} className={`pill${current.recurrenceRule ? " on" : ""}`} disabled={completed}
+                  aria-haspopup="listbox" aria-label={current.recurrenceRule ? undefined : t("Repetir: definir repetição")} onClick={() => togglePop("repeat")}>
+                  <IconRepeat />{current.recurrenceRule ? recurrenceLabel(current.recurrenceRule) : t("Repetir")}
+                </button>
+              )}
+              <button type="button" ref={anchorRef("labels")} className={`pill${current.labels.length ? " on" : ""}`} disabled={completed}
+                aria-haspopup="dialog" aria-expanded={pop === "labels"}
+                aria-label={current.labels.length ? t("Etiquetas: {0}", [labelNames]) : t("Etiquetas: adicionar etiqueta")} onClick={() => togglePop("labels")}>
+                {current.labels.length
+                  ? current.labels.map((label) => <IconTag key={label.id} style={{ color: tagColor(label.id) }} />)
+                  : <IconTag />}
+                {current.labels.length ? labelNames : t("Etiquetas")}
+              </button>
+              {canAttach && (
+                <AttachButton className="pill" label={t("Anexar")} onFiles={(files) => attachFiles(current.id, files)}>
+                  <IconPaperclip />{t("Anexar")}
+                </AttachButton>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="md-secondary" hidden={mobileEditing}>
+          {current.recurrenceRule && (
+            <TaskHistory key={`history:${current.id}`} taskId={current.id} frequency={current.recurrenceRule.frequency} variant="mobile" />
+          )}
+          {(!completed || current.children.length > 0) && (
+            <section className="md-subs" aria-label={t("Subtarefas")}>
+              <div className="md-subs-h">
+                <h3>{t("Subtarefas")}</h3>
+                {current.subtasks.total > 0 && <span className="sub">{current.subtasks.completed}/{current.subtasks.total}</span>}
+                {current.children.length > 0 && (
+                  <button type="button" className="icon-btn" aria-expanded={subtasksOpen}
+                    aria-label={subtasksOpen ? t("Recolher subtarefas de “{0}”", [current.title]) : t("Mostrar subtarefas de “{0}”", [current.title])}
+                    onClick={() => setSubtasksOpen((value) => !value)}>
+                    <IconChevronDown className={subtasksOpen ? undefined : "md-rot"} />
+                  </button>
+                )}
+              </div>
+              <Collapse open={subtasksOpen || current.children.length === 0} appear={false}>
+                <div className="md-card md-list">{subtaskRows(current)}</div>
+              </Collapse>
+              {current.recurrence && <p className="hint">{t("Tarefas recorrentes não recebem subtarefas.")}</p>}
+            </section>
+          )}
+          {hasAttachments && <TaskAttachments key={`attachments:${current.id}`} task={current} variant="mobile" />}
+          <TaskComments key={`comments:${current.id}`} task={current} variant="mobile" />
+          <CommentComposer key={`composer:${current.id}`} taskId={current.id} />
+        </div>
       </div>
     );
   };
@@ -511,25 +569,44 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
     </div>
   );
 
+  const taskNavigation = (
+    <>
+      <button type="button" className="icon-btn" aria-label={t("Mostrar tarefa anterior")} data-tooltip={t("Mostrar tarefa anterior")}
+        aria-keyshortcuts="ArrowUp" disabled={!previousId} onClick={() => previousId && openRelatedTask(previousId, order)}><IconChevronUp /></button>
+      <button type="button" className="icon-btn" aria-label={t("Mostrar próxima tarefa")} data-tooltip={t("Mostrar próxima tarefa")}
+        aria-keyshortcuts="ArrowDown" disabled={!nextId} onClick={() => nextId && openRelatedTask(nextId, order)}><IconChevronDown /></button>
+    </>
+  );
+
   return (
-    <Dialog open={!!taskId} onClose={onClose} title={task?.title ?? t("Detalhe da tarefa")} wide hideHeader expandable
-      initialFocus={touch ? panel : mobile ? titleArea : titleRef} panelRef={panel} onKeyDown={navigateWithArrows}
-      onPaste={fileDrop.onPaste}>
-      <div className="dialog-h task-detail-head" onContextMenu={contextMenu.onContextMenu}>
-        <div className="crumb">
-          {project?.inbox ? <IconInbox className="sm" /> : <ProjectGlyph id={task?.projectId} className="sm" />}
-          <span>{project?.name}</span>
+    <Dialog open={!!taskId} onClose={() => void closeDetail()} title={task?.title ?? t("Detalhe da tarefa")} wide hideHeader expandable
+      className={mobileEditing ? "task-detail-editing" : undefined} initialFocus={touch || mobile ? panel : titleRef}
+      panelRef={panel} onKeyDown={navigateWithArrows} onPaste={mobileEditing ? undefined : fileDrop.onPaste}>
+      {mobile ? (
+        <div className="dialog-h task-detail-head task-detail-phone-head">
+          <div className="task-detail-editor-title">{mobileEditing && <h2>{t("Editar tarefa")}</h2>}</div>
+          <div className="task-detail-tools">
+            {!mobileEditing && taskNavigation}
+            {mobileEditing && <button type="button" className="icon-btn task-detail-save" onClick={() => void saveEdit()}
+              aria-label={t("Salvar alterações")} disabled={savingEdit || !title.trim()}><IconCheck /></button>}
+            <div inert={switching}>{menu}</div>
+          </div>
+          <button type="button" className="icon-btn" onClick={() => void closeDetail()} aria-label={t("Fechar (Esc)")}><IconX /></button>
         </div>
-        <div className="task-detail-tools">
-          <button type="button" className="icon-btn" aria-label={t("Mostrar tarefa anterior")} data-tooltip={t("Mostrar tarefa anterior")}
-            aria-keyshortcuts="ArrowUp" disabled={!previousId} onClick={() => previousId && openRelatedTask(previousId, order)}><IconChevronUp /></button>
-          <button type="button" className="icon-btn" aria-label={t("Mostrar próxima tarefa")} data-tooltip={t("Mostrar próxima tarefa")}
-            aria-keyshortcuts="ArrowDown" disabled={!nextId} onClick={() => nextId && openRelatedTask(nextId, order)}><IconChevronDown /></button>
-          <div inert={switching}>{menu}</div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")} data-autofocus><IconX /></button>
+      ) : (
+        <div className="dialog-h task-detail-head" onContextMenu={contextMenu.onContextMenu}>
+          <div className="crumb">
+            {project?.inbox ? <IconInbox className="sm" /> : <ProjectGlyph id={task?.projectId} className="sm" />}
+            <span>{project?.name}</span>
+          </div>
+          <div className="task-detail-tools">
+            {taskNavigation}
+            <div inert={switching}>{menu}</div>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")} data-autofocus><IconX /></button>
+          </div>
         </div>
-      </div>
-      <div ref={reveal} className="task-detail-body" inert={switching} aria-busy={(switching || (!task && !query.error)) || undefined} {...fileDrop.dropProps}>
+      )}
+      <div ref={reveal} className="task-detail-body" inert={switching} aria-busy={(switching || (!task && !query.error)) || undefined} {...(!mobileEditing ? fileDrop.dropProps : {})}>
         {body}
         {fileDrop.dragging && <DropOverlay target={task?.title ?? ""} />}
       </div>

@@ -18,6 +18,8 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "childr
   toolbar?: boolean;
   onValueChange: (value: string) => void;
   onCommit?: () => void;
+  onEdit?: () => void;
+  editing?: boolean;
 };
 
 const formats = [
@@ -27,7 +29,7 @@ const formats = [
   ["quote", "Citação", IconQuote], ["code", "Código", IconCode],
 ] as const;
 
-export function TaskDescription({ value, defaultPreview = false, toolbar = false, readOnly, onValueChange, onCommit, ...props }: Props) {
+export function TaskDescription({ value, defaultPreview = false, toolbar = false, readOnly, onValueChange, onCommit, onEdit, editing = false, ...props }: Props) {
   const t = useT();
   const spellCheck = useSpellcheck();
   const generatedId = useId();
@@ -37,7 +39,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
   const focusEditor = useRef<{ start: number; end: number } | boolean>(false);
   const editor = useRef<HTMLTextAreaElement | null>(null);
   const input = useAutoGrow(value);
-  const showingPreview = readOnly || preview;
+  const showingPreview = readOnly || (!editing && (onEdit ? defaultPreview : preview));
   const selection = useRef<{ start: number; end: number } | null>(null);
   const [limitError, setLimitError] = useState(false);
   const pointerActive = useRef(false);
@@ -115,6 +117,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
   }, [showingPreview, input]);
 
   /** Selecionar texto com o mouse na prévia abre a edição com o mesmo trecho selecionado na fonte. */
+  const openEditor = () => { onEdit?.(); setPreview(false); };
   const editSelection = (preview: HTMLElement) => {
     document.addEventListener("mouseup", () => setTimeout(() => {
       // Depois do clique: um clique simples já abriu a edição por conta própria.
@@ -123,7 +126,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
       const source = selectedSource(preview, selected.getRangeAt(0), value);
       if (!source) return;
       focusEditor.current = source;
-      setPreview(false);
+      openEditor();
     }, 0), { once: true });
   };
 
@@ -138,7 +141,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
       event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
     }} onBlur={(event) => {
       if (event.currentTarget.contains(event.relatedTarget)) return;
-      if (!showingPreview) {
+      if (!showingPreview && !editing) {
         onCommit?.();
         // A barra não pode desaparecer entre pressionar e soltar o botão de salvar.
         if (pointerActive.current) previewPending.current = true;
@@ -159,7 +162,7 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
           if (readOnly || event.target !== event.currentTarget || event.currentTarget.contains(event.relatedTarget)
             || lastInputModality() === "pointer") return;
           focusEditor.current = true;
-          setPreview(false);
+          openEditor();
         }}
         onPointerDown={() => { pressedPreview.current = true; }}
         onPointerCancel={() => { pressedPreview.current = false; }}
@@ -169,13 +172,13 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
           pressedPreview.current = false;
           if ((touch && event.detail > 0 && !pressed) || readOnly || (event.target as HTMLElement).closest("a") || !window.getSelection()?.isCollapsed) return;
           focusEditor.current = true;
-          setPreview(false);
+          openEditor();
         }}
         onKeyDown={(event) => {
           if (readOnly || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
           focusEditor.current = true;
-          setPreview(false);
+          openEditor();
         }}>
         {value ? <TaskMarkdown>{value}</TaskMarkdown> : <p className="hint">{t(readOnly ? "Sem descrição." : "Descrição")}</p>}
       </div> : <>

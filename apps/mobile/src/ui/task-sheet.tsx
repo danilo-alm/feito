@@ -7,7 +7,6 @@ import { scheduleOnRN } from "react-native-worklets";
 import * as Haptics from "expo-haptics";
 import { Text, TextInput } from "./text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
 import { Button, Divider, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Text as SwiftText, Toggle } from "@expo/ui/swift-ui";
 import { accessibilityLabel, background, buttonStyle, frame, padding, shapes, tag } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
@@ -187,10 +186,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
 
   return (
     <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={picking ? closePicker : onClose} onShow={() => titleField.current?.focus()}>
-      {/* `.scrim` of globals.css: the scrim color over a 4px blur of the page. */}
       <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]} accessibilityElementsHidden={!!picking}
         importantForAccessibility={picking ? "no-hide-descendants" : "auto"}>
-        <BlurView intensity={8} tint="default" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
       </Animated.View>
