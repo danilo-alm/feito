@@ -353,8 +353,9 @@ test.describe("telas do dia a dia", () => {
     await row(page, "Definir orçamento da reforma").getByText("Teto de R$ 8 mil", { exact: true }).click();
     const detail = page.getByRole("dialog", { name: /^Definir orçamento/ });
     await expect(detail.getByRole("region", { name: "Descrição", exact: true })).toHaveText("Teto de R$ 8 mil");
-    await detail.getByLabel("Título").fill("Definir orçamento final");
-    await detail.getByLabel("Título").press("Enter");
+    const titleField = detail.getByRole("textbox", { name: "Título", exact: true });
+    await titleField.fill("Definir orçamento final");
+    await titleField.press("Enter");
     await detail.getByRole("button", { name: "Prioridade: Prioridade 1" }).click();
     await page.getByRole("dialog", { name: "Prioridade" }).getByRole("option", { name: /Prioridade 2/ }).click();
     await expect(detail.getByRole("button", { name: "Prioridade: Prioridade 2" })).toBeVisible();

@@ -10,16 +10,22 @@ async function openTask(page: Page, api: Api, title: string) {
   const task = await api<TaskDetail>("POST", "/tasks", { title });
   await page.goto("/inbox");
   await row(page, title).getByRole("button", { name: title, exact: true }).click();
-  return { task, field: page.getByRole("textbox", { name: "Título", exact: true }) };
+  const field = page.getByRole("textbox", { name: "Título", exact: true });
+  /** Enter grava o título. No celular ele sai do modo Editar tarefa, que termina ao fim da gravação. */
+  const submit = async () => {
+    await field.press("Enter");
+    await expect(page.getByRole("button", { name: "Salvar alterações", exact: true })).toHaveCount(0);
+  };
+  return { task, field, submit };
 }
 
 test("junta as edições sem conexão em uma alteração e esvazia a fila ao reconectar", async ({ page, context, api }) => {
-  const { task, field } = await openTask(page, api, "Revisar contrato");
+  const { task, field, submit } = await openTask(page, api, "Revisar contrato");
   await syncIndicator(page).expectLabel("Sincronizado");
   await context.setOffline(true);
   for (const title of ["Revisar contrato da sala", "Revisar contrato da loja", "Revisar contrato do depósito"]) {
     await field.fill(title);
-    await field.press("Enter");
+    await submit();
     await expect(page.getByRole("dialog", { name: title, exact: true })).toBeVisible();
   }
   await page.keyboard.press("Escape");
@@ -51,7 +57,7 @@ test("junta as edições sem conexão em uma alteração e esvazia a fila ao rec
 });
 
 test("mostra a recusa do servidor, tenta de novo e descarta com confirmação", async ({ page, context, api }) => {
-  const { task, field } = await openTask(page, api, "Pagar fornecedor");
+  const { task, field, submit } = await openTask(page, api, "Pagar fornecedor");
   let attempts = 0;
   await context.route(syncUrl, async (route) => {
     const request = route.request();
@@ -60,7 +66,7 @@ test("mostra a recusa do servidor, tenta de novo e descarta com confirmação", 
     return route.fulfill({ status: 422, json: { error: { code: "INVALID", message: "O servidor recusou este título." } } });
   });
   await field.fill("Pagar fornecedor hoje");
-  await field.press("Enter");
+  await submit();
   await page.keyboard.press("Escape");
   await syncIndicator(page).expectLabel("Sincronização interrompida · 1 alteração pendente");
 

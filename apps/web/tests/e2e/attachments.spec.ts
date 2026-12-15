@@ -63,7 +63,7 @@ const loaded = (image: Locator, width: number) =>
 const THUMBNAIL = 320;
 const ORIGINAL = 800;
 
-test("cola imagens no detalhe com o título, a descrição ou nenhum campo focado", async ({ page, api }) => {
+test("cola imagens no detalhe com o título, a descrição ou nenhum campo focado", async ({ page, api, isMobile }) => {
   const task = await api<TaskDetail>("POST", "/tasks", { title: `Colar imagem ${crypto.randomUUID()}` });
   await page.goto(`/inbox?task=${task.id}`);
   const detail = page.getByRole("dialog", { name: task.title, exact: true });
@@ -75,22 +75,26 @@ test("cola imagens no detalhe com o título, a descrição ou nenhum campo focad
   await expect(title).toHaveValue(task.title);
   await expect(title).toBeFocused();
 
-  await description.focus();
-  expect(await paste(page, await photo(page, "descricao.png", "#4d6a94"))).toBe(true);
-  await expect(description).toHaveValue("");
-  await expect(description).toBeFocused();
-
-  await description.evaluate((element) => element.blur());
+  // No celular a descrição só vira campo no modo Editar tarefa, que é só para o texto e não anexa.
+  if (!isMobile) {
+    await description.focus();
+    expect(await paste(page, await photo(page, "descricao.png", "#4d6a94"))).toBe(true);
+    await expect(description).toHaveValue("");
+    await expect(description).toBeFocused();
+    await description.evaluate((element) => element.blur());
+  } else await title.evaluate((element) => element.blur());
   await expect(page.locator("body")).toBeFocused();
   expect(await paste(page, await photo(page, "sem-foco.png", "#a06657"))).toBe(true);
 
   const section = detail.getByRole("region", { name: "Anexos", exact: true });
-  await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(3);
+  const names = isMobile ? ["titulo.png", "sem-foco.png"] : ["titulo.png", "descricao.png", "sem-foco.png"];
+  await expect(section.getByRole("button", { name: /^Abrir / })).toHaveCount(names.length);
   await expect.poll(async () => (await api<TaskAttachments>("GET", `/tasks/${task.id}/attachments`)).attachments.map(({ name }) => name))
-    .toEqual(["titulo.png", "descricao.png", "sem-foco.png"]);
+    .toEqual(names);
 });
 
-test("cola imagens quando o evento chega sem dados, como no WebKitGTK", async ({ page, api }) => {
+test("cola imagens quando o evento chega sem dados, como no WebKitGTK", async ({ page, api, isMobile }) => {
+  test.skip(isMobile, "O WebKitGTK é o do app de desktop no Linux");
   const task = await api<TaskDetail>("POST", "/tasks", { title: `Colar no Linux ${crypto.randomUUID()}` });
   await page.goto(`/inbox?task=${task.id}`);
   const detail = page.getByRole("dialog", { name: task.title, exact: true });
