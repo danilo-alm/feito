@@ -19,8 +19,11 @@ for (const narrow of [false, true]) {
     const description = detail.getByRole("textbox", { name: "Descrição", exact: true });
 
     // Sair do campo vazio deixa só o texto de exemplo, sem a barra de formatação.
-    await description.focus();
-    await title.focus();
+    if (narrow) await preview.click();
+    else await description.focus();
+    // No celular o campo abre o modo Editar tarefa; sem mudanças, salvar só volta ao detalhe.
+    if (narrow) await detail.getByRole("button", { name: "Salvar alterações", exact: true }).click();
+    else await title.focus();
     await expect(preview).toBeVisible();
     await expect(detail.getByRole("group", { name: "Formatação da descrição" })).toHaveCount(0);
 
