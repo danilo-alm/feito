@@ -10,7 +10,7 @@ import { api, ApiFailure, configureApi, errorMessage } from "../client/api";
 import { registerTagOrder } from "../client/colors";
 import { dismissFailedDrafts, useFailedDrafts, type FailedDraft } from "../client/composer";
 import { leaveScreen, openEditor, takeParkedEditor, type InsertDefaults } from "../client/editor-store";
-import { cacheScope, clearCache, invalidate, useQuery } from "../client/store";
+import { cacheScope, clearCache, invalidate, refreshLabels, refreshProjects, type Revalidate, useQuery } from "../client/store";
 import { useScrollMemory } from "../client/scroll-memory";
 import { UploadNotices } from "./attachments";
 import { SyncStatus } from "./sync-status";
@@ -68,10 +68,7 @@ type PromptOptions = { title: string; label: string; initial?: string; confirmLa
 type SuccessNotice = string | { message: string; action?: ToastAction };
 type RunOptions<T> = { success?: string | ((value: T) => SuccessNotice); silent?: boolean };
 
-type Revalidate = (key: string) => boolean;
-const taskLists = /^(project|task|today|upcoming|label|search|history):/;
-export const refreshProjects: Revalidate = (key) => key === "nav" || key === "archived" || key === "labels" || taskLists.test(key);
-export const refreshLabels: Revalidate = (key) => key === "nav" || key === "labels" || taskLists.test(key);
+export { refreshLabels, refreshProjects };
 
 type AppContextValue = {
   me: Me;

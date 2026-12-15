@@ -4,7 +4,7 @@ import { ListSkeleton, Skeleton, SkeletonBlock } from "./skeleton";
 import { FocusSkeleton } from "../screens/skeletons";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { focusState, type FocusState } from "@feito/core/domain/focus";
-import type { FocusCompletion, FocusSession, FocusSessionView, ProjectSummary, SearchResult, TaskItem, TodayView } from "@feito/core/types";
+import type { FocusCompletion, FocusSession, FocusSessionView, SearchResult, TaskItem, TodayView } from "@feito/core/types";
 import {
   defaultFocusSettings, maxFocusNoteLength, maxFocusPlanTasks, type FocusPhase, type FocusSettings,
 } from "@feito/core/validation/focus";
@@ -15,6 +15,7 @@ import {
 } from "../client/focus";
 import { formatInstantTime } from "../client/dates";
 import { useQuery } from "../client/store";
+import { projectTree } from "../client/tree";
 import { Link, usePathname } from "../navigation";
 import { useApp } from "./app";
 import {
@@ -293,25 +294,6 @@ function DurationField({ id, label, value, max, onChange }: {
         disabled={value >= max} onClick={() => step(1)}><IconPlus /></button>
     </div>
   );
-}
-
-/** Projects in sidebar order, each with its depth under the parent. */
-function projectTree(projects: readonly ProjectSummary[]) {
-  const children = new Map<string | null, ProjectSummary[]>();
-  const ids = new Set(projects.map(({ id }) => id));
-  for (const project of projects) {
-    const parent = project.parentId && ids.has(project.parentId) ? project.parentId : null;
-    children.set(parent, [...children.get(parent) ?? [], project]);
-  }
-  const rows: { project: ProjectSummary; depth: number }[] = [];
-  const visit = (parent: string | null, depth: number) => {
-    for (const project of children.get(parent) ?? []) {
-      rows.push({ project, depth });
-      visit(project.id, depth + 1);
-    }
-  };
-  visit(null, 0);
-  return rows;
 }
 
 /** “Começar foco”: what to work on and the lengths of focus and breaks. */

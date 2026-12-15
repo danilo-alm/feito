@@ -122,7 +122,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const texts: Record<Step, [string, string]> = {
     idioma: [t("Olá! Vamos deixar o Feito com a sua cara."), t("Idioma, fuso e formato de hora já vêm deste aparelho. Dá para mudar tudo depois.")],
     voce: [cozy ? t("Como podemos te chamar?") : t("Seu nome"), t("Aparece na saudação do Hoje e no menu da conta.")],
-    estilo: [cozy ? t("Que cara o Feito vai ter?") : t("Aparência"), t("A aconchegante tem papel de parede, mascote e títulos em Fraunces. A clássica é lisa e direta.")],
+    estilo: [cozy ? t("Que cara o Feito vai ter?") : t("Aparência"), t("A aconchegante tem papel de parede, mascote e títulos em Literata. A clássica é lisa e direta.")],
     companhia: [t("Escolha a sua companhia"), t("Ele passeia pela borda de baixo da janela e comemora quando você conclui uma tarefa.")],
     pronto: [cozy && called ? t("Tudo pronto, {0}!", [called]) : t("Tudo pronto"), t("Confira as escolhas. Elas ficam nos Ajustes e no Perfil.")],
   };

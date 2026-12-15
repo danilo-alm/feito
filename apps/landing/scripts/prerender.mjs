@@ -37,7 +37,7 @@ try {
   };
   const fonts = {
     body: font(/^inter-latin-wght-normal-.*\.woff2$/),
-    cozy: font(/^fraunces-latin-opsz-normal-.*\.woff2$/),
+    cozy: font(/^literata-latin-opsz-normal-.*\.woff2$/),
     classic: font(/^inter-tight-latin-600-normal-.*\.woff2$/),
   };
 

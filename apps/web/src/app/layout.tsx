@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter, Inter_Tight } from "next/font/google";
+import { Literata, Inter, Inter_Tight } from "next/font/google";
 import type { ReactNode } from "react";
 import { LanguageProvider, SkipToContent } from "@feito/ui/components/language";
 import { OfflineRegistration } from "@/components/offline-status";
@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 // Fonte do nome "Feito" (docs/05-brand.md). Só o peso 600 é carregado.
 const interTight = Inter_Tight({ subsets: ["latin"], weight: "600", variable: "--font-brand", display: "swap" });
 // Fonte dos títulos na cara aconchegante (Ajustes › Aparência › Texto › Fonte).
-const fraunces = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-display", display: "swap" });
+const literata = Literata({ subsets: ["latin"], axes: ["opsz"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Feito", template: "%s · Feito" },
@@ -37,7 +37,7 @@ let b;try{b=JSON.parse(localStorage.getItem("feito:ambience"))}catch{}if(b?.face
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable} ${fraunces.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${interTight.variable} ${literata.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: deviceTheme }} /></head>
       <body>
         <LanguageProvider><SkipToContent /></LanguageProvider>

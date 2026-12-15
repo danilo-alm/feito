@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { isHexAccent } from "@feito/core/types";
 import { customAccentTokens } from "./accent-colors";
 import { MOTION_FALLBACK_MS, parseDuration } from "./presence";
-import { chosenDark, chosenLight, isFeitoTheme, systemColorScheme, type Appearance } from "./themes";
+import { chosenDark, chosenLight, isFeitoTheme, parseAppearance, systemColorScheme, type Appearance } from "./themes";
 
 // O tema pertence ao aparelho: não entra nas preferências da conta nem na sincronização.
 // O script em apps/web/src/app/layout.tsx lê a mesma chave antes da primeira pintura.
@@ -19,22 +19,12 @@ let raw: string | null = null;
 let current = initial;
 let themeTransitionTimer: number | undefined;
 
-function parse(value: string | null): Appearance {
-  try {
-    const saved = JSON.parse(value ?? "null") as Appearance | null;
-    if (saved && ["light", "dark", "system"].includes(saved.theme)) return saved;
-  } catch {
-    // Valor corrompido: segue o sistema.
-  }
-  return initial;
-}
-
 function getAppearance() {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved !== raw) {
       raw = saved;
-      current = parse(saved);
+      current = parseAppearance(saved);
     }
   } catch {
     // Sem armazenamento disponível, vale a escolha desta sessão.

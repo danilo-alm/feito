@@ -35,7 +35,7 @@ import { AppUpdateNotice, AppUpdateWatcher } from "./app-update";
 import "@feito/ui/globals.css";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
-import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/literata/opsz.css";
 import "./desktop.css";
 
 const DesktopSettings = lazyScreen(async () => ({ default: (await import("./settings")).DesktopSettings }), () => <DeferredRouteSkeleton path="/settings" />);

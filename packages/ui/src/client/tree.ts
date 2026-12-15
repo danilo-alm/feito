@@ -1,7 +1,7 @@
 import { translate as t } from "./locale";
 // Regras de organização de um projeto no cliente: destino do arraste, comandos de teclado/menu
 // e aplicação otimista. Espelham as validações de POST /tasks/{id}/move (docs/02, seção 3.6).
-import type { MoveTarget, PositionTarget, ProjectPage, TaskItem } from "@feito/core/types";
+import type { MoveTarget, PositionTarget, ProjectPage, ProjectSummary, TaskItem } from "@feito/core/types";
 import { taskAncestors, walkTaskTree } from "@feito/core/domain/task-tree";
 
 export const maxOverviewDepth = 5;
@@ -292,4 +292,23 @@ export function menuActions(page: ProjectPage, taskId: string, tasks = taskMap(p
     if (plan?.valid) actions.push({ action, label, key });
   }
   return actions;
+}
+
+/** Os projetos na ordem da navegação, cada um com a profundidade sob o projeto-pai. */
+export function projectTree(projects: readonly ProjectSummary[]) {
+  const children = new Map<string | null, ProjectSummary[]>();
+  const ids = new Set(projects.map(({ id }) => id));
+  for (const project of projects) {
+    const parent = project.parentId && ids.has(project.parentId) ? project.parentId : null;
+    children.set(parent, [...children.get(parent) ?? [], project]);
+  }
+  const rows: { project: ProjectSummary; depth: number }[] = [];
+  const visit = (parent: string | null, depth: number) => {
+    for (const project of children.get(parent) ?? []) {
+      rows.push({ project, depth });
+      visit(project.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  return rows;
 }

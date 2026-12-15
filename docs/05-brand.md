@@ -62,6 +62,7 @@ Os temas de terceiros (Catppuccin, Nord e outros) mantêm as próprias paletas.
 
 - **Inter Tight Semibold:** nome e títulos grandes, com espaçamento de −2%.
 - **Inter:** toda a interface. Já é carregada pelo app.
+- **Literata:** títulos e saudação da cara aconchegante, com tamanho óptico. A clássica usa Inter Tight.
 
 ## 5. Regras de uso
 

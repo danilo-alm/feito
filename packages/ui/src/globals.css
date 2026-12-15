@@ -2052,8 +2052,14 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .col-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 16px 0}
   .col-tabs .pill{height:36px}
   .dialog-wrap{--quick-add-top:initial;align-items:flex-end;padding:44px 0 0}
-  .dialog{width:100%!important;max-height:calc(100dvh - 44px);border-radius:18px 18px 0 0}
+  .dialog{width:100%!important;max-height:calc(100dvh - 44px)}
+  /* A folha encosta na base: só os cantos de cima são redondos (`.pop.dialog` arredonda os quatro). */
+  .dialog-wrap .dialog{border-radius:18px 18px 0 0;border-bottom-width:0}
   .dialog-wrap .dialog.photo-viewer{height:calc(100dvh - 44px);padding-bottom:env(safe-area-inset-bottom)}
+  /* Com o teclado aberto, o Safari encolhe a área da página e pinta com o fundo do body o que sobra em volta do teclado
+     (cantos arredondados, laterais e a barra de preenchimento). Com a folha aberta, esse fundo é o da folha. */
+  :is(html,body):has(>body>.dialog-wrap:not([data-state=exiting]),>.dialog-wrap:not([data-state=exiting])){background:var(--surface-raised)}
+  :is(html,body):has(>body>.dialog-wrap:not([data-state=exiting])>.dialog.sheet-x,>.dialog-wrap:not([data-state=exiting])>.dialog.sheet-x){background:var(--bg)}
   .pv-controls:not(:empty){display:flex;align-items:center;justify-content:center;gap:4px;flex:none;padding:4px 8px 8px;background:color-mix(in srgb,var(--surface) 85%,transparent)}
   .pv-controls .pv-nav,.pv-controls .pv-tools{position:static;margin:0;transform:none}
   .pv-controls .pv-nav{flex:none}
@@ -3005,7 +3011,7 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .free-week-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text)}
 .free-week-icon svg{width:26px;height:26px}
 .free-week h2{margin:14px 0 4px;font-size:1.25rem;line-height:1.75rem;font-weight:700}
-:root[data-title-font=cozy] .free-week h2{font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600}
+:root[data-title-font=cozy] .free-week h2{font-family:var(--font-display),Literata,Georgia,serif;font-weight:600}
 .free-week p{margin:0;max-width:420px;color:var(--text-2);font-size:.875rem;line-height:1.25rem}
 .free-week-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:20px 0 24px}
 .free-week .free-days-grid{align-self:stretch;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding-top:20px;border-top:1px solid var(--line)}
@@ -3074,7 +3080,7 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .done-total p{margin:2px 0 0;font-size:.8125rem;line-height:1.125rem;color:var(--text-2)}
 .done-total .done-number{margin:0 0 6px;font-size:.9375rem;font-weight:600;color:var(--text)}
 .done-number strong{margin-right:6px;font-size:2.75rem;font-weight:600;line-height:1;letter-spacing:-.02em}
-:root[data-title-font=cozy] .done-number strong{font-family:var(--font-display),Fraunces,Georgia,serif}
+:root[data-title-font=cozy] .done-number strong{font-family:var(--font-display),Literata,Georgia,serif}
 .done-period{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 -12px 8px}
 .done-period h2{margin:0;font-size:.875rem;font-weight:700;text-align:center;white-space:nowrap}
 .done-projects{padding:16px 18px}
@@ -3427,10 +3433,10 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .pcal-sk .pcal-name{flex:1;min-width:0}
 .pcal-sk .pcal-block-head{padding-top:3px}
 
-/* Cara aconchegante: saudação no Hoje e Fraunces nos títulos das telas (Ajustes › Ambiente).
+/* Cara aconchegante: saudação no Hoje e Literata nos títulos das telas (Ajustes › Ambiente).
    O script de layout.tsx marca data-title-font antes da primeira pintura. */
 .greet{margin:0 0 -6px;font-size:.9375rem;line-height:1.25rem;color:var(--text-2)}
-:root[data-title-font=cozy] :is(.title,.greet){font-family:var(--font-display),Fraunces,Georgia,serif}
+:root[data-title-font=cozy] :is(.title,.greet){font-family:var(--font-display),Literata,Georgia,serif}
 :root[data-title-font=cozy] .title{font-weight:600;letter-spacing:-.01em}
 /* OpenDyslexic vale para todo o texto, não só os títulos: troca a fonte de base. Código segue monoespaçado e a marca segue na Inter Tight. */
 :root[data-title-font=dyslexic]{--font-inter:OpenDyslexic}
@@ -3513,7 +3519,7 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 @keyframes mc-breath{0%,100%{transform:scale(1.07,.9)}50%{transform:scale(1.09,.93)}}
 @media (prefers-reduced-motion:reduce){.mascot *{animation:none!important;transition:none!important}}
 /* Passeio pela borda de baixo da área principal, na frente do conteúdo e sem receber cliques.
-   No celular, fica logo acima da pílula das abas. */
+   No celular, pisa em cima da pílula das abas. */
 .mascot-walk{position:fixed;bottom:0;right:0;left:calc(var(--sidebar-width) + 24px);height:64px;margin-right:24px;z-index:3;pointer-events:none}
 html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-slow) var(--ease-out)}
 .mascot-pos{position:absolute;bottom:0;left:0;transform:translate(var(--mascot-x,0px),calc(-1 * var(--mascot-y,0px))) rotate(var(--mascot-tilt,0deg));transform-origin:50% 8%;transition:transform 100ms linear}
@@ -3521,9 +3527,11 @@ html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-
 .mascot-grab{display:block;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;line-height:0;pointer-events:auto;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .mascot-walk.is-free{z-index:40}.mascot-walk.is-free .mascot-pos{transition:none}.mascot-walk.is-held .mascot-grab{cursor:grabbing}
 .mascot-walk .mc-sleep{filter:saturate(.9)}
+/* Os pés terminam em 75,8 do quadro de 80: desce o desenho essa sobra para ele pisar no chão. */
+.mascot-walk .mascot{transform:translateY(5.25%)}
 @media (prefers-reduced-motion:reduce){.mascot-pos{transition:none}}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
-  .mascot-walk{left:16px;margin-right:16px;bottom:calc(var(--mobile-tabbar-height) + 6px);z-index:5}
+  .mascot-walk{left:16px;margin-right:16px;bottom:var(--mobile-tabbar-height);z-index:5}
 }
 @media (forced-colors:active){.mascot-walk{display:none}}
 
@@ -3548,7 +3556,7 @@ html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-
 .face-wall{position:absolute;inset:0;opacity:.16}
 .face-pet{position:absolute;left:10px;bottom:2px;line-height:0}
 .face-title{position:absolute;left:12px;top:8px;font-size:1.125rem;font-weight:700;color:var(--text)}
-.face-title.cozy{font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600}
+.face-title.cozy{font-family:var(--font-display),Literata,Georgia,serif;font-weight:600}
 .opt-pet{height:60px;display:flex;align-items:flex-end;justify-content:center}
 .opt-empty{width:44px;height:44px;margin-bottom:6px;border-radius:50%;border:1.5px dashed var(--line-strong)}
 .opt-credit{margin-top:10px;font-size:.75rem}
@@ -3622,7 +3630,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .onb-h{display:flex;flex-direction:column;gap:6px;padding-top:26px;text-align:center;transition:padding-top var(--dur-base) var(--ease-out)}
 /* Sem o mascote, o título sobe para o lugar dele: o espaço reservado para o mascote fecha junto com a saída. */
 .onb-card.no-pet .onb-h{padding-top:0}
-.onb-h h1{margin:0;font-family:var(--font-display),Fraunces,Georgia,serif;font-weight:600;font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;outline:none}
+.onb-h h1{margin:0;font-family:var(--font-display),Literata,Georgia,serif;font-weight:600;font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;outline:none}
 .onb-h p{margin:0;font-size:.9375rem;color:var(--text-2)}
 .sober .onb-h{padding-top:0;text-align:left}
 .sober .onb-h h1{font-family:var(--font-brand),var(--font-inter),Inter,sans-serif;font-size:1.5rem;letter-spacing:-.015em}
@@ -3661,7 +3669,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .onb-preview small{font-size:.6875rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-3)}
 .onb-preview .greet{margin:0;font-size:1.0625rem}
 .onb-screen.sober .onb-preview .greet{font-family:var(--font-brand),var(--font-inter),Inter,sans-serif}
-.onb-screen:not(.sober) .onb-preview .greet{font-family:var(--font-display),Fraunces,Georgia,serif}
+.onb-screen:not(.sober) .onb-preview .greet{font-family:var(--font-display),Literata,Georgia,serif}
 /* Os botões acompanham a borda de baixo da tela quando o passo é mais alto que ela: o conteúdo rola por cima, e o rodapé não some atrás da barra do navegador. */
 .onb-actions{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:16px;margin-bottom:-12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface)}
 .onb-actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:16px;background:linear-gradient(transparent,var(--surface));pointer-events:none}

@@ -14,10 +14,13 @@ import { setDailySummaryEnabled, setDailySummaryHour, setShowScrollbars, setSpel
 import { notificationsAllowed, requestNotifications } from "../client/notifications";
 import { formatTime } from "../client/dates";
 import { projectShortcutKeys, projectShortcutLabel, setProjectShortcutKey, type ProjectShortcutKey } from "../client/project-shortcuts";
-import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type PresetAccent, type ProjectSummary, type Preferences } from "@feito/core/types";
+import { isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type Me, type ProjectSummary, type Preferences } from "@feito/core/types";
 import { CONTENT_WIDTH, contentWidth, setAppearance, useAppearance } from "../client/appearance";
 import { computedRgbToHex } from "../client/accent-colors";
-import { chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, systemColorScheme, themeName, type ThemeName } from "../client/themes";
+import {
+  ACCENT_NAMES, chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, PICKABLE_ACCENTS, systemColorScheme,
+  themeName, type ThemeName,
+} from "../client/themes";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader } from "./chrome";
 import { useTitlebar } from "./titlebar";
@@ -302,30 +305,8 @@ function ThemeGrid({ label, themes, value, onPick }: {
   );
 }
 
-const accentNames: Record<PresetAccent, string> = {
-  green: "Verde",
-  teal: "Verde-azulado",
-  mint: "Verde menta",
-  lime: "Verde limão",
-  cyan: "Ciano",
-  sky: "Azul céu",
-  blue: "Azul",
-  indigo: "Índigo",
-  violet: "Violeta",
-  lavender: "Lavanda",
-  purple: "Roxo",
-  magenta: "Magenta",
-  pink: "Rosa",
-  red: "Vermelho",
-  coral: "Coral",
-  orange: "Laranja",
-  terracotta: "Terracota",
-  amber: "Âmbar",
-  yellow: "Amarelo",
-  graphite: "Grafite",
-};
 const accentOptions = [
-  ...ACCENTS.filter((value) => value !== "graphite").map((value) => ({ value, label: accentNames[value] })),
+  ...PICKABLE_ACCENTS.map((value) => ({ value, label: ACCENT_NAMES[value] })),
   { value: "custom" as const, label: "Cor personalizada" },
 ];
 
@@ -369,7 +350,7 @@ function AccentPicker({ theme, value, onPick }: { theme: ThemeName; value: Accen
             aria-haspopup="dialog" aria-expanded={enabled && open} onClick={() => setOpen(!open)}>
             <span ref={swatch} className="accent-swatch" data-theme={theme} data-accent={enabled && !custom ? value : undefined}
               style={enabled && custom ? { backgroundColor: value } : undefined} aria-hidden="true" />
-            {enabled ? <><span id={`${id}-value`}>{custom ? value.toUpperCase() : t(accentNames[value])}</span><IconChevronDown /></> : <IconLock />}
+            {enabled ? <><span id={`${id}-value`}>{custom ? value.toUpperCase() : t(ACCENT_NAMES[value])}</span><IconChevronDown /></> : <IconLock />}
           </button>
           <Popover anchor={anchor} open={enabled && open} onClose={() => setOpen(false)}
             label={t("Cor de destaque")} align="end" width={264}>
