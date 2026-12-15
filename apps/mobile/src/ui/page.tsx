@@ -114,27 +114,53 @@ export function EmptyState({ image, title, children }: { image?: EmptyArt; title
   // above it, never over it. The room above is measured on screen, so it holds under any header or title.
   const box = useRef<ComponentRef<typeof View>>(null);
   const [lift, setLift] = useState(0);
+  const liftRef = useRef(0);
+  // A new lift reaches the screen only at the next layout: until then a measure would still see the old place.
+  const pending = useRef(false);
   const [placed, setPlaced] = useState(false);
+  const [loaded, setLoaded] = useState(!image);
+  const shown = useRef(new Animated.Value(0)).current;
   const keyboard = useKeyboardHeight();
-  const center = () => box.current?.measureInWindow((_x, y, _width, boxHeight) => {
-    setLift((current) => {
-      const next = Math.max(0, current + (height - keyboard) / 2 - (y + boxHeight / 2));
-      return Math.abs(next - current) > 1 ? next : current;
-    });
+  /** Moves the middle to the middle of the screen; says whether it had to move. */
+  const center = (done?: (moved: boolean) => void) => box.current?.measureInWindow((_x, y, _width, boxHeight) => {
+    const next = Math.max(0, liftRef.current + (height - keyboard) / 2 - (y + boxHeight / 2));
+    const moved = Math.abs(next - liftRef.current) > 1;
+    if (moved) { liftRef.current = next; pending.current = true; setLift(next); }
+    done?.(moved);
   });
-  // iOS sets the inset under the header after the first layout, and a pushed screen is still sliding in:
-  // measured again once it has settled, and shown only then, so it does not jump into place.
+  // iOS sets the inset under the header a few frames after the first layout. Measured each frame until it
+  // holds still, which happens while a pushed screen is still sliding in, so the screen arrives with the art
+  // already in place instead of showing it once the slide is over.
   useEffect(() => {
-    const timer = setTimeout(() => { center(); setPlaced(true); }, placed ? 0 : 450);
-    return () => clearTimeout(timer);
-  });
+    let frame = 0;
+    let still = 0;
+    let handle = 0;
+    const next = () => {
+      frame += 1;
+      if (still >= 3 || frame >= 30) setPlaced(true);
+      else handle = requestAnimationFrame(step);
+    };
+    const step = () => {
+      if (pending.current) { next(); return; }
+      center((moved) => { still = moved ? 0 : still + 1; next(); });
+    };
+    handle = requestAnimationFrame(step);
+    // A last look once a push has surely ended, in case the bars changed late.
+    const late = setTimeout(() => center(), 500);
+    return () => { cancelAnimationFrame(handle); clearTimeout(late); };
+  }, []);
+  useEffect(() => { if (placed) center(); }, [placed, height, keyboard]);
+  const visible = placed && loaded;
+  useEffect(() => {
+    if (visible) Animated.timing(shown, { toValue: 1, duration: 140, useNativeDriver: true }).start();
+  }, [visible, shown]);
   return (
-    <View ref={box} onLayout={center} style={[styles.empty, { marginTop: lift, opacity: placed ? 1 : 0 }]}>
+    <Animated.View ref={box} onLayout={() => { pending.current = false; if (placed) center(); }} style={[styles.empty, { marginTop: lift, opacity: shown }]}>
       {image && <Image source={ART[image]} style={[styles.art, { width: size, height: size }]} resizeMode="contain"
-        accessibilityIgnoresInvertColors accessible={false} />}
+        onLoadEnd={() => setLoaded(true)} fadeDuration={0} accessibilityIgnoresInvertColors accessible={false} />}
       {!!title && <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>}
       {!!children && <Text style={[styles.emptyText, { color: colors.text2 }]}>{children}</Text>}
-    </View>
+    </Animated.View>
   );
 }
 
