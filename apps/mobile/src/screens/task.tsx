@@ -3,7 +3,7 @@ import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize,
 import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ruleOptions } from "@feito/core/domain/recurrence";
@@ -24,14 +24,15 @@ import { TaskAttachmentsSection } from "../ui/attachments";
 import { TaskComments } from "../ui/task-comments";
 import { TaskHistory } from "../ui/task-history";
 import { AudioRecorderModal } from "../ui/audio-recorder";
-import { civilDate, civilTime, fromCivil } from "../ui/civil-date";
+import { civilTime, fromCivil } from "../ui/civil-date";
+import { DatePickerSheet } from "../ui/date-picker";
 import { DetailSheet, useDetailSheet } from "../ui/detail-sheet";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
 import { useListContinuation } from "../ui/list-continuation";
 import { Markdown } from "../ui/markdown";
 import { prompt } from "../ui/prompt";
-import { PRIORITIES, TaskMenuItems, usePriorityLabel, useQuickDates } from "../ui/task-menu";
+import { PRIORITIES, TaskMenuItems, usePriorityLabel } from "../ui/task-menu";
 import { TaskRow } from "../ui/task-row";
 import { LinkLabel, PillLabel, PillMenu, soft } from "../ui/pill";
 import { fonts, priorityColor, useColors, useDueTone } from "../ui/theme";
@@ -86,7 +87,6 @@ function Detail({ task }: { task: TaskDetail }) {
   const sheet = useDetailSheet();
   const open = useOpenTask();
   const priorityLabel = usePriorityLabel();
-  const quickDates = useQuickDates();
   const done = task.status === "completed";
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState<string | null>(null);
@@ -209,7 +209,27 @@ function Detail({ task }: { task: TaskDetail }) {
   const priorityTone = task.priority < 4 ? { color: priorityColor(colors, task.priority), soft: soft(priorityColor(colors, task.priority), dark) } : undefined;
   const projectName = task.projectId === app.me.inboxProjectId ? t("Entrada") : projects.find((project) => project.id === task.projectId)?.name ?? t("Projeto arquivado");
   const labelNames = task.labels.map((label) => label.name).join(", ");
-  const choose = (target: "date" | "deadline") => setPicking((current) => current === target ? null : target);
+  const choose = (target: "date" | "deadline") => {
+    Keyboard.dismiss();
+    setPicking(target);
+  };
+  const timeMenu = (
+    <Menu label={<LinkLabel icon="clock" size={15} color={colors.text2}
+      text={task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : t("Hora")} />}>
+      {TIMES.map((time) => <Button key={time} label={formatTime(time, app.timeFormat)} onPress={() => setTime(time)} />)}
+      <Button label={t("Escolher horário…")} systemImage="clock" onPress={() => { Keyboard.dismiss(); setPicking("time"); }} />
+      {task.dueTime && <Button label={t("Remover horário")} systemImage="xmark" role="destructive" onPress={() => setTime(null)} />}
+    </Menu>
+  );
+  const repeatMenu = (rule || canRepeat) && (
+    <PillMenu icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined}
+      text={rule ? recurrenceLabel(rule) : t("Repetir")}>
+      <Picker selection={rule?.frequency ?? NONE} onSelectionChange={(value: Frequency | typeof NONE) => repeat(value)}>
+        <SwiftText modifiers={[tag(NONE)]}>{t("Não repete")}</SwiftText>
+        {FREQUENCIES.map((item) => <SwiftText key={item.value} modifiers={[tag(item.value)]}>{t(item.label)}</SwiftText>)}
+      </Picker>
+    </PillMenu>
+  );
 
   async function pickFiles() {
     try {
@@ -240,7 +260,7 @@ function Detail({ task }: { task: TaskDetail }) {
           ) : (
             <Menu label={<Image systemName="ellipsis" size={17} modifiers={[frame({ width: 24, height: 24 })]} />}
               modifiers={[buttonStyle("glass"), buttonBorderShape("circle"), tint(colors.text2), accessibilityLabel(t("Mais ações"))]}>
-              <TaskMenuItems task={task} onRemoved={() => sheet.close()} />
+              <TaskMenuItems task={task} onChooseDate={() => choose("date")} onRemoved={() => sheet.close()} />
             </Menu>
           )}
         </NativeHost>
@@ -306,37 +326,30 @@ function Detail({ task }: { task: TaskDetail }) {
         <View style={[styles.separator, { backgroundColor: colors.line }]} />
         <View style={styles.row}>
           <NativeHost matchContents>
-            <Menu label={<LinkLabel icon="calendar" text={task.dueDate ? dateLabel(task.dueDate, app.reference) : t("Vencimento")}
-              color={tone?.color ?? colors.text2} />}>
-              {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => app.reschedule(task, item.date)} />)}
-              <Button label={t("Escolher data…")} systemImage="calendar" onPress={() => choose("date")} />
-              {task.dueDate && !task.recurrence && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => app.reschedule(task, null)} />}
-            </Menu>
+            <Button onPress={() => choose("date")} modifiers={[buttonStyle("plain")]}>
+              <LinkLabel icon="calendar" text={task.dueDate ? dateLabel(task.dueDate, app.reference) : t("Vencimento")}
+                color={tone?.color ?? colors.text2} />
+            </Button>
           </NativeHost>
           <View style={styles.grow} />
-          {task.dueDate && (
-            <NativeHost matchContents>
-              <Menu label={<LinkLabel icon="clock" size={15} color={colors.text2}
-                text={task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : t("Hora")} />}>
-                {TIMES.map((time) => <Button key={time} label={formatTime(time, app.timeFormat)} onPress={() => setTime(time)} />)}
-                <Button label={t("Escolher horário…")} systemImage="clock" onPress={() => setPicking("time")} />
-                {task.dueTime && <Button label={t("Remover horário")} systemImage="xmark" role="destructive" onPress={() => setTime(null)} />}
-              </Menu>
-            </NativeHost>
-          )}
+          {task.dueDate && <NativeHost matchContents>{timeMenu}</NativeHost>}
         </View>
-        {picking && (
+        {picking === "time" && (
           <NativeHost matchContents={{ vertical: true }} style={styles.picker}>
-            {picking === "time"
-              ? <DatePicker selection={fromCivil(task.dueDate ?? date, task.dueTime ?? "09:00")} displayedComponents={["hourAndMinute"]}
-                modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(value) => setTime(civilTime(value))} />
-              : <DatePicker selection={fromCivil((picking === "date" ? task.dueDate : task.deadline) ?? app.reference)}
-                modifiers={[datePickerStyle("graphical")]} onDateChange={(value) => {
-                  setPicking(null);
-                  if (picking === "date") app.reschedule(task, civilDate(value));
-                  else void save({ deadline: civilDate(value) });
-                }} />}
+            <DatePicker selection={fromCivil(date, task.dueTime ?? "09:00")} displayedComponents={["hourAndMinute"]}
+              modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(value) => setTime(civilTime(value))} />
           </NativeHost>
+        )}
+        {picking === "date" && (
+          <DatePickerSheet label={t("Vencimento")} value={task.dueDate} reference={app.reference}
+            clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
+            onPick={(value) => { if (value !== task.dueDate) app.reschedule(task, value); }}
+            onClose={() => setPicking(null)}
+            footer={<NativeHost matchContents={{ vertical: true }}><HStack spacing={16}>{timeMenu}{repeatMenu}</HStack></NativeHost>} />
+        )}
+        {picking === "deadline" && (
+          <DatePickerSheet label={t("Prazo")} value={task.deadline} reference={app.reference} clearLabel={t("Sem prazo")}
+            onPick={(deadline) => { if (deadline !== task.deadline) void save({ deadline }); }} onClose={() => setPicking(null)} />
         )}
 
         <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
@@ -353,20 +366,10 @@ function Detail({ task }: { task: TaskDetail }) {
                   {PRIORITIES.map((priority) => <SwiftText key={priority} modifiers={[tag(priority)]}>{priorityLabel(priority)}</SwiftText>)}
                 </Picker>
               </PillMenu>
-              <PillMenu icon="flag.checkered" tone={deadlineTone} text={task.deadline ? dateLabel(task.deadline, app.reference) : t("Prazo")}>
-                {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => void save({ deadline: item.date })} />)}
-                <Button label={t("Escolher data…")} systemImage="calendar" onPress={() => choose("deadline")} />
-                {task.deadline && <Button label={t("Remover prazo")} systemImage="xmark" role="destructive" onPress={() => void save({ deadline: null })} />}
-              </PillMenu>
-              {(rule || canRepeat) && (
-                <PillMenu icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined}
-                  text={rule ? recurrenceLabel(rule) : t("Repetir")}>
-                  <Picker selection={rule?.frequency ?? NONE} onSelectionChange={(value: Frequency | typeof NONE) => repeat(value)}>
-                    <SwiftText modifiers={[tag(NONE)]}>{t("Não repete")}</SwiftText>
-                    {FREQUENCIES.map((item) => <SwiftText key={item.value} modifiers={[tag(item.value)]}>{t(item.label)}</SwiftText>)}
-                  </Picker>
-                </PillMenu>
-              )}
+              <Button onPress={() => choose("deadline")} modifiers={[buttonStyle("plain")]}>
+                <PillLabel icon="flag.checkered" tone={deadlineTone} text={task.deadline ? dateLabel(task.deadline, app.reference) : t("Prazo")} />
+              </Button>
+              {repeatMenu}
               <PillMenu icon="tag" tone={task.labels.length ? { color: colors.accentText, soft: colors.accentSoft } : undefined}
                 text={task.labels.length ? labelNames : t("Etiquetas")}>
                 <Section>

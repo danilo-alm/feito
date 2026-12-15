@@ -5,11 +5,12 @@ import { useT } from "./language";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  addDays, dateLabel, dayMonth, dayMonthLong, dayOfMonth, daysBetween, daysInMonth, dueTone, durationLabel, formatTime, longDate, monthHeading,
+  dateLabel, dayMonth, dayMonthLong, dayOfMonth, daysBetween, dueTone, durationLabel, formatTime, longDate, monthHeading,
   monthShort, monthStart, parseDueInput, recurrenceLabel, shortDate, timeRange, timeSuggestions, clockNow,
   durationAmount, durationUnit, parseDuration, timeEnd, type DurationUnit,
-  weekday, weekdayLong, weekdayShort, weekHead,
+  weekdayLong, weekdayShort, weekHead,
 } from "../client/dates";
+import { datePickerDays, datePickerRange } from "../client/date-picker";
 import { moveFocus } from "../client/focus-modality";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
@@ -655,8 +656,6 @@ export function destinationLabel(app: ReturnType<typeof useApp>, projectId: stri
   return sectionName ? `${project?.name ?? t("Projeto")} / ${sectionName}` : project?.name ?? t("Projeto");
 }
 
-const CALENDAR_MONTHS = 18;
-
 /**
  * Seletor de vencimento: campo de texto ("sexta", "25/12"…), atalhos e um calendário rolável
  * com os meses em sequência. É o mesmo no editor, no detalhe e no "Escolher data…" do menu da tarefa.
@@ -743,8 +742,7 @@ export function MonthScroller({ value, reference, onPick, min }: {
   // Na folha, os meses aparecem por extenso: "Dezembro 2026".
   const sheet = !!useSheet();
   const title = (month: string, withYear = true) => sheet ? monthHeading(month, withYear) : monthShort(month, withYear);
-  const first = monthStart(value && value < reference ? value : reference);
-  const last = monthStart(value && value > reference ? value : reference, CALENDAR_MONTHS - 1);
+  const { first, last } = datePickerRange(value, reference);
   const months: string[] = [];
   for (let month = first; month <= last; month = monthStart(month, 1)) months.push(month);
 
@@ -793,15 +791,14 @@ export function MonthScroller({ value, reference, onPick, min }: {
           <section key={month} data-month={month} aria-label={title(month)}>
             {position > 0 && <h4 className="cal-month">{title(month, sheet || month.slice(0, 4) !== reference.slice(0, 4))}</h4>}
             <div className="cal-grid">
-              {Array.from({ length: weekday(month) }, (_, i) => <span key={`pad-${i}`} />)}
-              {Array.from({ length: daysInMonth(month) }, (_, i) => {
-                const date = addDays(month, i);
+              {datePickerDays(month).map((date, index) => {
+                if (!date) return <span key={`pad-${index}`} />;
                 const state = date === value ? "picked" : date === reference ? "today" : date < reference ? "past" : "";
                 return (
                   <button key={date} type="button" className={`cal-day ${state}`} aria-label={longDate(date)}
                     aria-pressed={date === value} aria-current={date === reference ? "date" : undefined}
                     disabled={min !== undefined && date < min}
-                    onClick={() => onPick(date)}>{i + 1}</button>
+                    onClick={() => onPick(date)}>{dayOfMonth(date)}</button>
                 );
               })}
             </div>

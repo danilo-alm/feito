@@ -7,6 +7,7 @@ import { Text } from "./text";
 import type { TaskItem } from "@feito/core/types";
 import { daysBetween, dueLabel, formatTime, recurrenceLabel } from "@feito/ui/client/dates";
 import { useApp } from "../app-context";
+import { DatePickerSheet } from "./date-picker";
 import { IconCheck, IconDay, IconInbox, IconRepeat } from "./icons";
 import { useT } from "./i18n";
 import { MarkdownExcerpt } from "./markdown";
@@ -158,7 +159,11 @@ const NativeTaskRow = Platform.OS === "ios" ? requireNativeView<{
 export const TaskRow = memo(function TaskRow(props: Props) {
   const drag = useDragRow(props.task, props.sectionId);
   const leaving = useLeavingRow(drag.dragging);
-  const { menu, onAction } = useTaskRowMenu(props.task, () => props.onOpen(props.task));
+  const [picking, setPicking] = useState(false);
+  const app = useApp();
+  const t = useT();
+  const { task, reference } = props;
+  const { menu, onAction } = useTaskRowMenu(task, () => setPicking(true), () => props.onOpen(task));
   const native = drag.native;
   return (
     <Animated.View ref={drag.ref} collapsable={false} style={[styles.host, leaving]} {...drag.touch}>
@@ -171,6 +176,11 @@ export const TaskRow = memo(function TaskRow(props: Props) {
           <Row {...props} />
         </NativeTaskRow>
       ) : <Row {...props} />}
+      {picking && (
+        <DatePickerSheet label={t("Vencimento")} value={task.dueDate} reference={reference}
+          clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
+          onPick={(date) => { if (date !== task.dueDate) app.reschedule(task, date); }} onClose={() => setPicking(false)} />
+      )}
     </Animated.View>
   );
 });

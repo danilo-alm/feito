@@ -1,6 +1,6 @@
 import { SymbolView } from "expo-symbols";
-import { Button, DatePicker, Popover, Text as NativeText } from "@expo/ui/swift-ui";
-import { accessibilityLabel, buttonBorderShape, buttonStyle, datePickerStyle, disabled, font, frame, padding, tint } from "@expo/ui/swift-ui/modifiers";
+import { Button, Text as NativeText } from "@expo/ui/swift-ui";
+import { accessibilityLabel, buttonBorderShape, buttonStyle, disabled, font, tint } from "@expo/ui/swift-ui/modifiers";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../ui/text";
@@ -11,7 +11,7 @@ import { useQuery } from "@feito/ui/client/store";
 import { useWeekLoad, weekLoadText, type DayLoad } from "@feito/ui/client/week-load";
 import { useApp } from "../app-context";
 import { useOpenTask, useStack } from "../routes";
-import { civilDate, fromCivil } from "../ui/civil-date";
+import { DatePickerSheet } from "../ui/date-picker";
 import { GlassCapsule } from "../ui/glass";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
@@ -224,21 +224,18 @@ function RangePill({ label, selection, from, onPick }: { label: string; selectio
     return <GlassCapsule style={styles.pill}><Text style={[styles.pillText, { color: colors.text }]}>{label}</Text></GlassCapsule>;
   }
   return (
-    <NativeHost matchContents>
-      <Popover isPresented={picking} onIsPresentedChange={setPicking} arrowEdge="top">
-        <Popover.Trigger>
-          <Button onPress={() => setPicking(true)} modifiers={[buttonStyle("glass"), buttonBorderShape("capsule"), tint(colors.text),
-            accessibilityLabel(`${label}, ${t("Escolher data")}`)]}>
-            <NativeText modifiers={[font({ family: "Inter", weight: "semibold", size: 15 })]}>{label}</NativeText>
-          </Button>
-        </Popover.Trigger>
-        <Popover.Content>
-          <DatePicker selection={fromCivil(selection)} range={{ start: fromCivil(from) }} title={t("Escolher data")}
-            onDateChange={(date) => { onPick(civilDate(date)); setPicking(false); }}
-            modifiers={[datePickerStyle("graphical"), frame({ width: 320 }), padding({ all: 12 })]} />
-        </Popover.Content>
-      </Popover>
-    </NativeHost>
+    <>
+      <NativeHost matchContents>
+        <Button onPress={() => setPicking(true)} modifiers={[buttonStyle("glass"), buttonBorderShape("capsule"), tint(colors.text),
+          accessibilityLabel(`${label}, ${t("Escolher data")}`)]}>
+          <NativeText modifiers={[font({ family: "Inter", weight: "semibold", size: 15 })]}>{label}</NativeText>
+        </Button>
+      </NativeHost>
+      {picking && (
+        <DatePickerSheet label={t("Escolher data")} value={selection} reference={addDays(from, -1)} min={from}
+          onPick={(date) => { if (date) onPick(date); }} onClose={() => setPicking(false)} />
+      )}
+    </>
   );
 }
 

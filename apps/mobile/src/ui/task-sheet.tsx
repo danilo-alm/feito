@@ -19,12 +19,13 @@ import { useTaskDraft } from "@feito/ui/client/task-drafts";
 import { useApp } from "../app-context";
 import { pickAttachmentFiles } from "../data/attachments";
 import { useDeviceSettings } from "../data/device-settings";
+import { DatePickerSheet } from "./date-picker";
 import { useListContinuation } from "./list-continuation";
 import { NativeHost } from "./native-host";
 import { useT } from "./i18n";
 import { prompt } from "./prompt";
-import { PRIORITIES, usePriorityLabel, useQuickDates } from "./task-menu";
-import { PillMenu, soft } from "./pill";
+import { PRIORITIES, usePriorityLabel } from "./task-menu";
+import { PillLabel, PillMenu, soft } from "./pill";
 import { fonts, priorityColor, useColors, useDueTone } from "./theme";
 
 export type SheetRequest = { mode: "create"; defaults: Pick<CreateTask, "projectId" | "sectionId" | "dueDate" | "labelIds"> };
@@ -37,7 +38,7 @@ type Props = {
 
 /**
  * The quick-add card: the web's `.qa` dialog as a card floating over the keyboard. The name is typed straight
- * into the card; the + opens the other fields (description, labels, deadline, files), date, priority and project
+ * into the card; the + opens the other fields (description, labels, deadline, files), date opens a sheet, and priority and project
  * are system menus, and the round button adds the task. As on the web, the card stays open after each task,
  * keeping what was chosen, so several can be added in a row; it closes only when asked. Tapping outside keeps
  * the draft.
@@ -54,12 +55,12 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const keyboard = useAnimatedKeyboard();
   const dueTone = useDueTone();
   const dark = useColorScheme() === "dark";
-  const quickDates = useQuickDates();
   const priorityLabel = usePriorityLabel();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [deadline, setDeadline] = useState<string | null>(null);
+  const [picking, setPicking] = useState<"date" | "deadline" | null>(null);
   const [priority, setPriority] = useState<Priority>(4);
   const [projectId, setProjectId] = useState<string>(app.me.inboxProjectId);
   const [labelIds, setLabelIds] = useState<string[]>([]);
@@ -79,6 +80,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     setDescription("");
     setDueDate(defaults?.dueDate ?? null);
     setDeadline(null);
+    setPicking(null);
     setPriority(4);
     setProjectId(defaults?.projectId ?? app.me.inboxProjectId);
     setLabelIds(defaults?.labelIds ?? []);
@@ -159,6 +161,12 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     setTimeout(() => descriptionField.current?.focus(), 50);
   }
 
+  const chooseDate = (target: "date" | "deadline") => {
+    Keyboard.dismiss();
+    setPicking(target);
+  };
+  const closePicker = () => setPicking(null);
+
   const toggleLabel = (id: string, on: boolean) =>
     setLabelIds((current) => on ? [...new Set([...current, id])] : current.filter((item) => item !== id));
 
@@ -178,14 +186,16 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const canAdd = !!title.trim();
 
   return (
-    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={onClose} onShow={() => titleField.current?.focus()}>
+    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={picking ? closePicker : onClose} onShow={() => titleField.current?.focus()}>
       {/* `.scrim` of globals.css: the scrim color over a 4px blur of the page. */}
-      <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
+      <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]} accessibilityElementsHidden={!!picking}
+        importantForAccessibility={picking ? "no-hide-descendants" : "auto"}>
         <BlurView intensity={8} tint="default" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
       </Animated.View>
-      <View style={styles.anchor} pointerEvents="box-none">
+      <View style={styles.anchor} pointerEvents={picking ? "none" : "box-none"}
+        accessibilityElementsHidden={!!picking} importantForAccessibility={picking ? "no-hide-descendants" : "auto"}>
         <Animated.View style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine }, sheetStyle]}>
           <TextInput spellCheck={spellcheck} ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
             placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.title, { color: colors.text }]}
@@ -233,10 +243,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
                         </Section>
                         <Button label={t("Nova etiqueta")} systemImage="plus" onPress={() => void newLabel()} />
                       </Menu>
-                      <Menu label={t("Prazo")} systemImage="flag.pattern.checkered">
-                        {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDeadline(item.date)} />)}
-                        {deadline && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDeadline(null)} />}
-                      </Menu>
+                      <Button label={t("Prazo")} systemImage="flag.pattern.checkered" onPress={() => chooseDate("deadline")} />
                       {hasAttachments && (
                         <>
                           <Divider />
@@ -244,11 +251,10 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
                         </>
                       )}
                     </Menu>
-                    <PillMenu icon="calendar" text={due ?? t("Vencimento")}
-                      tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined}>
-                      {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
-                      {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDueDate(null)} />}
-                    </PillMenu>
+                    <Button onPress={() => chooseDate("date")} modifiers={[buttonStyle("plain")]}>
+                      <PillLabel icon="calendar" text={due ?? t("Vencimento")}
+                        tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined} />
+                    </Button>
                     <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
                       tone={priority < 4 ? { color: priorityColor(colors, priority), soft: soft(priorityColor(colors, priority), dark) } : undefined}>
                       <Picker selection={priority} onSelectionChange={(value: Priority) => setPriority(value)}>
@@ -271,11 +277,9 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
                       </PillMenu>
                     )}
                     {deadlineText && deadline && (
-                      <PillMenu icon="flag.pattern.checkered" text={deadlineText}
-                        tone={dueTone(dueToneOf(deadline, app.reference, deadline < app.reference))}>
-                        {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDeadline(item.date)} />)}
-                        <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDeadline(null)} />
-                      </PillMenu>
+                      <Button onPress={() => chooseDate("deadline")} modifiers={[buttonStyle("plain")]}>
+                        <PillLabel icon="flag.pattern.checkered" text={deadlineText} tone={dueTone(dueToneOf(deadline, app.reference, deadline < app.reference))} />
+                      </Button>
                     )}
                   </HStack>
                 </SwiftScrollView>
@@ -289,6 +293,12 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
           </View>
         </Animated.View>
       </View>
+      {picking && (
+        <DatePickerSheet inline key={picking} label={t(picking === "date" ? "Vencimento" : "Prazo")}
+          value={picking === "date" ? dueDate : deadline} reference={app.reference}
+          clearLabel={t(picking === "date" ? "Sem vencimento" : "Sem prazo")}
+          onPick={picking === "date" ? setDueDate : setDeadline} onClose={closePicker} />
+      )}
     </Modal>
   );
 }
