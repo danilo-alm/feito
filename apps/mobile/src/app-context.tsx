@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Me, Navigation, Priority, TaskItem, TimeFormat } from "@feito/core/types";
 import type { MutationContext } from "@feito/ui/client/task-mutations";
+import type { Tab } from "./ui/tab-bar";
 import type { ToastAction } from "./ui/toast";
 import type { SheetRequest } from "./ui/task-sheet";
 
@@ -28,6 +29,8 @@ export type AppContextValue = {
   reschedule: (task: TaskItem, dueDate: string | null, dueTime?: string | null) => void;
   setPriority: (task: TaskItem, priority: Priority) => void;
   duplicate: (task: TaskItem) => void;
+  /** Shows one of the tab bar's places (the sidebar's, in the wide layout). */
+  openTab: (tab: Tab) => void;
 };
 
 export const AppContext = createContext<AppContextValue | null>(null);

@@ -1,13 +1,15 @@
-import { Fraunces_400Regular, Fraunces_600SemiBold } from "@expo-google-fonts/fraunces";
+import { Literata_400Regular, Literata_600SemiBold } from "@expo-google-fonts/literata";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./src/ui/text";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { errorMessage } from "@feito/ui/client/api";
 import { applyDeviceSettings } from "./src/data/device-settings";
-import { startWorkspace } from "./src/data/workspace";
+import { startWorkspace, workspace } from "./src/data/workspace";
 
 applyDeviceSettings();
 import { Shell } from "./src/shell";
@@ -16,8 +18,12 @@ import { fonts, useColors } from "./src/ui/theme";
 
 export default function App() {
   const [loaded] = useFonts({
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Fraunces_400Regular, Fraunces_600SemiBold,
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Literata_400Regular, Literata_600SemiBold,
+    // Made from the web's own files by `scripts/opendyslexic.mjs`.
+    OpenDyslexic_400Regular: require("./assets/fonts/OpenDyslexic-Regular.otf"),
+    OpenDyslexic_700Bold: require("./assets/fonts/OpenDyslexic-Bold.otf"),
   });
+  const { epoch } = useSyncExternalStore(workspace.subscribe, workspace.getStatus);
   const [state, setState] = useState<"starting" | "ready" | "failed">("starting");
   const [failure, setFailure] = useState("");
   const start = useCallback(() => {
@@ -27,12 +33,14 @@ export default function App() {
   useEffect(start, [start]);
 
   return (
+    <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider>
       <StatusBar style="auto" />
       {!loaded || state === "starting" ? <Splash />
         : state === "failed" ? <Failure onRetry={start} detail={failure} />
-        : <Shell fallback={(retry, detail) => detail ? <Failure onRetry={retry} detail={detail} /> : <Splash />} />}
+        : <Shell key={epoch} fallback={(retry, detail) => detail ? <Failure onRetry={retry} detail={detail} /> : <Splash />} />}
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -58,6 +66,7 @@ function Failure({ onRetry, detail }: { onRetry: () => void; detail?: string }) 
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   button: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
 });

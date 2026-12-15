@@ -3,7 +3,8 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import { memo, useMemo, type ReactNode } from "react";
-import { Linking, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { Linking, StyleSheet, View, type TextStyle } from "react-native";
+import { Text } from "./text";
 import { fonts, useColors, type Colors } from "./theme";
 
 const parse = (source: string): Root => fromMarkdown(source, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });

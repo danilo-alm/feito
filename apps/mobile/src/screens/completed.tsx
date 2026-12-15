@@ -2,13 +2,14 @@ import { Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../ui/text";
 import type { CompletedEntry, CompletedPage } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { addDays, dateLabel, daysInMonth, monthStart, monthTitle, rangeLabel, recurrenceLabel, weekday } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { useOpenTask, useStack } from "../navigation";
+import { useOpenTask, useStack } from "../routes";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
@@ -66,7 +67,7 @@ export function CompletedScreen() {
       )}
       <Text style={[styles.period, { color: colors.text2 }]}>{mode === "week" ? rangeLabel(from, to) : monthTitle(from)}</Text>
       {!data ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} />
-        : data.entries.length === 0 ? <EmptyState title={t("Nada concluído neste período")} />
+        : data.entries.length === 0 ? <EmptyState image="completed" title={t("Nada concluído neste período")} />
           : [...days].map(([date, entries]) => (
             <View key={date}>
               <Text style={[styles.day, { color: colors.text }]} accessibilityRole="header">

@@ -40,7 +40,7 @@ export function TabBar({ tab, onTab, children }: Props) {
     <Tabs.Host
       navStateRequest={{ selectedScreenKey: tab, baseProvenance: provenance.current }}
       nativeContainerStyle={{ backgroundColor: colors.bg }}
-      ios={{ tabBarTintColor: colors.accent, tabBarMinimizeBehavior: "onScrollDown" }}
+      ios={{ tabBarTintColor: colors.accent, tabBarMinimizeBehavior: "never" }}
       onTabSelected={({ nativeEvent }) => {
         provenance.current = nativeEvent.provenance;
         if (nativeEvent.isRepeated || nativeEvent.actionOrigin !== "user") return;

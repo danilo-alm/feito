@@ -1,19 +1,27 @@
-import { useState, type ReactNode } from "react";
-import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import type { TaskItem } from "@feito/core/types";
+import { useAmbience } from "../data/ambience";
+import { Collapse } from "./collapse";
+import { GlassAddButton, GlassCapsule } from "./glass";
 import { IconChevronDown, IconPlus } from "./icons";
 import { useT } from "./i18n";
+import { DropGap, useDropGroup } from "./task-drag";
 import { TaskRow } from "./task-row";
 import { fonts, useColors } from "./theme";
 
 type Props = {
   title?: string;
+  board?: boolean;
   tasks: TaskItem[];
   reference: string;
   showOrigin?: boolean;
   timeOnly?: boolean;
   addLabel?: string;
   empty?: ReactNode;
+  /** The section the group lists, inside a `TaskDragProvider`: tasks can be dragged in and out of it. */
+  sectionId?: string | null;
   /** Extra controls at the end of the heading, such as the section's menu. */
   aside?: ReactNode;
   onAdd?: () => void;
@@ -21,27 +29,61 @@ type Props = {
 };
 
 /** A titled, collapsible group whose tasks sit in one card, as `.sec-h` and `.task-card` on the web. */
-export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, aside, onAdd, onOpen }: Props) {
+export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, sectionId, aside, onAdd, onOpen, board }: Props) {
   const colors = useColors();
   const t = useT();
+  const classic = useAmbience().face === "classic" && !board;
   const [open, setOpen] = useState(true);
 
-  function toggle() {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setOpen(!open);
-  }
+  const toggle = () => setOpen(!open);
 
-  const showCard = open && (tasks.length > 0 || !!onAdd);
+  // In the cozy face the heading is a glass pill over the wallpaper, with a round + beside it; every group also
+  // ends with its own "Adicionar tarefa", so a task can be added at the end without going back up.
+  const pill = !classic && !board && title !== undefined;
+  const addInCard = !!onAdd;
+  const showCard = tasks.length > 0 || addInCard;
+  const drop = useDropGroup(sectionId);
   return (
-    <View>
-      {title !== undefined && (
-        <View style={styles.headerRow}>
+    <View ref={drop} collapsable={false}>
+      {pill && (
+        <View style={styles.pillRow}>
+          <Pressable onPress={toggle} accessibilityRole="button"
+            accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
+            accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}
+            style={({ pressed }) => pressed && { opacity: 0.7 }}>
+            <GlassCapsule style={styles.pill}>
+              <Chevron open={open} />
+              <Text style={[styles.pillTitle, { color: colors.text }]}>{title}</Text>
+              <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
+                <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
+              </View>
+            </GlassCapsule>
+          </Pressable>
+          <View style={styles.grow} />
+          {aside}
+          {onAdd && <GlassAddButton label={addLabel ?? t("Adicionar tarefa")} onPress={onAdd} />}
+        </View>
+      )}
+      {board && title !== undefined && (
+        // A board column does not fold, as on the web: its heading is the name, the count, ⋯ and +.
+        <View style={styles.pillRow}>
+          <View style={styles.boardTitle} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${tasks.length}`}>
+            <Text style={[styles.pillTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+            <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
+              <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
+            </View>
+          </View>
+          <View style={styles.grow} />
+          {aside}
+          {onAdd && <GlassAddButton label={addLabel ?? t("Adicionar tarefa")} onPress={onAdd} />}
+        </View>
+      )}
+      {!pill && !board && title !== undefined && (
+        <View style={[styles.headerRow, classic && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineStrong }]}>
         <Pressable onPress={toggle} style={styles.header} accessibilityRole="button"
           accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
           accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}>
-          <View style={{ transform: [{ rotate: open ? "0deg" : "-90deg" }] }}>
-            <IconChevronDown size={14} color={colors.text2} strokeWidth={2.2} />
-          </View>
+          <Chevron open={open} />
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
             <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
@@ -50,16 +92,23 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
         {aside}
         </View>
       )}
-      {open && tasks.length === 0 && empty}
+      <Collapse open={open}>
+      {tasks.length === 0 && empty}
+      {/* A section with no card still opens a space for a task dropped into it. */}
+      {!showCard && <DropGap sectionId={sectionId} beforeId={null} />}
       {showCard && (
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={!classic && [styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           {tasks.map((task, index) => (
-            <TaskRow key={task.id} task={task} reference={reference} showOrigin={showOrigin} timeOnly={timeOnly}
-              first={index === 0} onOpen={onOpen} />
+            <Fragment key={task.id}>
+              <DropGap sectionId={sectionId} beforeId={task.id} />
+              <TaskRow task={task} reference={reference} showOrigin={showOrigin} timeOnly={timeOnly}
+                first={index === 0} classic={classic} sectionId={sectionId} onOpen={onOpen} />
+            </Fragment>
           ))}
-          {onAdd && (
+          <DropGap sectionId={sectionId} beforeId={null} />
+          {addInCard && (
             <Pressable onPress={onAdd} accessibilityRole="button"
-              style={({ pressed }) => [styles.add, tasks.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              style={({ pressed }) => [styles.add, classic && styles.classicAdd, !classic && tasks.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
                 pressed && { backgroundColor: colors.hover }]}>
               <IconPlus size={16} color={colors.accentText} strokeWidth={2.4} />
               <Text style={[styles.addText, { color: colors.text2 }]}>{addLabel ?? t("Adicionar tarefa")}</Text>
@@ -67,11 +116,32 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
           )}
         </View>
       )}
+      </Collapse>
     </View>
   );
 }
 
+/** The arrow before a collapsible heading: down while open, turned to the side while folded, as `.sec-collapse` on the web. */
+function Chevron({ open }: { open: boolean }) {
+  const colors = useColors();
+  const turn = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(turn, { toValue: open ? 1 : 0, duration: 180, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  }, [open, turn]);
+  const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ["-90deg", "0deg"] });
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <IconChevronDown size={14} color={colors.text2} strokeWidth={2.2} />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  pillRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 22, paddingBottom: 10 },
+  pill: { gap: 8, paddingLeft: 12, paddingRight: 12 },
+  pillTitle: { fontFamily: fonts.bold, fontSize: 15 },
+  grow: { flex: 1 },
+  boardTitle: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 },
   headerRow: { flexDirection: "row", alignItems: "flex-end" },
   header: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 22, paddingBottom: 8, paddingHorizontal: 4 },
   title: { fontFamily: fonts.bold, fontSize: 14 },
@@ -79,5 +149,6 @@ const styles = StyleSheet.create({
   countText: { fontFamily: fonts.semibold, fontSize: 11 },
   card: { borderWidth: 1, borderRadius: 14, overflow: "hidden" },
   add: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 13 },
+  classicAdd: { paddingHorizontal: 4 },
   addText: { fontFamily: fonts.text, fontSize: 15 },
 });

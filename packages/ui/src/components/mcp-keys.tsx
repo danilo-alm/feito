@@ -3,50 +3,24 @@
 import { ListSkeleton } from "./skeleton";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import type { CreatedMcpKey, McpKey } from "@feito/core/types";
-import { api, ApiFailure, errorMessage } from "../client/api";
+import { api } from "../client/api";
 import { commentTimeLabel } from "../client/dates";
-import { translate } from "../client/locale";
 import { invalidate, useQuery } from "../client/store";
 import { useApp } from "./app";
+import { AGENTS, agentName, KEY_AGENTS, keyAgent, mcpErrorMessage, mcpKeysQuery, recipe, type KeyAgent, type McpAgentId } from "../client/mcp-agents";
 import { IconAlert, IconGlobe, IconPlus } from "./icons";
 import { useT } from "./language";
 import { SettingsRow } from "./settings";
 import { Dialog } from "./ui";
 
-export const mcpKeysQuery = "mcp-keys";
-
-/** Instalações anteriores ao MCP respondem que a rota não existe. */
-export function mcpErrorMessage(error: unknown) {
-  return error instanceof ApiFailure && error.status === 404
-    ? translate("Este servidor ainda não oferece MCP. Atualize-o para usar esta opção.") : errorMessage(error);
-}
-
-export type McpAgentId = "claude-desktop" | "claude-code" | "codex" | "other";
-
-/** Assistentes que o Feito conhece. A cor é a de um projeto, para acompanhar o tema. */
-const AGENTS: Record<Exclude<McpAgentId, "other">, { name: string; mark: string; hue: string }> = {
-  "claude-desktop": { name: "Claude Desktop", mark: "CD", hue: "var(--proj-terracota)" },
-  "claude-code": { name: "Claude Code", mark: "CC", hue: "var(--proj-terracota)" },
-  codex: { name: "Codex", mark: "Cx", hue: "var(--proj-grafite)" },
-};
-
-export function agentName(agent: McpAgentId) {
-  return agent === "other" ? translate("Outro assistente") : AGENTS[agent].name;
-}
+export { agentName, keyAgent, mcpErrorMessage, mcpKeysQuery, type McpAgentId } from "../client/mcp-agents";
 
 /** Sigla do assistente no lugar do logo. */
 export function AgentMark({ agent, small }: { agent: McpAgentId; small?: boolean }) {
   const className = `mcp-mark${small ? " sm" : ""}${agent === "other" ? " other" : ""}`;
   if (agent === "other") return <span className={className} aria-hidden="true">{"{ }"}</span>;
-  const { mark, hue } = AGENTS[agent];
-  return <span className={className} style={{ "--mark": hue } as CSSProperties} aria-hidden="true">{mark}</span>;
-}
-
-/** As chaves levam o nome do assistente no começo, como em “Claude Code · notebook”. */
-export function keyAgent(name: string): McpAgentId {
-  const found = (Object.keys(AGENTS) as (keyof typeof AGENTS)[])
-    .find((id) => name === AGENTS[id].name || name.startsWith(`${AGENTS[id].name} · `));
-  return found ?? "other";
+  const { mark, tone } = AGENTS[agent];
+  return <span className={className} style={{ "--mark": `var(--proj-${tone})` } as CSSProperties} aria-hidden="true">{mark}</span>;
 }
 
 export function CopyButton({ text, label, className = "btn", children }: { text: string; label: string; className?: string; children?: ReactNode }) {
@@ -72,31 +46,6 @@ export function CopyBlock({ label, text, primary }: { label: string; text: strin
       <CopyButton text={text} label={t("Copiar “{0}”", [label])} className={primary ? "btn primary" : "btn"} />
     </div>
   );
-}
-
-/** Assistentes que se conectam ao servidor por HTTP com uma chave. */
-type KeyAgent = "claude-code" | "codex" | "other";
-const KEY_AGENTS: KeyAgent[] = ["claude-code", "codex", "other"];
-
-function recipe(agent: KeyAgent, address: string, secret: string) {
-  if (agent === "claude-code") return {
-    how: translate("Um comando no terminal"),
-    step: translate("Execute este comando no terminal. Vale para as próximas sessões."),
-    label: translate("Comando do Claude Code"),
-    text: `claude mcp add --transport http --scope user feito ${address} --header "Authorization: Bearer ${secret}"`,
-  };
-  if (agent === "codex") return {
-    how: translate("Trecho para {0}", ["~/.codex/config.toml"]),
-    step: translate("Para o app e o terminal do Codex, adicione este trecho ao arquivo {0} e reinicie o Codex.", ["~/.codex/config.toml"]),
-    label: translate("Configuração do Codex"),
-    text: `[mcp_servers.feito]\nurl = ${JSON.stringify(address)}\nhttp_headers = { Authorization = "Bearer ${secret}" }`,
-  };
-  return {
-    how: translate("Endereço e chave, para qualquer MCP por HTTP"),
-    step: translate("Use o endereço do servidor e envie a chave no cabeçalho Authorization."),
-    label: translate("Endereço e chave"),
-    text: `${address}\nAuthorization: Bearer ${secret}`,
-  };
 }
 
 /** Cria a chave já para um assistente e mostra só a configuração dele, com a chave dentro. */

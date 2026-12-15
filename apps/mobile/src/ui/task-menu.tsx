@@ -61,3 +61,53 @@ export function TaskMenuItems({ task, onOpen, onRemoved }: { task: TaskItem; onO
     </>
   );
 }
+
+/** An item of `TaskRowMenu`, the system menu that the native task row draws itself. */
+export type NativeMenuItem = {
+  id?: string;
+  title?: string;
+  image?: string;
+  destructive?: boolean;
+  checked?: boolean;
+  inline?: boolean;
+  children?: NativeMenuItem[];
+};
+
+/**
+ * The same actions as `TaskMenuItems`, as data for the native task row, which builds the system menu
+ * itself so that the menu and dragging the row share one touch. `onAction` runs the item chosen.
+ */
+export function useTaskRowMenu(task: TaskItem, onOpen?: () => void) {
+  const app = useApp();
+  const t = useT();
+  const priorityLabel = usePriorityLabel();
+  const dates = useQuickDates();
+  const done = task.status === "completed";
+  const menu: NativeMenuItem[] = [
+    { inline: true, children: [
+      { id: "toggle", title: done ? t("Reabrir") : t("Concluir"), image: done ? "arrow.uturn.backward.circle" : "checkmark.circle" },
+      ...onOpen ? [{ id: "open", title: t("Abrir"), image: "arrow.up.left.and.arrow.down.right" }] : [],
+    ] },
+    ...done ? [] : [{ inline: true, children: [
+      { title: t("Agendar"), image: "calendar", children: [
+        ...dates.map((item, index) => ({ id: `date:${index}`, title: item.label, image: item.icon })),
+        ...task.dueDate && !task.recurrence ? [{ id: "date:none", title: t("Sem data"), image: "calendar.badge.minus" }] : [],
+      ] },
+      { title: t("Prioridade"), image: "flag", children: PRIORITIES.map((priority) => ({
+        id: `priority:${priority}`, title: priorityLabel(priority), checked: task.priority === priority,
+      })) },
+      { id: "duplicate", title: t("Duplicar"), image: "plus.square.on.square" },
+    ] }],
+    { inline: true, children: [{ id: "remove", title: t("Excluir"), image: "trash", destructive: true }] },
+  ];
+  const onAction = (id: string) => {
+    if (id === "toggle") done ? app.reopen(task) : app.complete(task);
+    else if (id === "open") onOpen?.();
+    else if (id === "duplicate") app.duplicate(task);
+    else if (id === "remove") void app.remove(task);
+    else if (id === "date:none") app.reschedule(task, null);
+    else if (id.startsWith("date:")) app.reschedule(task, dates[Number(id.slice(5))].date);
+    else if (id.startsWith("priority:")) app.setPriority(task, Number(id.slice(9)) as Priority);
+  };
+  return { menu, onAction };
+}

@@ -1,42 +1,57 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import {
-  ActivityIndicator, Alert, Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable,
-  StyleSheet, Text, TextInput, useColorScheme, View, type KeyboardEvent,
-} from "react-native";
+import { Alert, Dimensions, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, useColorScheme, View } from "react-native";
+import Animated, {
+  Easing, interpolate, useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withSpring, withTiming,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import * as Haptics from "expo-haptics";
+import { Text, TextInput } from "./text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
-import { Button, HStack, Picker, ScrollView as SwiftScrollView, Text as SwiftText } from "@expo/ui/swift-ui";
-import { padding, tag } from "@expo/ui/swift-ui/modifiers";
+import { Button, Divider, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Text as SwiftText, Toggle } from "@expo/ui/swift-ui";
+import { accessibilityLabel, background, buttonStyle, frame, padding, shapes, tag } from "@expo/ui/swift-ui/modifiers";
+import { SymbolView } from "expo-symbols";
 import type { CreateTask, Priority } from "@feito/core/types";
-import { errorMessage } from "@feito/ui/client/api";
+import { api, errorMessage } from "@feito/ui/client/api";
+import { attachFiles, type PendingFile } from "@feito/ui/client/attachments";
 import { dueLabel, dueTone as dueToneOf } from "@feito/ui/client/dates";
 import { useTaskDraft } from "@feito/ui/client/task-drafts";
 import { useApp } from "../app-context";
+import { pickAttachmentFiles } from "../data/attachments";
+import { useDeviceSettings } from "../data/device-settings";
+import { useListContinuation } from "./list-continuation";
 import { NativeHost } from "./native-host";
 import { useT } from "./i18n";
+import { prompt } from "./prompt";
 import { PRIORITIES, usePriorityLabel, useQuickDates } from "./task-menu";
 import { PillMenu, soft } from "./pill";
 import { fonts, priorityColor, useColors, useDueTone } from "./theme";
 
-export type SheetRequest = { mode: "create"; defaults: Pick<CreateTask, "projectId" | "sectionId" | "dueDate"> };
+export type SheetRequest = { mode: "create"; defaults: Pick<CreateTask, "projectId" | "sectionId" | "dueDate" | "labelIds"> };
 
 type Props = {
   request: SheetRequest | null;
   onClose: () => void;
-  onCreate: (input: CreateTask) => Promise<unknown>;
+  onCreate: (input: CreateTask) => Promise<{ id: string }>;
 };
 
 /**
- * The quick-add sheet: the web's `.qa` dialog as a bottom sheet over the keyboard. Date, priority and
- * project are system menus; the rest of the task is edited in its detail.
+ * The quick-add card: the web's `.qa` dialog as a card floating over the keyboard. The name is typed straight
+ * into the card; the + opens the other fields (description, labels, deadline, files), date, priority and project
+ * are system menus, and the round button adds the task. As on the web, the card stays open after each task,
+ * keeping what was chosen, so several can be added in a row; it closes only when asked. Tapping outside keeps
+ * the draft.
  */
 export function TaskSheet({ request, onClose, onCreate }: Props) {
+  const { spellcheck } = useDeviceSettings();
   const app = useApp();
   const colors = useColors();
   const t = useT();
   const insets = useSafeAreaInsets();
-  const bottom = useKeyboardSpace(insets.bottom);
   const presence = usePresence(!!request);
+  // The keyboard goes down with the card, not after the modal is gone, when iOS would leave it up over the page.
+  useEffect(() => { if (!request) Keyboard.dismiss(); }, [request]);
+  const keyboard = useAnimatedKeyboard();
   const dueTone = useDueTone();
   const dark = useColorScheme() === "dark";
   const quickDates = useQuickDates();
@@ -44,113 +59,234 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
+  const [deadline, setDeadline] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority>(4);
   const [projectId, setProjectId] = useState<string>(app.me.inboxProjectId);
-  const [saving, setSaving] = useState(false);
+  const [labelIds, setLabelIds] = useState<string[]>([]);
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [showDescription, setShowDescription] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const descriptionList = useListContinuation(description, setDescription);
+  const descriptionField = useRef<ComponentRef<typeof TextInput>>(null);
   const titleField = useRef<ComponentRef<typeof TextInput>>(null);
   const defaults = request?.defaults;
   const context = request ? `create:${defaults?.projectId ?? app.me.inboxProjectId}:${defaults?.sectionId ?? ""}:${defaults?.dueDate ?? ""}` : null;
+  const hasAttachments = !!app.me.user.email;
 
   useEffect(() => {
-    setSaving(false);
+    setShowDescription(false);
     setTitle("");
     setDescription("");
     setDueDate(defaults?.dueDate ?? null);
+    setDeadline(null);
     setPriority(4);
     setProjectId(defaults?.projectId ?? app.me.inboxProjectId);
+    setLabelIds(defaults?.labelIds ?? []);
+    setFiles([]);
+    setAdded(null);
   }, [request]);
+
+  // The confirmation under the name fades after a moment.
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(null), 2400);
+    return () => clearTimeout(timer);
+  }, [added]);
 
   // Text typed and not added yet stays on this device until it is added or discarded.
   const draft = useTaskDraft(context, (stored) => {
     if (!stored.title && !stored.description) return false;
     setTitle(stored.title ?? "");
     setDescription(stored.description ?? "");
+    if (stored.description) setShowDescription(true);
     return true;
   });
   const saveDraft = draft.save;
   useEffect(() => { saveDraft({ title, description }); }, [title, description, saveDraft]);
 
-  function close(discard: boolean) {
-    if (discard) draft.discard();
-    onClose();
-  }
-
-  async function submit() {
-    const name = title.trim();
-    if (!name || saving || !request) return;
-    setSaving(true);
-    try {
-      await onCreate({
-        title: name, description, priority, dueDate, projectId,
-        sectionId: projectId === defaults?.projectId ? defaults.sectionId ?? null : null,
-      });
-      draft.discard();
-      onClose();
-    } catch (error) {
-      setSaving(false);
-      Alert.alert(errorMessage(error));
-    }
-  }
-
   const projects = [
     { id: app.me.inboxProjectId, name: t("Entrada") },
     ...(app.nav?.projects ?? []).filter((project) => project.status === "active"),
   ];
+  const labels = app.nav?.labels ?? [];
   const project = projects.find((item) => item.id === projectId);
+
+  function submit() {
+    const name = title.trim();
+    if (!name || !request) return;
+    const sent = { title, description, files };
+    const sectionId = projectId === defaults?.projectId ? defaults.sectionId ?? null : null;
+    // Optimistic: the card is free for the next task at once, and the text comes back only if the write fails.
+    setTitle("");
+    setDescription("");
+    setFiles([]);
+    draft.discard();
+    titleField.current?.focus();
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const place = project?.name ?? t("Entrada");
+    onCreate({
+      title: name, description: description.trim() ? description : undefined, priority, dueDate, deadline, projectId, sectionId,
+      labelIds: labelIds.length ? labelIds : undefined,
+    }).then((task) => {
+      if (sent.files.length) attachFiles(task.id, sent.files);
+      setAdded(t("Tarefa adicionada em {0}", [place]));
+    }, (error: unknown) => {
+      setTitle((current) => current || sent.title);
+      setDescription((current) => current || sent.description);
+      setFiles((current) => [...sent.files, ...current]);
+      Alert.alert(errorMessage(error));
+    });
+  }
+
+  async function pickFiles() {
+    try {
+      const picked = await pickAttachmentFiles();
+      if (picked.length) setFiles((current) => [...current, ...picked]);
+    } catch (error) {
+      Alert.alert(errorMessage(error));
+    }
+  }
+
+  async function newLabel() {
+    const name = await prompt(t("Nova etiqueta"), t("Adicionar"));
+    if (!name) return;
+    const label = await app.run(() => api.labels.create(name), { revalidate: (key) => key === "nav" || key === "labels" });
+    if (label) setLabelIds((current) => [...current, label.id]);
+  }
+
+  function openDescription() {
+    setShowDescription(true);
+    setTimeout(() => descriptionField.current?.focus(), 50);
+  }
+
+  const toggleLabel = (id: string, on: boolean) =>
+    setLabelIds((current) => on ? [...new Set([...current, id])] : current.filter((item) => item !== id));
+
   const due = dueLabel(dueDate, null, app.reference);
+  const deadlineText = dueLabel(deadline, null, app.reference);
+  const chosenLabels = labels.filter((label) => labelIds.includes(label.id));
+  const labelTone = { color: colors.accentText, soft: colors.accentSoft };
+  const hiddenHeight = Dimensions.get("window").height;
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(presence.progress.value, [0, 1], [hiddenHeight, 0]) },
+      // Follows the keyboard frame by frame on the UI thread.
+      { translateY: -Math.max(keyboard.height.value, insets.bottom) },
+    ],
+  }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: presence.progress.value }));
+  const canAdd = !!title.trim();
+
   return (
-    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={() => close(false)} onShow={() => titleField.current?.focus()}>
+    <Modal visible={presence.mounted} transparent animationType="none" onRequestClose={onClose} onShow={() => titleField.current?.focus()}>
       {/* `.scrim` of globals.css: the scrim color over a 4px blur of the page. */}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: presence.progress }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
         <BlurView intensity={8} tint="default" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => close(false)} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t("Fechar")} />
       </Animated.View>
       <View style={styles.anchor} pointerEvents="box-none">
-        <Animated.View style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine },
-          { transform: [{ translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get("window").height, 0] }) }] }]}>
-          <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
-          <TextInput ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
-            placeholderTextColor={colors.text3} style={[styles.title, { color: colors.text, borderColor: colors.accent, backgroundColor: colors.surface }]}
-            returnKeyType="done" submitBehavior="submit" onSubmitEditing={() => void submit()} accessibilityLabel={t("Nome da tarefa")} />
-          <TextInput value={description} onChangeText={setDescription} multiline placeholder={t("Descrição")} placeholderTextColor={colors.text3}
-            style={[styles.description, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} accessibilityLabel={t("Descrição")} />
-          {Platform.OS === "ios" && (
-            <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
-              <SwiftScrollView axes="horizontal" showsIndicators={false}>
-                <HStack spacing={8} modifiers={[padding({ vertical: 2 })]}>
-                  <PillMenu icon="calendar" text={due ?? t("Data")}
-                    tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined}>
-                    {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
-                    {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDueDate(null)} />}
-                  </PillMenu>
-                  <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
-                    tone={priority < 4 ? { color: priorityColor(colors, priority), soft: soft(priorityColor(colors, priority), dark) } : undefined}>
-                    <Picker selection={priority} onSelectionChange={(value: Priority) => setPriority(value)}>
-                      {PRIORITIES.map((item) => <SwiftText key={item} modifiers={[tag(item)]}>{priorityLabel(item)}</SwiftText>)}
-                    </Picker>
-                  </PillMenu>
-                  <PillMenu icon={projectId === app.me.inboxProjectId ? "tray" : "number"} text={project?.name ?? t("Entrada")}>
-                    <Picker selection={projectId} onSelectionChange={(value: string) => setProjectId(value)}>
-                      {projects.map((item) => <SwiftText key={item.id} modifiers={[tag(item.id)]}>{item.name}</SwiftText>)}
-                    </Picker>
-                  </PillMenu>
-                </HStack>
-              </SwiftScrollView>
-            </NativeHost>
+        <Animated.View style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine }, sheetStyle]}>
+          <TextInput spellCheck={spellcheck} ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
+            placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.title, { color: colors.text }]}
+            returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} accessibilityLabel={t("Nome da tarefa")} />
+          {!!added && (
+            <Text style={[styles.added, { color: colors.text2 }]} accessibilityLiveRegion="polite">{added}</Text>
           )}
-          <View style={[styles.actions, { borderTopColor: colors.line }]}>
-            <View style={{ flex: 1 }} />
-            <Pressable onPress={() => close(true)} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.action, { color: colors.text }]}>{t("Cancelar")}</Text>
-            </Pressable>
-            <Pressable onPress={() => void submit()} disabled={!title.trim() || saving} accessibilityRole="button"
-              style={[styles.primary, { backgroundColor: colors.accent }, (!title.trim() || saving) && { opacity: 0.5 }]}>
-              {saving ? <ActivityIndicator color={colors.onAccent} />
-                : <Text style={[styles.action, { color: colors.onAccent }]}>{t("Adicionar tarefa")}</Text>}
+          {showDescription && (
+            <TextInput spellCheck={spellcheck} ref={descriptionField} value={description} {...descriptionList} multiline placeholder={t("Descrição")}
+              placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.description, { color: colors.text }]}
+              accessibilityLabel={t("Descrição")} />
+          )}
+          {files.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.files} keyboardShouldPersistTaps="always">
+              {files.map((item) => (
+                <View key={item.id} style={[styles.file, { borderColor: colors.line, backgroundColor: colors.surfaceRaised }]}>
+                  <SymbolView name="paperclip" size={13} tintColor={colors.text2} />
+                  <Text numberOfLines={1} style={[styles.fileName, { color: colors.text }]}>{item.file.name}</Text>
+                  <Pressable hitSlop={8} onPress={() => setFiles((current) => current.filter((file) => file.id !== item.id))}
+                    accessibilityRole="button" accessibilityLabel={t("Remover {0}", [item.file.name])}>
+                    <SymbolView name="xmark.circle.fill" size={15} tintColor={colors.text3} />
+                  </Pressable>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          <View style={styles.bar}>
+            {Platform.OS === "ios" && (
+              <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
+                <SwiftScrollView axes="horizontal" showsIndicators={false}>
+                  <HStack spacing={8} modifiers={[padding({ vertical: 2 })]}>
+                    <Menu label={(
+                      <HStack modifiers={[padding({ all: 1 }), background(colors.line, shapes.circle())]}>
+                        <Image systemName="plus" size={16} color={colors.text}
+                          modifiers={[frame({ width: 34, height: 34 }), background(colors.surfaceRaised, shapes.circle())]} />
+                      </HStack>
+                    )} modifiers={[buttonStyle("plain"), accessibilityLabel(t("Mais opções"))]}>
+                      {!showDescription && <Button label={t("Descrição")} systemImage="text.alignleft" onPress={openDescription} />}
+                      <Menu label={t("Etiquetas")} systemImage="tag">
+                        <Section>
+                          {labels.map((label) => (
+                            <Toggle key={label.id} label={label.name} isOn={labelIds.includes(label.id)}
+                              onIsOnChange={(on) => toggleLabel(label.id, on)} />
+                          ))}
+                        </Section>
+                        <Button label={t("Nova etiqueta")} systemImage="plus" onPress={() => void newLabel()} />
+                      </Menu>
+                      <Menu label={t("Prazo")} systemImage="flag.pattern.checkered">
+                        {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDeadline(item.date)} />)}
+                        {deadline && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDeadline(null)} />}
+                      </Menu>
+                      {hasAttachments && (
+                        <>
+                          <Divider />
+                          <Button label={t("Anexar arquivo")} systemImage="paperclip" onPress={() => void pickFiles()} />
+                        </>
+                      )}
+                    </Menu>
+                    <PillMenu icon="calendar" text={due ?? t("Vencimento")}
+                      tone={dueDate ? dueTone(dueToneOf(dueDate, app.reference, dueDate < app.reference)) : undefined}>
+                      {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDueDate(item.date)} />)}
+                      {dueDate && <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDueDate(null)} />}
+                    </PillMenu>
+                    <PillMenu icon="flag" iconColor={priorityColor(colors, priority)} text={priority < 4 ? `P${priority}` : t("Prioridade")}
+                      tone={priority < 4 ? { color: priorityColor(colors, priority), soft: soft(priorityColor(colors, priority), dark) } : undefined}>
+                      <Picker selection={priority} onSelectionChange={(value: Priority) => setPriority(value)}>
+                        {PRIORITIES.map((item) => <SwiftText key={item} modifiers={[tag(item)]}>{priorityLabel(item)}</SwiftText>)}
+                      </Picker>
+                    </PillMenu>
+                    <PillMenu icon={projectId === app.me.inboxProjectId ? "tray" : "number"} text={project?.name ?? t("Entrada")}>
+                      <Picker selection={projectId} onSelectionChange={(value: string) => setProjectId(value)}>
+                        {projects.map((item) => <SwiftText key={item.id} modifiers={[tag(item.id)]}>{item.name}</SwiftText>)}
+                      </Picker>
+                    </PillMenu>
+                    {chosenLabels.length > 0 && (
+                      <PillMenu icon="tag" tone={labelTone} text={chosenLabels.map((label) => label.name).join(", ")}>
+                        <Section>
+                          {labels.map((label) => (
+                            <Toggle key={label.id} label={label.name} isOn={labelIds.includes(label.id)}
+                              onIsOnChange={(on) => toggleLabel(label.id, on)} />
+                          ))}
+                        </Section>
+                      </PillMenu>
+                    )}
+                    {deadlineText && deadline && (
+                      <PillMenu icon="flag.pattern.checkered" text={deadlineText}
+                        tone={dueTone(dueToneOf(deadline, app.reference, deadline < app.reference))}>
+                        {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => setDeadline(item.date)} />)}
+                        <Button label={t("Sem data")} systemImage="calendar.badge.minus" role="destructive" onPress={() => setDeadline(null)} />
+                      </PillMenu>
+                    )}
+                  </HStack>
+                </SwiftScrollView>
+              </NativeHost>
+            )}
+            <Pressable onPress={submit} disabled={!canAdd} accessibilityRole="button"
+              accessibilityLabel={t("Adicionar tarefa")}
+              style={[styles.send, { backgroundColor: colors.accent, shadowColor: colors.accent }, !canAdd && styles.sendIdle]}>
+              <SymbolView name="arrow.up" size={20} weight="bold" tintColor={colors.onAccent} />
             </Pressable>
           </View>
-          <Animated.View style={{ height: bottom }} />
         </Animated.View>
       </View>
     </Modal>
@@ -158,53 +294,40 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
 }
 
 /**
- * Keeps the sheet mounted while it leaves, and moves `progress` from 0 to 1 as it comes in:
+ * Keeps the sheet mounted while it leaves, and moves `progress` from 0 to 1 as it comes in, on the UI thread:
  * the scrim fades in place while only the sheet slides up, as system sheets do.
  */
 function usePresence(visible: boolean) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useSharedValue(0);
   const [mounted, setMounted] = useState(visible);
   useEffect(() => {
-    if (visible) setMounted(true);
-    const animation = visible
-      ? Animated.spring(progress, { toValue: 1, damping: 26, stiffness: 260, mass: 1, useNativeDriver: true })
-      : Animated.timing(progress, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true });
-    animation.start(({ finished }) => { if (finished && !visible) setMounted(false); });
-    return () => animation.stop();
+    if (visible) {
+      setMounted(true);
+      progress.value = withSpring(1, { damping: 26, stiffness: 260, mass: 1 });
+    } else {
+      progress.value = withTiming(0, { duration: 220, easing: Easing.in(Easing.cubic) }, (finished) => {
+        if (finished) scheduleOnRN(setMounted, false);
+      });
+    }
   }, [visible, progress]);
   return { mounted, progress };
 }
 
-/**
- * The space under the sheet's content: the home indicator, or on iOS the whole keyboard, so the
- * sheet's own background shows around the keyboard's rounded corners instead of the scrim.
- * It follows the keyboard's frame with the keyboard's own duration and curve.
- */
-function useKeyboardSpace(rest: number) {
-  const height = useRef(new Animated.Value(rest)).current;
-  useEffect(() => {
-    if (Platform.OS !== "ios") { height.setValue(rest); return; }
-    const follow = ({ endCoordinates, duration }: KeyboardEvent) => {
-      const keyboard = Math.max(0, Dimensions.get("window").height - endCoordinates.screenY);
-      Animated.timing(height, {
-        toValue: Math.max(keyboard, rest), duration: duration || 250,
-        easing: Easing.bezier(0.38, 0.7, 0.125, 1), useNativeDriver: false,
-      }).start();
-    };
-    const listeners = [Keyboard.addListener("keyboardWillChangeFrame", follow), Keyboard.addListener("keyboardWillHide", follow)];
-    return () => listeners.forEach((listener) => listener.remove());
-  }, [height, rest]);
-  return height;
-}
+/** The gap between the card and the keyboard, or the home indicator. */
+const GAP = 8;
 
 const styles = StyleSheet.create({
-  anchor: { flex: 1, justifyContent: "flex-end" },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 16, paddingTop: 8 },
-  handle: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginBottom: 14 },
-  title: { fontFamily: fonts.medium, fontSize: 18, height: 50, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1.5, marginTop: 4 },
-  description: { fontFamily: fonts.text, fontSize: 15, minHeight: 44, maxHeight: 160, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, marginTop: 8, marginBottom: 6 },
-  chips: { paddingVertical: 6 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 20, borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10, paddingVertical: 12 },
-  action: { fontFamily: fonts.semibold, fontSize: 15 },
-  primary: { borderRadius: 12, paddingHorizontal: 18, height: 46, alignItems: "center", justifyContent: "center", minWidth: 120 },
+  anchor: { flex: 1, justifyContent: "flex-end", paddingBottom: GAP },
+  sheet: { marginHorizontal: 8, borderRadius: 32, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
+  title: { fontFamily: fonts.medium, fontSize: 20, paddingHorizontal: 4, paddingVertical: 6 },
+  added: { fontFamily: fonts.text, fontSize: 13, paddingHorizontal: 4, paddingBottom: 2 },
+  description: { fontFamily: fonts.text, fontSize: 15, minHeight: 36, maxHeight: 160, paddingHorizontal: 4, paddingVertical: 4 },
+  files: { gap: 8, paddingVertical: 6, paddingHorizontal: 2 },
+  file: { flexDirection: "row", alignItems: "center", gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, maxWidth: 220 },
+  fileName: { fontFamily: fonts.medium, fontSize: 13, flexShrink: 1 },
+  bar: { marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
+  chips: { flex: 1, minWidth: 0, overflow: "hidden", paddingVertical: 2 },
+  send: { flexShrink: 0, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
+    shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  sendIdle: { opacity: 0.45, shadowOpacity: 0 },
 });

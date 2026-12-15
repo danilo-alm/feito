@@ -6,8 +6,8 @@ import { agendaTime, shortDate } from "@feito/ui/client/dates";
 import { greetingName, greetingPeriod, hourIn } from "@feito/ui/client/greeting";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { useDeviceSettings } from "../data/device-settings";
-import { useOpenTask, useStack } from "../navigation";
+import { useAmbience } from "../data/ambience";
+import { useOpenTask, useStack } from "../routes";
 import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { TaskGroup } from "../ui/task-group";
@@ -40,7 +40,7 @@ export function TodayScreen() {
   const colors = useColors();
   const t = useT();
   const greeting = useGreeting();
-  const showGreeting = useDeviceSettings().greeting;
+  const showGreeting = useAmbience().greeting;
   const stack = useStack();
   const [showDone, setShowDone] = useState(false);
   const query = useQuery<TodayView>(`today:${showDone}`, () => api.views.today(showDone));
@@ -65,7 +65,7 @@ export function TodayScreen() {
   const add = () => app.openSheet({ mode: "create", defaults: { dueDate: view!.referenceDate } });
 
   return (
-    <Page eyebrow={showGreeting ? greeting : undefined} refreshing={query.loading && !!view} onRefresh={() => void query.reload()}>
+    <Page spaced eyebrow={showGreeting ? greeting : undefined} refreshing={query.loading && !!view} onRefresh={() => void query.reload()}>
       {!view ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} /> : (
         <View>
           {view.overdue.length > 0 && (
@@ -80,7 +80,7 @@ export function TodayScreen() {
             <TaskGroup title={t("Concluídas hoje")} tasks={done} reference={view.referenceDate} showOrigin onOpen={open} />
           )}
           {!view.overdue.length && !view.today.length && !done.length && (
-            <EmptyState title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
+            <EmptyState image="today" title={t("Tudo em dia")}>{t("Nada planejado para hoje.")}</EmptyState>
           )}
         </View>
       )}

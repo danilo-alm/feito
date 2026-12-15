@@ -8,8 +8,11 @@ import { beginProjection, cacheScope, getQueryData, onCacheClear, setQueryData, 
 import { patchTaskFields } from "./task-projections";
 import { createThumbnail } from "./thumbnail";
 
+/** Bytes com nome: o `File` do navegador ou um arquivo do aparelho no app do celular. */
+export type AttachmentFile = Blob & { readonly name: string };
+
 /** Arquivo escolhido ou gravado que ainda não foi enviado. O `id` será o do anexo. */
-export type PendingFile = { id: string; file: File; durationMs: number | null };
+export type PendingFile = { id: string; file: AttachmentFile; durationMs: number | null };
 export type Upload = PendingFile & {
   taskId: string;
   /** `rejected` não adianta repetir: o arquivo ou a tarefa passa do limite. */
@@ -99,7 +102,7 @@ export function attachmentFileName(input: string) {
 }
 
 /** Duração de um áudio escolhido do disco, quando o navegador consegue ler. */
-function audioDuration(file: File) {
+function audioDuration(file: AttachmentFile) {
   if (!file.type.startsWith("audio/") || typeof Audio === "undefined") return Promise.resolve(null);
   return new Promise<number | null>((resolve) => {
     const url = URL.createObjectURL(file);

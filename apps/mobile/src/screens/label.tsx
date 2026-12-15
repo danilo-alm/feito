@@ -4,7 +4,7 @@ import type { LabelTasks } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { useQuery } from "@feito/ui/client/store";
 import { useApp } from "../app-context";
-import { useOpenTask, useStack } from "../navigation";
+import { useOpenTask, useStack } from "../routes";
 import { useT } from "../ui/i18n";
 import { EmptyState, Page } from "../ui/page";
 import { confirm, prompt } from "../ui/prompt";
@@ -55,7 +55,7 @@ export function LabelScreen({ route }: { route: { params: { id: string; name: st
     <Page refreshing={query.loading && !!data} onRefresh={() => void query.reload()}>
       {!data ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} />
         : data.tasks.length === 0
-          ? <EmptyState title={t("Nenhuma tarefa ativa")}>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</EmptyState>
+          ? <EmptyState image="label" title={t("Nenhuma tarefa ativa")}>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</EmptyState>
           : <TaskGroup tasks={data.tasks} reference={data.referenceDate} showOrigin onOpen={open} />}
     </Page>
   );

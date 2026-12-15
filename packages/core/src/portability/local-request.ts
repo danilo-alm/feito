@@ -71,11 +71,14 @@ export async function localPortability({ method, path, init, workspace, imports,
   if (method !== "POST" || (action !== "preview" && action !== "confirm")) throw notFound();
   const headers = new Headers(init.headers);
   const operationId = entityId.safeParse(headers.get("X-Operation-Id"));
-  if (!operationId.success || !(init.body instanceof Blob) || init.body.size > maxImportBytes) {
+  // The browser and the desktop send a Blob; the phone sends the bytes, as React Native's Blob cannot be read.
+  const body = init.body;
+  const size = body instanceof Uint8Array ? body.byteLength : body instanceof Blob ? body.size : Infinity;
+  if (!operationId.success || size > maxImportBytes) {
     throw invalidImport([{ path: "", message: "Escolha um arquivo de até 32 MB para importar." }]);
   }
   const id = operationId.data;
-  const bytes = await init.body.arrayBuffer();
+  const bytes = body instanceof Uint8Array ? new Uint8Array(body).buffer : await (body as Blob).arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const binding = (source ?? "backup") + ":" + Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   const backup = source ? undefined : parseDocument(new Uint8Array(bytes));

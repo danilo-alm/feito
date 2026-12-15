@@ -13,7 +13,7 @@ import { createSqliteStorage, queryFiles } from "./storage";
  * `queries` holds the files of packages/core/sqlite/queries keyed by file name; `origin` is the server the
  * account spaces belong to.
  */
-export function createSqliteProfile(db: SqliteDatabase, queries: Record<string, string>, origin: string) {
+export function createSqliteProfile(db: SqliteDatabase, queries: Record<string, string>, origin: string | (() => string)) {
   const storage = createProfileStorage(db, queries, origin);
   const scoped = createSqliteStorage(db, Object.fromEntries(
     Object.entries(queryFiles).map(([key, file]) => [key, queries[file]]),

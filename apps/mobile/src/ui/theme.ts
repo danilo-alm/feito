@@ -86,8 +86,11 @@ export const fonts = {
   medium: "Inter_500Medium",
   semibold: "Inter_600SemiBold",
   bold: "Inter_700Bold",
-  title: "Fraunces_600SemiBold",
-  greeting: "Fraunces_400Regular",
+  title: "Literata_600SemiBold",
+  greeting: "Literata_400Regular",
+  /** The OpenDyslexic font of Ajustes › Aparência, which stands in for all of these: see `ui/text.tsx`. */
+  dyslexic: "OpenDyslexic_400Regular",
+  dyslexicBold: "OpenDyslexic_700Bold",
 };
 
 export function useColors(): Colors {

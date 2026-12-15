@@ -3,9 +3,10 @@
 import { ListSkeleton } from "./skeleton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { referenceDate } from "@feito/core/domain/preferences";
-import type { QueueAction, QueueEntry, QueueTarget } from "@feito/core/product/queue-entries";
+import type { QueueEntry } from "@feito/core/product/queue-entries";
 import { commentTimeLabel } from "../client/dates";
-import { inSentence, intlLocale, translate as t, translateMessage } from "../client/locale";
+import { translateMessage } from "../client/locale";
+import { changeLabel, pendingLabel, targetLabels } from "../client/queue-labels";
 import { useApp } from "./app";
 import { useT } from "./language";
 import { IconAlert, IconClock, IconUpload } from "./icons";
@@ -13,34 +14,8 @@ import { useFlip, useReadReveal } from "./motion";
 import { Dialog, ReadFallback } from "./ui";
 import { EmptyState } from "./empty-state";
 
-const targetLabels: Record<QueueTarget, string> = {
-  task: "Tarefa", comment: "Comentário", project: "Projeto", section: "Seção", label: "Etiqueta", preferences: "Preferências",
-};
-const actionLabels: Record<Exclude<QueueAction, "edit">, string> = {
-  create: "Criação", delete: "Exclusão", complete: "Conclusão", reopen: "Reabertura", move: "Posição", duplicate: "Cópia",
-  archive: "Arquivamento", unarchive: "Reativação", recurrence: "Repetição", view: "Visualização",
-};
-const fieldLabels: Record<string, string> = {
-  title: "Título", name: "Nome", description: "Descrição", priority: "Prioridade", dueDate: "Data", dueTime: "Horário",
-  labelIds: "Etiquetas", recurrence: "Repetição", destination: "Posição", parentId: "Posição", color: "Cor", icon: "Ícone",
-  defaultSectionName: "Seção", body: "Texto", timezone: "Fuso horário", timeFormat: "Formato de hora", locale: "Idioma",
-  todayLayout: "Visualização", upcomingLayout: "Visualização", todayTimeline: "Visualização",
-  theme: "Aparência", lightTheme: "Aparência", darkTheme: "Aparência", accent: "Aparência",
-  displayName: "Perfil", nickname: "Perfil", avatar: "Perfil",
-};
 /** Uma fila maior que isto aparece cortada. O fim dela só muda depois de o começo sair. */
 const maxRows = 200;
-
-export function pendingLabel(count: number) {
-  return count === 1 ? t("1 alteração pendente") : t("{0} alterações pendentes", [count]);
-}
-
-function changeLabel({ target, action, fields }: QueueEntry) {
-  const changes = action === "edit"
-    ? [...new Set(fields.flatMap((field) => fieldLabels[field] ?? []))] : [actionLabels[action]];
-  const list = new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(changes.map((label) => inSentence(t(label))));
-  return list ? t("{0}: {1}", [t(targetLabels[target]), list]) : t(targetLabels[target]);
-}
 
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 

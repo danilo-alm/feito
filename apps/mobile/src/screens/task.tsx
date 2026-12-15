@@ -2,28 +2,38 @@ import { Button, DatePicker, HStack, Image, Menu, Picker, ScrollView as SwiftScr
 import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize, datePickerStyle, labelsHidden, padding, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ruleOptions } from "@feito/core/domain/recurrence";
 import type { EditTask, Frequency, ProjectPage, TaskDetail } from "@feito/core/types";
-import { api, ApiFailure } from "@feito/ui/client/api";
+import { api, ApiFailure, errorMessage } from "@feito/ui/client/api";
+import { attachFiles, attachmentLimits } from "@feito/ui/client/attachments";
 import { dateLabel, dueTone as dueToneOf, formatTime, recurrenceLabel, timeRange } from "@feito/ui/client/dates";
 import { inSentence } from "@feito/ui/client/locale";
 import { useQuery } from "@feito/ui/client/store";
 import { discardDraft, useTaskDraft } from "@feito/ui/client/task-drafts";
 import { createTask, editTask } from "@feito/ui/client/task-mutations";
 import { useApp } from "../app-context";
-import { useOpenTask, useStack } from "../navigation";
+import { useDeviceSettings } from "../data/device-settings";
+import { reactToTask } from "../data/ambience-events";
+import { pickAttachmentFiles } from "../data/attachments";
+import { useOpenTask, useStack } from "../routes";
+import { TaskAttachmentsSection } from "../ui/attachments";
+import { TaskComments } from "../ui/task-comments";
+import { TaskHistory } from "../ui/task-history";
+import { AudioRecorderModal } from "../ui/audio-recorder";
 import { civilDate, civilTime, fromCivil } from "../ui/civil-date";
 import { DetailSheet, useDetailSheet } from "../ui/detail-sheet";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
+import { useListContinuation } from "../ui/list-continuation";
 import { Markdown } from "../ui/markdown";
 import { prompt } from "../ui/prompt";
 import { PRIORITIES, TaskMenuItems, usePriorityLabel, useQuickDates } from "../ui/task-menu";
 import { TaskRow } from "../ui/task-row";
-import { LinkLabel, PillMenu, soft } from "../ui/pill";
+import { LinkLabel, PillLabel, PillMenu, soft } from "../ui/pill";
 import { fonts, priorityColor, useColors, useDueTone } from "../ui/theme";
 
 const FREQUENCIES: { value: Frequency; label: string }[] = [
@@ -68,6 +78,7 @@ export function TaskScreen({ route }: { route: { params: { id: string } } }) {
 }
 
 function Detail({ task }: { task: TaskDetail }) {
+  const { spellcheck } = useDeviceSettings();
   const app = useApp();
   const t = useT();
   const colors = useColors();
@@ -79,8 +90,13 @@ function Detail({ task }: { task: TaskDetail }) {
   const done = task.status === "completed";
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState<string | null>(null);
+  const descriptionList = useListContinuation(description ?? "", setDescription);
   const [subtask, setSubtask] = useState("");
   const [picking, setPicking] = useState<"date" | "time" | "deadline" | null>(null);
+  const [subsOpen, setSubsOpen] = useState(true);
+  const [recording, setRecording] = useState(false);
+  const hasAttachments = !!app.me.user.email;
+  const subtaskField = useRef<ComponentRef<typeof TextInput>>(null);
   const dark = useColorScheme() === "dark";
   const editedTitle = useRef(false);
   useEffect(() => { if (!editedTitle.current) setTitle(task.title); }, [task.title]);
@@ -111,6 +127,22 @@ function Detail({ task }: { task: TaskDetail }) {
     if (description === null) void discardDraft(draftContext(task.id));
   }
 
+  function discardDescription() {
+    setDescription(null);
+    if (!editedTitle.current) void discardDraft(draftContext(task.id));
+  }
+
+  /** The ✕ while editing: with changes, asks whether to keep them; without, just leaves the editing. */
+  function leaveDescription() {
+    if (description === null) return;
+    if (description === task.description) { discardDescription(); return; }
+    Alert.alert(t("Salvar as alterações na descrição?"), undefined, [
+      { text: t("Salvar alterações"), onPress: () => void saveDescription() },
+      { text: t("Descartar alterações"), style: "destructive", onPress: discardDescription },
+      { text: t("Continuar editando"), style: "cancel" },
+    ]);
+  }
+
   async function saveDescription() {
     if (description === null) return;
     const text = description;
@@ -123,7 +155,11 @@ function Detail({ task }: { task: TaskDetail }) {
     const name = subtask.trim();
     if (!name) return;
     setSubtask("");
-    void app.run(() => createTask(app.taskContext, { title: name, projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }));
+    void app.run(async () => {
+      const created = await createTask(app.taskContext, { title: name, projectId: task.projectId, sectionId: task.sectionId, parentId: task.id });
+      reactToTask("create");
+      return created;
+    });
   }
 
   function toggle() {
@@ -175,25 +211,42 @@ function Detail({ task }: { task: TaskDetail }) {
   const labelNames = task.labels.map((label) => label.name).join(", ");
   const choose = (target: "date" | "deadline") => setPicking((current) => current === target ? null : target);
 
+  async function pickFiles() {
+    try {
+      const files = await pickAttachmentFiles();
+      if (files.length) attachFiles(task.id, files);
+    } catch (error) {
+      app.toast(errorMessage(error), { bad: true });
+    }
+  }
+
   return (
     <View style={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
       <View style={styles.top}>
         <NativeHost matchContents>
-          <Button onPress={() => sheet.close()} modifiers={[buttonStyle("glass"), buttonBorderShape("circle"),
-            tint(colors.text2), accessibilityLabel(t("Fechar"))]}>
+          {/* While the description is edited, the ✕ leaves the editing (asking about changes) and the ✓ saves it. */}
+          <Button onPress={() => description !== null ? leaveDescription() : sheet.close()} modifiers={[buttonStyle("glass"), buttonBorderShape("circle"),
+            tint(colors.text2), accessibilityLabel(description !== null ? t("Parar de editar a descrição") : t("Fechar"))]}>
             <Image systemName="xmark" size={17} modifiers={[frame({ width: 24, height: 24 })]} />
           </Button>
         </NativeHost>
-        <Text style={[styles.crumb, { color: colors.text2 }]} numberOfLines={1}>{projectName}</Text>
+        <View style={styles.grow} />
         <NativeHost matchContents>
-          <Menu label={<Image systemName="ellipsis" size={17} modifiers={[frame({ width: 24, height: 24 })]} />}
-            modifiers={[buttonStyle("glass"), buttonBorderShape("circle"), tint(colors.text2), accessibilityLabel(t("Mais ações"))]}>
-            <TaskMenuItems task={task} onRemoved={() => sheet.close()} />
-          </Menu>
+          {description !== null ? (
+            <Button onPress={() => void saveDescription()} modifiers={[buttonStyle("glassProminent"), buttonBorderShape("circle"),
+              tint(colors.accent), accessibilityLabel(t("Salvar descrição"))]}>
+              <Image systemName="checkmark" size={17} color={colors.onAccent} modifiers={[frame({ width: 24, height: 24 })]} />
+            </Button>
+          ) : (
+            <Menu label={<Image systemName="ellipsis" size={17} modifiers={[frame({ width: 24, height: 24 })]} />}
+              modifiers={[buttonStyle("glass"), buttonBorderShape("circle"), tint(colors.text2), accessibilityLabel(t("Mais ações"))]}>
+              <TaskMenuItems task={task} onRemoved={() => sheet.close()} />
+            </Menu>
+          )}
         </NativeHost>
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.surfaceRaised, borderColor: colors.line }]}>
+      <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]}>
         <View style={styles.titleRow}>
           <Pressable onPress={toggle} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: done }}
             accessibilityLabel={done ? t("Reabrir") : t("Concluir")} style={styles.check}>
@@ -201,37 +254,28 @@ function Detail({ task }: { task: TaskDetail }) {
               {done && <SymbolView name="checkmark" size={12} weight="heavy" tintColor={colors.surface} />}
             </View>
           </Pressable>
-          <TextInput value={title} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" returnKeyType="done"
+          <TextInput spellCheck={spellcheck} value={title} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" returnKeyType="done"
             onChangeText={(value) => { editedTitle.current = true; setTitle(value.replace(/\n/g, " ")); }} onBlur={saveTitle}
             style={[styles.title, { color: done ? colors.text3 : colors.text }, done && styles.struck]}
             accessibilityLabel={t("Nome da tarefa")} />
         </View>
 
-        <View style={styles.descRow}>
+        {(description !== null || !!task.description.trim()) && <View style={styles.descRow}>
           <SymbolView name="text.alignleft" size={18} tintColor={colors.text2} style={styles.rowIcon} />
           {description !== null ? (
             <View style={styles.grow}>
-              <TextInput value={description} onChangeText={setDescription} multiline autoFocus placeholder={t("Descrição")}
-                placeholderTextColor={colors.text3} style={[styles.descriptionInput, { color: colors.text }]} accessibilityLabel={t("Descrição")} />
-              <View style={styles.describeActions}>
-                <Pressable onPress={() => { setDescription(null); void discardDraft(draftContext(task.id)); }} hitSlop={8} accessibilityRole="button">
-                  <Text style={[styles.link, { color: colors.text2 }]}>{t("Cancelar")}</Text>
-                </Pressable>
-                <Pressable onPress={() => void saveDescription()} hitSlop={8} accessibilityRole="button">
-                  <Text style={[styles.link, { color: colors.accentText }]}>{t("Salvar")}</Text>
-                </Pressable>
-              </View>
+              <TextInput spellCheck={spellcheck} value={description} {...descriptionList} multiline autoFocus placeholder={t("Descrição")}
+                onFocus={sheet.expand} placeholderTextColor={colors.text3} style={[styles.descriptionInput, { color: colors.text }]}
+                accessibilityLabel={t("Descrição")} />
             </View>
           ) : (
             <Pressable onPress={() => setDescription(task.description)} style={styles.grow} accessibilityRole="button" accessibilityHint={t("Editar descrição")}>
-              {task.description.trim()
-                ? <Markdown>{task.description}</Markdown>
-                : <Text style={[styles.placeholder, { color: colors.text2 }]}>{t("Descrição")}</Text>}
+              <Markdown>{task.description}</Markdown>
             </Pressable>
           )}
-        </View>
+        </View>}
 
-        <View style={[styles.row, { borderTopColor: colors.line }]}>
+        <View style={styles.row}>
           <NativeHost matchContents>
             <Menu label={<LinkLabel icon={task.projectId === app.me.inboxProjectId ? "tray" : "number"} text={projectName} color={colors.text}
               iconColor={task.projectId === app.me.inboxProjectId ? colors.p3 : colors.text2} />}>
@@ -259,9 +303,10 @@ function Detail({ task }: { task: TaskDetail }) {
           )}
         </View>
 
-        <View style={[styles.row, { borderTopColor: colors.line }]}>
+        <View style={[styles.separator, { backgroundColor: colors.line }]} />
+        <View style={styles.row}>
           <NativeHost matchContents>
-            <Menu label={<LinkLabel icon="calendar" text={task.dueDate ? dateLabel(task.dueDate, app.reference) : t("Data")}
+            <Menu label={<LinkLabel icon="calendar" text={task.dueDate ? dateLabel(task.dueDate, app.reference) : t("Vencimento")}
               color={tone?.color ?? colors.text2} />}>
               {quickDates.map((item) => <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => app.reschedule(task, item.date)} />)}
               <Button label={t("Escolher data…")} systemImage="calendar" onPress={() => choose("date")} />
@@ -297,6 +342,11 @@ function Detail({ task }: { task: TaskDetail }) {
         <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
           <SwiftScrollView axes="horizontal" showsIndicators={false}>
             <HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 2 })]}>
+              {description === null && !task.description.trim() && (
+                <Button onPress={() => setDescription("")} modifiers={[buttonStyle("plain")]}>
+                  <PillLabel icon="text.alignleft" text={t("Descrição")} />
+                </Button>
+              )}
               <PillMenu icon="flag" iconColor={priorityColor(colors, task.priority)} tone={priorityTone}
                 text={task.priority < 4 ? `P${task.priority}` : t("Prioridade")}>
                 <Picker selection={task.priority} onSelectionChange={(value: number) => app.setPriority(task, value as 1 | 2 | 3 | 4)}>
@@ -327,32 +377,62 @@ function Detail({ task }: { task: TaskDetail }) {
                 </Section>
                 <Button label={t("Nova etiqueta")} systemImage="plus" onPress={() => void newLabel()} />
               </PillMenu>
+              {hasAttachments && (
+                <PillMenu icon="paperclip" text={t("Anexar")}>
+                  <Button label={t("Gravar áudio")} systemImage="mic" onPress={() => setRecording(true)} />
+                  <Button label={t("Arquivo")} systemImage="doc" onPress={() => void pickFiles()} />
+                </PillMenu>
+              )}
             </HStack>
           </SwiftScrollView>
         </NativeHost>
       </View>
 
+      {task.recurrenceRule && <TaskHistory key={`history:${task.id}`} taskId={task.id} frequency={task.recurrenceRule.frequency} />}
       {(!done || task.children.length > 0) && (
         <View style={styles.subs}>
           <View style={styles.subsHead}>
             <Text style={[styles.subsTitle, { color: colors.text }]} accessibilityRole="header">{t("Subtarefas")}</Text>
             {task.subtasks.total > 0 && <Text style={[styles.subsCount, { color: colors.text2 }]}>{task.subtasks.completed}/{task.subtasks.total}</Text>}
-          </View>
-          <View style={[styles.card, styles.list, { backgroundColor: colors.surfaceRaised, borderColor: colors.line }]}>
-            {task.children.map((child, index) => (
-              <TaskRow key={child.id} task={child} reference={app.reference} first={index === 0} onOpen={open} />
-            ))}
+            <View style={styles.grow} />
+            {task.children.length > 0 && (
+              <Pressable onPress={() => setSubsOpen(!subsOpen)} hitSlop={10} accessibilityRole="button"
+                accessibilityLabel={subsOpen ? t("Recolher seção") : t("Expandir seção")} style={styles.subsAction}>
+                <SymbolView name={subsOpen ? "chevron.down" : "chevron.right"} size={17} weight="medium" tintColor={colors.text2} />
+              </Pressable>
+            )}
             {!done && !task.recurrence && (
-              <View style={[styles.addRow, task.children.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
-                <SymbolView name="plus" size={15} weight="semibold" tintColor={colors.accentText} />
-                <TextInput value={subtask} onChangeText={setSubtask} placeholder={t("Adicionar subtarefa")} placeholderTextColor={colors.text2}
-                  returnKeyType="done" submitBehavior="submit" onSubmitEditing={addSubtask}
-                  style={[styles.addInput, { color: colors.text }]} accessibilityLabel={t("Adicionar subtarefa")} />
-              </View>
+              <Pressable onPress={() => { setSubsOpen(true); subtaskField.current?.focus(); }} hitSlop={10} accessibilityRole="button"
+                accessibilityLabel={t("Adicionar subtarefa")} style={styles.subsAction}>
+                <SymbolView name="plus" size={19} weight="medium" tintColor={colors.text2} />
+              </Pressable>
             )}
           </View>
+          {subsOpen && task.children.length > 0 && (
+            <View style={[styles.card, styles.list, { backgroundColor: colors.surfaceRaised }]}>
+              {task.children.map((child, index) => (
+                <TaskRow key={child.id} task={child} reference={app.reference} first={index === 0} onOpen={open} />
+              ))}
+            </View>
+          )}
+          {!done && !task.recurrence && (
+            <View style={[styles.addRow, { backgroundColor: colors.surfaceRaised }]}>
+              <SymbolView name="plus" size={17} weight="medium" tintColor={colors.text2} />
+              <TextInput spellCheck={spellcheck} ref={subtaskField} value={subtask} onChangeText={setSubtask} placeholder={t("Adicionar subtarefa")}
+                placeholderTextColor={colors.text2} selectionColor={colors.accent}
+                returnKeyType="done" submitBehavior="submit" onSubmitEditing={addSubtask}
+                style={[styles.addInput, { color: colors.text }]} accessibilityLabel={t("Adicionar subtarefa")} />
+            </View>
+          )}
           {task.recurrence && <Text style={[styles.hint, { color: colors.text2 }]}>{t("Tarefas recorrentes não recebem subtarefas.")}</Text>}
         </View>
+      )}
+
+      {hasAttachments && <TaskAttachmentsSection task={task} />}
+      <TaskComments key={`comments:${task.id}`} task={task} />
+      {hasAttachments && (
+        <AudioRecorderModal open={recording} maxBytes={attachmentLimits().maxBytes} onClose={() => setRecording(false)}
+          onRecorded={(file) => attachFiles(task.id, [file])} onPickFile={() => void pickFiles()} />
       )}
     </View>
   );
@@ -362,9 +442,8 @@ const styles = StyleSheet.create({
   center: { height: 160, alignItems: "center", justifyContent: "center" },
   body: { paddingHorizontal: 16, paddingTop: 12, gap: 20 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  crumb: { flex: 1, textAlign: "center", fontFamily: fonts.medium, fontSize: 13 },
-  card: { borderWidth: 1, borderRadius: 18 },
-  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
+  card: { borderRadius: 28 },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", gap: 14, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 },
   check: { paddingTop: 4 },
   ring: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   title: { flex: 1, fontFamily: fonts.medium, fontSize: 20, lineHeight: 27, padding: 0 },
@@ -373,19 +452,18 @@ const styles = StyleSheet.create({
   rowIcon: { width: 20, height: 20, marginTop: 1 },
   grow: { flex: 1, minWidth: 0 },
   descriptionInput: { fontFamily: fonts.text, fontSize: 15, lineHeight: 22, minHeight: 88, padding: 0, textAlignVertical: "top" },
-  describeActions: { flexDirection: "row", justifyContent: "flex-end", gap: 20, paddingTop: 8 },
-  placeholder: { fontFamily: fonts.text, fontSize: 15, lineHeight: 22 },
-  link: { fontFamily: fonts.semibold, fontSize: 15 },
-  row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 48, marginHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 52, marginHorizontal: 18 },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: 50, marginRight: 18 },
   linkText: { fontFamily: fonts.text, fontSize: 16 },
   picker: { marginHorizontal: 16 },
-  chips: { marginTop: 6, marginBottom: 16 },
+  chips: { marginTop: 8, marginBottom: 18 },
   subs: { gap: 8 },
-  subsHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 },
+  subsHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 6, paddingRight: 2 },
+  subsAction: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   subsTitle: { fontFamily: fonts.bold, fontSize: 17 },
   subsCount: { fontFamily: fonts.text, fontSize: 14 },
   list: { overflow: "hidden" },
-  addRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, minHeight: 48 },
-  addInput: { flex: 1, fontFamily: fonts.text, fontSize: 15, paddingVertical: 12 },
+  addRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, minHeight: 52, borderRadius: 999 },
+  addInput: { flex: 1, fontFamily: fonts.medium, fontSize: 16, paddingVertical: 14 },
   hint: { fontFamily: fonts.text, fontSize: 13, paddingHorizontal: 4 },
 });

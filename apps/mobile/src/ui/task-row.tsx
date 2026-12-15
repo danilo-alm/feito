@@ -1,16 +1,17 @@
-import { ContextMenu, RNHostView } from "@expo/ui/swift-ui";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { memo, useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useState, type ReactNode } from "react";
+import { Animated, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { requireNativeView } from "expo";
+import { Text } from "./text";
 import type { TaskItem } from "@feito/core/types";
 import { daysBetween, dueLabel, formatTime, recurrenceLabel } from "@feito/ui/client/dates";
 import { useApp } from "../app-context";
 import { IconCheck, IconDay, IconInbox, IconRepeat } from "./icons";
-import { NativeHost } from "./native-host";
 import { useT } from "./i18n";
 import { MarkdownExcerpt } from "./markdown";
-import { TaskMenuItems } from "./task-menu";
+import { pressSwallowed, useDragRow, useLeavingRow } from "./task-drag";
+import { useTaskRowMenu, type NativeMenuItem } from "./task-menu";
 import { fonts, priorityColor, useColors, type Colors } from "./theme";
 
 type Props = {
@@ -21,6 +22,9 @@ type Props = {
   /** Shows only the time of the due date, as the days of Upcoming do. */
   timeOnly?: boolean;
   first?: boolean;
+  classic?: boolean;
+  /** The section the row is listed in, inside a `TaskDragProvider`: holding the row drags it. */
+  sectionId?: string | null;
   onOpen: (task: TaskItem) => void;
 };
 
@@ -31,7 +35,7 @@ function ringStyle(colors: Colors, priority: TaskItem["priority"]) {
   return { borderColor: color, backgroundColor: fill, borderWidth: priority <= 2 ? 2.5 : priority === 3 ? 2 : 1.5 };
 }
 
-function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Props & { width?: number }) {
+function Row({ task, reference, showOrigin, timeOnly, first, classic, onOpen, width }: Omit<Props, "sectionId"> & { width?: number }) {
   const app = useApp();
   const colors = useColors();
   const t = useT();
@@ -46,9 +50,11 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
   const level = task.priority < 4 ? t("prioridade {0}", [task.priority]) : t("sem prioridade");
   const label = `${done ? t("Reabrir") : t("Concluir")} “${task.title}”, ${level}`;
   const ticked = checking || done;
+  const backgroundColor = classic ? colors.bg : colors.surface;
+  const divider = { borderColor: colors.line };
 
   function toggle() {
-    if (checking) return;
+    if (checking || pressSwallowed()) return;
     if (done) { app.reopen(task); return; }
     setChecking(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -56,20 +62,26 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
     setTimeout(() => app.complete(task), 220);
   }
 
-  const meta = !!(due || task.recurrence || (showOrigin && task.origin) || task.subtasks.total || task.labels.length || task.attachmentCount);
+  const meta = !!(due || task.recurrence || (showOrigin && task.origin) || task.subtasks.total || task.labels.length);
   return (
-    <View style={[styles.row, { backgroundColor: colors.surface, width }, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+    <View style={[styles.row, { backgroundColor, width }, divider, classic ? styles.classic : !first && styles.divider]}>
       <Pressable onPress={toggle} hitSlop={10} accessibilityRole="checkbox" accessibilityLabel={label}
         accessibilityState={{ checked: ticked }} style={styles.check}>
         <View style={[styles.ring, ringStyle(colors, task.priority), ticked && { backgroundColor: color, borderColor: color }]}>
-          {ticked && <IconCheck size={12} color={colors.surface} strokeWidth={3} />}
+          {ticked && <IconCheck size={12} color={backgroundColor} strokeWidth={3} />}
         </View>
       </Pressable>
-      <Pressable onPress={() => onOpen(task)} style={({ pressed }) => [styles.body, pressed && { opacity: 0.6 }]}
+      <Pressable onPress={() => { if (!pressSwallowed()) onOpen(task); }} style={({ pressed }) => [styles.body, pressed && { opacity: 0.6 }]}
         accessibilityRole="button" accessibilityHint={t("Abrir detalhes")}>
         <Text style={[styles.title, { color: done ? colors.text3 : colors.text },
           task.priority === 1 && !done && { fontFamily: fonts.semibold }, done && styles.struck]}>
           {task.title}
+          {task.attachmentCount > 0 && (
+            <Text style={[styles.metaText, { color: colors.text2 }]}
+              accessibilityLabel={t(task.attachmentCount === 1 ? "1 anexo" : "{0} anexos", [task.attachmentCount])}>
+              {`  📎︎ ${task.attachmentCount}`}
+            </Text>
+          )}
         </Text>
         {!!task.descriptionExcerpt && (
           <MarkdownExcerpt style={{ ...styles.description, color: colors.text2 }}>{task.descriptionExcerpt}</MarkdownExcerpt>
@@ -94,12 +106,6 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
                 <Text style={[styles.metaText, { color: colors.text2 }]}>{task.subtasks.completed}/{task.subtasks.total}</Text>
               </View>
             )}
-            {task.attachmentCount > 0 && (
-              <View style={styles.metaItem}>
-                <SymbolView name="paperclip" size={12} tintColor={colors.text2} />
-                <Text style={[styles.metaText, { color: colors.text2 }]}>{task.attachmentCount}</Text>
-              </View>
-            )}
             {task.labels.map((item) => (
               <View key={item.id} style={styles.metaItem}>
                 <SymbolView name="tag" size={11} tintColor={colors.text2} />
@@ -121,38 +127,60 @@ function Row({ task, reference, showOrigin, timeOnly, first, onOpen, width }: Pr
   );
 }
 
-/** A task in a list. Touching and holding it opens the system context menu with the task's actions. */
-export const TaskRow = memo(function TaskRow(props: Props) {
-  // The hosted row takes its size from its own content, so it gets the list's width explicitly.
-  const [width, setWidth] = useState<number>();
-  if (Platform.OS !== "ios") return <Row {...props} />;
-  if (width === undefined) {
-    return <View style={styles.host} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}><Row {...props} /></View>;
-  }
+/** The lifted copy of a row while it is dragged. */
+export function TaskRowPreview(props: Omit<Props, "onOpen" | "sectionId"> & { width: number }) {
+  const colors = useColors();
   return (
-    <View style={styles.host} onLayout={(event) => {
-      const next = event.nativeEvent.layout.width;
-      if (Math.abs(next - width) > 0.5) setWidth(next);
-    }}>
-    <NativeHost matchContents={{ vertical: true }} style={styles.host}>
-      <ContextMenu>
-        <ContextMenu.Items>
-          <TaskMenuItems task={props.task} onOpen={() => props.onOpen(props.task)} />
-        </ContextMenu.Items>
-        <ContextMenu.Trigger>
-          <RNHostView matchContents={{ vertical: true }}>
-            <Row {...props} width={width} />
-          </RNHostView>
-        </ContextMenu.Trigger>
-      </ContextMenu>
-    </NativeHost>
+    <View style={[styles.preview, { borderColor: colors.lineStrong }]}>
+      <Row {...props} first onOpen={() => undefined} />
     </View>
+  );
+}
+
+type MenuEvent = { nativeEvent: { id: string } };
+type PointEvent = { nativeEvent: { x: number; y: number; dropped?: boolean } };
+/** `modules/task-row`: the system context menu and drag of the row, which share one touch. */
+const NativeTaskRow = Platform.OS === "ios" ? requireNativeView<{
+  menu: NativeMenuItem[];
+  dragEnabled: boolean;
+  onMenuAction: (event: MenuEvent) => void;
+  onDragBegin: (event: PointEvent) => void;
+  onDragMove: (event: PointEvent) => void;
+  onDragEnd: (event: PointEvent) => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}>("FeitoTaskRow") : null;
+
+/**
+ * A task in a list. Touching and holding it lifts it and opens the system context menu with the task's
+ * actions; inside a `TaskDragProvider`, moving the finger, before the menu opens or after, drags it instead.
+ */
+export const TaskRow = memo(function TaskRow(props: Props) {
+  const drag = useDragRow(props.task, props.sectionId);
+  const leaving = useLeavingRow(drag.dragging);
+  const { menu, onAction } = useTaskRowMenu(props.task, () => props.onOpen(props.task));
+  const native = drag.native;
+  return (
+    <Animated.View ref={drag.ref} collapsable={false} style={[styles.host, leaving]} {...drag.touch}>
+      {NativeTaskRow ? (
+        <NativeTaskRow menu={menu} dragEnabled={!!native && props.task.status === "active"} style={styles.host}
+          onMenuAction={({ nativeEvent }) => onAction(nativeEvent.id)}
+          onDragBegin={({ nativeEvent }) => native?.onDragBegin(nativeEvent)}
+          onDragMove={({ nativeEvent }) => native?.onDragMove(nativeEvent)}
+          onDragEnd={({ nativeEvent }) => native?.onDragEnd(nativeEvent, !!nativeEvent.dropped)}>
+          <Row {...props} />
+        </NativeTaskRow>
+      ) : <Row {...props} />}
+    </Animated.View>
   );
 });
 
 const styles = StyleSheet.create({
   host: { alignSelf: "stretch" },
+  preview: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   row: { flexDirection: "row", gap: 12, padding: 12 },
+  classic: { paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
   check: { width: 24, height: 24, alignItems: "center", justifyContent: "center", marginTop: -1 },
   ring: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 1 },

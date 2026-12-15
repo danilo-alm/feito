@@ -1,78 +1,141 @@
-import { Button, ColorPicker, HStack, Image, Popover, Text as SwiftText, VStack, ZStack } from "@expo/ui/swift-ui";
-import {
-  accessibilityLabel, background, buttonStyle, disabled, font, foregroundStyle, frame, labelsHidden, padding, shapes,
-} from "@expo/ui/swift-ui/modifiers";
+import { ColorPicker, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
+import { accessibilityLabel, disabled, labelsHidden, pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import { ACCENTS, isHexAccent, type Accent, type DarkTheme, type HexAccent, type LightTheme, type PresetAccent } from "@feito/core/types";
 import {
   chosenAccent, chosenDark, chosenLight, darkThemes, isFeitoTheme, isLightTheme, lightThemes, themeName, type ThemeName,
 } from "@feito/ui/client/themes";
+import { setAmbience, useAmbience } from "../data/ambience";
+import type { TitleFont } from "@feito/ui/client/ambience";
 import { setDeviceSettings, useDeviceSettings } from "../data/device-settings";
+import { useSettingsStack } from "../routes";
 import { useT } from "./i18n";
 import { NativeHost } from "./native-host";
-import { SettingsRow, Toggle } from "./settings-rows";
+import { Segmented, SettingsGroup, SettingsLinkRow, SettingsRow } from "./settings-rows";
 import { fonts, themeColors, useColors, useThemeName } from "./theme";
 import { THEMES } from "./themes.generated";
 
-/** `ThemeSettings` of the web: follow the system with a light and a dark theme, or keep one theme. */
-export function ThemeSettings() {
+/**
+ * Aparência: a preview of the two themes, the theme mode, the accent and the title font. As on the web,
+ * these choices stay on this device; the lists of themes open on pages of their own.
+ */
+export function AppearanceSettings() {
   const t = useT();
-  const colors = useColors();
+  const stack = useSettingsStack();
   const settings = useDeviceSettings();
+  const ambience = useAmbience();
+  const colors = useColors();
   const current = useThemeName();
-  const follow = settings.theme === "system";
-  const pickFixed = (theme: ThemeName) => setDeviceSettings(isLightTheme(theme)
-    ? { theme: "light", lightTheme: theme }
-    : { theme: "dark", darkTheme: theme as DarkTheme });
+  const light = chosenLight(settings);
+  const dark = chosenDark(settings);
+  const setMode = (mode: "system" | "light" | "dark") => setDeviceSettings({ theme: mode });
   return (
     <>
-      <SettingsRow first label={t("Seguir o sistema")} hint={t("Usa um tema quando o sistema estiver claro e outro quando estiver escuro.")}
-        control={<Toggle on={follow} label={t("Seguir o sistema")}
-          onChange={(on) => setDeviceSettings({ theme: on ? "system" : isLightTheme(current) ? "light" : "dark" })} />}
-        extra={follow ? (
-          <View style={styles.groups}>
-            <GroupHeading icon="sun.max" label={t("Quando o sistema estiver claro")} color={colors.text2} />
-            <ThemeGrid themes={lightThemes} value={chosenLight(settings)}
-              onPick={(theme) => setDeviceSettings({ lightTheme: theme as LightTheme })} />
-            <GroupHeading icon="moon" label={t("Quando o sistema estiver escuro")} color={colors.text2} />
-            <ThemeGrid themes={darkThemes} value={chosenDark(settings)}
-              onPick={(theme) => setDeviceSettings({ darkTheme: theme as DarkTheme })} />
-          </View>
+      <View style={[styles.previews, { backgroundColor: colors.surface, borderColor: colors.line }]}
+        accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <MiniToday theme={light} />
+        <MiniToday theme={dark} />
+      </View>
+      <SettingsGroup title={t("Tema")}>
+        <View style={styles.segment}>
+          <Segmented label={t("Tema")} value={settings.theme}
+            options={[{ value: "system", label: t("Sistema") }, { value: "light", label: t("Claro") }, { value: "dark", label: t("Escuro") }]}
+            onChange={setMode} />
+        </View>
+        {settings.theme === "system" ? (
+          <>
+            <SettingsLinkRow leading={<Swatch theme={light} />} label={t("Quando claro")} value={themeName(light, t)}
+              onPress={() => stack.push("Section", { section: "tema-claro" })} />
+            <SettingsLinkRow leading={<Swatch theme={dark} />} label={t("Quando escuro")} value={themeName(dark, t)}
+              onPress={() => stack.push("Section", { section: "tema-escuro" })} />
+          </>
         ) : (
-          <View style={styles.groups}>
-            <ThemeGrid themes={[...lightThemes, ...darkThemes]} value={current} onPick={pickFixed} />
-          </View>
-        )} />
+          <SettingsLinkRow leading={<Swatch theme={current} />} label={t("Tema")} value={themeName(current, t)}
+            onPress={() => stack.push("Section", { section: "tema" })} />
+        )}
+      </SettingsGroup>
       <AccentPicker theme={current} value={chosenAccent(settings)} />
+      <SettingsGroup title={t("Texto")} footer={t("Estas escolhas ficam só neste iPhone.")}>
+        <SettingsRow first label={t("Fonte")} hint={t("Aconchegante e Clássica mudam só os títulos. A OpenDyslexic vale para todo o texto.")} control={(
+          <NativeHost matchContents>
+            <Picker selection={ambience.titleFont} modifiers={[pickerStyle("menu"), tint(colors.text2)]}
+              onSelectionChange={(titleFont: TitleFont) => setAmbience({ titleFont })}>
+              <SwiftText modifiers={[tag("cozy")]}>{t("Aconchegante")}</SwiftText>
+              <SwiftText modifiers={[tag("classic")]}>{t("Clássica")}</SwiftText>
+              <SwiftText modifiers={[tag("dyslexic")]}>OpenDyslexic</SwiftText>
+            </Picker>
+          </NativeHost>
+        )} />
+      </SettingsGroup>
     </>
   );
 }
 
-function GroupHeading({ icon, label, color }: { icon: "sun.max" | "moon"; label: string; color: string }) {
+/** The Today list in miniature, painted with a theme's own tokens. */
+function MiniToday({ theme }: { theme: ThemeName }) {
+  const tokens = THEMES[theme];
+  const accent = themeColors(theme, chosenAccent(useDeviceSettings())).accent;
   return (
-    <View style={styles.groupHeading} accessibilityRole="header">
-      <NativeHost matchContents>
-        <Image systemName={icon} size={15} modifiers={[foregroundStyle(color)]} />
-      </NativeHost>
-      <Text style={[styles.groupLabel, { color }]}>{label}</Text>
+    <View style={[styles.mini, { backgroundColor: tokens.bg, borderColor: tokens.line }]}>
+      <Text style={[styles.miniTitle, { color: tokens.text }]}>Hoje</Text>
+      {[tokens.p1, tokens.p2, tokens.p3].map((tone, index) => (
+        <View key={index} style={styles.miniRow}>
+          <View style={[styles.miniCheck, { borderColor: tone }]} />
+          <View style={[styles.miniLine, { backgroundColor: tokens.lineStrong }, index === 2 && { flex: 0.6 }]} />
+        </View>
+      ))}
+      <View style={[styles.miniAdd, { backgroundColor: accent }]} />
     </View>
   );
 }
 
-const CARD_MIN = 88;
-const GAP_X = 10;
-
-/** `.theme-grid` on a phone: as many 88-point columns as fit, the cards stretched to fill the row. */
-function ThemeGrid({ themes, value, onPick }: { themes: readonly ThemeName[]; value: ThemeName; onPick: (theme: ThemeName) => void }) {
-  const [width, setWidth] = useState(0);
-  const columns = Math.max(1, Math.floor((width + GAP_X) / (CARD_MIN + GAP_X)));
-  const cardWidth = width ? (width - (columns - 1) * GAP_X) / columns : 0;
+/** A small square of a theme: its background, sidebar and accent. */
+function Swatch({ theme }: { theme: ThemeName }) {
+  const tokens = THEMES[theme];
   return (
-    <View style={styles.grid} accessibilityRole="radiogroup" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-      {cardWidth > 0 && themes.map((theme) => (
-        <ThemeCard key={theme} theme={theme} width={cardWidth} checked={theme === value} onPick={() => onPick(theme)} />
-      ))}
+    <View style={[styles.swatch, { backgroundColor: tokens.bg, borderColor: tokens.lineStrong }]}>
+      <View style={{ width: 7, backgroundColor: tokens.sidebar }} />
+      <View style={[styles.swatchDot, { backgroundColor: tokens.accent }]} />
+    </View>
+  );
+}
+
+/** Quando claro, Quando escuro or Tema: every theme of that kind as a card, two to a row. */
+export function ThemePage({ mode }: { mode?: "light" | "dark" }) {
+  const t = useT();
+  const settings = useDeviceSettings();
+  const current = useThemeName();
+  const themes = mode === "light" ? lightThemes : mode === "dark" ? darkThemes : [...lightThemes, ...darkThemes];
+  const value = mode === "light" ? chosenLight(settings) : mode === "dark" ? chosenDark(settings) : current;
+  const pick = (theme: ThemeName) => setDeviceSettings(mode === "light" ? { lightTheme: theme as LightTheme }
+    : mode === "dark" ? { darkTheme: theme as DarkTheme }
+      : isLightTheme(theme) ? { theme: "light", lightTheme: theme } : { theme: "dark", darkTheme: theme as DarkTheme });
+  const footer = mode === "light" ? t("Toque e o app muda na hora, sem fechar a página. O tema escuro fica em “Quando escuro”.")
+    : mode === "dark" ? t("Toque e o app muda na hora, sem fechar a página. O tema claro fica em “Quando claro”.")
+      : t("Toque e o app muda na hora, sem fechar a página.");
+  return <ThemeGrid themes={themes} value={value} onPick={pick} footer={footer} />;
+}
+
+const GAP_X = 12;
+
+/** `.theme-grid` on a phone: two columns of theme cards. */
+function ThemeGrid({ themes, value, onPick, footer }: {
+  themes: readonly ThemeName[]; value: ThemeName; onPick: (theme: ThemeName) => void; footer: string;
+}) {
+  const colors = useColors();
+  const [width, setWidth] = useState(0);
+  const cardWidth = width ? (width - GAP_X) / 2 : 0;
+  return (
+    <View style={styles.gridPage}>
+      <View style={styles.grid} accessibilityRole="radiogroup" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+        {cardWidth > 0 && themes.map((theme) => (
+          <ThemeCard key={theme} theme={theme} width={cardWidth} checked={theme === value} onPick={() => onPick(theme)} />
+        ))}
+      </View>
+      <Text style={[styles.footer, { color: colors.text2 }]}>{footer}</Text>
     </View>
   );
 }
@@ -86,31 +149,29 @@ function ThemeCard({ theme, width, checked, onPick }: { theme: ThemeName; width:
   return (
     <Pressable onPress={onPick} accessibilityRole="radio" accessibilityState={{ checked }} accessibilityLabel={name}
       style={[styles.card, { width }]}>
-      <View>
-        {checked ? (
-          <>
-            <View style={[styles.ring, styles.ringOuter, { borderColor: tokens.focus }]} />
-            <View style={[styles.ring, styles.ringInner, { borderColor: tokens.surface }]} />
-          </>
-        ) : <View style={[styles.ring, styles.ringIdle, { borderColor: tokens.line }]} />}
-        <View style={[styles.preview, { backgroundColor: tokens.bg }]}>
-          <View style={[styles.side, { backgroundColor: tokens.sidebar }]}>
-            <View style={[styles.sideAccent, { backgroundColor: tokens.accent }]} />
-            <View style={[styles.sideItem, { backgroundColor: tokens.lineStrong }]} />
-            <View style={[styles.sideItem, { backgroundColor: tokens.lineStrong }]} />
-          </View>
-          <View style={styles.main}>
-            <View style={[styles.title, { backgroundColor: tokens.text }]} />
-            {[tokens.projVioleta, tokens.projAmbar, tokens.projTurquesa].map((tone) => (
-              <View key={tone} style={styles.row}>
-                <View style={[styles.check, { borderColor: tone }]} />
-                <View style={[styles.bar, { backgroundColor: tokens.line }]} />
-              </View>
-            ))}
-          </View>
+      <View style={[styles.preview, { backgroundColor: tokens.bg, borderColor: checked ? colors.accent : tokens.line },
+        checked && styles.previewOn]}>
+        <View style={[styles.side, { backgroundColor: tokens.sidebar }]}>
+          <View style={[styles.sideAccent, { backgroundColor: tokens.accent }]} />
+          <View style={[styles.sideItem, { backgroundColor: tokens.lineStrong }]} />
+          <View style={[styles.sideItem, { backgroundColor: tokens.lineStrong }]} />
         </View>
+        <View style={styles.main}>
+          <View style={[styles.title, { backgroundColor: tokens.text }]} />
+          {[tokens.p1, tokens.p2, tokens.p3].map((tone, index) => (
+            <View key={index} style={styles.row}>
+              <View style={[styles.check, { borderColor: tone }]} />
+              <View style={[styles.bar, { backgroundColor: tokens.line }]} />
+            </View>
+          ))}
+        </View>
+        {checked && (
+          <View style={[styles.badge, { backgroundColor: colors.accent }]}>
+            <SymbolView name="checkmark" size={10} weight="bold" tintColor={colors.onAccent} />
+          </View>
+        )}
       </View>
-      <Text style={[styles.name, { color: colors.text, fontFamily: checked ? fonts.bold : fonts.text }]}>{name}</Text>
+      <Text style={[styles.name, { color: colors.text, fontFamily: checked ? fonts.semibold : fonts.text }]} numberOfLines={1}>{name}</Text>
     </Pressable>
   );
 }
@@ -138,97 +199,72 @@ const ACCENT_NAMES: Record<PresetAccent, string> = {
   graphite: "Grafite",
 };
 const PRESETS = ACCENTS.filter((accent) => accent !== "graphite");
-const COLUMNS = 5;
 
 /**
- * `AccentPicker` of the web: the presets in a popover grid of five, as there, with the system color
- * picker in place of the web's own editor for a custom color. Only the Feito themes take an accent.
+ * `AccentPicker` of the web as a wrap of dots, all in sight, with the system color well in place of the
+ * web's own editor for a custom color. Only the Feito themes take an accent.
  */
 function AccentPicker({ theme, value }: { theme: ThemeName; value: Accent }) {
   const t = useT();
   const colors = useColors();
-  const [open, setOpen] = useState(false);
   const enabled = isFeitoTheme(theme);
   const custom = isHexAccent(value);
   const swatch = (accent: Accent) => themeColors(theme, accent).accent;
-  const label = custom ? value.toUpperCase() : t(ACCENT_NAMES[value]);
-  const pick = (accent: Accent) => {
-    setOpen(false);
-    if (accent !== value) setDeviceSettings({ accent });
-  };
-  const cells: (PresetAccent | "custom")[] = [...PRESETS, "custom"];
-  const rows = Array.from({ length: Math.ceil(cells.length / COLUMNS) }, (_, row) => cells.slice(row * COLUMNS, row * COLUMNS + COLUMNS));
   return (
-    <SettingsRow label={t("Cor de destaque")}
-      hint={enabled ? t("Personaliza botões, itens ativos e indicadores de foco.") : t("O tema atual usa uma cor de destaque própria.")}
-      control={(
-        <NativeHost matchContents>
-          <Popover isPresented={enabled && open} onIsPresentedChange={setOpen} arrowEdge="bottom">
-            <Popover.Trigger>
-              <Button onPress={() => setOpen(true)} modifiers={[buttonStyle("plain"), disabled(!enabled), accessibilityLabel(`${t("Cor de destaque")}: ${label}`)]}>
-                <HStack spacing={8} modifiers={[padding({ vertical: 6 })]}>
-                  <Image systemName="circle.fill" size={16} modifiers={[foregroundStyle(enabled ? colors.accent : THEMES[theme].accent)]} />
-                  {enabled ? (
-                    <>
-                      <SwiftText modifiers={[font({ family: "Inter", size: 15 }), foregroundStyle(colors.accentText)]}>{label}</SwiftText>
-                      <Image systemName="chevron.up.chevron.down" size={12} modifiers={[foregroundStyle(colors.accentText)]} />
-                    </>
-                  ) : <Image systemName="lock" size={13} modifiers={[foregroundStyle(colors.text3)]} />}
-                </HStack>
-              </Button>
-            </Popover.Trigger>
-            <Popover.Content>
-              <VStack spacing={4} modifiers={[padding({ all: 10 })]}>
-                {rows.map((row, index) => (
-                  <HStack key={index} spacing={4}>
-                    {row.map((accent) => accent === "custom" ? (
-                      <ZStack key={accent} modifiers={[frame({ width: 44, height: 44 }),
-                        background(custom ? colors.accentSoft : "transparent", shapes.roundedRectangle({ cornerRadius: 10 }))]}>
-                        <ColorPicker selection={custom ? value : colors.accent} supportsOpacity={false}
-                          modifiers={[labelsHidden(), accessibilityLabel(t("Cor personalizada"))]}
-                          onSelectionChange={(color) => setDeviceSettings({ accent: color.slice(0, 7).toLowerCase() as HexAccent })} />
-                      </ZStack>
-                    ) : (
-                      <Button key={accent} onPress={() => pick(accent)}
-                        modifiers={[buttonStyle("plain"), accessibilityLabel(t(ACCENT_NAMES[accent]))]}>
-                        <ZStack modifiers={[frame({ width: 44, height: 44 }),
-                          background(accent === value ? colors.accentSoft : "transparent", shapes.roundedRectangle({ cornerRadius: 10 }))]}>
-                          <Image systemName="circle.fill" size={26} modifiers={[foregroundStyle(swatch(accent))]} />
-                          {accent === value && (
-                            <Image systemName="checkmark" size={12} modifiers={[font({ weight: "bold", size: 12 }),
-                              foregroundStyle(themeColors(theme, accent).onAccent)]} />
-                          )}
-                        </ZStack>
-                      </Button>
-                    ))}
-                  </HStack>
-                ))}
-              </VStack>
-            </Popover.Content>
-          </Popover>
-        </NativeHost>
-      )} />
+    <SettingsGroup title={t("Cor de destaque")} footer={enabled
+      ? t("Botões, itens ativos e foco. Vale nos temas Feito; o + abre o seletor de cores do iOS.")
+      : t("O tema atual usa uma cor de destaque própria.")}>
+      <View style={[styles.dots, !enabled && { opacity: 0.4 }]} accessibilityRole="radiogroup" accessibilityLabel={t("Cor de destaque")}>
+        {PRESETS.map((accent) => {
+          const on = enabled && accent === value;
+          return (
+            <Pressable key={accent} disabled={!enabled} onPress={() => setDeviceSettings({ accent })} hitSlop={4}
+              accessibilityRole="radio" accessibilityLabel={t(ACCENT_NAMES[accent])} accessibilityState={{ checked: on, disabled: !enabled }}
+              style={[styles.dotRing, { borderColor: on ? colors.text : "transparent" }]}>
+              <View style={[styles.dot, { backgroundColor: swatch(accent) }]} />
+            </Pressable>
+          );
+        })}
+        <View style={[styles.dotRing, { borderColor: enabled && custom ? colors.text : "transparent" }]}>
+          <NativeHost matchContents>
+            <ColorPicker selection={custom ? value : colors.accent} supportsOpacity={false}
+              modifiers={[labelsHidden(), disabled(!enabled), accessibilityLabel(t("Cor personalizada"))]}
+              onSelectionChange={(color) => setDeviceSettings({ accent: color.slice(0, 7).toLowerCase() as HexAccent })} />
+          </NativeHost>
+        </View>
+      </View>
+    </SettingsGroup>
   );
 }
 
 const styles = StyleSheet.create({
-  groups: { gap: 10, paddingTop: 4 },
-  groupHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
-  groupLabel: { fontFamily: fonts.semibold, fontSize: 13 },
-  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP_X, rowGap: 12 },
+  previews: { flexDirection: "row", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1 },
+  mini: { flex: 1, borderRadius: 10, borderWidth: 1, padding: 10, gap: 7 },
+  miniTitle: { fontFamily: fonts.title, fontSize: 15 },
+  miniRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  miniCheck: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+  miniLine: { flex: 1, height: 5, borderRadius: 3 },
+  miniAdd: { alignSelf: "flex-end", width: 18, height: 18, borderRadius: 9 },
+  segment: { paddingHorizontal: 14, paddingVertical: 12 },
+  swatch: { width: 22, height: 22, borderRadius: 6, borderWidth: 1, overflow: "hidden", flexDirection: "row" },
+  swatchDot: { width: 6, height: 6, borderRadius: 3, marginTop: 8, marginLeft: 2 },
+  dots: { flexDirection: "row", flexWrap: "wrap", gap: 10, padding: 14 },
+  dotRing: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  dot: { width: 28, height: 28, borderRadius: 14 },
+  gridPage: { gap: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP_X, rowGap: 16 },
   card: { gap: 6 },
-  ring: { position: "absolute" },
-  ringIdle: { top: -1, left: -1, right: -1, bottom: -1, borderRadius: 11, borderWidth: 1 },
-  ringInner: { top: -2, left: -2, right: -2, bottom: -2, borderRadius: 12, borderWidth: 2 },
-  ringOuter: { top: -4, left: -4, right: -4, bottom: -4, borderRadius: 14, borderWidth: 2 },
-  preview: { flexDirection: "row", height: 60, borderRadius: 10, overflow: "hidden" },
-  side: { width: "26%", gap: 4, paddingVertical: 8, paddingHorizontal: 5 },
-  sideAccent: { height: 6, borderRadius: 2 },
-  sideItem: { height: 4, borderRadius: 2 },
-  main: { flex: 1, gap: 5, paddingVertical: 8, paddingHorizontal: 7 },
-  title: { width: "50%", height: 5, borderRadius: 3 },
-  row: { flexDirection: "row", alignItems: "center", gap: 4 },
-  check: { width: 7, height: 7, borderRadius: 3.5, borderWidth: 1.5 },
-  bar: { flex: 1, height: 4, borderRadius: 2 },
-  name: { fontSize: 12, lineHeight: 16 },
+  preview: { flexDirection: "row", height: 84, borderRadius: 12, overflow: "hidden", borderWidth: 1 },
+  previewOn: { borderWidth: 2 },
+  side: { width: "26%", gap: 5, paddingVertical: 10, paddingHorizontal: 6 },
+  sideAccent: { height: 7, borderRadius: 2 },
+  sideItem: { height: 5, borderRadius: 2 },
+  main: { flex: 1, gap: 7, paddingVertical: 10, paddingHorizontal: 8 },
+  title: { width: "50%", height: 6, borderRadius: 3 },
+  row: { flexDirection: "row", alignItems: "center", gap: 5 },
+  check: { width: 9, height: 9, borderRadius: 4.5, borderWidth: 1.5 },
+  bar: { flex: 1, height: 5, borderRadius: 2.5 },
+  badge: { position: "absolute", top: 6, right: 6, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  name: { fontSize: 13, lineHeight: 17 },
+  footer: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, paddingHorizontal: 4 },
 });

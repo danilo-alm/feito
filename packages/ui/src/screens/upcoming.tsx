@@ -21,7 +21,8 @@ import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences";
 import { CalendarSkeleton, CalendarView } from "../components/calendar";
 import { AgendaLayout, AgendaViewMenu } from "../components/agenda-view";
-import { DayLoadBar, useWeekLoad, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
+import { DayLoadBar, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
+import { useWeekLoad } from "../client/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
 import { FreeDays, FreeWeek } from "../components/free-days";
 

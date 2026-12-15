@@ -1,5 +1,5 @@
 import { translate as t } from "@feito/ui/client/locale";
-import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { pendingLabel } from "@feito/ui/client/queue-labels";
 
 export const syncLabels = {
   local: "Espaço sem conta", syncing: "Sincronizando", current: "Sincronizado", offline: "Sem conexão",

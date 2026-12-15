@@ -22,7 +22,7 @@ import { UpdateNotice } from "./offline-status";
 import { syncLabels } from "./sync-labels";
 import { AccountQueue } from "./account-queue";
 import { browserSignOut } from "./sign-out";
-import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { pendingLabel } from "@feito/ui/client/queue-labels";
 
 const BrowserSettings = lazyScreen(async () => ({ default: (await import("./settings")).BrowserSettings }), () => <DeferredRouteSkeleton path="/settings" />);
 const BrowserAccount = lazyScreen(async () => ({ default: (await import("./settings")).BrowserAccount }), () => <DeferredRouteSkeleton path="/account" />);

@@ -8,7 +8,7 @@ import { Dialog } from "@feito/ui/components/ui";
 import { useApp } from "@feito/ui/components/app";
 import { desktop, saveLocalBackup } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
-import { pendingLabel } from "@feito/ui/components/sync-queue";
+import { pendingLabel } from "@feito/ui/client/queue-labels";
 import { SpaceQueue } from "./space-queue";
 import { serverName, type Confirm, type Usage } from "./space-storage";
 
