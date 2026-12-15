@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Divider, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Text as SwiftText, Toggle } from "@expo/ui/swift-ui";
 import { accessibilityLabel, background, buttonStyle, frame, padding, shapes, tag } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
-import type { CreateTask, Priority } from "@feito/core/types";
+import type { CreateTask, Frequency, Priority } from "@feito/core/types";
 import { api, errorMessage } from "@feito/ui/client/api";
 import { attachFiles, type PendingFile } from "@feito/ui/client/attachments";
 import { dueLabel, dueTone as dueToneOf } from "@feito/ui/client/dates";
@@ -58,6 +58,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
+  const [dueTime, setDueTime] = useState<string | null>(null);
+  const [frequency, setFrequency] = useState<Frequency | null>(null);
   const [deadline, setDeadline] = useState<string | null>(null);
   const [picking, setPicking] = useState<"date" | "deadline" | null>(null);
   const [priority, setPriority] = useState<Priority>(4);
@@ -78,6 +80,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     setTitle("");
     setDescription("");
     setDueDate(defaults?.dueDate ?? null);
+    setDueTime(null);
+    setFrequency(null);
     setDeadline(null);
     setPicking(null);
     setPriority(4);
@@ -126,7 +130,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const place = project?.name ?? t("Entrada");
     onCreate({
-      title: name, description: description.trim() ? description : undefined, priority, dueDate, deadline, projectId, sectionId,
+      title: name, description: description.trim() ? description : undefined, priority, dueDate, dueTime, deadline, projectId, sectionId,
+      recurrence: frequency ? { frequency, anchorDate: dueDate ?? app.reference, time: dueTime } : undefined,
       labelIds: labelIds.length ? labelIds : undefined,
     }).then((task) => {
       if (sent.files.length) attachFiles(task.id, sent.files);
@@ -169,7 +174,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const toggleLabel = (id: string, on: boolean) =>
     setLabelIds((current) => on ? [...new Set([...current, id])] : current.filter((item) => item !== id));
 
-  const due = dueLabel(dueDate, null, app.reference);
+  const due = dueLabel(dueDate, dueTime, app.reference, app.timeFormat);
   const deadlineText = dueLabel(deadline, null, app.reference);
   const chosenLabels = labels.filter((label) => labelIds.includes(label.id));
   const labelTone = { color: colors.accentText, soft: colors.accentSoft };
@@ -290,11 +295,19 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
           </View>
         </Animated.View>
       </View>
-      {picking && (
-        <DatePickerSheet inline key={picking} label={t(picking === "date" ? "Data" : "Prazo")}
-          value={picking === "date" ? dueDate : deadline} reference={app.reference}
-          clearLabel={t(picking === "date" ? "Sem vencimento" : "Sem prazo")}
-          onPick={picking === "date" ? setDueDate : setDeadline} onClose={closePicker} />
+      {picking === "date" && (
+        <DatePickerSheet inline label={t("Data")} value={dueDate} reference={app.reference}
+          clearLabel={frequency ? undefined : t("Sem vencimento")}
+          onPick={(date) => { setDueDate(date); if (!date) setDueTime(null); }} onClose={closePicker}
+          schedule={{
+            time: dueTime, repeat: frequency ? { frequency } : null, canRepeat: true,
+            onTime: (time) => { setDueTime(time); if (time) setDueDate((date) => date ?? app.reference); },
+            onRepeat: (next) => { setFrequency(next); if (next) setDueDate((date) => date ?? app.reference); },
+          }} />
+      )}
+      {picking === "deadline" && (
+        <DatePickerSheet inline label={t("Prazo")} value={deadline} reference={app.reference} clearLabel={t("Sem prazo")}
+          onPick={setDeadline} onClose={closePicker} />
       )}
     </Modal>
   );

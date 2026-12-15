@@ -1,15 +1,17 @@
-import { Button, Image } from "@expo/ui/swift-ui";
-import { accessibilityLabel, buttonBorderShape, buttonStyle, disabled, frame, tint } from "@expo/ui/swift-ui/modifiers";
+import { Button, DatePicker, Image } from "@expo/ui/swift-ui";
+import { accessibilityLabel, buttonBorderShape, buttonStyle, datePickerStyle, disabled, frame, labelsHidden, tint } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState, type ReactNode } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
-import Animated, { cancelAnimation, FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { DATE_SHEET_HEIGHT, datePickerDays, datePickerMonths, useDatePickerDraft } from "@feito/ui/client/date-picker";
 import { dayOfMonth, longDate, monthHeading, weekdayShort, weekHead } from "@feito/ui/client/dates";
 import { quickDates } from "@feito/ui/client/task-options";
+import { civilTime, fromCivil } from "./civil-date";
+import { ScheduleFooter, type DateSchedule } from "./schedule-controls";
 import { IconDateShortcut, IconDay } from "./icons";
 import { useT } from "./i18n";
 import { NativeHost } from "./native-host";
@@ -24,17 +26,19 @@ type DatePickerProps = {
   min?: string;
   /** The quick-add card and its date sheet share one native modal. */
   inline?: boolean;
-  footer?: ReactNode;
-  accessory?: { label: string; content: ReactNode; onClose: () => void; onSave: () => void };
+  schedule?: DateSchedule;
   onPick: (date: string | null) => void;
   onClose: () => void;
 };
+
+const slideTiming = { duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
+const sheetEntrance = SlideInDown.duration(slideTiming.duration).easing(slideTiming.easing);
 
 const DAY_HEIGHT = 42;
 const MONTH_HEADING = 34;
 const shortcutTones = { today: "today", tomorrow: "tomorrow", weekend: "weekend", nextWeek: "later" } as const;
 
-export function DatePickerSheet({ value, reference, label, clearLabel, min, inline, footer, onPick, onClose, accessory }: DatePickerProps) {
+export function DatePickerSheet({ value, reference, label, clearLabel, min, inline, schedule, onPick, onClose }: DatePickerProps) {
   const t = useT();
   const colors = useColors();
   const tone = useDueTone();
@@ -42,16 +46,22 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
   const { height: windowHeight } = useWindowDimensions();
   const [available, setAvailable] = useState(windowHeight - insets.top - 8);
   const [expanded, setExpanded] = useState(false);
+  const [customTime, setCustomTime] = useState<string | null>(null);
   const draft = useDatePickerDraft(value, reference, min);
   const rest = Math.min(available, windowHeight * DATE_SHEET_HEIGHT);
   const full = Math.max(rest, available);
   const height = expanded ? full : rest;
   const position = useSharedValue(height);
-  useEffect(() => { position.value = withSpring(height, { damping: 30, stiffness: 300 }); }, [position, height]);
+  useEffect(() => { position.value = withTiming(height, slideTiming); }, [position, height]);
   const options = quickDates(reference).filter(({ date }) => !min || date >= min);
 
   const close = () => { Keyboard.dismiss(); onClose(); };
-  const save = () => { if (draft.canSave) { onPick(draft.date); close(); } };
+  const canSave = draft.canSave && (draft.date !== null || !!clearLabel);
+  const save = () => { if (canSave) { onPick(draft.date); close(); } };
+  const saveTime = () => {
+    if (customTime !== null) schedule?.onTime(customTime);
+    setCustomTime(null);
+  };
   const toggle = () => setExpanded(!expanded);
 
   const grab = usePanGesture({
@@ -63,11 +73,12 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
       const projected = translationY + velocityY * 0.12;
       if (!canceled && projected > 48 && !expanded) scheduleOnRN(close);
       else if (!canceled && (projected < -48 && !expanded || projected > 48 && expanded)) scheduleOnRN(toggle);
-      else position.value = withSpring(height, { damping: 30, stiffness: 300 });
+      else position.value = withTiming(height, slideTiming);
     },
   });
   const sheetSize = useAnimatedStyle(() => ({ height: position.value }));
-  const closeTop = accessory?.onClose ?? close;
+  const editingTime = customTime !== null;
+  const closeTop = editingTime ? () => setCustomTime(null) : close;
 
   const content = (
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
@@ -77,7 +88,7 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
           <Animated.View entering={FadeIn} style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={closeTop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Animated.View>
-          <Animated.View entering={SlideInDown.springify().damping(30)} accessibilityViewIsModal onAccessibilityEscape={closeTop}
+          <Animated.View entering={sheetEntrance} accessibilityViewIsModal onAccessibilityEscape={closeTop}
             style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine }, sheetSize]}>
             <GestureDetector gesture={grab}>
               <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded }}
@@ -87,13 +98,20 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
             </GestureDetector>
             <View style={styles.heading}>
               <SheetAction icon="xmark" label={t("Fechar")} onPress={closeTop} />
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{accessory?.label ?? label}</Text>
-              <SheetAction icon="checkmark" label={t("Salvar")} onPress={accessory?.onSave ?? save}
-                unavailable={!accessory && !draft.canSave} />
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{editingTime ? t("Hora") : label}</Text>
+              <SheetAction icon="checkmark" label={t("Salvar")} onPress={editingTime ? saveTime : save}
+                unavailable={!editingTime && !canSave} />
             </View>
-            {accessory && <ScrollView keyboardShouldPersistTaps="handled" style={styles.days}>{accessory.content}</ScrollView>}
-            <View style={accessory ? styles.hidden : styles.contents} accessibilityElementsHidden={!!accessory}
-              importantForAccessibility={accessory ? "no-hide-descendants" : "auto"}>
+            {editingTime && (
+              <ScrollView keyboardShouldPersistTaps="handled" style={styles.days}>
+                <NativeHost matchContents={{ vertical: true }}>
+                  <DatePicker selection={fromCivil(value ?? reference, customTime)} displayedComponents={["hourAndMinute"]}
+                    modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(next) => setCustomTime(civilTime(next))} />
+                </NativeHost>
+              </ScrollView>
+            )}
+            <View style={editingTime ? styles.hidden : styles.contents} accessibilityElementsHidden={editingTime}
+              importantForAccessibility={editingTime ? "no-hide-descendants" : "auto"}>
               <Calendar value={value} selected={draft.date} reference={reference} min={min} onPick={draft.choose}
                 shortcuts={(
                   <>
@@ -123,9 +141,16 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
                     </View>
                   </>
                 )} />
-              <View style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
-                {footer && <View style={[styles.footer, { borderColor: colors.line }]}>{footer}</View>}
-              </View>
+            </View>
+            <View style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
+              {schedule && (
+                <View style={[styles.footer, { borderColor: colors.line }]}>
+                  <ScheduleFooter schedule={{
+                    ...schedule,
+                    onTime: (time) => { schedule.onTime(time); setCustomTime(null); },
+                  }} onCustomTime={() => { Keyboard.dismiss(); setCustomTime(schedule.time ?? "09:00"); }} />
+                </View>
+              )}
             </View>
           </Animated.View>
         </View>

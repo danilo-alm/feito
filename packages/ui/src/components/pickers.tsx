@@ -497,10 +497,10 @@ function ScheduleFoot({ schedule, date }: { schedule: Schedule; date: string }) 
             onClick={() => done(timeButton.current, () => schedule.onTime(null, null))}><IconX /></button>
         )}
       </div>
-      {schedule.canRepeat && (
+      {(inSheet || schedule.canRepeat) && (
         <div className="due-foot-item">
           <button ref={repeatButton} type="button" className={`due-foot-btn${repeat ? " on" : ""}`} aria-haspopup="listbox"
-            aria-expanded={open === "repeat" || open === "custom"}
+            aria-expanded={open === "repeat" || open === "custom"} disabled={!schedule.canRepeat}
             aria-label={repeat ? t("Repetir: {0}", [recurrenceLabel(repeat)]) : t("Repetir")} onClick={() => toggle("repeat")}>
             <IconRepeat /><span>{inSheet || !repeat ? t("Repetir") : recurrenceLabel(repeat)}</span>
             {inSheet && <span className="due-foot-value" aria-hidden="true">{repeat ? recurrenceLabel(repeat) : t("Nenhum")}</span>}
@@ -688,7 +688,8 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
   const typed = sheet ? draft.typed : parsed && (!min || parsed >= min) ? parsed : null;
   const apply = (date: string | null) => { onPick(date); onClose(); };
   const pick = sheet ? draft.choose : apply;
-  const save = () => { if (draft.canSave) apply(draft.date); };
+  const canSave = draft.canSave && (allowClear || draft.date !== null);
+  const save = () => { if (canSave) apply(draft.date); };
 
   const looks = {
     today: { icon: <IconCalendarDay day={dayOfMonth(reference)} />, className: "c-today" },
@@ -710,7 +711,7 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
           <div className="date-sheet-top">
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Fechar (Esc)")}><IconX /></button>
             <strong>{sheet.label}</strong>
-            <button type="button" className="icon-btn date-sheet-save" onClick={save} disabled={!draft.canSave}
+            <button type="button" className="icon-btn date-sheet-save" onClick={save} disabled={!canSave}
               aria-label={t("Salvar")}><IconCheck /></button>
           </div>
         </div>

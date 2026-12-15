@@ -1,17 +1,15 @@
-import { Button, DatePicker, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Spacer, Text as SwiftText, Toggle, VStack } from "@expo/ui/swift-ui";
-import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize, datePickerStyle, disabled, font, foregroundStyle, labelsHidden, lineLimit, padding, tag, tint } from "@expo/ui/swift-ui/modifiers";
+import { Button, DatePicker, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Text as SwiftText, Toggle } from "@expo/ui/swift-ui";
+import { accessibilityLabel, buttonBorderShape, frame, buttonStyle, controlSize, datePickerStyle, disabled, labelsHidden, padding, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ruleOptions } from "@feito/core/domain/recurrence";
-import type { EditTask, Frequency, ProjectPage, TaskDetail } from "@feito/core/types";
+import type { EditTask, ProjectPage, TaskDetail } from "@feito/core/types";
 import { api, ApiFailure, errorMessage } from "@feito/ui/client/api";
 import { attachFiles, attachmentLimits } from "@feito/ui/client/attachments";
-import { dateLabel, dueTone as dueToneOf, formatTime, recurrenceLabel, timeRange } from "@feito/ui/client/dates";
-import { inSentence } from "@feito/ui/client/locale";
+import { dateLabel, dueTone as dueToneOf, recurrenceLabel, timeRange } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { discardDraft, useTaskDraft } from "@feito/ui/client/task-drafts";
 import { taskTextPatch } from "@feito/ui/client/task-text";
@@ -35,19 +33,11 @@ import { Markdown } from "../ui/markdown";
 import { prompt } from "../ui/prompt";
 import { PRIORITIES, TaskMenuItems, usePriorityLabel } from "../ui/task-menu";
 import { TaskRow } from "../ui/task-row";
+import { ScheduleRepeatChoices, ScheduleTimeMenu, useTaskSchedule } from "../ui/schedule-controls";
 import { LinkLabel, PillLabel, PillMenu, soft } from "../ui/pill";
 import { fonts, priorityColor, useColors, useDueTone } from "../ui/theme";
 
-const FREQUENCIES: { value: Frequency; label: string }[] = [
-  { value: "daily", label: "Todo dia" },
-  { value: "weekdays", label: "Dias úteis" },
-  { value: "weekly", label: "Toda semana" },
-  { value: "monthly", label: "Todo mês" },
-  { value: "yearly", label: "Todo ano" },
-];
 const NONE = "none";
-/** Times offered first in the time menu, as the web's time picker suggests them. */
-const TIMES = ["09:00", "12:00", "15:00", "18:00", "20:00"];
 const draftContext = (id: string) => `edit:${id}`;
 
 /** The detail of a task in a system sheet: every field of the web's detail, with system pickers and menus. */
@@ -77,19 +67,6 @@ export function TaskScreen({ route }: { route: { params: { id: string } } }) {
   );
 }
 
-function ScheduleRow({ icon, label, value }: { icon: "clock" | "repeat"; label: string; value: string }) {
-  const colors = useColors();
-  return (
-    <HStack spacing={10} modifiers={[frame({ height: 40 })]}>
-      <Image systemName={icon} size={18} color={colors.text2} />
-      <SwiftText modifiers={[font({ family: "Inter", size: 15, weight: "semibold" }), foregroundStyle(colors.text)]}>{label}</SwiftText>
-      <Spacer />
-      <SwiftText modifiers={[font({ family: "Inter", size: 14 }), foregroundStyle(colors.text2), lineLimit(1)]}>{value}</SwiftText>
-      <Image systemName="chevron.right" size={12} color={colors.text2} />
-    </HStack>
-  );
-}
-
 function Detail({ task }: { task: TaskDetail }) {
   const { spellcheck } = useDeviceSettings();
   const app = useApp();
@@ -108,7 +85,6 @@ function Detail({ task }: { task: TaskDetail }) {
   const description = descriptionDraft ?? task.description;
   const descriptionList = useListContinuation(description, setDescriptionDraft);
   const [subtask, setSubtask] = useState("");
-  const [customTime, setCustomTime] = useState<string | null>(null);
   const [picking, setPicking] = useState<"date" | "time" | "deadline" | null>(null);
   const [subsOpen, setSubsOpen] = useState(true);
   const [recording, setRecording] = useState(false);
@@ -177,19 +153,13 @@ function Detail({ task }: { task: TaskDetail }) {
 
   // Schedule.
   const date = task.dueDate ?? app.reference;
-  const canRepeat = !task.parentId && task.subtasks.total === 0;
-  const rule = task.recurrenceRule ?? task.recurrence;
-  const repeat = (frequency: Frequency | typeof NONE) => {
-    if (frequency === NONE) { void save({ recurrence: null }, t("Repetição removida")); return; }
-    const next = { frequency, ...(rule ? ruleOptions(rule) : {}) };
-    void save({ ...!task.dueDate && { dueDate: date }, recurrence: { ...next, anchorDate: date, time: task.dueTime } },
-      t("Repete: {0}", [inSentence(recurrenceLabel(next))]));
-  };
+  const schedule = useTaskSchedule(task);
+  const { repeat: rule, canRepeat } = schedule;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const setTime = (time: string | null) => {
     clearTimeout(timer.current);
     // The wheels report each step while they spin: only the time they settle on is saved.
-    timer.current = setTimeout(() => void save({ ...!task.dueDate && { dueDate: date }, dueTime: time, ...!time && { durationMinutes: null } }), 500);
+    timer.current = setTimeout(() => schedule.onTime(time), 500);
   };
 
   // Place: project and section.
@@ -222,28 +192,13 @@ function Detail({ task }: { task: TaskDetail }) {
   };
   const timeLabel = task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : null;
   const repeatLabel = rule ? recurrenceLabel(rule) : null;
-  const timeMenu = (inDateSheet = false) => (
-    <Menu label={inDateSheet
-      ? <ScheduleRow icon="clock" label={t("Hora")} value={timeLabel ?? t("Nenhum")} />
-      : <LinkLabel icon="clock" size={15} color={colors.text2} text={timeLabel ?? t("Hora")} />}>
-      {TIMES.map((time) => <Button key={time} label={formatTime(time, app.timeFormat)} onPress={() => setTime(time)} />)}
-      <Button label={t("Escolher horário…")} systemImage="clock" onPress={() => {
-        Keyboard.dismiss();
-        if (inDateSheet) setCustomTime(task.dueTime ?? "09:00");
-        else setPicking("time");
-      }} />
-      {task.dueTime && <Button label={t("Remover horário")} systemImage="xmark" role="destructive" onPress={() => setTime(null)} />}
-    </Menu>
-  );
-  const repeatChoices = (
-    <Picker selection={rule?.frequency ?? NONE} onSelectionChange={(value: Frequency | typeof NONE) => repeat(value)}>
-      <SwiftText modifiers={[tag(NONE)]}>{t("Não repete")}</SwiftText>
-      {FREQUENCIES.map((item) => <SwiftText key={item.value} modifiers={[tag(item.value)]}>{t(item.label)}</SwiftText>)}
-    </Picker>
+  const timeMenu = (
+    <ScheduleTimeMenu label={<LinkLabel icon="clock" size={15} color={colors.text2} text={timeLabel ?? t("Hora")} />}
+      time={task.dueTime} onPick={schedule.onTime} onCustom={() => { Keyboard.dismiss(); setPicking("time"); }} />
   );
   const repeatMenu = (rule || canRepeat) && (
     <PillMenu icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined} text={repeatLabel ?? t("Repetir")}>
-      {repeatChoices}
+      <ScheduleRepeatChoices repeat={rule} onPick={schedule.onRepeat} />
     </PillMenu>
   );
 
@@ -356,7 +311,7 @@ function Detail({ task }: { task: TaskDetail }) {
                 </Button>
               </NativeHost>
               <View style={styles.grow} />
-              {task.dueDate && <NativeHost matchContents>{timeMenu()}</NativeHost>}
+              {task.dueDate && <NativeHost matchContents>{timeMenu}</NativeHost>}
             </View>
             {picking === "time" && (
               <NativeHost matchContents={{ vertical: true }} style={styles.picker}>
@@ -450,25 +405,7 @@ function Detail({ task }: { task: TaskDetail }) {
           <DatePickerSheet label={t("Data")} value={task.dueDate} reference={app.reference}
             clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
             onPick={(value) => { if (value !== task.dueDate) app.reschedule(task, value); }}
-            onClose={() => { setCustomTime(null); setPicking(null); }}
-            accessory={customTime === null ? undefined : {
-              label: t("Hora"), onClose: () => setCustomTime(null),
-              onSave: () => { setTime(customTime); setCustomTime(null); },
-              content: <NativeHost matchContents={{ vertical: true }}>
-                <DatePicker selection={fromCivil(date, customTime)} displayedComponents={["hourAndMinute"]}
-                  modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(value) => setCustomTime(civilTime(value))} />
-              </NativeHost>,
-            }}
-            footer={<NativeHost matchContents={{ vertical: true }}>
-              <VStack spacing={0}>
-                {timeMenu(true)}
-                {(rule || canRepeat) && (
-                  <Menu label={<ScheduleRow icon="repeat" label={t("Repetir")} value={repeatLabel ?? t("Nenhum")} />}>
-                    {repeatChoices}
-                  </Menu>
-                )}
-              </VStack>
-            </NativeHost>} />
+            onClose={() => setPicking(null)} schedule={schedule} />
         )}
         {picking === "deadline" && (
           <DatePickerSheet label={t("Prazo")} value={task.deadline} reference={app.reference} clearLabel={t("Sem prazo")}

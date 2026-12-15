@@ -208,13 +208,25 @@ test("expande o seletor por cima do detalhe e só aplica a data ao salvar", asyn
   const save = picker.getByRole("button", { name: "Salvar", exact: true });
   await expect(save).toBeDisabled();
   await expect.poll(async () => Math.round((await picker.boundingBox())!.height / 700 * 100)).toBe(68);
+  const time = picker.getByRole("button", { name: "Hora", exact: true });
+  const repeat = picker.getByRole("button", { name: "Repetir", exact: true });
+  const bottom = async () => {
+    const [hourBox, repeatBox] = await Promise.all([time.boundingBox(), repeat.boundingBox()]);
+    return [hourBox?.y, repeatBox?.y];
+  };
+  await expect(time).toBeInViewport();
+  await expect(repeat).toBeInViewport();
+  const footerBeforeScroll = await bottom();
+
   const scroller = picker.locator(".date-sheet-body");
   await swipe(page, scroller, -260);
   await expect.poll(() => scrollTop(scroller)).toBeGreaterThan(100);
   const tomorrow = picker.getByRole("button", { name: /^Amanhã/ });
   await expect(tomorrow).toHaveCount(1);
   await expect(tomorrow).not.toBeInViewport();
-  await expect(picker.getByRole("button", { name: "Hora", exact: true })).toBeInViewport();
+  await expect(time).toBeInViewport();
+  await expect(repeat).toBeInViewport();
+  expect(await bottom()).toEqual(footerBeforeScroll);
   await expect.poll(async () => Math.round((await picker.boundingBox())!.height / 700 * 100)).toBe(68);
 
   await swipe(page, picker.getByRole("button", { name: "Expandir painel" }), -105);

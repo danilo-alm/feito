@@ -8,6 +8,7 @@ import type { TaskItem } from "@feito/core/types";
 import { daysBetween, dueLabel, formatTime, recurrenceLabel } from "@feito/ui/client/dates";
 import { useApp } from "../app-context";
 import { DatePickerSheet } from "./date-picker";
+import { useTaskSchedule } from "./schedule-controls";
 import { IconCheck, IconDay, IconInbox, IconRepeat } from "./icons";
 import { useT } from "./i18n";
 import { MarkdownExcerpt } from "./markdown";
@@ -163,6 +164,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
   const app = useApp();
   const t = useT();
   const { task, reference } = props;
+  const schedule = useTaskSchedule(task);
   const { menu, onAction } = useTaskRowMenu(task, () => setPicking(true), () => props.onOpen(task));
   const native = drag.native;
   return (
@@ -177,7 +179,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
         </NativeTaskRow>
       ) : <Row {...props} />}
       {picking && (
-        <DatePickerSheet label={t("Data")} value={task.dueDate} reference={reference}
+        <DatePickerSheet label={t("Data")} value={task.dueDate} reference={reference} schedule={schedule}
           clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
           onPick={(date) => { if (date !== task.dueDate) app.reschedule(task, date); }} onClose={() => setPicking(false)} />
       )}

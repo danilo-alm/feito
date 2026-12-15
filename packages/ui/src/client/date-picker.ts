@@ -22,7 +22,8 @@ export function datePickerMonths(value: string | null, reference: string, min?: 
 
 /** Sheet choices stay local until the user confirms. Typed dates use the same parser on each platform. */
 export function useDatePickerDraft(value: string | null, reference: string, min?: string) {
-  const [selected, setSelected] = useState(value);
+  const [selection, setSelected] = useState<string | null>();
+  const selected = selection === undefined ? value : selection;
   const [input, setInput] = useState<string | null>(null);
   const parsed = input?.trim() ? parseDueInput(input, reference) : null;
   const typed = parsed && (!min || parsed >= min) ? parsed : null;
