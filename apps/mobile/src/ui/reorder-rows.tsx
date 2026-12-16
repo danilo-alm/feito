@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { TreePlacement } from "@feito/ui/client/manual-order";
 import { usePageScroll } from "./page";
@@ -12,6 +12,8 @@ import { useColors } from "./theme";
 export const REORDER_ROW = 48;
 /** How long a still touch takes to pick a row up, as the task rows. */
 const HOLD_MS = 300;
+/** `--dur-base` and `--ease-out`, as the task rows open their space (`DropGap`). */
+const GAP_MOTION = { duration: 200, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
 
 export type ReorderItem = { id: string; parentId: string | null; depth: number; content: ReactNode };
 
@@ -20,9 +22,9 @@ type Plan = { targets: number[]; placements: (TreePlacement | null)[]; start: nu
 
 /**
  * Rows of a list in manual order (projects in their tree, or labels) that a hold picks up and a drag moves among
- * its siblings, with its subprojects. The block follows the finger on the UI thread; `.ins`, the accent line,
- * marks where it lands; letting go calls `onMove` with the placement of `manual-order.ts`. Elsewhere the same
- * moves stay in the item's menu.
+ * its siblings, with its subprojects. The block follows the finger on the UI thread and the rows it passes
+ * slide aside to open its space, as the tasks do; `.ins`, the accent line, marks where it lands; letting go
+ * calls `onMove` with the placement of `manual-order.ts`. Elsewhere the same moves stay in the item's menu.
  */
 export function ReorderRows({ items, onMove }: { items: ReorderItem[]; onMove: (id: string, placement: TreePlacement) => void }) {
   const colors = useColors();
@@ -30,12 +32,15 @@ export function ReorderRows({ items, onMove }: { items: ReorderItem[]; onMove: (
   const plans = useMemo(() => planMoves(items), [items]);
   const active = useSharedValue({ start: -1, length: 0 });
   const offset = useSharedValue(0);
+  /** The index the block would be put before, or -1 where it stays. */
   const line = useSharedValue(-1);
 
-  const lineStyle = useAnimatedStyle(() => ({
-    opacity: line.value < 0 ? 0 : 1,
-    transform: [{ translateY: Math.max(line.value, 0) * REORDER_ROW - 1 }],
-  }));
+  // The line sits at the top of the space the rows open: where the block lands once it has left its place.
+  const lineStyle = useAnimatedStyle(() => {
+    const { start, length } = active.value;
+    const top = line.value > start ? line.value - length : line.value;
+    return { opacity: line.value < 0 ? 0 : 1, transform: [{ translateY: Math.max(top, 0) * REORDER_ROW - 1 }] };
+  });
   return (
     <View>
       {items.map((item, index) => (
@@ -99,11 +104,18 @@ function DragRow({ index, item, plan, active, offset, line, onLift, onTarget, on
     },
   });
   const style = useAnimatedStyle(() => {
-    const lifted = index >= active.value.start && index < active.value.start + active.value.length;
+    const { start, length } = active.value;
+    const lifted = index >= start && index < start + length;
+    // The rows between the block's place and where it would land move over by its height, up when it goes
+    // down and down when it goes up; once it is let go they stand still, for the list takes its new order.
+    const to = line.value;
+    const shift = start < 0 || to < 0 ? 0
+      : to > start + length && index >= start + length && index < to ? -length * REORDER_ROW
+      : to < start && index >= to && index < start ? length * REORDER_ROW : 0;
     return {
       zIndex: lifted ? 2 : 0,
       shadowOpacity: lifted ? 0.18 : 0,
-      transform: [{ translateY: lifted ? offset.value : 0 }, { scale: lifted ? 1.02 : 1 }],
+      transform: [{ translateY: lifted ? offset.value : start < 0 ? 0 : withTiming(shift, GAP_MOTION) }, { scale: lifted ? 1.02 : 1 }],
     };
   });
   return (

@@ -69,7 +69,6 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const [labelIds, setLabelIds] = useState<string[]>([]);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [showDescription, setShowDescription] = useState(false);
-  const [added, setAdded] = useState<string | null>(null);
   const descriptionList = useListContinuation(description, setDescription);
   const descriptionField = useRef<ComponentRef<typeof TextInput>>(null);
   const titleField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -91,15 +90,7 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     setProjectId(defaults?.projectId ?? app.me.inboxProjectId);
     setLabelIds(defaults?.labelIds ?? []);
     setFiles([]);
-    setAdded(null);
   }, [request]);
-
-  // The confirmation under the name fades after a moment.
-  useEffect(() => {
-    if (!added) return;
-    const timer = setTimeout(() => setAdded(null), 2400);
-    return () => clearTimeout(timer);
-  }, [added]);
 
   // Text typed and not added yet stays on this device until it is added or discarded.
   const draft = useTaskDraft(context, (stored) => {
@@ -131,7 +122,6 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     draft.discard();
     titleField.current?.focus();
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const place = project?.name ?? t("Entrada");
     onCreate({
       title: name, description: description.trim() ? description : undefined, priority, dueDate, dueTime, deadline, projectId, sectionId,
       ...dueTime && durationMinutes && { durationMinutes },
@@ -139,7 +129,6 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
       labelIds: labelIds.length ? labelIds : undefined,
     }).then((task) => {
       if (sent.files.length) attachFiles(task.id, sent.files);
-      setAdded(t("Tarefa adicionada em {0}", [place]));
     }, (error: unknown) => {
       setTitle((current) => current || sent.title);
       setDescription((current) => current || sent.description);
@@ -206,9 +195,6 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
           <TextInput spellCheck={spellcheck} ref={titleField} value={title} onChangeText={setTitle} placeholder={t("Nome da tarefa")}
             placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.title, { color: colors.text }]}
             returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} accessibilityLabel={t("Nome da tarefa")} />
-          {!!added && (
-            <Text style={[styles.added, { color: colors.text2 }]} accessibilityLiveRegion="polite">{added}</Text>
-          )}
           {showDescription && (
             <TextInput spellCheck={spellcheck} ref={descriptionField} value={description} {...descriptionList} multiline placeholder={t("Descrição")}
               placeholderTextColor={colors.text3} selectionColor={colors.accent} style={[styles.description, { color: colors.text }]}
@@ -344,7 +330,6 @@ const styles = StyleSheet.create({
   anchor: { flex: 1, justifyContent: "flex-end", paddingBottom: GAP },
   sheet: { marginHorizontal: 8, borderRadius: SIZES.sheetRadius, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
   title: { fontFamily: fonts.medium, fontSize: 20, paddingHorizontal: 4, paddingVertical: 6 },
-  added: { fontFamily: fonts.text, fontSize: 13, paddingHorizontal: 4, paddingBottom: 2 },
   description: { fontFamily: fonts.text, fontSize: 15, minHeight: 36, maxHeight: 160, paddingHorizontal: 4, paddingVertical: 4 },
   files: { gap: 8, paddingVertical: 6, paddingHorizontal: 2 },
   file: { flexDirection: "row", alignItems: "center", gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, maxWidth: 220 },

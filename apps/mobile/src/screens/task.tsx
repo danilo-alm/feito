@@ -238,6 +238,7 @@ function Detail({ task }: { task: TaskDetail }) {
         {editing && (
           <View style={[styles.card, styles.editor, { backgroundColor: colors.surfaceRaised }]}>
             <TextInput spellCheck={spellcheck} value={title} multiline scrollEnabled={false} maxLength={500}
+              returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={() => void saveText()}
               autoFocus={editing === "title"} editable={!saving} onChangeText={(value) => setTitleDraft(value.replace(/\n/g, " "))}
               style={[styles.title, { color: colors.text }]} accessibilityLabel={t("Nome da tarefa")} />
             <TextInput spellCheck={spellcheck} value={description} {...descriptionList} multiline maxLength={10_000}

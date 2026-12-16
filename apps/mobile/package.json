@@ -9,6 +9,7 @@
     "@feito/core": "workspace:*",
     "@feito/ui": "workspace:*",
     "@js-temporal/polyfill": "0.5.1",
+    "@react-navigation/elements": "^2.9.47",
     "@react-navigation/native": "^7.5.3",
     "@react-navigation/native-stack": "^7.21.2",
     "expo": "~58.1.3",

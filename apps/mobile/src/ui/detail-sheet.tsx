@@ -87,6 +87,9 @@ function DetailDialog({ children, header, controls, onDismiss }: SheetProps) {
   );
 }
 
+/** How far a drag down, at half resistance, must move the sheet while editing to ask to discard. */
+const DISMISS_PULL = 60;
+
 const FULL = 0;
 const REST = 1;
 const CLOSED = 2;
@@ -121,6 +124,10 @@ function PhoneSheet({ children, header, editing = false, controls, onDismiss }: 
   const lastScroll = useSharedValue({ y: 0, at: 0 });
   const [expanded, setExpanded] = useState(false);
   const goBack = stack.goBack;
+  // While editing, a drag down does not move the sheet away: it springs back and asks to discard or save, through onDismiss.
+  const editingNow = useSharedValue(editing);
+  useEffect(() => { editingNow.value = editing; }, [editing, editingNow]);
+  const askToDismiss = () => onDismiss?.();
 
   const snap = (to: Stage) => {
     setExpanded(to === FULL);
@@ -157,7 +164,6 @@ function PhoneSheet({ children, header, editing = false, controls, onDismiss }: 
     },
   });
   const pan = usePanGesture({
-    enabled: !editing,
     activeOffsetY: [-6, 6],
     failOffsetX: [-14, 14],
     onActivate: () => {
@@ -170,6 +176,7 @@ function PhoneSheet({ children, header, editing = false, controls, onDismiss }: 
       if (!tracking.value) return;
       if (stage.value === FULL && scrollY.value > 0) return;
       const next = start.value + event.translationY;
+      if (editingNow.value) { y.value = Math.max(0, next) / 2; return; }
       // Past the top it resists, as system sheets do; at full screen the content scrolls instead.
       if (next < 0) y.value = stage.value === FULL ? 0 : next / 3;
       else y.value = Math.min(next, positions.value.full);
@@ -177,6 +184,12 @@ function PhoneSheet({ children, header, editing = false, controls, onDismiss }: 
     onDeactivate: (event) => {
       if (!tracking.value) return;
       tracking.value = false;
+      if (editingNow.value) {
+        const dismissed = y.value > DISMISS_PULL || (y.value > 8 && event.velocityY > 800);
+        settle(y, stage, FULL, 0, event.velocityY, goBack);
+        if (dismissed) scheduleOnRN(askToDismiss);
+        return;
+      }
       const { full: closedY, rest } = positions.value;
       const projected = y.value + event.velocityY * 0.18;
       const targets: [Stage, number][] = [[FULL, 0], [REST, rest], [CLOSED, closedY]];

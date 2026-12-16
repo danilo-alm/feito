@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import { Text } from "./text";
 import type { TaskItem } from "@feito/core/types";
 import { toggleCollapsed, useCollapsedTasks } from "@feito/ui/client/collapsed-tasks";
@@ -155,7 +156,9 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
 }
 
 /**
- * The tasks of a board column, which scroll on their own under the heading. Once scrolled, they fade into the
+ * The tasks of a board column, which scroll on their own under the heading. The scroll view is the gesture handler's,
+ * so it takes the vertical swipe beside the board's sideways one; the plain one lost it to the rows, and the
+ * last tasks stayed out of reach. Once scrolled, they fade into the
  * page's colour as they pass under it, as `.col-body[data-scrolled]` on the web, instead of being cut off.
  */
 function ColumnBody({ bottom, scrollEnabled, children }: { bottom: number; scrollEnabled: boolean; children: ReactNode }) {

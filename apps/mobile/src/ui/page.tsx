@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { Animated, Image, Keyboard, Platform, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Text } from "./text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useAmbience } from "../data/ambience";
 import { WallpaperLayer } from "./wallpaper";
 import { fonts, useColors, SIZES } from "./theme";
@@ -40,7 +41,45 @@ export const usePageScroll = () => useContext(PageScrollContext);
  * The scrolling body of a screen. The title is the system navigation bar's large title, which
  * collapses as the content scrolls under it; the scroll view insets itself for the bars.
  */
-export function Page({ eyebrow, onRefresh, bleed, withoutAmbience, spaced, fixed, children }: Props) {
+export function Page(props: Props) {
+  return props.fixed ? <FixedPage {...props} /> : <ScrollingPage {...props} />;
+}
+
+/**
+ * A page that does not scroll, as the board, whose columns scroll each on its own. It is a plain view under the
+ * navigation bar rather than a scroll view held still: under a large title, a still scroll view keeps the vertical
+ * swipe to fold the title, and the columns' scrolling never starts, leaving their last tasks out of reach.
+ */
+function FixedPage({ withoutAmbience, children }: Props) {
+  const colors = useColors();
+  // The bar's height, large title included, as the native header reports it.
+  const top = useHeaderHeight();
+  const view = useRef<ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const scroll = useMemo<PageScroll>(() => ({
+    offset: () => 0,
+    measure: () => new Promise((resolve) => {
+      if (!view.current) resolve({ y: 0, height: 0 });
+      else view.current.measureInWindow((_x, y, _width, height) => resolve({ y, height }));
+    }),
+    scrollTo: () => undefined,
+    setScrollEnabled: () => undefined,
+  }), []);
+  return (
+    <PageScrollContext.Provider value={scroll}>
+      <View ref={view} style={[styles.page, { backgroundColor: colors.bg }]}
+        onLayout={withoutAmbience ? undefined : ({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
+        {!withoutAmbience && size.height > 0 && (
+          <View key={size.width} pointerEvents="none" style={[styles.wallpaper, { height: size.height }]}><WallpaperLayer /></View>
+        )}
+        <View style={{ height: top }} />
+        {children}
+      </View>
+    </PageScrollContext.Provider>
+  );
+}
+
+function ScrollingPage({ eyebrow, onRefresh, bleed, withoutAmbience, spaced, fixed, children }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { titleFont } = useAmbience();

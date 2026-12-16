@@ -304,11 +304,29 @@ function Board({ dragging, count, children }: { dragging: boolean; count: number
   const start = useSharedValue(0);
   // A column removed, or the screen turned, can leave the board past its end.
   useEffect(() => { if (offset.value > max) offset.value = max; }, [max, offset]);
+  // The columns reach the bottom of the screen. The page sets the room for the bars some frames after the first
+  // layout, moving the board down: measured once, the columns would run past the screen and their last tasks would
+  // stay out of reach. So it is measured each frame until it holds still.
+  const measuring = useRef(0);
   const measure = () => {
-    void scroll?.measure().then((frame) => {
-      row.current?.measureInWindow((_x, top) => setHeight(Math.max(0, frame.y + frame.height - top)));
-    });
+    cancelAnimationFrame(measuring.current);
+    let last = -1;
+    let still = 0;
+    let frames = 0;
+    const step = () => {
+      void scroll?.measure().then((frame) => {
+        row.current?.measureInWindow((_x, top) => {
+          const next = Math.max(0, Math.round(frame.y + frame.height - top));
+          if (next === last) still += 1;
+          else { last = next; still = 0; setHeight(next); }
+          frames += 1;
+          if (still < 5 && frames < 90) measuring.current = requestAnimationFrame(step);
+        });
+      });
+    };
+    measuring.current = requestAnimationFrame(step);
   };
+  useEffect(() => () => cancelAnimationFrame(measuring.current), []);
   const swipe = usePanGesture({
     enabled: !dragging && max > 0,
     activeOffsetX: [-10, 10],
@@ -333,7 +351,7 @@ function Board({ dragging, count, children }: { dragging: boolean; count: number
   });
   const moving = useAnimatedStyle(() => ({ transform: [{ translateX: -offset.value }] }));
   return (
-    <GestureHandlerRootView style={styles.boardFrame}>
+    <GestureHandlerRootView style={styles.boardFrame} onLayout={measure}>
       <GestureDetector gesture={swipe}>
         <Reanimated.View ref={row} onLayout={measure} style={[styles.columns, moving]}>
           {Children.map(children({ height, bottom: insets.bottom + 96, scrollEnabled: !dragging }), (column) => (
