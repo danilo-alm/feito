@@ -23,7 +23,6 @@ import { TaskAttachmentsSection } from "../ui/attachments";
 import { TaskComments } from "../ui/task-comments";
 import { TaskHistory } from "../ui/task-history";
 import { AudioRecorderModal } from "../ui/audio-recorder";
-import { civilTime, fromCivil } from "../ui/civil-date";
 import { DatePickerSheet } from "../ui/date-picker";
 import { DetailSheet, type DetailSheetControls } from "../ui/detail-sheet";
 import { NativeHost } from "../ui/native-host";
@@ -33,7 +32,8 @@ import { Markdown } from "../ui/markdown";
 import { prompt } from "../ui/prompt";
 import { PRIORITIES, TaskMenuItems, usePriorityLabel } from "../ui/task-menu";
 import { TaskRow } from "../ui/task-row";
-import { ScheduleRepeatChoices, ScheduleTimeMenu, useTaskSchedule } from "../ui/schedule-controls";
+import { ScheduleRepeatMenu, useTaskSchedule } from "../ui/schedule-controls";
+import { RepeatSheet, TimeSheet } from "../ui/schedule-sheets";
 import { LinkLabel, PillLabel, PillMenu, soft } from "../ui/pill";
 import { fonts, priorityColor, useColors, useDueTone } from "../ui/theme";
 
@@ -85,7 +85,7 @@ function Detail({ task }: { task: TaskDetail }) {
   const description = descriptionDraft ?? task.description;
   const descriptionList = useListContinuation(description, setDescriptionDraft);
   const [subtask, setSubtask] = useState("");
-  const [picking, setPicking] = useState<"date" | "time" | "deadline" | null>(null);
+  const [picking, setPicking] = useState<"date" | "time" | "repeat" | "deadline" | null>(null);
   const [subsOpen, setSubsOpen] = useState(true);
   const [recording, setRecording] = useState(false);
   const hasAttachments = !!app.me.user.email;
@@ -155,12 +155,6 @@ function Detail({ task }: { task: TaskDetail }) {
   const date = task.dueDate ?? app.reference;
   const schedule = useTaskSchedule(task);
   const { repeat: rule, canRepeat } = schedule;
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const setTime = (time: string | null) => {
-    clearTimeout(timer.current);
-    // The wheels report each step while they spin: only the time they settle on is saved.
-    timer.current = setTimeout(() => schedule.onTime(time), 500);
-  };
 
   // Place: project and section.
   const projects = [
@@ -186,20 +180,20 @@ function Detail({ task }: { task: TaskDetail }) {
   const priorityTone = task.priority < 4 ? { color: priorityColor(colors, task.priority), soft: soft(priorityColor(colors, task.priority), dark) } : undefined;
   const projectName = task.projectId === app.me.inboxProjectId ? t("Entrada") : projects.find((project) => project.id === task.projectId)?.name ?? t("Projeto arquivado");
   const labelNames = task.labels.map((label) => label.name).join(", ");
-  const choose = (target: "date" | "deadline") => {
+  const choose = (target: "date" | "time" | "repeat" | "deadline") => {
     Keyboard.dismiss();
     setPicking(target);
   };
   const timeLabel = task.dueTime ? timeRange(task.dueTime, task.durationMinutes, app.timeFormat) : null;
   const repeatLabel = rule ? recurrenceLabel(rule) : null;
   const timeMenu = (
-    <ScheduleTimeMenu label={<LinkLabel icon="clock" size={15} color={colors.text2} text={timeLabel ?? t("Hora")} />}
-      time={task.dueTime} onPick={schedule.onTime} onCustom={() => { Keyboard.dismiss(); setPicking("time"); }} />
+    <Button onPress={() => choose("time")} modifiers={[buttonStyle("plain")]}>
+      <LinkLabel icon="clock" size={15} color={colors.text2} text={timeLabel ?? t("Hora")} />
+    </Button>
   );
   const repeatMenu = (rule || canRepeat) && (
-    <PillMenu icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined} text={repeatLabel ?? t("Repetir")}>
-      <ScheduleRepeatChoices repeat={rule} onPick={schedule.onRepeat} />
-    </PillMenu>
+    <ScheduleRepeatMenu repeat={rule} date={date} onPick={schedule.onRepeat} onCustom={() => choose("repeat")}
+      label={<PillLabel icon="repeat" tone={rule ? { color: colors.accentText, soft: colors.accentSoft } : undefined} text={repeatLabel ?? t("Repetir")} />} />
   );
 
   async function pickFiles() {
@@ -313,12 +307,6 @@ function Detail({ task }: { task: TaskDetail }) {
               <View style={styles.grow} />
               {task.dueDate && <NativeHost matchContents>{timeMenu}</NativeHost>}
             </View>
-            {picking === "time" && (
-              <NativeHost matchContents={{ vertical: true }} style={styles.picker}>
-                <DatePicker selection={fromCivil(date, task.dueTime ?? "09:00")} displayedComponents={["hourAndMinute"]}
-                  modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(value) => setTime(civilTime(value))} />
-              </NativeHost>
-            )}
             <NativeHost matchContents={{ vertical: true }} style={styles.chips}>
               <SwiftScrollView axes="horizontal" showsIndicators={false}>
                 <HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 2 })]}>
@@ -407,6 +395,12 @@ function Detail({ task }: { task: TaskDetail }) {
             onPick={(value) => { if (value !== task.dueDate) app.reschedule(task, value); }}
             onClose={() => setPicking(null)} schedule={schedule} />
         )}
+        {picking === "time" && (
+          <TimeSheet back="xmark" time={task.dueTime} durationMinutes={task.durationMinutes} onSave={schedule.onTime} onBack={() => setPicking(null)} />
+        )}
+        {picking === "repeat" && (
+          <RepeatSheet back="xmark" value={rule} date={date} deadline={task.deadline} onSave={schedule.onRepeat} onBack={() => setPicking(null)} />
+        )}
         {picking === "deadline" && (
           <DatePickerSheet label={t("Prazo")} value={task.deadline} reference={app.reference} clearLabel={t("Sem prazo")}
             onPick={(deadline) => { if (deadline !== task.deadline) void save({ deadline }); }} onClose={() => setPicking(null)} />
@@ -443,7 +437,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 52, marginHorizontal: 18 },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 50, marginRight: 18 },
   linkText: { fontFamily: fonts.text, fontSize: 16 },
-  picker: { marginHorizontal: 16 },
   chips: { marginTop: 8, marginBottom: 18 },
   subs: { gap: 8 },
   subsHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 6, paddingRight: 2 },

@@ -27,7 +27,8 @@ import {
 } from "./icons";
 import { TaskDescription } from "./task-description";
 import { ProjectGlyph } from "./project-style";
-import { DatePicker, DestinationPicker, LabelPicker, PriorityMenu, destinationLabel, sameRepeat, type RepeatRule, type Schedule } from "./pickers";
+import { DatePicker, DestinationPicker, LabelPicker, PriorityMenu, destinationLabel, type Schedule } from "./pickers";
+import { sameRepeat, type RepeatRule } from "../client/task-options";
 import { taskRepeat } from "./task-schedule";
 import { ReadFallback, MenuList, Popover, useIsMobile, type MenuItem } from "./ui";
 import { reactToTask } from "../client/ambience-events";

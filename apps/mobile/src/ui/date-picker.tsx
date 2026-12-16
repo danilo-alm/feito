@@ -1,20 +1,17 @@
-import { Button, DatePicker, Image } from "@expo/ui/swift-ui";
-import { accessibilityLabel, buttonBorderShape, buttonStyle, datePickerStyle, disabled, frame, labelsHidden, tint } from "@expo/ui/swift-ui/modifiers";
-import { SymbolView } from "expo-symbols";
 import { useEffect, useState, type ReactNode } from "react";
-import { FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
-import Animated, { cancelAnimation, Easing, FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { DATE_SHEET_HEIGHT, datePickerDays, datePickerMonths, useDatePickerDraft } from "@feito/ui/client/date-picker";
 import { dayOfMonth, longDate, monthHeading, weekdayShort, weekHead } from "@feito/ui/client/dates";
 import { quickDates } from "@feito/ui/client/task-options";
-import { civilTime, fromCivil } from "./civil-date";
 import { ScheduleFooter, type DateSchedule } from "./schedule-controls";
+import { RepeatSheet, TimeSheet } from "./schedule-sheets";
+import { SheetHeading, sheetEntrance, slideTiming } from "./sheet-chrome";
 import { IconDateShortcut, IconDay } from "./icons";
 import { useT } from "./i18n";
-import { NativeHost } from "./native-host";
 import { Text, TextInput } from "./text";
 import { fonts, useColors, useDueTone } from "./theme";
 
@@ -31,9 +28,6 @@ type DatePickerProps = {
   onClose: () => void;
 };
 
-const slideTiming = { duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
-const sheetEntrance = SlideInDown.duration(slideTiming.duration).easing(slideTiming.easing);
-
 const DAY_HEIGHT = 42;
 const MONTH_HEADING = 34;
 const shortcutTones = { today: "today", tomorrow: "tomorrow", weekend: "weekend", nextWeek: "later" } as const;
@@ -46,7 +40,7 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
   const { height: windowHeight } = useWindowDimensions();
   const [available, setAvailable] = useState(windowHeight - insets.top - 8);
   const [expanded, setExpanded] = useState(false);
-  const [customTime, setCustomTime] = useState<string | null>(null);
+  const [page, setPage] = useState<"time" | "repeat" | null>(null);
   const draft = useDatePickerDraft(value, reference, min);
   const rest = Math.min(available, windowHeight * DATE_SHEET_HEIGHT);
   const full = Math.max(rest, available);
@@ -58,10 +52,6 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
   const close = () => { Keyboard.dismiss(); onClose(); };
   const canSave = draft.canSave && (draft.date !== null || !!clearLabel);
   const save = () => { if (canSave) { onPick(draft.date); close(); } };
-  const saveTime = () => {
-    if (customTime !== null) schedule?.onTime(customTime);
-    setCustomTime(null);
-  };
   const toggle = () => setExpanded(!expanded);
 
   const grab = usePanGesture({
@@ -77,8 +67,16 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
     },
   });
   const sheetSize = useAnimatedStyle(() => ({ height: position.value }));
-  const editingTime = customTime !== null;
-  const closeTop = editingTime ? () => setCustomTime(null) : close;
+  const scheduleDate = draft.date ?? value ?? reference;
+
+  // Hora and Personalizar are sheets of their own, as tall as what they hold; going back returns to the dates.
+  if (schedule && page) {
+    const pageSheet = page === "time"
+      ? <TimeSheet inline time={schedule.time} durationMinutes={schedule.durationMinutes} onSave={schedule.onTime} onBack={() => setPage(null)} />
+      : <RepeatSheet inline value={schedule.repeat} date={scheduleDate} deadline={schedule.deadline} onSave={schedule.onRepeat}
+          onBack={() => setPage(null)} />;
+    return inline ? pageSheet : <Modal transparent animationType="none" onRequestClose={() => setPage(null)}>{pageSheet}</Modal>;
+  }
 
   const content = (
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
@@ -86,9 +84,9 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
         <View style={[styles.layer, { paddingTop: insets.top + 8 }]} onLayout={({ nativeEvent }) =>
           setAvailable(Math.max(0, nativeEvent.layout.height - insets.top - 8))}>
           <Animated.View entering={FadeIn} style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={closeTop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
           </Animated.View>
-          <Animated.View entering={sheetEntrance} accessibilityViewIsModal onAccessibilityEscape={closeTop}
+          <Animated.View entering={sheetEntrance} accessibilityViewIsModal onAccessibilityEscape={close}
             style={[styles.sheet, { backgroundColor: colors.overlay, borderColor: colors.overlayLine }, sheetSize]}>
             <GestureDetector gesture={grab}>
               <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded }}
@@ -96,22 +94,9 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
                 <View style={[styles.handle, { backgroundColor: colors.lineStrong }]} />
               </Pressable>
             </GestureDetector>
-            <View style={styles.heading}>
-              <SheetAction icon="xmark" label={t("Fechar")} onPress={closeTop} />
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{editingTime ? t("Hora") : label}</Text>
-              <SheetAction icon="checkmark" label={t("Salvar")} onPress={editingTime ? saveTime : save}
-                unavailable={!editingTime && !canSave} />
-            </View>
-            {editingTime && (
-              <ScrollView keyboardShouldPersistTaps="handled" style={styles.days}>
-                <NativeHost matchContents={{ vertical: true }}>
-                  <DatePicker selection={fromCivil(value ?? reference, customTime)} displayedComponents={["hourAndMinute"]}
-                    modifiers={[datePickerStyle("wheel"), labelsHidden()]} onDateChange={(next) => setCustomTime(civilTime(next))} />
-                </NativeHost>
-              </ScrollView>
-            )}
-            <View style={editingTime ? styles.hidden : styles.contents} accessibilityElementsHidden={editingTime}
-              importantForAccessibility={editingTime ? "no-hide-descendants" : "auto"}>
+            <SheetHeading title={label} back="xmark" backLabel={t("Fechar")} saveLabel={t("Salvar")} onBack={close} onSave={save}
+              unavailable={!canSave} />
+            <View style={styles.contents}>
               <Calendar value={value} selected={draft.date} reference={reference} min={min} onPick={draft.choose}
                 shortcuts={(
                   <>
@@ -145,10 +130,8 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
             <View style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
               {schedule && (
                 <View style={[styles.footer, { borderColor: colors.line }]}>
-                  <ScheduleFooter schedule={{
-                    ...schedule,
-                    onTime: (time) => { schedule.onTime(time); setCustomTime(null); },
-                  }} onCustomTime={() => { Keyboard.dismiss(); setCustomTime(schedule.time ?? "09:00"); }} />
+                  <ScheduleFooter schedule={schedule} date={scheduleDate}
+                    onTime={() => { Keyboard.dismiss(); setPage("time"); }} onCustomRepeat={() => { Keyboard.dismiss(); setPage("repeat"); }} />
                 </View>
               )}
             </View>
@@ -157,28 +140,7 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
       </KeyboardAvoidingView>
     </GestureHandlerRootView>
   );
-  return inline ? content : <Modal transparent animationType="none" onRequestClose={closeTop}>{content}</Modal>;
-}
-
-function SheetAction({ icon, label, onPress, unavailable = false }: {
-  icon: "xmark" | "checkmark"; label: string; onPress: () => void; unavailable?: boolean;
-}) {
-  const colors = useColors();
-  const primary = icon === "checkmark";
-  return Platform.OS === "ios" ? (
-    <NativeHost matchContents>
-      <Button onPress={onPress} modifiers={[buttonStyle(primary ? "glassProminent" : "glass"), buttonBorderShape("circle"),
-        tint(primary ? colors.accent : colors.text2), accessibilityLabel(label), disabled(unavailable)]}>
-        <Image systemName={icon} size={17} color={primary && !unavailable ? colors.onAccent : undefined}
-          modifiers={[frame({ width: 24, height: 24 })]} />
-      </Button>
-    </NativeHost>
-  ) : (
-    <Pressable onPress={onPress} style={styles.control} disabled={unavailable} accessibilityRole="button" accessibilityLabel={label}
-      accessibilityState={{ disabled: unavailable }}>
-      <SymbolView name={icon} size={17} tintColor={unavailable ? colors.text3 : colors.text} />
-    </Pressable>
-  );
+  return inline ? content : <Modal transparent animationType="none" onRequestClose={close}>{content}</Modal>;
 }
 
 function Option({ label, selected, icon, end, compact, onPress }: {
@@ -248,7 +210,6 @@ function Calendar({ value, selected, reference, min, shortcuts, onPick }: {
 
 const styles = StyleSheet.create({
   contents: { flex: 1 },
-  hidden: { display: "none" },
   layer: { flex: 1, justifyContent: "flex-end", alignItems: "center" },
   sheet: {
     width: "100%", maxWidth: 560, overflow: "hidden",
@@ -256,9 +217,6 @@ const styles = StyleSheet.create({
   },
   grab: { height: 20, alignItems: "center", justifyContent: "center" },
   handle: { width: 40, height: 5, borderRadius: 3 },
-  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, minHeight: 44, gap: 8 },
-  title: { flexShrink: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 17 },
-  control: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   field: { paddingHorizontal: 12, paddingVertical: 6 },
   input: { minHeight: 40, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontFamily: fonts.text, fontSize: 16 },
   options: { paddingHorizontal: 12, paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth },
