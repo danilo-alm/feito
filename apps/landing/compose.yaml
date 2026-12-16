@@ -1,0 +1,33 @@
+# A landing em produção, ao lado do Feito na VPS. A borda do servidor manda getfeito.app para
+# 127.0.0.1:3003; o Caddy da imagem serve a página e repassa /u/ ao Umami pela rede "analytics",
+# criada à parte (docker network create analytics). O workflow da landing aplica este arquivo a
+# cada push na main, com LANDING_TAG fixando a imagem daquele commit.
+name: feito-landing
+
+services:
+  landing:
+    image: ghcr.io/danilo-alm/feito-landing:${LANDING_TAG:-main}
+    platform: linux/amd64
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /data:uid=1000,gid=1000
+      - /config:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:3003:8080"
+    networks:
+      - default
+      - analytics
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  analytics:
+    name: analytics
+    external: true

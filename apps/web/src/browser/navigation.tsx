@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore, type ComponentProps } from "react";
 
 const navigation = "feito:navigate";
 const fallback = "https://feito.invalid/";
-const appPaths = /^\/(?:today|inbox|upcoming|completed|search|browse|settings|sign-in|change-password|projects\/[^/]+|labels\/[^/]+)?\/?$/;
+const appPaths = /^\/(?:today|inbox|upcoming|completed|search|browse|settings|sign-in|local|change-password|projects\/[^/]+|labels\/[^/]+)?\/?$/;
 
 export function isBrowserRoute(pathname: string) {
   return appPaths.test(pathname);
@@ -65,7 +65,7 @@ export function safeNext(route: URL) {
   if (!href?.startsWith("/") || href.startsWith("//")) return "/today";
   try {
     const url = new URL(href, route);
-    if (url.origin === route.origin && isBrowserRoute(url.pathname) && !["/sign-in", "/change-password"].includes(url.pathname)) {
+    if (url.origin === route.origin && isBrowserRoute(url.pathname) && !["/sign-in", "/local", "/change-password"].includes(url.pathname)) {
       return url.pathname + url.search + url.hash;
     }
   } catch { /* URLs inválidas caem em Hoje. */ }

@@ -4,11 +4,10 @@ import { useT } from "@feito/ui/components/language";
 
 import { useRef, useState, type ReactNode } from "react";
 import { api, ApiFailure, errorMessage } from "@feito/ui/client/api";
-import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { Logo } from "@feito/ui/components/icons";
 import { Dialog } from "@feito/ui/components/ui";
 import { BrowserLink as Link, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
-import { persistBrowserData, useWorkspaceStatus, workspace } from "@/browser/client";
+import { openLocalSpace, persistBrowserData, useWorkspaceStatus, workspace } from "@/browser/client";
 import { discardMessage } from "./sync-labels";
 
 function AuthFrame({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
@@ -36,13 +35,11 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // O idioma do navegador só abre o espaço: o primeiro acesso pergunta o idioma logo em seguida.
   const openLocal = async () => {
     setBusy(true);
     setError(null);
     try {
-      persistBrowserData();
-      await workspace.openLocal(knownLocale() ?? DEFAULT_LOCALE);
+      await openLocalSpace();
       browserRouter.replace(safeNext(route));
     } catch {
       setError(t("Não foi possível abrir o espaço neste navegador. Verifique o armazenamento e tente de novo."));

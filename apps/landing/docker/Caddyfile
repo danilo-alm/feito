@@ -1,0 +1,37 @@
+# A landing em produção: os arquivos de dist/ e, em /u/, o Umami do servidor (script e coleta).
+# Fica atrás da borda da VPS, que termina o TLS e repassa o IP do visitante no X-Forwarded-For.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:8080 {
+	encode zstd gzip
+
+	# O Umami, na rede Docker "analytics", responde como umami:3000. O /u sai do caminho, e o IP do
+	# visitante segue para a geolocalização (o Umami não o guarda).
+	handle_path /u/* {
+		reverse_proxy umami:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			-Server
+		}
+		# Os arquivos de assets/ levam o hash no nome; as páginas e as fotos são revalidadas.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@fresh not path /assets/*
+		header @fresh Cache-Control "public, max-age=0, must-revalidate"
+		file_server
+	}
+}

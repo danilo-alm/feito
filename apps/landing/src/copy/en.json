@@ -139,11 +139,11 @@
     },
     {
       "q": "Do I need a server?",
-      "a": "No. Download the app, open it and start: your tasks stay on your computer, with no account and nothing to set up. A server only comes in if you want Feito in the browser or on several devices."
+      "a": "No. Download the app or use it in your browser and start right away: your tasks stay on your device, with no account and nothing to set up. A server only comes in if you want to sync several devices."
     },
     {
       "q": "Is there a phone app?",
-      "a": "Not yet. With Feito installed on a server, it opens in your phone’s browser, with screens made for touch."
+      "a": "Not in the app stores yet. Feito opens in your phone's browser, with screens made for touch, and works without an account."
     },
     {
       "q": "Can I bring my tasks from another app?",
@@ -152,6 +152,10 @@
     {
       "q": "What if I want to stop using it?",
       "a": "Export a backup whenever you want: tasks go in a JSON file and, if there are attachments, everything goes together in a ZIP. Your data is yours."
+    },
+    {
+      "q": "Does this page collect data?",
+      "a": "It counts visits and clicks anonymously, without cookies, using Umami on our own server. The app collects nothing: your tasks never pass through us."
     },
     {
       "q": "Who makes Feito?",
@@ -345,7 +349,11 @@
     "macIntelT": "macOS · Intel",
     "linuxArm": "Linux · aarch64",
     "pick": "All installers",
-    "dlAll": "See the installers"
+    "dlAll": "See the installers",
+    "useWeb": "Use in your browser",
+    "webNote": "Rather not install anything?",
+    "webNoteLink": "Use it in your browser",
+    "webNoteTail": ", with your tasks kept only on this device."
   },
   "demo": {
     "region": "Feito demo with sample data",

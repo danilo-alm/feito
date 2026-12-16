@@ -11,6 +11,8 @@ import { MOBILE_SHOT_MEDIA, SHOT_SIZE, WIDE_SHOT_SIZES } from "./shots";
 export type PageProps = { locale: PageLocale; base: string; demoSize: string | null };
 
 const REPO_URL = `https://github.com/${REPOSITORY}`;
+/** O app web aberto direto no espaço sem conta: as tarefas ficam no navegador de quem visita, sem login. */
+export const WEB_APP_URL = "https://app.getfeito.app/local";
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 
 function Ticks({ items }: { items: string[] }) {
@@ -76,9 +78,9 @@ export function Page({ locale, base, demoSize }: PageProps) {
         <div className="lp-wrap lp-foot-in">
           <div className="lp-foot-links">
             <a className="lp-brand lp-word" href="#topo" style={{ fontSize: 18 }}><I.Mark size={22} />Feito</a>
-            <a href={REPO_URL}>{t.repo}</a>
-            <a href={`${REPO_URL}/blob/main/LICENSE`}>{t.license}</a>
-            <a href={RELEASES_URL}>{t.releases}</a>
+            <a href={REPO_URL} data-track="github" data-track-target="repo">{t.repo}</a>
+            <a href={`${REPO_URL}/blob/main/LICENSE`} data-track="github" data-track-target="license">{t.license}</a>
+            <a href={RELEASES_URL} data-track="github" data-track-target="releases">{t.releases}</a>
           </div>
           <div className="lp-foot-ctl">
             <div className="lp-field">
@@ -322,7 +324,7 @@ function SelfHosting({ t }: { t: Copy }) {
           <p className="lp-calm"><I.Monitor /><span>{t.hostCalm}</span></p>
           <p>{t.hostP}</p>
           <ul className="lp-req">{t.req.map((item) => <li key={item}><I.Check /><span>{item}</span></li>)}</ul>
-          <p style={{ margin: "4px 0 0" }}><a href={`${REPO_URL}/blob/main/apps/web/README.md`} style={{ fontWeight: 600 }}>{t.hostLink}</a></p>
+          <p style={{ margin: "4px 0 0" }}><a href={`${REPO_URL}/blob/main/apps/web/README.md`} style={{ fontWeight: 600 }} data-track="self_host_docs">{t.hostLink}</a></p>
         </div>
         <details className="lp-cmds">
           <summary>{t.hostShow}</summary>
@@ -433,6 +435,7 @@ function DownloadHero({ t }: { t: Copy }) {
           <Big ghost kind="deb-arm" title=".deb" />
         </V>
         <V on={["none"]}><a className="lp-btn lp-btn-primary lp-btn-big" href="#baixar"><I.Download />{dl.dlAll}</a></V>
+        <a className="lp-btn lp-btn-ghost lp-btn-big" href={WEB_APP_URL} data-track="open_web" data-track-place="hero"><I.Globe />{dl.useWeb}</a>
         <a className="lp-btn lp-btn-ghost lp-btn-big" href="#demo" data-demo-start=""><I.ArrowDown />{dl.tryDemo}</a>
       </div>
       <p className="lp-ver">
@@ -491,6 +494,9 @@ function DownloadCard({ t }: { t: Copy }) {
         <span data-release-date={dl.published} />
         <a href={RELEASES_URL} data-release-notes="">{dl.notes}</a>
       </div>
+      <p className="lp-muted" style={{ margin: 0 }}>
+        {dl.webNote} <a href={WEB_APP_URL} data-track="open_web" data-track-place="download">{dl.webNoteLink}</a>{dl.webNoteTail}
+      </p>
       <details className="lp-others" data-others="">
         <summary className="lp-others-tog">
           {dl.others}<I.Chevron />

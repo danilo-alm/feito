@@ -1,7 +1,9 @@
 name: Landing page
 
-# Publica a landing estática no GitHub Pages quando o código da landing ou das telas muda em main. A versão
-# oferecida não entra na build: a página consulta o GitHub ao abrir.
+# A landing é uma imagem própria (ghcr.io/<dono>/feito-landing): um Caddy com a página estática, servido na VPS
+# ao lado do Feito. Roda quando muda a landing ou o que ela mostra: as telas da demo e das fotos saem de
+# packages/ui, packages/core e apps/desktop/src. Pull requests só conferem a build; a main publica e aplica.
+# A versão oferecida para baixar não entra na build: a página consulta o GitHub ao abrir.
 on:
   push:
     branches: [main]
@@ -13,10 +15,19 @@ on:
       - scripts/preview-data/**
       - docs/brand/**
       - .github/workflows/landing.yml
+  pull_request:
+    paths:
+      - apps/landing/**
+      - packages/ui/**
+      - packages/core/**
+      - apps/desktop/src/**
+      - scripts/preview-data/**
+      - docs/brand/**
+      - .github/workflows/landing.yml
   workflow_dispatch:
 
 concurrency:
-  group: landing
+  group: landing-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -26,6 +37,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out Feito
         uses: actions/checkout@v7.0.1
@@ -44,13 +58,13 @@ jobs:
       - name: Install dependencies
         run: pnpm --filter @feito/landing... --filter @feito/desktop install --frozen-lockfile
 
-      - name: Configure GitHub Pages
-        id: pages
-        uses: actions/configure-pages@v5
-
       - name: Check types
         working-directory: apps/landing
         run: pnpm typecheck
+
+      - name: Unit tests
+        working-directory: apps/landing
+        run: pnpm test
 
       # As fotos saem do app desta mesma versão do código, com os dados de exemplo.
       - name: Capture app screenshots
@@ -59,28 +73,70 @@ jobs:
           pnpm exec playwright install --with-deps chromium
           pnpm shots
 
+      # LANDING_UMAMI_WEBSITE_ID é o ID do site no Umami do servidor (variável do repositório).
       - name: Build
         working-directory: apps/landing
         env:
-          LANDING_URL: ${{ steps.pages.outputs.origin }}
-          LANDING_BASE: ${{ steps.pages.outputs.base_path }}/
+          LANDING_URL: https://getfeito.app
+          LANDING_BASE: /
+          LANDING_UMAMI_WEBSITE_ID: ${{ github.event_name == 'pull_request' && '' || vars.LANDING_UMAMI_WEBSITE_ID }}
         run: pnpm build
 
-      - name: Upload the site
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: apps/landing/dist
+      - uses: docker/setup-buildx-action@v3
 
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/feito-landing
+          flavor: latest=false
+          tags: |
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=long
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/landing
+          file: apps/landing/docker/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Aplica a imagem deste commit na VPS, com os mesmos secrets do deploy do Feito. O compose.yaml sai do
+  # próprio commit, sem mexer no clone de /srv/feito, que acompanha as releases do app.
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-landing
+      cancel-in-progress: false
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Atualizar a landing via SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.FEITO_DEPLOY_HOST }}
+          username: ${{ secrets.FEITO_DEPLOY_USER }}
+          key: ${{ secrets.FEITO_DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets.FEITO_DEPLOY_HOST_FINGERPRINT }}
+          envs: LANDING_COMMIT
+          script: |
+            set -eu
+            cd /srv/feito
+            git fetch --quiet origin main
+            export LANDING_TAG="sha-$LANDING_COMMIT"
+            git show "$LANDING_COMMIT:apps/landing/compose.yaml" > "$HOME/.config/feito/landing.compose.yaml"
+            docker compose -f "$HOME/.config/feito/landing.compose.yaml" pull --quiet
+            docker compose -f "$HOME/.config/feito/landing.compose.yaml" up -d --wait --remove-orphans
+            # Só a imagem em uso fica; as anteriores voltam do registro se for preciso.
+            docker image ls ghcr.io/danilo-alm/feito-landing --format '{{.Repository}}:{{.Tag}}' \
+              | grep -v -x "ghcr.io/danilo-alm/feito-landing:$LANDING_TAG" | xargs -r docker image rm >/dev/null 2>&1 || true
+        env:
+          LANDING_COMMIT: ${{ github.sha }}

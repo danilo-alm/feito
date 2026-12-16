@@ -9,6 +9,8 @@ export type HeadOptions = {
   site: string;
   /** Fontes latinas dos títulos, pré-carregadas conforme o estilo: a aconchegante usa Literata, a clássica Inter Tight. */
   fonts: { body?: string; cozy?: string; classic?: string };
+  /** ID do site no Umami do servidor. Sem ele (desenvolvimento e testes), a página sai sem o script de contagem. */
+  umami?: string;
 };
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -78,6 +80,14 @@ export function headHtml(options: HeadOptions) {
     `<meta name="theme-color" content="#1B1A18" media="(prefers-color-scheme: dark)">`,
     `<link rel="icon" href="${base}favicon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="${base}apple-touch-icon.png">`,
+    ...analytics(options),
     `<script>${bootScript(options)}</script>`,
   ].join("\n");
+}
+
+/** O Umami vem do mesmo domínio, em <base>u/, e só conta visitas ao próprio endereço público do site. */
+function analytics({ base, site, umami }: HeadOptions) {
+  if (!umami) return [];
+  const domain = site ? ` data-domains="${escape(new URL(site).hostname)}"` : "";
+  return [`<script defer src="${base}u/script.js" data-website-id="${escape(umami)}"${domain} data-exclude-hash="true"></script>`];
 }

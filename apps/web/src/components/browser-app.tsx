@@ -14,7 +14,7 @@ import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
 import { EmptyState, type EmptyArt } from "@feito/ui/components/empty-state";
 import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
-import { startBrowserWorkspace, useWorkspaceStatus, workspace } from "@/browser/client";
+import { openLocalSpace, startBrowserWorkspace, useWorkspaceStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
 import { ChangePasswordForm, LoginForm } from "./auth-forms";
 import { LocalNotice } from "./local-notice";
@@ -85,6 +85,9 @@ function BrowserContent() {
   const login = pathname === "/sign-in";
   const password = pathname === "/change-password";
   const home = pathname === "/" || pathname === "/browser";
+  // Entrada direta no espaço sem conta (o link "Usar no navegador" da landing). Quem já tem um espaço aberto segue para ele.
+  const local = pathname === "/local";
+  const [localError, setLocalError] = useState(false);
   // Cada conta deste navegador, e o espaço sem conta, lembra a própria página.
   const spaceScope = status.space.kind === "account" ? `account:${status.space.user.id}` : "local";
   const replayLogin = route.searchParams.get("reauthenticate") === "1";
@@ -92,13 +95,19 @@ function BrowserContent() {
   let destination: string | undefined;
   if (status.ready && !status.discovering && !status.storageError) {
     if (status.provisional && !password) destination = "/change-password";
-    else if (status.space.kind === "none" && !login) {
+    else if (status.space.kind === "none" && !login && !local) {
       destination = password || home ? "/sign-in" : `/sign-in?next=${encodeURIComponent(pathname + route.search + route.hash)}`;
     } else if (status.space.kind === "account" && login && !replayLogin && status.sync !== "login") {
       destination = safeNext(route);
-    } else if (status.space.kind !== "none" && home) destination = readRoute(spaceScope) ?? "/today";
+    } else if (status.space.kind !== "none" && (home || local)) destination = readRoute(spaceScope) ?? "/today";
     else if (status.space.kind === "local" && password) destination = "/account";
   }
+
+  const openingLocal = local && status.ready && !status.discovering && !status.storageError && !status.provisional && status.space.kind === "none";
+  useEffect(() => {
+    if (!openingLocal || localError) return;
+    openLocalSpace().catch(() => setLocalError(true));
+  }, [openingLocal, localError]);
 
   useEffect(() => {
     if (!destination) return;
@@ -118,7 +127,13 @@ function BrowserContent() {
       <p role="alert">{status.error && t(status.error)}</p>
       <button type="button" className="btn" onClick={() => void workspace.reconnect()}>{t("Tentar de novo")}</button>
     </LoadingWorkspace>;
-  } else if (!status.ready || status.discovering || destination) {
+  } else if (openingLocal && localError) {
+    page = <LoadingWorkspace>
+      <p role="alert">{t("Não foi possível abrir o espaço neste navegador. Verifique o armazenamento e tente de novo.")}</p>
+      <button type="button" className="btn" onClick={() => setLocalError(false)}>{t("Tentar de novo")}</button>
+      <BrowserLink className="btn ghost" href="/sign-in">{t("Entrar no Feito")}</BrowserLink>
+    </LoadingWorkspace>;
+  } else if (!status.ready || status.discovering || destination || openingLocal) {
     page = <LoadingWorkspace path={pathname} />;
   } else if (login) {
     page = <LoginForm />;

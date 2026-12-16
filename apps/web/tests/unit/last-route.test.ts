@@ -29,7 +29,7 @@ describe("última página aberta", () => {
     for (const path of ["/today", "/inbox", "/upcoming", "/completed", "/focus", `/projects/${project}`, `/labels/${label}`]) {
       expect(isRememberable(path)).toBe(true);
     }
-    for (const path of ["/", "/search", "/settings", "/spaces", "/account", "/sign-in", "/change-password", "/projects/x/share", "/projects/", "//evil.test"]) {
+    for (const path of ["/", "/search", "/settings", "/spaces", "/account", "/sign-in", "/local", "/change-password", "/projects/x/share", "/projects/", "//evil.test"]) {
       expect(isRememberable(path)).toBe(false);
       rememberRoute("local", path);
     }

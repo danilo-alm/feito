@@ -7,6 +7,7 @@ import "./fonts.css";
 import "./landing.css";
 import { mountMascotMotion, type MascotMood } from "@feito/ui/client/mascot-motion";
 import { fetchRelease, releaseDate, shortSha } from "./release";
+import { track as trackEvent, trackClicks, trackOnce, trackSections } from "./analytics";
 
 declare global {
   interface Window { feitoShots?: (root: ParentNode) => void }
@@ -120,7 +121,11 @@ systemDark.addEventListener("change", (event) => {
   if (!recall("feito-theme")) setTheme(event.matches ? "dark" : "light");
 });
 for (const button of $$<HTMLButtonElement>("[data-face-pick]")) {
-  button.addEventListener("click", () => chooseFace(button.dataset.facePick === "classic" ? "classic" : "cozy"));
+  button.addEventListener("click", () => {
+    const face = button.dataset.facePick === "classic" ? "classic" : "cozy";
+    if (face !== look().face) trackEvent("face_pick", { face });
+    chooseFace(face);
+  });
 }
 
 /* Idioma: a escolha fica salva, e a raiz deixa de redirecionar. */
@@ -263,6 +268,7 @@ void fetchRelease().then((release) => {
   for (const link of $$("[data-installer]")) link.removeAttribute("aria-disabled");
   if (!release) {
     root.dataset.release = "error";
+    trackEvent("release_check_failed");
     for (const line of $$<HTMLElement>("[data-release-line]")) line.textContent = line.dataset.releaseLine ?? "";
     return;
   }
@@ -339,12 +345,14 @@ const demo = (() => {
     iframe.src = url.href;
     holder.append(iframe);
     phase("loading");
+    trackOnce("demo_open");
   }
 
   addEventListener("message", (event: MessageEvent<{ feito?: string; type?: string; theme?: string; face?: string }>) => {
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== location.origin || event.data?.feito !== "demo") return;
     if (event.data.type === "ready") phase("ready");
     if (event.data.type === "error") phase("error");
+    if (event.data.type === "engaged") trackOnce("demo_engaged");
     // Tema ou estilo trocados nos Ajustes da demo: a página troca junto, como pelos próprios botões.
     if (event.data.type === "look") {
       chooseTheme(event.data.theme === "dark" ? "dark" : "light");
@@ -455,3 +463,8 @@ document.addEventListener("click", (event) => {
 });
 
 showLook();
+
+/* Contagem anônima (analytics.ts): cliques marcados na página e até onde a visita rola. */
+
+trackClicks();
+trackSections(["demo", "recursos", "jeitos", "privacidade", "self-hosting", "perguntas", "baixar"]);
