@@ -12,6 +12,8 @@ import { MascotFigure } from "./mascot";
 const EDGE = 16;
 // The floating add button sits on the same baseline as the mascot.
 const ADD_BUTTON_CLEARANCE = 80;
+// The drawing's feet end at 75.8 of its 80 frame: drop it by that margin so it stands on the ground, as on the web.
+const FEET_MARGIN = (MASCOT_SIZE * (80 - 75.8)) / 80;
 
 export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightInset, visible, activity }: {
   species: Mascot; reacts: boolean; sleeps: boolean; timezone: string; bottom: number; rightInset: number;
@@ -133,5 +135,5 @@ export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightIns
 const styles = StyleSheet.create({
   area: { position: "absolute", zIndex: 2, left: EDGE, top: 0 },
   hidden: { opacity: 0 },
-  pet: { position: "absolute", left: 0, bottom: 0, width: MASCOT_SIZE, height: MASCOT_SIZE, transformOrigin: "50% 8%" },
+  pet: { position: "absolute", left: 0, bottom: -FEET_MARGIN, width: MASCOT_SIZE, height: MASCOT_SIZE, transformOrigin: "50% 8%" },
 });

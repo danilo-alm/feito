@@ -6,7 +6,8 @@ import { inSentence, translate as t } from "../client/locale";
 import { editTask } from "../client/task-mutations";
 import type { ComponentProps } from "react";
 import { useApp } from "./app";
-import { DatePicker, type RepeatRule, type Schedule } from "./pickers";
+import { DatePicker, type Schedule } from "./pickers";
+import type { RepeatRule } from "../client/task-options";
 
 /** Repetition of a task as the pickers edit it. */
 export function taskRepeat(task: Pick<TaskItem, "recurrence" | "recurrenceRule">): RepeatRule | null {

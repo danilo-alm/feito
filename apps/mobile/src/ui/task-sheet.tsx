@@ -10,7 +10,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Divider, HStack, Image, Menu, Picker, ScrollView as SwiftScrollView, Section, Text as SwiftText, Toggle } from "@expo/ui/swift-ui";
 import { accessibilityLabel, background, buttonStyle, frame, padding, shapes, tag } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
-import type { CreateTask, Frequency, Priority } from "@feito/core/types";
+import type { CreateTask, Priority } from "@feito/core/types";
+import type { RepeatRule } from "@feito/ui/client/task-options";
 import { api, errorMessage } from "@feito/ui/client/api";
 import { attachFiles, type PendingFile } from "@feito/ui/client/attachments";
 import { dueLabel, dueTone as dueToneOf } from "@feito/ui/client/dates";
@@ -59,7 +60,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [dueTime, setDueTime] = useState<string | null>(null);
-  const [frequency, setFrequency] = useState<Frequency | null>(null);
+  const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
+  const [repeat, setRepeat] = useState<RepeatRule | null>(null);
   const [deadline, setDeadline] = useState<string | null>(null);
   const [picking, setPicking] = useState<"date" | "deadline" | null>(null);
   const [priority, setPriority] = useState<Priority>(4);
@@ -81,7 +83,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     setDescription("");
     setDueDate(defaults?.dueDate ?? null);
     setDueTime(null);
-    setFrequency(null);
+    setDurationMinutes(null);
+    setRepeat(null);
     setDeadline(null);
     setPicking(null);
     setPriority(4);
@@ -131,7 +134,8 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
     const place = project?.name ?? t("Entrada");
     onCreate({
       title: name, description: description.trim() ? description : undefined, priority, dueDate, dueTime, deadline, projectId, sectionId,
-      recurrence: frequency ? { frequency, anchorDate: dueDate ?? app.reference, time: dueTime } : undefined,
+      ...dueTime && durationMinutes && { durationMinutes },
+      recurrence: repeat ? { ...repeat, anchorDate: dueDate ?? app.reference, time: dueTime } : undefined,
       labelIds: labelIds.length ? labelIds : undefined,
     }).then((task) => {
       if (sent.files.length) attachFiles(task.id, sent.files);
@@ -297,12 +301,12 @@ export function TaskSheet({ request, onClose, onCreate }: Props) {
       </View>
       {picking === "date" && (
         <DatePickerSheet inline label={t("Data")} value={dueDate} reference={app.reference}
-          clearLabel={frequency ? undefined : t("Sem data")}
-          onPick={(date) => { setDueDate(date); if (!date) setDueTime(null); }} onClose={closePicker}
+          clearLabel={repeat ? undefined : t("Sem data")}
+          onPick={(date) => { setDueDate(date); if (!date) { setDueTime(null); setDurationMinutes(null); } }} onClose={closePicker}
           schedule={{
-            time: dueTime, repeat: frequency ? { frequency } : null, canRepeat: true,
-            onTime: (time) => { setDueTime(time); if (time) setDueDate((date) => date ?? app.reference); },
-            onRepeat: (next) => { setFrequency(next); if (next) setDueDate((date) => date ?? app.reference); },
+            time: dueTime, durationMinutes, repeat, deadline, canRepeat: true,
+            onTime: (time, duration) => { setDueTime(time); setDurationMinutes(duration); if (time) setDueDate((date) => date ?? app.reference); },
+            onRepeat: (next) => { setRepeat(next); if (next) setDueDate((date) => date ?? app.reference); },
           }} />
       )}
       {picking === "deadline" && (

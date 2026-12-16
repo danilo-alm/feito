@@ -15,7 +15,7 @@ import { moveFocus } from "../client/focus-modality";
 import { api } from "../client/api";
 import { tagColor } from "../client/colors";
 import { useQuery } from "../client/store";
-import { PRIORITY_NAMES, quickDates, REPEAT_PRESETS } from "../client/task-options";
+import { isCustomRepeat, PRIORITY_NAMES, quickDates, REPEAT_PRESETS, REPEAT_UNITS, repeatMenuHint, sameRepeat, type RepeatRule, type RepeatUnit } from "../client/task-options";
 import type { Frequency, Label, Priority, ProjectPage, RecurrenceOptions } from "@feito/core/types";
 import { useApp } from "./app";
 import {
@@ -47,34 +47,14 @@ export function PriorityMenu({ value, onPick }: { value: Priority; onPick: (prio
   );
 }
 
-export type RepeatRule = { frequency: Frequency } & RecurrenceOptions;
-
-/** A rule with options beyond the presets: an interval, a count from completion or an end. */
-const isCustom = (rule: RepeatRule) => (rule.interval ?? 1) > 1 || rule.basis === "completion" || !!rule.endsAtDeadline;
-/** Same rule, ignoring how the defaults are written. */
-export const sameRepeat = (a: RepeatRule | null, b: RepeatRule | null) => a === b || (!!a && !!b
-  && a.frequency === b.frequency && (a.interval ?? 1) === (b.interval ?? 1)
-  && (a.basis ?? "scheduled") === (b.basis ?? "scheduled") && !!a.endsAtDeadline === !!b.endsAtDeadline);
-
-// A Monday and a Friday, to name the work week in the current language.
-const MONDAY = "2024-01-01";
-const FRIDAY = "2024-01-05";
-
 /** `date` é a data da tarefa (ou a de hoje, se ainda não tem): cada opção diz quando a repetição volta. */
 export function RepeatMenu({ value, date, onPick, onCustom }: {
   value: RepeatRule | null; date: string; onPick: (value: RepeatRule | null) => void; onCustom: () => void;
 }) {
   const t = useT();
   const sheet = !!useSheet();
-  const custom = !!value && isCustom(value);
-  const hints: Record<Frequency, string> = {
-    daily: "",
-    weekly: weekdayLong(date),
-    weekdays: `(${weekdayShort(MONDAY)} - ${weekdayShort(FRIDAY)})`,
-    monthly: t("no dia {0}", [dayOfMonth(date)]),
-    yearly: t("em {0}", [dayMonthLong(date)]),
-  };
-  const presets = REPEAT_PRESETS.map(({ frequency, label }) => ({ frequency, label: t(label), hint: hints[frequency] }));
+  const custom = !!value && isCustomRepeat(value);
+  const presets = REPEAT_PRESETS.map(({ frequency, label }) => ({ frequency, label: t(label), hint: repeatMenuHint(frequency, date, t) }));
   const option = (key: string, selected: boolean, label: string, hint: string, onClick: () => void, icon = <IconRepeat />) => (
     <button key={key} type="button" role="option" aria-selected={selected} className="mi" onClick={onClick}>
       {sheet && icon}
@@ -95,10 +75,8 @@ export function RepeatMenu({ value, date, onPick, onCustom }: {
   );
 }
 
-type Unit = Exclude<Frequency, "weekdays">;
-const UNITS: Record<Unit, [one: string, many: string]> = {
-  daily: ["Dia", "Dias"], weekly: ["Semana", "Semanas"], monthly: ["Mês", "Meses"], yearly: ["Ano", "Anos"],
-};
+type Unit = RepeatUnit;
+const UNITS = REPEAT_UNITS;
 
 /** Repetição com intervalo, base na conclusão e fim no prazo. */
 function CustomRepeat({ value, deadline, onSave, onCancel }: {

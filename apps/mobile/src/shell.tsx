@@ -30,6 +30,9 @@ import { TaskSheet, type SheetRequest } from "./ui/task-sheet";
 import { useColors } from "./ui/theme";
 import { ToastView, useToasts } from "./ui/toast";
 
+// Top edge of the floating system tab bar above the bottom safe area: the mascot walks on it, as on the web.
+const TAB_BAR_TOP = 48.5;
+
 export function Shell({ fallback }: { fallback: (retry: () => void, detail?: string) => React.ReactNode }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -195,7 +198,7 @@ export function Shell({ fallback }: { fallback: (retry: () => void, detail?: str
   const openSheet = () => setSheet({ mode: "create", defaults });
   const mascot = ambience.mascot !== "none" && (
     <MascotWalk species={ambience.mascot} reacts={ambience.mascotReacts}
-      sleeps={ambience.mascotSleeps} timezone={value.me.preferences.timezone} bottom={wide ? 0 : insets.bottom + 52}
+      sleeps={ambience.mascotSleeps} timezone={value.me.preferences.timezone} bottom={wide ? 0 : insets.bottom + TAB_BAR_TOP}
       rightInset={insets.right} activity={mascotActivity} visible={showMascot} />
   );
 
