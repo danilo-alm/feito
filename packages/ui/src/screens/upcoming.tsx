@@ -1,13 +1,12 @@
 "use client";
 import { useReadReveal } from "../components/motion";
-import { Skeleton, SkeletonBlock } from "../components/skeleton";
 import { ScheduleSkeleton } from "./skeletons";
 import { useT } from "../components/language";
 
 import { useState } from "react";
 import { api } from "../client/api";
-import { addDays, dateLabel, dayParts, rangeLabel, shortDate } from "../client/dates";
-import { dayBlocks } from "../client/upcoming";
+import { addDays, dayParts, rangeLabel, shortDate } from "../client/dates";
+import { upcomingDayLabel, upcomingDayTitle, upcomingScrollTarget } from "../client/upcoming";
 import { useQuery } from "../client/store";
 import type { TodayView, UpcomingView } from "@feito/core/types";
 import { useApp } from "../components/app";
@@ -22,10 +21,8 @@ import { ReadFallback, useIsMobile, useIsPhone } from "../components/ui";
 import { isWideAgenda, useAgendaLayout } from "../components/agenda-preferences";
 import { CalendarSkeleton, CalendarView } from "../components/calendar";
 import { AgendaLayout, AgendaViewMenu } from "../components/agenda-view";
-import { DayLoadBar, WeekLoadLegend, WeekLoadSummary } from "../components/week-load";
-import { useWeekLoad } from "../client/week-load";
 import { WeekMonthBar, WeekStrip } from "../components/week-strip";
-import { FreeDays, FreeWeek } from "../components/free-days";
+import { FreeWeek } from "../components/free-days";
 
 export default function UpcomingPage() {
   const t = useT();
@@ -43,9 +40,6 @@ export default function UpcomingPage() {
     selector: ":scope > :is(.board, .board-frame, .pcal, .ptable), :scope > :is(.col, .project-head) > .agenda-read",
     key: first,
   });
-  // O filtro esconde tarefas da tela, mas elas continuam planejadas.
-  const { load, pending: loadPending } = useWeekLoad(query.data?.start === first ? query.data.days : undefined);
-  const loadOf = (date: string) => load?.days.find((day) => day.date === date);
   const last = addDays(first, 6);
   const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
   const [picked, setPicked] = useState<string | null>(null);
@@ -61,28 +55,19 @@ export default function UpcomingPage() {
   const overdue = calendar && todayQuery.data ? filter.filter(todayQuery.data.overdue) : [];
   const viewMenu = <AgendaViewMenu layout={layout} onChange={setLayout} />;
   const viewTools = useViewToolsSlot(!mobile);
-  const dayTitle = (date: string) =>
-    dateLabel(date, app.reference) === t("Amanhã") ? t("Amanhã · {0}", [shortDate(date)]) : shortDate(date);
+  const dayTitle = (date: string) => upcomingDayTitle(date, app.reference, t);
   const goTo = (date: string) => {
     setStart(date);
     setPicked(null);
   };
   const previousWeek = () => goTo(addDays(first, -7));
   const nextWeek = () => goTo(addDays(first, 7));
-  const dayLabel = (date: string) => {
-    const planned = loadOf(date);
-    const count = planned?.count ?? data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
-    const label = `${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`;
-    return planned ? `${label}, ${t("ritmo de {0}", [planned.usual])}` : label;
-  };
-  const dayBar = (date: string) => {
-    const planned = loadOf(date);
-    return load && planned && <DayLoadBar day={planned} scale={load.scale} />;
-  };
-  const summary = load ? <WeekLoadSummary load={load} />
-    : loadPending ? <Skeleton><div className="sk-week-load"><SkeletonBlock width={180} height={14} /></div></Skeleton> : null;
+  const dayLabel = (date: string) => upcomingDayLabel(date, data?.days.find((item) => item.date === date)?.tasks.length ?? 0, t);
   // Rola sem mudar o endereço: no desktop, a âncora é a rota, e um `#day-…` levaria para outra tela.
-  const showDay = (date: string) => document.getElementById(`day-${date}`)?.scrollIntoView();
+  const showDay = (date: string) => {
+    const target = data && (document.getElementById(`day-${date}`) ?? document.getElementById(`day-${upcomingScrollTarget(data.days, date)}`));
+    target?.scrollIntoView();
+  };
   const previous = <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={first <= tomorrow}
     onClick={previousWeek}><IconChevronLeft /></button>;
   const next = <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={nextWeek}><IconChevronRight /></button>;
@@ -91,7 +76,7 @@ export default function UpcomingPage() {
   return (
     <>
       <PageHeader crumb={t("Próximos sete dias")} title={t("Em breve")} tools={<>{viewTools.target}{!calendar && nav}{viewMenu}</>}
-        mobileTools={calendar ? viewMenu : <>{previous}{next}{viewMenu}</>} />
+        mobileTools={viewMenu} />
       {filter.field(data?.days.reduce((sum, day) => sum + day.tasks.length, 0))}
       <ViewToolsProvider value={viewTools.slot}>
       <div ref={reveal} className={wide ? "project-content" : "content"}>
@@ -99,49 +84,35 @@ export default function UpcomingPage() {
           <div className="page-h"><h1 className="title nav-title"><IconUpcoming />{t("Em breve")}</h1></div>
           {phone ? <>
             {!calendar && <WeekMonthBar date={first} min={tomorrow} reference={app.reference} label={range} current={first === tomorrow}
-              onPick={goTo} onCurrent={() => goTo(tomorrow)} />}
-            {summary}
-            {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel} extra={dayBar}
+              previous={previous} next={next} onPick={goTo} onCurrent={() => goTo(tomorrow)} />}
+            {!wide && <WeekStrip dates={dates} selected={selected} label={dayLabel}
               onPick={(date) => { setPicked(date); showDay(date); }} />}
           </> : <>
-            {summary}
-            {!wide && <div className={`week${load ? " with-load" : ""}`} role="list" aria-label={t("Dias da semana")}>
+            {!wide && <div className="week" role="list" aria-label={t("Dias da semana")}>
               {dates.map((date) => {
                 const { weekday, day } = dayParts(date);
                 return (
                   <a key={date} role="listitem" href={`#day-${date}`} className={`day-btn${date === first ? " on" : ""}`}
                     aria-label={dayLabel(date)} onClick={(event) => { event.preventDefault(); showDay(date); }}>
-                    {dayBar(date)}
                     <span className="d"><span className="w">{weekday}</span><span className="n">{day}</span></span>
                   </a>
                 );
               })}
             </div>}
           </>}
-          {load && !wide && <WeekLoadLegend />}
           {!wide && <div className="agenda-read">
             {!data && !wide && <ReadFallback {...query} onRetry={query.reload} skeleton={<ScheduleSkeleton layout="list" days={7} />} />}
             {data && !wide && !filter.active && data.days.every((day) => !day.tasks.length) &&
               <FreeWeek dates={data.days.map((day) => day.date)} inbox={app.nav?.inbox.activeCount} scrollMargin={scrollMargin} />}
-            {data && !wide && (filter.active || data.days.some((day) => day.tasks.length > 0)) && dayBlocks(data.days).map((block) => {
-              if (block.free) {
-                const dates = block.free;
-                const title = dates.length === 1 ? dayTitle(dates[0]) : rangeLabel(dates[0], dates[dates.length - 1]);
-                return filter.active ? null : <FreeDays key={dates[0]} title={title} dates={dates} scrollMargin={scrollMargin} />;
-              }
-              const day = block.day;
+            {data && !wide && data.days.filter((day) => day.tasks.length).map((day) => {
               const title = dayTitle(day.date);
-              const over = loadOf(day.date)?.over;
               return (
                 <div key={day.date} id={`day-${day.date}`} style={{ scrollMarginTop: scrollMargin }}>
                   <FlatGroup title={title} count={day.tasks.length || undefined} tasks={day.tasks} actions={actions} timeOnly
-                    aside={<>
-                      {!!over && <span className="day-over">{t("{0} acima do seu ritmo", [over])}</span>}
-                      <button type="button" className="icon-btn" style={{ marginLeft: over ? 0 : "auto", width: 28, height: 28, minHeight: 0 }}
-                        aria-label={t("Adicionar tarefa em {0}", [shortDate(day.date)])} onClick={() => startCreate(`add:day:${day.date}`, { dueDate: day.date })}>
-                        <IconPlus className="sm" />
-                      </button>
-                    </>}
+                    aside={<button type="button" className="icon-btn" style={{ marginLeft: "auto", width: 28, height: 28, minHeight: 0 }}
+                      aria-label={t("Adicionar tarefa em {0}", [shortDate(day.date)])} onClick={() => startCreate(`add:day:${day.date}`, { dueDate: day.date })}>
+                      <IconPlus className="sm" />
+                    </button>}
                     footer={<CreateSlot slot={`add:day:${day.date}`} defaults={{ dueDate: day.date }} />} />
                 </div>
               );

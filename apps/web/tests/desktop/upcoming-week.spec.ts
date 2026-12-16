@@ -46,10 +46,20 @@ test.describe("faixa de dias no celular", () => {
     await expect(heading).toHaveCount(1);
     await expect(page.locator(".page-h")).toContainText("Em breve");
     expect((await box(heading)).y).toBeLessThan((await box(range)).y);
+    // As setas ficam dos dois lados do período, como no topo do desktop, e não se repetem no cabeçalho.
+    const previous = page.getByRole("button", { name: "Semana anterior" });
+    const next = page.getByRole("button", { name: "Próxima semana" });
+    await expect(previous).toHaveCount(1);
+    await expect(next).toHaveCount(1);
+    const [left, middle, right] = await Promise.all([box(previous), box(range), box(next)]);
+    expect(left.x + left.width).toBeLessThanOrEqual(middle.x);
+    expect(right.x).toBeGreaterThanOrEqual(middle.x + middle.width);
+    expect(left.y + left.height / 2).toBeCloseTo(middle.y + middle.height / 2, 0);
+    await expect(page.getByText(/ritmo|costuma concluir/)).toHaveCount(0);
   });
 
   test("tocar num dia marca o cartão e leva até o dia sem sair da tela", async ({ page }) => {
-    // Os dias livres viram um bloco curto: a terça cheia deixa domingo fora da primeira tela.
+    // A terça cheia deixa domingo fora da primeira tela.
     await openUpcoming(page, Array.from({ length: 12 }, (_, index): [string, string] => [`Tarefa ${index + 1}`, "2026-10-27"]));
     await expect(day(page, "Ter 27 out")).toHaveAttribute("aria-pressed", "true");
     const target = day(page, "Dom 1 nov");
@@ -144,6 +154,7 @@ test.describe("faixa de dias no celular", () => {
 
 test("na tela larga a faixa continua igual e o dia não troca de tela", async ({ page }) => {
   await openUpcoming(page);
+  await expect(page.getByText(/ritmo|costuma concluir/)).toHaveCount(0);
   await expect(page.locator(".week-bar, .week-strip")).toHaveCount(0);
   const strip = page.getByRole("list", { name: "Dias da semana" });
   await expect(strip.getByRole("listitem")).toHaveCount(7);
@@ -153,23 +164,20 @@ test("na tela larga a faixa continua igual e o dia não troca de tela", async ({
   await expect(page.locator("#day-2026-11-01")).toBeInViewport();
 });
 
-test("dias livres seguidos viram um bloco, e a semana toda livre vira um cartão", async ({ page }) => {
+test("a lista mostra só os dias com tarefas, e a semana toda livre vira um cartão", async ({ page }) => {
   await openUpcoming(page);
-  const blocks = page.getByRole("region", { name: "Dias livres" });
-  await expect(blocks).toHaveCount(2);
-  await expect(blocks.first()).toContainText("4 dias livres.");
-  await expect(blocks.last()).toContainText("Dia livre.");
-  await expect(page.getByText("Nada planejado.")).toHaveCount(0);
+  await expect(page.locator(".agenda-read .task-group")).toHaveCount(2);
+  await expect(page.locator("#day-2026-10-27")).toContainText("Comprar tinta");
+  await expect(page.locator("#day-2026-11-01")).toContainText("Pintar a sala");
+  await expect(page.locator("#day-2026-10-28")).toHaveCount(0);
+  await expect(page.getByText(/dias? livres?/i)).toHaveCount(0);
 
-  // O botão do dia leva o id do dia: a faixa continua rolando até ele, e o editor abre com a data.
-  const friday = blocks.first().getByRole("button", { name: "Adicionar tarefa em Sex 30 out" });
-  await expect(friday).toHaveAttribute("id", "day-2026-10-30");
-  await friday.click();
-  await page.keyboard.type("Lavar o carro");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#day-2026-10-30")).toContainText("Lavar o carro");
-  await page.keyboard.press("Escape");
-  await expect(blocks).toHaveCount(3);
+  // Um dia vazio na faixa leva ao próximo dia com tarefas.
+  await page.setViewportSize({ width: 1180, height: 260 });
+  const strip = page.getByRole("list", { name: "Dias da semana" });
+  await strip.getByRole("listitem", { name: /^Qua 28 out/ }).click();
+  await expect(page.locator("#day-2026-11-01")).toBeInViewport();
+  await page.setViewportSize({ width: 1180, height: 800 });
 
   await page.getByRole("button", { name: "Próxima semana" }).click();
   const week = page.getByRole("region", { name: "Semana livre por enquanto" });

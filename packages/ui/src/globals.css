@@ -1866,6 +1866,8 @@ h1.compact-title{font-size:inherit}
 .week-bar{display:flex;align-items:center;gap:4px;margin:4px -8px 0 0}
 .week-month{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:auto;padding:0 8px;margin-left:-8px;border:0;border-radius:10px;background:none;color:var(--text);font:inherit;font-size:1.0625rem;font-weight:700;font-variant-numeric:tabular-nums}
 .week-month svg{width:16px;height:16px}
+.week-nav{display:flex;align-items:center;gap:4px;margin:0 auto 0 -8px}
+.week-nav .week-month{margin:0}
 .week-bar .icon-btn{width:44px;height:44px}
 .week-bar .icon-btn:disabled{opacity:.35;background:transparent}
 .week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -16px;padding:0 0 12px;border-bottom:1px solid var(--line);background:var(--surface)}
@@ -3009,29 +3011,9 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .amap-legend .amap-cell{width:11px;flex:none}
 @media (forced-colors:active){.amap-cell{forced-color-adjust:none}}
 
-/* ---------- Carga da semana em "Em breve" ---------- */
-.week-load{margin:4px 0 12px;font-size:.875rem;line-height:1.25rem;color:var(--text-2)}
-.week-load p{margin:0}
 .day-btn .d{display:inline-flex;align-items:center;gap:4px}
-.week.with-load .day-btn{flex-direction:column;gap:6px}
-.day-load{font-size:.75rem;line-height:1rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
-.day-load .track{position:relative;display:flex;align-items:flex-end;justify-content:center;width:32px}
-.day-load .fill{width:18px;border-radius:4px 4px 0 0;background:var(--accent);transition:height var(--dur-fast) var(--ease-out)}
-.day-load .count{position:absolute;left:0;right:0;text-align:center}
-.day-load .pace{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;background:var(--text)}
-.day-load.over .count,.day-over{color:var(--warn)}
-.day-load.over .fill{background:var(--warn)}
-.day-over{margin-left:auto;font-size:.75rem;font-weight:600}
-.week-load-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:.75rem;line-height:1rem;color:var(--text-2)}
-.week-load-legend span{display:inline-flex;align-items:center;gap:6px}
-.week-load-legend .pace{flex:none;width:16px;height:2px;background:var(--text)}
-.week-load-legend .over{flex:none;width:11px;height:11px;border-radius:3px;background:var(--warn)}
 
-/* Em breve: dias seguidos sem tarefas formam um bloco com um botão por dia; a semana toda livre vira um cartão. */
-.free-days{margin-top:22px;padding:14px;border:1px dashed var(--line-strong);border-radius:14px;background:color-mix(in srgb,var(--surface) 72%,transparent)}
-.free-days-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:12px}
-.free-days-h h2{margin:0;font-size:.875rem;font-weight:700}
-.free-days-h span{font-size:.8125rem;color:var(--text-2)}
+/* Em breve: a lista mostra só os dias com tarefas; a semana toda livre vira um cartão, com um botão por dia. */
 .free-days-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 .free-day{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text-2);font:inherit;font-size:.8125rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
 .free-day svg{flex:none;color:var(--accent-text)}
@@ -3052,8 +3034,6 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .free-week .free-day .w{font-size:.6875rem;color:var(--text-3)}
 .free-week .free-days-editor{align-self:stretch}
 @media (prefers-reduced-motion:reduce){.free-day{transition:none}}
-@media (prefers-reduced-motion:reduce){.day-load .fill{transition:none}}
-@media (forced-colors:active){.day-load .fill,.day-load .pace,.week-load-legend i{forced-color-adjust:none}}
 
 /* ---------- Histórico da tarefa recorrente ---------- */
 .th{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -3340,7 +3320,6 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 .task-detail-body .skeleton .td-desc>.sk-text-rows{flex:1}
 .set-row>.skeleton{flex:1;min-width:0}
 .sk-nested{padding-inline-start:28px}
-.sk-week-load{display:flex;align-items:center;min-height:36px}
 .sk-wave{position:absolute;inset:0;display:grid;align-items:center}
 .at-wave:has(.sk-wave)>.at-bars{visibility:hidden}
 .sk-tabs>.skeleton{grid-column:1/-1;width:100%}
@@ -3406,7 +3385,6 @@ button.amap-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px
 
 /* 2. Em breve em lista: a faixa de dias deixa de ser cartão e vira régua com traço embaixo. */
 :root[data-face=classic] .week{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:4px 0 8px}
-:root[data-face=classic] .free-days{background:transparent;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:14px 4px}
 
 /* 3. Calendário: grade de ponta a ponta da área principal, sem moldura nem cantos. */
 :root[data-face=classic] .pcal-scroll{border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);margin-inline:-32px}
@@ -3759,7 +3737,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 .sec-pill{display:contents}
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
   .m-top{gap:8px;padding:0 calc(var(--ui-page-pad) - 4px)}
-  .m-top .icon-btn,.m-top .tools .tool-btn,.sec-h>.icon-btn{
+  .m-top .icon-btn,.m-top .tools .tool-btn,.sec-h>.icon-btn,.week-nav>.icon-btn{
     border:1px solid var(--line);border-radius:999px;
     background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
     box-shadow:0 1px 2px rgba(20,20,15,.08),0 4px 12px rgba(20,20,15,.05)}
@@ -3777,6 +3755,11 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
     background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
     font-size:.9375rem;font-weight:600}
   .week-current:disabled{opacity:.5}
+  .week-nav{gap:6px;margin:0}
+  .week-nav>.icon-btn{width:var(--ui-control);height:var(--ui-control)}
+  .week-nav>.icon-btn svg{width:18px;height:18px}
+  .week-nav .week-month>svg{display:none}
+  .week-bar .week-nav>.icon-btn:disabled{opacity:.5;background:color-mix(in srgb,var(--surface) 82%,transparent)}
   /* Cada dia é um cartão, como no app: a semana deixa de ser uma faixa de borda a borda. */
   .week-strip{gap:var(--ui-section-gap);margin:0;padding:10px 0;border:0;background:none}
   .week-strip .day-btn{gap:2px;min-height:0;padding:8px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}

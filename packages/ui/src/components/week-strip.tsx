@@ -38,24 +38,29 @@ export function WeekDatePicker({ date, min, reference, label, onPick }: {
   );
 }
 
-export function WeekMonthBar({ date, min, reference, label, current, onPick, onCurrent }: {
+/** A semana no celular: as setas ao lado da pílula que abre o seletor, como no topo do desktop, e Hoje à direita. */
+export function WeekMonthBar({ date, min, reference, label, current, previous, next, onPick, onCurrent }: {
   date: string; min: string; reference: string; label: string; current: boolean;
+  /** Botões de semana anterior e próxima. */
+  previous: ReactNode; next: ReactNode;
   onPick: (date: string) => void; onCurrent: () => void;
 }) {
   const t = useT();
   return (
     <div className="week-bar">
-      <WeekDatePicker date={date} min={min} reference={reference} label={label} onPick={onPick} />
+      <div className="week-nav">
+        {previous}
+        <WeekDatePicker date={date} min={min} reference={reference} label={label} onPick={onPick} />
+        {next}
+      </div>
       <button type="button" className="week-month week-current" disabled={current} onClick={onCurrent}>{t("Hoje")}</button>
     </div>
   );
 }
 
 /** Faixa de dias no celular: sete colunas com a inicial e o número; o dia escolhido fica num círculo. */
-export function WeekStrip({ dates, selected, label, extra, onPick }: {
+export function WeekStrip({ dates, selected, label, onPick }: {
   dates: string[]; selected: string; label: (date: string) => string; onPick: (date: string) => void;
-  /** Conteúdo abaixo do número, já descrito em `label`. */
-  extra?: (date: string) => ReactNode;
 }) {
   const t = useT();
   const heads = weekHead();
@@ -69,7 +74,6 @@ export function WeekStrip({ dates, selected, label, extra, onPick }: {
             aria-label={label(date)} onClick={() => onPick(date)}>
             <span className="w">{heads[weekday(date)]}</span>
             <span className="n">{day === 1 && <span className="m">{monthShort(date, false)}</span>}{day}</span>
-            {extra?.(date)}
           </button>
         );
       })}
