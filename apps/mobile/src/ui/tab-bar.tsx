@@ -1,7 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { Button, Image } from "@expo/ui/swift-ui";
 import { accessibilityLabel, buttonBorderShape, buttonStyle, controlSize, frame, tint } from "@expo/ui/swift-ui/modifiers";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs, type TabsScreenIconIOS } from "react-native-screens";
@@ -52,11 +53,32 @@ export function TabBar({ tab, onTab, children }: Props) {
       {TABS.map(({ id, label, icon, selected }) => (
         <Tabs.Screen key={id} screenKey={id} title={t(label)} style={{ backgroundColor: colors.bg }}
           ios={{ icon, selectedIcon: selected }}>
-          {children(id)}
+          <TabContent active={tab === id}>{children(id)}</TabContent>
         </Tabs.Screen>
       ))}
     </Tabs.Host>
   );
+}
+
+// The web's --dur-slow and --ease-out: the motion of a view that comes in (docs/04-motion-and-interaction.md).
+const FADE = { duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
+
+/**
+ * A tab's screen, which fades in and rises a little when its tab is chosen. The system swaps the screens at once;
+ * the one that leaves is set back to transparent, so the next time it shows it fades in instead of flashing.
+ * With Reduce Motion on, it changes without animating.
+ */
+function TabContent({ active, children }: { active: boolean; children: ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(active ? 1 : 0);
+  useEffect(() => {
+    progress.value = active && !reduceMotion ? withTiming(1, FADE) : active ? 1 : 0;
+  }, [active, reduceMotion, progress]);
+  const style = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 8 }],
+  }));
+  return <Animated.View style={[styles.tab, style]}>{children}</Animated.View>;
 }
 
 /** The system's prominent glass button that opens the task sheet, in the bottom right corner above the tab bar. */
@@ -79,4 +101,5 @@ export function AddButton({ onPress }: { onPress: () => void }) {
 
 const styles = StyleSheet.create({
   add: { position: "absolute", right: 20 },
+  tab: { flex: 1 },
 });
