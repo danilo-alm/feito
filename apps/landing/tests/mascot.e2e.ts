@@ -62,8 +62,11 @@ for (const mobile of [false, true]) {
       expect(rebound.x).toBeGreaterThan(lane.width - box.width - 20);
       await page.clock.runFor(80);
       expect((await position(track)).x).toBeLessThan(rebound.x);
-      await page.clock.runFor(850);
+      // Alto o bastante, o mascote abre o paraquedas e desce a 120 px/s; numa queda baixa, cai direto.
+      // Nos dois casos, chega ao chão e sai do ar.
+      await page.clock.runFor(3000);
       expect((await position(track)).y).toBe(0);
+      await expect(pose).not.toHaveClass(/mc-(held|fall|tug|glide)/);
     });
   });
 }
