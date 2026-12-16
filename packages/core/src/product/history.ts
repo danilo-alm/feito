@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { civilDateIn, historySlots, historyStart } from "../domain/history";
 import { compareProjects, isActive } from "../domain/product";
-import { countsDays, recurrenceSummary } from "../domain/recurrence";
+import { recurrenceSummary } from "../domain/recurrence";
 import type { Activity, ActivityDay, CompletedEntry, CompletedPage, PostponedPage, TaskHistory } from "../types";
 import { taskItemsWithOrigin } from "./product-dto";
 import { validation } from "./product-rules";
@@ -51,12 +51,11 @@ export function createHistoryService<Access>({ readHistory, readTaskView }: Pick
     const { referenceDate, timezone } = view;
     const start = historyStart(referenceDate);
     const days = new Map<string, ActivityDay>();
-    for (const { date, projectId, occurrenceId, recurrence } of completedBetween(view, start, referenceDate)) {
+    for (const { date, projectId, occurrenceId } of completedBetween(view, start, referenceDate)) {
       const key = `${date}:${projectId}`;
-      const day = days.get(key) ?? { date, projectId, count: 0, recurring: 0, daily: 0 };
+      const day = days.get(key) ?? { date, projectId, count: 0, recurring: 0 };
       day.count++;
       if (occurrenceId) day.recurring++;
-      if (recurrence && countsDays(recurrence)) day.daily++;
       days.set(key, day);
     }
     const projects = [...view.projects.values()]

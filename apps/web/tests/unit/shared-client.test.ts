@@ -19,7 +19,7 @@ type TaskActionHost = Parameters<typeof taskActions>[0];
 const { quickDates } = await import("@feito/ui/client/task-options");
 const { parseAppearance } = await import("@feito/ui/client/themes");
 const { projectTree } = await import("@feito/ui/client/tree");
-const { dayBlocks } = await import("@feito/ui/client/upcoming");
+const { upcomingScrollTarget } = await import("@feito/ui/client/upcoming");
 
 const t = (message: string, values: readonly unknown[] = []) => message.replace(/\{(\d)\}/g, (_, index) => String(values[Number(index)]));
 const task = (overrides: Partial<TaskItem> = {}) => ({
@@ -108,10 +108,13 @@ describe("ambiente num armazenamento do aparelho", () => {
 });
 
 describe("ajudas das telas", () => {
-  it("junta os dias livres seguidos do Próximos", () => {
+  it("leva um dia vazio de Em breve ao próximo com tarefas, ou ao último", () => {
     const day = (date: string, tasks: number) => ({ date, tasks: Array.from({ length: tasks }) }) as UpcomingView["days"][number];
-    expect(dayBlocks([day("2026-12-14", 1), day("2026-12-15", 0), day("2026-12-16", 0), day("2026-12-17", 2)]).map((block) => block.free ?? block.day.date))
-      .toEqual(["2026-12-14", ["2026-12-15", "2026-12-16"], "2026-12-17"]);
+    const days = [day("2026-12-14", 1), day("2026-12-15", 0), day("2026-12-16", 0), day("2026-12-17", 2), day("2026-12-18", 0)];
+    expect(upcomingScrollTarget(days, "2026-12-15")).toBe("2026-12-17");
+    expect(upcomingScrollTarget(days, "2026-12-14")).toBe("2026-12-14");
+    expect(upcomingScrollTarget(days, "2026-12-18")).toBe("2026-12-17");
+    expect(upcomingScrollTarget([day("2026-12-14", 0)], "2026-12-14")).toBeUndefined();
   });
 
   it("dá a semana de segunda a domingo e o mês inteiro", () => {

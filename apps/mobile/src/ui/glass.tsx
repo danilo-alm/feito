@@ -1,5 +1,5 @@
 import { Button, Capsule, Image, Menu } from "@expo/ui/swift-ui";
-import { accessibilityLabel, buttonBorderShape, buttonStyle, foregroundStyle, frame, glassEffect, tint } from "@expo/ui/swift-ui/modifiers";
+import { accessibilityLabel, buttonBorderShape, buttonStyle, disabled, foregroundStyle, frame, glassEffect, tint } from "@expo/ui/swift-ui/modifiers";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
@@ -36,28 +36,30 @@ export function GlassAddButton({ label, onPress }: { label: string; onPress: () 
 }
 
 /** A round glass button with a system symbol, such as + beside a heading or the sidebar's toggle. */
-export function GlassIconButton({ icon, label, onPress, plain }: { icon: SFSymbol; label: string; onPress: () => void; plain?: boolean }) {
+export function GlassIconButton({ icon, label, onPress, plain, disabled: off }: {
+  icon: SFSymbol; label: string; onPress: () => void; plain?: boolean; disabled?: boolean;
+}) {
   const colors = useColors();
   if (plain) {
     // The classic face has no glass: a bare icon, as the web's `.icon-btn`.
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={5}
-        style={({ pressed }) => [styles.round, pressed && { backgroundColor: colors.hover }]}>
+      <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} hitSlop={5}
+        style={({ pressed }) => [styles.round, pressed && { backgroundColor: colors.hover }, off && styles.off]}>
         <SymbolView name={icon} size={16} tintColor={colors.text2} />
       </Pressable>
     );
   }
   if (Platform.OS !== "ios") {
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={5}
-        style={({ pressed }) => [styles.round, styles.raised, { backgroundColor: pressed ? colors.hover : colors.surface }]}>
+      <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} hitSlop={5}
+        style={({ pressed }) => [styles.round, styles.raised, { backgroundColor: pressed ? colors.hover : colors.surface }, off && styles.off]}>
         {icon === "plus" ? <IconPlus size={16} color={colors.text2} strokeWidth={2.2} /> : <SymbolView name={icon} size={16} tintColor={colors.text2} />}
       </Pressable>
     );
   }
   return (
     <NativeHost matchContents>
-      <Button onPress={onPress} modifiers={[buttonStyle("glass"), buttonBorderShape("circle"), tint(colors.text2), accessibilityLabel(label)]}>
+      <Button onPress={onPress} modifiers={[buttonStyle("glass"), buttonBorderShape("circle"), tint(colors.text2), disabled(!!off), accessibilityLabel(label)]}>
         <Image systemName={icon} size={15} modifiers={[frame({ width: 20, height: 20 })]} />
       </Button>
     </NativeHost>
@@ -87,5 +89,6 @@ export function GlassMenuButton({ label, children }: { label: string; children: 
 const styles = StyleSheet.create({
   capsule: { minHeight: SIZES.control, borderRadius: SIZES.control / 2, flexDirection: "row", alignItems: "center" },
   round: { width: SIZES.control, height: SIZES.control, borderRadius: SIZES.control / 2, alignItems: "center", justifyContent: "center" },
+  off: { opacity: 0.5 },
   raised: { elevation: 1, shadowColor: "#1E1C14", shadowOpacity: 0.12, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
 });

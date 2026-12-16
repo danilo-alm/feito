@@ -1,12 +1,10 @@
 import { Temporal } from "@js-temporal/polyfill";
-import type { Activity, ActivityDay, HistorySlot } from "../types";
+import type { HistorySlot } from "../types";
 import type { Postponement, TaskPayload } from "../validation/product";
 import type { CompletedOccurrence, Task } from "./product";
 import { countsDays, plannedDates } from "./recurrence";
 
 const WEEKS = 53;
-const PACE_WEEKS = 8;
-const MIN_PACE_WEEKS = 3;
 const MAX_POSTPONEMENTS = 100;
 
 /**
@@ -68,31 +66,4 @@ export function historySlots(
     }
   }
   return [...slots.values()].sort((a, b) => a.date.localeCompare(b.date));
-}
-
-export type Pace = {
-  /** Usual completions per day, indexed like `Date.getUTCDay` (0 is Sunday). */
-  byWeekday: number[];
-  week: number;
-};
-
-/**
- * Usual completions per weekday over the last eight full weeks, today excluded. Daily tasks stay out: the
- * agenda lists only their next occurrence, so they could not be compared with what is planned. `null` while there are
- * fewer than three weeks of history, when an average would say little.
- */
-export function weekdayPace({ days, referenceDate }: { days: readonly ActivityDay[]; referenceDate: Activity["referenceDate"] }): Pace | null {
-  const today = Temporal.PlainDate.from(referenceDate);
-  const first = days.reduce((min, { date }) => date < min ? date : min, referenceDate);
-  const weeks = Math.min(PACE_WEEKS, Math.floor(Temporal.PlainDate.from(first).until(today, { largestUnit: "days" }).days / 7));
-  if (weeks < MIN_PACE_WEEKS) return null;
-  const from = today.subtract({ weeks }).toString();
-  const totals = Array.from({ length: 7 }, () => 0);
-  for (const { date, count, daily } of days) {
-    if (date >= from && date < referenceDate) totals[new Date(`${date}T00:00:00Z`).getUTCDay()] += count - daily;
-  }
-  return {
-    byWeekday: totals.map((total) => Math.round(total / weeks)),
-    week: Math.round(totals.reduce((sum, total) => sum + total, 0) / weeks),
-  };
 }

@@ -1,5 +1,4 @@
 "use client";
-import type { ReactNode } from "react";
 import { useEditorOpen } from "../client/editor-store";
 import { dayParts, shortDate } from "../client/dates";
 import { useT } from "./language";
@@ -7,7 +6,7 @@ import { IconPlus, IconUpcoming } from "./icons";
 import { CreateSlot, useStartCreate } from "./task-editor";
 import { Link } from "../navigation";
 
-/** Um botão por dia livre, que abre o editor de criação já com a data. O `id` é a âncora usada pela faixa dos dias. */
+/** Um botão por dia livre, que abre o editor de criação já com a data. O `id` é a âncora usada pela faixa dos dias quando a semana toda está livre. */
 function FreeDayButtons({ dates, scrollMargin }: { dates: string[]; scrollMargin: number }) {
   const t = useT();
   const startCreate = useStartCreate();
@@ -35,21 +34,6 @@ function FreeDayEditorSlot({ date }: { date: string }) {
   const open = useEditorOpen(`add:day:${date}`);
   if (!open) return null;
   return <div className="task-card free-days-editor"><CreateSlot slot={`add:day:${date}`} defaults={{ dueDate: date }} /></div>;
-}
-
-/** Dias seguidos sem nada planejado viram um só bloco, em vez de um título e um aviso por dia. */
-export function FreeDays({ title, dates, scrollMargin }: { title: ReactNode; dates: string[]; scrollMargin: number }) {
-  const t = useT();
-  return (
-    <section className="free-days" aria-label={t("Dias livres")}>
-      <div className="free-days-h">
-        <h2>{title}</h2>
-        <span>{dates.length === 1 ? t("Dia livre.") : t("{0} dias livres.", [dates.length])}</span>
-      </div>
-      <FreeDayButtons dates={dates} scrollMargin={scrollMargin} />
-      <FreeDayEditor dates={dates} />
-    </section>
-  );
 }
 
 /** A semana inteira sem nada planejado. O mascote segue no passeio pela borda de baixo; aqui fica só o ícone da tela. */

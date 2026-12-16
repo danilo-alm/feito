@@ -1,43 +1,31 @@
 import { SymbolView } from "expo-symbols";
 import { Button, Text as NativeText } from "@expo/ui/swift-ui";
 import { accessibilityLabel, buttonBorderShape, buttonStyle, disabled, font, tint } from "@expo/ui/swift-ui/modifiers";
-import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../ui/text";
 import type { UpcomingView } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { addDays, dateLabel, dayParts, rangeLabel, shortDate } from "@feito/ui/client/dates";
+import { addDays, dayOfMonth, dayParts, rangeLabel, shortDate, weekday, weekHead } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
-import { useWeekLoad, weekLoadText, type DayLoad } from "@feito/ui/client/week-load";
+import { upcomingDayLabel, upcomingDayTitle, upcomingScrollTarget } from "@feito/ui/client/upcoming";
 import { useApp } from "../app-context";
-import { useOpenTask, useStack } from "../routes";
+import { useOpenTask } from "../routes";
 import { DatePickerSheet } from "../ui/date-picker";
-import { GlassCapsule } from "../ui/glass";
+import { GlassCapsule, GlassIconButton } from "../ui/glass";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
-import { Page } from "../ui/page";
+import { Page, usePageScroll } from "../ui/page";
 import { TaskGroup } from "../ui/task-group";
 import { fonts, useColors } from "../ui/theme";
 
-type Day = UpcomingView["days"][number];
-
-/** Days with tasks, and runs of consecutive free days joined in one line, as on the web. */
-function dayBlocks(days: Day[]) {
-  const blocks: ({ day: Day; free?: undefined } | { free: string[] })[] = [];
-  for (const day of days) {
-    const last = blocks[blocks.length - 1];
-    if (day.tasks.length) blocks.push({ day });
-    else if (last?.free) last.free.push(day.date);
-    else blocks.push({ free: [day.date] });
-  }
-  return blocks;
-}
+type Block = ComponentRef<typeof View>;
 
 export function UpcomingScreen() {
   const app = useApp();
   const t = useT();
   const colors = useColors();
-  const stack = useStack();
   const open = useOpenTask();
   const tomorrow = addDays(app.reference, 1);
   const [start, setStart] = useState<string | null>(null);
@@ -45,105 +33,73 @@ export function UpcomingScreen() {
   const query = useQuery<UpcomingView>(`upcoming:${first}`, () => api.views.upcoming(first));
   const data = query.data?.start === first ? query.data : undefined;
   const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
-  const dayTitle = (date: string) =>
-    dateLabel(date, app.reference) === t("Amanhã") ? t("Amanhã · {0}", [shortDate(date)]) : shortDate(date);
-
-  useLayoutEffect(() => {
-    stack.setOptions({
-      unstable_headerRightItems: () => [
-        { type: "button", label: t("Semana anterior"), icon: { type: "sfSymbol", name: "chevron.left" }, disabled: first <= tomorrow,
-          onPress: () => setStart(addDays(first, -7)) },
-        { type: "button", label: t("Próxima semana"), icon: { type: "sfSymbol", name: "chevron.right" }, onPress: () => setStart(addDays(first, 7)) },
-      ],
-    });
-  }, [stack, first, tomorrow, t]);
-
-  const { load } = useWeekLoad(data?.days);
-  const loadOf = (date: string) => load?.days.find((day) => day.date === date);
+  const dayTitle = (date: string) => upcomingDayTitle(date, app.reference, t);
   const create = (date: string) => app.openSheet({ mode: "create", defaults: { dueDate: date } });
-  const summary = load && weekLoadText(load, t);
+  const goTo = (date: string | null) => { setStart(date); setPicked(null); };
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked && dates.includes(picked) ? picked : first;
+  // Each day's block, to scroll to it from the week, as the web's `#day-…` anchors.
+  const blocks = useRef(new Map<string, Block>());
+  const scroll = useScrollToBlock();
 
   return (
     <Page spaced onRefresh={query.reload}>
       <View style={styles.range}>
-        <RangePill label={rangeLabel(first, dates[6]!)} selection={first} from={tomorrow} onPick={setStart} />
-        <TodayPill disabled={first === tomorrow} onPress={() => setStart(null)} />
-      </View>
-      {summary && (
-        <View style={styles.summary}>
-          {summary.map((line) => <Text key={line} style={[styles.summaryText, { color: colors.text2 }]}>{line}</Text>)}
+        <View style={styles.nav}>
+          <GlassIconButton icon="chevron.left" label={t("Semana anterior")} disabled={first <= tomorrow} onPress={() => goTo(addDays(first, -7))} />
+          <RangePill label={rangeLabel(first, dates[6]!)} selection={first} from={tomorrow} onPick={goTo} />
+          <GlassIconButton icon="chevron.right" label={t("Próxima semana")} onPress={() => goTo(addDays(first, 7))} />
         </View>
-      )}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.week}>
-        {dates.map((date) => {
-          const { weekday, day } = dayParts(date);
-          const planned = loadOf(date);
-          const count = planned?.count ?? data?.days.find((item) => item.date === date)?.tasks.length ?? 0;
-          const label = `${shortDate(date)}, ${count} ${count === 1 ? t("tarefa") : t("tarefas")}`;
-          return (
-            <View key={date} style={[styles.day, { backgroundColor: colors.surface, borderColor: colors.line }]}
-              accessible accessibilityLabel={planned ? `${label}, ${t("ritmo de {0}", [planned.usual])}` : label}>
-              {load && planned && <DayLoadBar day={planned} scale={load.scale} />}
-              <Text style={[styles.weekday, { color: colors.text2 }]}>{weekday}</Text>
-              <Text style={[styles.dayNumber, { color: colors.text }]}>{day}</Text>
-              {!load && <View style={[styles.dot, { backgroundColor: count ? colors.accent : "transparent" }]} />}
-            </View>
-          );
-        })}
-      </ScrollView>
-      {load && <WeekLoadLegend />}
+        <TodayPill disabled={first === tomorrow} onPress={() => goTo(null)} />
+      </View>
+      <WeekStrip dates={dates} selected={selected}
+        label={(date) => upcomingDayLabel(date, data?.days.find((day) => day.date === date)?.tasks.length ?? 0, t)}
+        onPick={(date) => { setPicked(date); if (data) scroll(blocks.current.get(upcomingScrollTarget(data.days, date) ?? date)); }} />
       {!data ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} />
         : data.days.every((day) => !day.tasks.length)
           ? <FreeWeek dates={data.days.map((day) => day.date)} inbox={app.nav?.inbox.activeCount} onAdd={create} onInbox={() => app.openTab("inbox")} />
-          : dayBlocks(data.days).map((block) => {
-            if (block.free) {
-              const free = block.free;
-              return <FreeDays key={free[0]} title={free.length === 1 ? dayTitle(free[0]!) : rangeLabel(free[0]!, free[free.length - 1]!)}
-                dates={free} onAdd={create} />;
-            }
-            const day = block.day;
-            const over = loadOf(day.date)?.over;
-            return (
-              <TaskGroup key={day.date} title={dayTitle(day.date)} tasks={day.tasks} reference={data.referenceDate} showOrigin timeOnly
-                aside={over ? <Text style={[styles.over, { color: colors.warn }]}>{t("{0} acima do seu ritmo", [over])}</Text> : undefined}
-                addLabel={t("Adicionar tarefa em {0}", [shortDate(day.date)])} onAdd={() => create(day.date)} onOpen={open} />
-            );
-          })}
+          : data.days.filter((day) => day.tasks.length).map((day) => (
+              <View key={day.date} ref={(node) => { node ? blocks.current.set(day.date, node) : blocks.current.delete(day.date); }}>
+                <TaskGroup title={dayTitle(day.date)} tasks={day.tasks} reference={data.referenceDate} showOrigin timeOnly
+                  addLabel={t("Adicionar tarefa em {0}", [shortDate(day.date)])} onAdd={() => create(day.date)} onOpen={open} />
+              </View>
+          ))}
     </Page>
   );
 }
 
-const BAR_HEIGHT = 28;
-
-/** The day's planned tasks against the usual pace on that weekday, as the web's `DayLoadBar`. */
-function DayLoadBar({ day, scale }: { day: DayLoad; scale: number }) {
-  const colors = useColors();
-  const height = (count: number) => Math.round((count / scale) * BAR_HEIGHT);
-  const fill = day.over ? colors.warn : colors.accent;
-  return (
-    <View style={styles.load} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Text style={[styles.loadCount, { color: day.over ? colors.warn : colors.text2 }]}>{day.count}</Text>
-      <View style={[styles.track, { backgroundColor: colors.surfaceSunken }]}>
-        <View style={[styles.fill, { height: height(day.count), backgroundColor: fill }]} />
-        <View style={[styles.pace, { bottom: height(day.usual), backgroundColor: colors.text }]} />
-      </View>
-    </View>
-  );
+/** Scrolls the page so a block starts just under the navigation bar, once its large title has folded. */
+function useScrollToBlock() {
+  const page = usePageScroll();
+  const insets = useSafeAreaInsets();
+  return (node: Block | undefined) => {
+    if (!page || !node) return;
+    node.measureInWindow((_x, y) => page.scrollTo(Math.max(0, page.offset() + y - (insets.top + NAV_BAR + 8))));
+  };
 }
 
-function WeekLoadLegend() {
+/** The standard navigation bar under the status bar, with the large title folded. */
+const NAV_BAR = 44;
+
+/** The seven days, as the web's `WeekStrip` on a phone: a card each, with the weekday and the date; the chosen one in the accent. */
+function WeekStrip({ dates, selected, label, onPick }: {
+  dates: string[]; selected: string; label: (date: string) => string; onPick: (date: string) => void;
+}) {
   const t = useT();
   const colors = useColors();
+  const heads = weekHead();
   return (
-    <View style={styles.legend}>
-      <View style={styles.legendItem}>
-        <View style={[styles.legendPace, { backgroundColor: colors.text }]} />
-        <Text style={[styles.legendText, { color: colors.text2 }]}>{t("Seu ritmo nesse dia da semana, pelas últimas 8 semanas")}</Text>
-      </View>
-      <View style={styles.legendItem}>
-        <View style={[styles.legendOver, { backgroundColor: colors.warn }]} />
-        <Text style={[styles.legendText, { color: colors.text2 }]}>{t("Acima do ritmo")}</Text>
-      </View>
+    <View style={styles.week} accessibilityLabel={t("Dias da semana")}>
+      {dates.map((date) => {
+        const on = date === selected;
+        return (
+          <Pressable key={date} onPress={() => onPick(date)} accessibilityRole="button" accessibilityLabel={label(date)} accessibilityState={{ selected: on }}
+            style={({ pressed }) => [styles.day, { backgroundColor: on ? colors.accent : pressed ? colors.hover : colors.surface, borderColor: on ? colors.accent : colors.line }]}>
+            <Text style={[styles.weekday, { color: on ? colors.onAccent : colors.text2 }]}>{heads[weekday(date)]}</Text>
+            <Text style={[styles.dayNumber, { color: on ? colors.onAccent : colors.text }]}>{dayOfMonth(date)}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -165,21 +121,6 @@ function FreeDayButtons({ dates, onAdd }: { dates: string[]; onAdd: (date: strin
           </Pressable>
         );
       })}
-    </View>
-  );
-}
-
-/** Consecutive days with nothing planned, in one block rather than a heading and a notice a day. */
-function FreeDays({ title, dates, onAdd }: { title: string; dates: string[]; onAdd: (date: string) => void }) {
-  const t = useT();
-  const colors = useColors();
-  return (
-    <View style={styles.free} accessibilityLabel={t("Dias livres")}>
-      <View style={styles.freeHead}>
-        <Text style={[styles.freeTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
-        <Text style={[styles.freeText, { color: colors.text2 }]}>{dates.length === 1 ? t("Dia livre.") : t("{0} dias livres.", [dates.length])}</Text>
-      </View>
-      <FreeDayButtons dates={dates} onAdd={onAdd} />
     </View>
   );
 }
@@ -262,33 +203,16 @@ function TodayPill({ disabled: off, onPress }: { disabled: boolean; onPress: () 
 }
 
 const styles = StyleSheet.create({
-  range: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
+  range: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 4 },
+  nav: { flexDirection: "row", alignItems: "center", gap: 6 },
   pill: { paddingHorizontal: 14 },
   pillText: { fontFamily: fonts.semibold, fontSize: 15 },
-  week: { gap: 8, paddingVertical: 10, paddingHorizontal: 2 },
-  day: { width: 46, alignItems: "center", paddingVertical: 8, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
+  week: { flexDirection: "row", gap: 8, paddingVertical: 10 },
+  day: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 14, borderWidth: 1, gap: 2 },
   weekday: { fontFamily: fonts.medium, fontSize: 11, textTransform: "uppercase" },
   dayNumber: { fontFamily: fonts.semibold, fontSize: 17 },
-  dot: { width: 5, height: 5, borderRadius: 3 },
-  summary: { gap: 2, paddingHorizontal: 4, paddingTop: 10 },
-  summaryText: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18 },
-  load: { alignItems: "center", gap: 2, marginBottom: 4 },
-  loadCount: { fontFamily: fonts.semibold, fontSize: 10 },
-  track: { width: 8, height: BAR_HEIGHT, borderRadius: 4, overflow: "hidden", justifyContent: "flex-end" },
-  fill: { width: "100%", borderRadius: 4 },
-  pace: { position: "absolute", left: -2, right: -2, height: 2, borderRadius: 1 },
-  legend: { gap: 4, paddingHorizontal: 4, paddingBottom: 4 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 8 },
-  legendPace: { width: 12, height: 2, borderRadius: 1 },
-  legendOver: { width: 8, height: 8, borderRadius: 2 },
-  legendText: { fontFamily: fonts.text, fontSize: 12, flexShrink: 1 },
-  over: { fontFamily: fonts.medium, fontSize: 12, marginRight: 4 },
-  free: { paddingTop: 22, gap: 10 },
-  freeHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4 },
-  freeTitle: { fontFamily: fonts.bold, fontSize: 14 },
-  freeText: { fontFamily: fonts.text, fontSize: 13 },
-  freeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  freeDay: { flexDirection: "row", alignItems: "center", gap: 5, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1 },
+  freeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  freeDay: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1 },
   freeWeekday: { fontFamily: fonts.medium, fontSize: 12, textTransform: "uppercase" },
   freeNumber: { fontFamily: fonts.semibold, fontSize: 15 },
   freeWeek: { alignItems: "center", gap: 10, paddingTop: 36, paddingHorizontal: 8 },
