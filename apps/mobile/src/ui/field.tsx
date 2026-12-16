@@ -3,7 +3,7 @@ import { useState, type ComponentRef, type Ref } from "react";
 import { Pressable, StyleSheet, View, type TextInputProps } from "react-native";
 import { TextInput } from "./text";
 import { useT } from "./i18n";
-import { fonts, useColors } from "./theme";
+import { fonts, useColors, SIZES } from "./theme";
 
 /**
  * The one framed text field of the app: a 40-point capsule on the surface, a line border that turns to
@@ -40,7 +40,7 @@ export function Field({ ref, icon, clearable = true, style, onFocus, onBlur, onC
 const styles = StyleSheet.create({
   // The ring is 3 points outside the border, as `box-shadow: 0 0 0 3px` on the canvas.
   ring: { borderWidth: 3, borderRadius: 23, margin: -3 },
-  field: { flexDirection: "row", alignItems: "center", gap: 10, height: 40, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14 },
+  field: { flexDirection: "row", alignItems: "center", gap: 10, height: SIZES.fieldHeight, borderWidth: 1, borderRadius: SIZES.fieldRadius, paddingHorizontal: 14 },
   withIcon: { paddingLeft: 12 },
   withClear: { paddingRight: 4 },
   input: { flex: 1, minWidth: 0, height: 38, padding: 0, fontFamily: fonts.text, fontSize: 15 },

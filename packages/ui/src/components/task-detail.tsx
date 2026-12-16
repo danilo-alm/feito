@@ -243,6 +243,11 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   };
 
   const menu = task && <MenuButton key={task.id} label={t("Ações da tarefa")} contextMenu={contextMenu} items={() => [
+    ...mobile && (previousId || nextId) && !mobileEditing ? [
+      { label: t("Mostrar tarefa anterior"), icon: <IconChevronUp />, disabled: !previousId, onSelect: () => previousId && openRelatedTask(previousId, order) },
+      { label: t("Mostrar próxima tarefa"), icon: <IconChevronDown />, disabled: !nextId, onSelect: () => nextId && openRelatedTask(nextId, order) },
+      "separator" as const,
+    ] : [],
     ...(task.status === "active" ? [{ label: t("Focar nesta tarefa"), icon: <IconFocus />, accelerator: MENU_KEYS.focus, onSelect: () => actions.focus(task) }] : []),
     { label: t("Duplicar"), icon: <IconCopy />, accelerator: MENU_KEYS.duplicate, onSelect: () => void actions.duplicate(task) },
     ...(app.browserTools ? [
@@ -586,7 +591,6 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
         <div className="dialog-h task-detail-head task-detail-phone-head">
           <div className="task-detail-editor-title">{mobileEditing && <h2>{t("Editar tarefa")}</h2>}</div>
           <div className="task-detail-tools">
-            {!mobileEditing && taskNavigation}
             {mobileEditing && <button type="button" className="icon-btn task-detail-save" onClick={() => void saveEdit()}
               aria-label={t("Salvar alterações")} disabled={savingEdit || !title.trim()}><IconCheck /></button>}
             <div inert={switching}>{menu}</div>

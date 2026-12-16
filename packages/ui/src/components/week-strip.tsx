@@ -2,14 +2,14 @@
 import { useRef, useState, type ReactNode } from "react";
 import { dayOfMonth, monthShort, weekday, weekHead } from "../client/dates";
 import { moveFocus } from "../client/focus-modality";
-import { IconChevronLeft, IconChevronRight } from "./icons";
+import { IconChevronRight } from "./icons";
 import { useT } from "./language";
 import { DatePicker, MonthScroller } from "./pickers";
 import { Dialog, Popover, useIsMobile } from "./ui";
 
 /** Abre o seletor da data que inicia a semana de Em breve. */
-export function WeekDatePicker({ date, min, reference, onPick }: {
-  date: string; min: string; reference: string; onPick: (date: string) => void;
+export function WeekDatePicker({ date, min, reference, label, onPick }: {
+  date: string; min: string; reference: string; label?: string; onPick: (date: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -19,8 +19,8 @@ export function WeekDatePicker({ date, min, reference, onPick }: {
   return (
     <>
       <button ref={anchor} type="button" className="week-month" aria-haspopup="dialog" aria-expanded={open}
-        aria-label={t("{0}, escolher data", [monthShort(date)])} onClick={() => setOpen(true)}>
-        {monthShort(date)}<IconChevronRight />
+        aria-label={t("{0}, escolher data", [label ?? monthShort(date)])} onClick={() => setOpen(true)}>
+        {label ?? monthShort(date)}<IconChevronRight />
       </button>
       {mobile ? (
         <Popover anchor={anchor.current} open={open} onClose={close} label={t("Escolher data")} sheet>
@@ -38,16 +38,15 @@ export function WeekDatePicker({ date, min, reference, onPick }: {
   );
 }
 
-export function WeekMonthBar({ date, min, reference, onPick, onPrevious, onNext }: {
-  date: string; min: string; reference: string;
-  onPick: (date: string) => void; onPrevious?: () => void; onNext: () => void;
+export function WeekMonthBar({ date, min, reference, label, current, onPick, onCurrent }: {
+  date: string; min: string; reference: string; label: string; current: boolean;
+  onPick: (date: string) => void; onCurrent: () => void;
 }) {
   const t = useT();
   return (
     <div className="week-bar">
-      <WeekDatePicker date={date} min={min} reference={reference} onPick={onPick} />
-      <button type="button" className="icon-btn" aria-label={t("Semana anterior")} disabled={!onPrevious} onClick={onPrevious}><IconChevronLeft /></button>
-      <button type="button" className="icon-btn" aria-label={t("Próxima semana")} onClick={onNext}><IconChevronRight /></button>
+      <WeekDatePicker date={date} min={min} reference={reference} label={label} onPick={onPick} />
+      <button type="button" className="week-month week-current" disabled={current} onClick={onCurrent}>{t("Hoje")}</button>
     </div>
   );
 }

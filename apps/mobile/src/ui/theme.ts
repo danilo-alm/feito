@@ -7,6 +7,9 @@ import { chosenAccent, chosenDark, chosenLight, isFeitoTheme, isLightTheme, type
 import { useDeviceSettings } from "../data/device-settings";
 import { ACCENT_TOKENS, THEMES, type AccentTokens } from "./themes.generated";
 
+/** The phone measures shared with the web (`--ui-*` in globals.css). */
+export { SIZES } from "./themes.generated";
+
 /**
  * The app's colors: the tokens of the theme in use, from the same table as the web (`themes.generated.ts`,
  * made from packages/ui/src/globals.css), with the chosen accent on the Feito themes.

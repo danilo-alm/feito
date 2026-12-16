@@ -2013,6 +2013,36 @@ export const THEMES: Record<ThemeName, ThemeTokens> = {
   }
 };
 
+/** The phone measures of globals.css (`--ui-*`), in points. */
+export const SIZES = {
+  "pagePad": 16,
+  "control": 34,
+  "touch": 44,
+  "cardRadius": 14,
+  "sheetRadius": 32,
+  "fieldRadius": 20,
+  "fieldHeight": 40,
+  "sectionTop": 22,
+  "sectionBottom": 10,
+  "sectionGap": 8,
+  "pillPad": 12,
+  "count": 20,
+  "rowPad": 12,
+  "rowGap": 12,
+  "check": 20,
+  "addPad": 14,
+  "taskTitle": 15,
+  "taskTitleLine": 21,
+  "taskDesc": 13,
+  "taskDescLine": 18,
+  "taskMeta": 12,
+  "taskMetaLine": 16,
+  "sectionTitle": 15,
+  "greeting": 16,
+  "largeTitle": 34,
+  "inlineTitle": 17
+} as const;
+
 /** The preset accents, per Feito theme; green is the themes' own accent. */
 export const ACCENT_TOKENS: Record<string, Partial<Record<ThemeName, AccentTokens>>> = {
   "violet": {

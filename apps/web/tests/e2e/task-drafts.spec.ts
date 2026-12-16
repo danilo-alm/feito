@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, freshTest as test, openPortugueseLocalWorkspace } from "./fixtures";
+import { expect, freshTest as test, openPortugueseLocalWorkspace, showDescription } from "./fixtures";
 
 async function openQuickAdd(page: Page, isMobile: boolean) {
   const open = isMobile
@@ -22,6 +22,7 @@ test("o texto de uma tarefa nova volta depois de fechar a página sem salvar", a
 
   let editor = await openQuickAdd(page, isMobile);
   await editor.getByLabel("Título da tarefa").fill("Pagar a conta de luz");
+  await showDescription(page, editor);
   await editor.getByRole("textbox", { name: "Descrição" }).fill("Vence na sexta");
   await waitForDraft(page);
 

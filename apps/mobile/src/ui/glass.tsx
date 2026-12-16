@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle }
 import { useAmbience } from "../data/ambience";
 import { IconPlus } from "./icons";
 import { NativeHost } from "./native-host";
-import { useColors } from "./theme";
+import { useColors, SIZES } from "./theme";
 
 /**
  * A capsule that floats over the wallpaper, such as a group's heading. On iOS it is the system's
@@ -85,7 +85,7 @@ export function GlassMenuButton({ label, children }: { label: string; children: 
 }
 
 const styles = StyleSheet.create({
-  capsule: { minHeight: 34, borderRadius: 17, flexDirection: "row", alignItems: "center" },
-  round: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  capsule: { minHeight: SIZES.control, borderRadius: SIZES.control / 2, flexDirection: "row", alignItems: "center" },
+  round: { width: SIZES.control, height: SIZES.control, borderRadius: SIZES.control / 2, alignItems: "center", justifyContent: "center" },
   raised: { elevation: 1, shadowColor: "#1E1C14", shadowOpacity: 0.12, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
 });

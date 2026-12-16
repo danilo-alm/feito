@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { sessionFile, workerAccount } from "./global-setup";
 
 type Account = { email: string; password: string };
@@ -162,8 +162,21 @@ export async function openSettingsSection(page: Page, name: string) {
     await page.getByRole("tab", { name, exact: true }).click();
     return;
   }
-  const back = page.locator(".back-label, .set-back").filter({ visible: true });
-  if (await back.count()) await back.click();
-  await page.locator(".set-list a").filter({ has: page.getByText(name, { exact: true }) }).click();
+  // Numa seção, o topo só tem o botão Voltar, que leva à lista.
+  const link = page.locator(".set-list a").filter({ has: page.getByText(name, { exact: true }) });
+  if (!await link.isVisible()) await page.getByRole("button", { name: "Voltar", exact: true }).click();
+  await link.click();
   await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible();
+}
+
+/**
+ * Mostra a descrição do editor de tarefa. No celular ela fica em Mais opções até ser pedida; no desktop já está lá.
+ * Os nomes mudam com o idioma da conta.
+ */
+export async function showDescription(page: Page, scope: Page | Locator, names = { more: "Mais opções", description: "Descrição" }) {
+  const more = scope.getByRole("button", { name: names.more, exact: true });
+  if (!await scope.getByRole("textbox", { name: names.description, exact: true }).count() && await more.isVisible()) {
+    await more.click();
+    await page.getByRole("menuitem", { name: names.description, exact: true }).click();
+  }
 }

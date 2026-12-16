@@ -23,7 +23,7 @@ import { usePathname } from "../navigation";
 import { AttachButton, AttachmentTray, DropOverlay, useAcceptFiles, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import { revealInColumn } from "./column-scroll";
 import {
-  DueIcon, IconCalendar, IconCheck, IconChevronDown, IconClock, IconDeadline, IconFlag, IconInbox, IconPaperclip, IconPlus, IconRepeat, IconSub, IconTag, IconX,
+  DueIcon, IconArrowUp, IconCalendar, IconCheck, IconChevronDown, IconClock, IconDeadline, IconFlag, IconInbox, IconPaperclip, IconPlus, IconRepeat, IconSub, IconTag, IconText, IconX,
 } from "./icons";
 import { TaskDescription } from "./task-description";
 import { ProjectGlyph } from "./project-style";
@@ -186,6 +186,10 @@ export function TaskEditor({
   const descTouched = useRef(false);
   const loadingDescription = lateDescription === null;
   const inline = variant === "inline";
+  // No celular, o diálogo de criação é o cartão do app nativo: título, a fileira de pílulas com o destino e o botão ↑.
+  // A descrição entra pelo +, como no app; quem já tem texto a mostra desde o início.
+  const compact = useIsMobile() && !inline;
+  const [describing, setDescribing] = useState(!!initial.description);
   const attachable = useAttachmentsEnabled() && resetOnSubmit;
   const addFiles = useAcceptFiles((files) => setDraft((current) => ({ ...current, files: [...current.files ?? [], ...files] })));
   const files = draft.files ?? [];
@@ -290,6 +294,7 @@ export function TaskEditor({
       descTouched.current = false;
       latest.current = { ...latest.current, title: "", description: "" };
       set({ title: "", description: "", files: undefined });
+      setDescribing(false);
       storedDraft.dismissNotice();
       if (draftContext) void discardDraft(draftContext);
       title.current?.focus();
@@ -334,6 +339,10 @@ export function TaskEditor({
   const moreItems: MenuItem[] = [
     { label: draft.deadline ? t("Prazo · {0}", [dateLabel(draft.deadline, app.reference)]) : t("Prazo"), icon: <IconDeadline />, onSelect: () => setPop("deadline") },
     { label: t("Etiquetas"), icon: <IconTag />, onSelect: () => setPop("labels") },
+    ...compact && !describing && !draft.description ? [{ label: t("Descrição"), icon: <IconText />, onSelect: () => {
+      setDescribing(true);
+      requestAnimationFrame(() => document.getElementById(`${id}-desc`)?.focus());
+    } }] : [],
   ];
   const destination = (
     chip("dest", <>
@@ -359,6 +368,7 @@ export function TaskEditor({
         draft.priority < 4, t("Prioridade"), `p${draft.priority}`)}
       {draft.labelIds.length > 0 && chip("labels", <><IconTag style={{ color: tagColor(draft.labelIds[0]) }} />
         <span className="pill-text">{draft.labelIds.map((labelId) => labels.find((label) => label.id === labelId)?.name ?? t("Etiqueta")).join(", ")}</span></>, true, t("Etiquetas"))}
+      {compact && !lockDestination && destination}
       {attachable && (
         <AttachButton className={`pill${files.length ? " on" : ""}`} label={t("Anexar")} onFiles={addFiles}>
           <IconPaperclip /><span className="pill-text">{files.length === 1 ? t("1 anexo") : files.length ? t("{0} anexos", [files.length]) : t("Anexar")}</span>
@@ -388,7 +398,7 @@ export function TaskEditor({
       <label htmlFor={`${id}-title`} className="sr-only">{t("Título da tarefa")}</label>
       <input id={`${id}-title`} ref={titleField} className={inline ? "te-title" : "qa-title"} placeholder={t("Nome da tarefa")} value={draft.title}
         maxLength={500} autoComplete="off" spellCheck={spellCheck} onChange={(event) => set({ title: event.target.value })} />
-      {loadingDescription && descriptionFallback ? descriptionFallback : <TaskDescription id={`${id}-desc`} className={inline ? "te-desc" : "qa-desc"} rows={1} maxLength={10_000}
+      {compact && !describing && !draft.description ? null : loadingDescription && descriptionFallback ? descriptionFallback : <TaskDescription id={`${id}-desc`} className={inline ? "te-desc" : "qa-desc"} rows={1} maxLength={10_000}
         placeholder={loadingDescription ? t("Carregando descrição…") : t("Descrição")} readOnly={loadingDescription} value={draft.description}
         onValueChange={(description) => { descTouched.current = true; set({ description }); }}
         onKeyDown={(event) => {
@@ -411,6 +421,11 @@ export function TaskEditor({
               <IconCheck />
             </button>
           </span>
+        </div>
+      ) : compact ? (
+        <div className="te-row">
+          {chips}
+          <button type="submit" className="te-send" disabled={!draft.title.trim() || busy} aria-label={submitLabel}><IconArrowUp /></button>
         </div>
       ) : (
         <>

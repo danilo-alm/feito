@@ -41,11 +41,13 @@ export function FlatGroup({ title, count, tasks, actions, aside, muted, late, em
     <section className="task-group" aria-label={typeof title === "string" ? title : undefined}>
       {title && (
         <div className={`sec-h${late ? " late" : ""}`} data-flip={typeof title === "string" ? `group:${title}` : undefined} style={muted ? { color: "var(--text-2)" } : undefined}>
-          {collapsible && <button type="button" className="sec-collapse" aria-label={t(expanded ? "Recolher seção" : "Expandir seção")}
-            aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
-            <IconChevronDown className={expanded ? undefined : "md-rot"} aria-hidden="true" />
-          </button>}
-          {title}{count !== undefined && <span className="count">{count}</span>}
+          <span className="sec-pill">
+            {collapsible && <button type="button" className="sec-collapse" aria-label={t(expanded ? "Recolher seção" : "Expandir seção")}
+              aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+              <IconChevronDown className={expanded ? undefined : "md-rot"} aria-hidden="true" />
+            </button>}
+            {title}{count !== undefined && <span className="count">{count}</span>}
+          </span>
           {late && rescheduleAll && <RescheduleGroupAction tasks={tasks} actions={actions} />}
           {aside}
         </div>

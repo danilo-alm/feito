@@ -28,7 +28,7 @@ for (const width of [375, 402]) {
   test.describe(`celular de ${width} px`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
 
-    test("mantém o rodapé de adicionar tarefa numa linha só", async ({ page }) => {
+    test("mantém as pílulas de adicionar tarefa numa linha só, ao lado do envio", async ({ page }) => {
       const created = await handleLocal(newPortugueseWorkspace(), { method: "POST", path: "/projects", body: { name: PROJECT } });
       const project = created.body as { id: string };
       await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: created.workspace } });
@@ -36,19 +36,21 @@ for (const width of [375, 402]) {
       await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().tap();
       const editor = page.getByRole("form", { name: "Adicionar tarefa", exact: true });
       await expect(editor.getByRole("button", { name: "Adicionar tarefa", exact: true })).toBeInViewport({ ratio: 1 });
-      const layout = await editor.locator(".te-foot").evaluate((foot) => {
-        const bounds = foot.getBoundingClientRect();
-        const items = [...foot.children].filter((item) => item.getClientRects().length).map((item) => item.getBoundingClientRect());
-        const pill = foot.querySelector(".pill")!;
-        const pillBox = pill.getBoundingClientRect();
+      // Como no app: uma linha de pílulas que rola de lado, com o projeto entre elas, e o ↑ fixo à direita.
+      const layout = await editor.locator(".te-row").evaluate((row) => {
+        const bounds = row.getBoundingClientRect();
+        const chips = row.querySelector(".chips")!;
+        const pills = [...chips.children].filter((item) => item.getClientRects().length).map((item) => item.getBoundingClientRect());
+        const send = row.querySelector(".te-send")!.getBoundingClientRect();
         return {
-          rows: new Set(items.map((item) => Math.round(item.top + item.height / 2))).size,
-          overflow: items.some((item) => item.right > bounds.right + 0.5 || item.left < bounds.left - 0.5),
-          iconsInsidePill: [...pill.querySelectorAll("svg")].every((icon) => icon.getBoundingClientRect().right <= pillBox.right + 0.5),
-          nameTruncated: pill.querySelector(".te-dest")!.scrollWidth > pill.querySelector(".te-dest")!.clientWidth,
+          rows: new Set(pills.map((item) => Math.round(item.top + item.height / 2))).size,
+          scrolls: chips.scrollWidth > chips.clientWidth,
+          sendInside: send.right <= bounds.right + 0.5 && send.left >= chips.getBoundingClientRect().right - 0.5,
+          project: !!chips.querySelector(".te-dest"),
         };
       });
-      expect(layout).toEqual({ rows: 1, overflow: false, iconsInsidePill: true, nameTruncated: true });
+      expect(layout).toEqual({ rows: 1, scrolls: true, sendInside: true, project: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   });
 }
@@ -56,12 +58,13 @@ for (const width of [375, 402]) {
 test.describe("celular de 320 px", () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
-  test("quebra o rodapé de adicionar tarefa sem vazar da folha", async ({ page }) => {
+  test("mantém a linha de adicionar tarefa dentro da folha", async ({ page }) => {
     await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
     await page.goto("/#/inbox");
     await page.getByRole("button", { name: "Adicionar tarefa", exact: true }).first().tap();
     const editor = page.getByRole("form", { name: "Adicionar tarefa", exact: true });
     await expect(editor.getByRole("button", { name: "Adicionar tarefa", exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(editor.getByRole("button", { name: "Cancelar", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(editor.getByRole("button", { name: "Mais opções", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });

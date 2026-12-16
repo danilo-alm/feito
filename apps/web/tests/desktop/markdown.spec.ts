@@ -81,6 +81,11 @@ for (const narrow of [false, true]) {
     await page.keyboard.press("q");
     const dialog = page.getByRole("dialog", { name: "Adicionar tarefa", exact: true });
     const description = dialog.getByRole("textbox", { name: "Descrição", exact: true });
+    // No celular, como no app, a descrição entra pelo +.
+    if (narrow) {
+      await dialog.getByRole("button", { name: "Mais opções", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Descrição", exact: true }).click();
+    }
     await description.click();
     await expect(description).toBeFocused();
     await expect(description).toHaveCSS("font-size", narrow ? "16px" : "14px");

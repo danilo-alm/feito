@@ -2,6 +2,7 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useLayoutEffect, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../ui/text";
+import { RowIconView, type RowIcon } from "../ui/icons";
 import { projectTree } from "../data/project-tree";
 import { api } from "@feito/ui/client/api";
 import { useApp } from "../app-context";
@@ -59,7 +60,7 @@ export function BrowseScreen() {
             {/* Holding a project picks it up to move it among its siblings, with its subprojects, as on the web. */}
             <ReorderRows onMove={moveProject} items={projects.map(({ project, depth }, index) => ({
               id: project.id, depth, parentId: depth ? project.parentId : null,
-              content: <Row depth={depth} icon="number" tint={projectColor(project.color, index)} label={project.name}
+              content: <Row depth={depth} icon={{ project: project.icon }} tint={projectColor(project.color, index)} label={project.name}
                 count={project.activeCount} onPress={() => stack.navigate("Project", { id: project.id, name: project.name })} />,
             }))} />
           </Group>
@@ -110,13 +111,13 @@ function Group({ children }: { children: ReactNode }) {
 }
 
 function Row({ icon, tint, label, count, aside, depth = 0, onPress }: {
-  icon: SFSymbol; tint: string; label: string; count?: number; aside?: ReactNode; depth?: number; onPress: () => void;
+  icon: RowIcon; tint: string; label: string; count?: number; aside?: ReactNode; depth?: number; onPress: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count}` : label}
       style={({ pressed }) => [styles.row, { paddingLeft: 14 + depth * 20 }, pressed && { backgroundColor: colors.hover }]}>
-      <SymbolView name={icon} size={18} tintColor={tint} style={styles.icon} />
+      <RowIconView icon={icon} size={18} tint={tint} style={styles.icon} />
       <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}>{label}</Text>
       {!!count && <Text style={[styles.count, { color: colors.text2 }]}>{count}</Text>}
       {aside}

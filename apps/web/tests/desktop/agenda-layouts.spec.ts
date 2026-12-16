@@ -675,7 +675,7 @@ test.describe("rótulos dos botões da barra de título", () => {
 test.describe("agendas no celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("Hoje em Lista mostra o projeto no canto inferior direito e abre a tarefa pelo toque", async ({ page }) => {
+  test("Hoje em Lista mostra o projeto embaixo, à esquerda, e abre a tarefa pelo toque", async ({ page }) => {
     await openAgenda(page, "/#/today", { todayLayout: "list", todayTimeline: false });
     const title = "Reunião de obra";
     const titleText = page.getByText(title, { exact: true });
@@ -683,17 +683,19 @@ test.describe("agendas no celular", () => {
     const project = task.locator(".t-origin");
     await expect(project).toBeVisible();
     const taskBox = (await task.boundingBox())!;
-    const padding = await task.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight));
     const titleBox = (await titleText.boundingBox())!;
     const projectBox = (await project.boundingBox())!;
+    // Como no app: o projeto fica na linha de baixo, junto dos outros detalhes, à esquerda.
     expect(projectBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
-    expect(projectBox.x + projectBox.width).toBeCloseTo(taskBox.x + taskBox.width - padding);
+    expect(projectBox.x).toBeGreaterThanOrEqual(titleBox.x - 0.5);
+    expect(projectBox.x).toBeLessThan(taskBox.x + taskBox.width / 2);
     await project.tap();
     await expect(page.getByRole("dialog", { name: title, exact: true })).toBeVisible();
   });
 
   test("abre pelo toque a tarefa com horário na lista da Agenda", async ({ page }) => {
-    await openAgenda(page, "/#/today");
+    // No celular o Hoje abre em Lista; a Agenda vale quando a pessoa a escolheu.
+    await openAgenda(page, "/#/today", { todayTimeline: true });
     const agenda = page.getByRole("region", { name: "Com horário" });
     const title = "Reunião de obra";
     await agenda.getByRole("button", { name: title, exact: true }).tap();
@@ -701,7 +703,9 @@ test.describe("agendas no celular", () => {
   });
 
   test("Hoje vazio mostra Tudo em dia na Agenda", async ({ page }) => {
-    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+    const workspace = newPortugueseWorkspace();
+    workspace.preferences.todayTimeline = true;
+    await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: workspace } });
     await page.goto("/#/today");
     await expect(page.getByRole("region", { name: "Sem horário" }).getByText("Tudo em dia", { exact: true })).toBeVisible();
   });

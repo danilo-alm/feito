@@ -3,7 +3,7 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { Fragment, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import Reanimated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityIndicator, Dimensions, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { Activity, ProjectPage, ProjectView, Section, SortMode } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { useQuery } from "@feito/ui/client/store";
@@ -20,7 +20,8 @@ import { confirm, prompt } from "../ui/prompt";
 import { TaskDragProvider } from "../ui/task-drag";
 import { TaskGroup } from "../ui/task-group";
 import { TaskRowPreview } from "../ui/task-row";
-import { useColors } from "../ui/theme";
+import { Text } from "../ui/text";
+import { fonts, useColors } from "../ui/theme";
 
 const taskLists = /^(project|task|today|upcoming|label|search|history):/;
 export const refreshProjects = (key: string) => key === "nav" || key === "archived" || key === "labels" || taskLists.test(key);
@@ -78,6 +79,17 @@ export function ProjectContent({ id }: { id: string }) {
     const saved = await app.run(() => api.projects.edit(project.id, project.revision, { name }),
       { success: t("Projeto atualizado"), revalidate: refreshProjects });
     if (saved) stack.setParams({ name: saved.name } as never);
+  }
+
+  /** The description under the title, as the web's `.project-heading-field`: one tap edits it. */
+  async function editDescription() {
+    if (!project) return;
+    const value = await prompt(t("Descrição do projeto"), t("Salvar"), project.description);
+    const description = value ?? "";
+    if (value === null && !project.description) return;
+    if (description === project.description) return;
+    await app.run(() => api.projects.edit(project.id, project.revision, { description }),
+      { success: t("Projeto atualizado"), revalidate: refreshProjects });
   }
 
   async function archive() {
@@ -233,6 +245,14 @@ export function ProjectContent({ id }: { id: string }) {
   }
   return (
     <Page spaced={page.project.isInbox} refreshing={query.loading} onRefresh={refresh}>
+      {!page.project.isInbox && (page.project.description || !archived) && (
+        <Pressable onPress={() => void editDescription()} disabled={archived} accessibilityRole="button"
+          accessibilityLabel={page.project.description ? `${t("Descrição do projeto")}: ${page.project.description}` : t("Adicionar uma descrição")} style={styles.description}>
+          <Text style={[styles.descriptionText, { color: page.project.description ? colors.text2 : colors.text3 }]}>
+            {page.project.description || t("Adicionar uma descrição")}
+          </Text>
+        </Pressable>
+      )}
       {/* When a section goes, the ones below glide up to their place instead of jumping, as the web's FLIP. */}
       {drag(groups.map((group, index) => (
         <Reanimated.View key={group.sectionId ?? "none"} layout={SECTION_MOTION} exiting={SECTION_EXIT}>{renderGroup(group, index)}</Reanimated.View>
@@ -320,6 +340,8 @@ const SECTION_MOTION = LinearTransition.duration(220).easing(Easing.bezier(0.2, 
 const SECTION_EXIT = FadeOut.duration(160);
 
 const styles = StyleSheet.create({
+  description: { paddingHorizontal: 4, paddingTop: 2, paddingBottom: 6 },
+  descriptionText: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21 },
   board: { paddingHorizontal: 16 },
   columns: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
 });

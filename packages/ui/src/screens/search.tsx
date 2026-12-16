@@ -91,12 +91,12 @@ export default function SearchPage() {
 
   return (
     <>
-      <PageHeader crumb={t("Busca")} mobileTitle={t("Buscar")} back="/browse"
+      <PageHeader crumb={t("Busca")} mobileTitle={t("Buscar")} back="/browse" mobileTools={<></>}
         tools={<span className="hint" style={{ display: "flex", gap: 6, alignItems: "center" }}><span className="kbd">Esc</span>{t("limpa o texto")}</span>} />
       <div className="content">
-        <div className="col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <h1 className="sr-only">{t("Buscar tarefas")}</h1>
-          <div style={{ position: "relative", marginTop: 8 }}>
+        <div className="col search-page">
+          <h1 className="title search-page-title">{t("Buscar")}</h1>
+          <div className="search-page-input">
             <label htmlFor="q" className="sr-only">{t("Buscar tarefas por título ou descrição")}</label>
             <IconSearch style={{ position: "absolute", left: 14, top: 14, color: "var(--text-2)" }} />
             <input id="q" ref={input} className="input" type="search" placeholder={t("Buscar por título ou descrição")} value={text}
@@ -104,7 +104,7 @@ export default function SearchPage() {
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Escape") setText(""); }} />
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="search-page-filters">
             {pill("project", projectId === inboxId ? <IconInbox /> : <ProjectGlyph id={projectId} />, t("Projeto"), projectName, () => setProjectId(undefined))}
             {pill("label", <IconTag style={{ color: tagColor(labelId) }} />, t("Etiqueta"), labelName, () => setLabelId(undefined))}
             {pill("priority", <IconFlag />, t("Prioridade"), priority ? `P${priority}` : null, () => setPriority(undefined))}

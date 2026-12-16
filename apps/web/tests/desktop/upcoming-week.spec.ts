@@ -24,27 +24,31 @@ const box = async (locator: Locator) => (await locator.boundingBox())!;
 test.describe("faixa de dias no celular", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("ocupa a largura em sete colunas, com o mês acima e o título só na barra", async ({ page }) => {
+  test("mostra sete cartões de dia, com o período e Hoje abaixo do título", async ({ page }) => {
     await openUpcoming(page);
     await expect(days(page)).toHaveCount(7);
     await expect(days(page).locator(".w")).toHaveText(["T", "Q", "Q", "S", "S", "D", "S"]);
     await expect(days(page).locator(".n")).toHaveText(["27", "28", "29", "30", "31", "nov1", "2"], { ignoreCase: true });
+    // Como no app: cada dia é um cartão, dentro das margens da página.
     const boxes = await Promise.all((await days(page).all()).map(box));
-    expect(boxes[0].x).toBeCloseTo(0, 0);
-    expect(boxes[6].x + boxes[6].width).toBeCloseTo(390, 0);
+    expect(boxes[0].x).toBeCloseTo(16, 0);
+    expect(boxes[6].x + boxes[6].width).toBeCloseTo(390 - 16, 0);
     for (const item of boxes) {
-      expect(item.width).toBeCloseTo(390 / 7, 0);
+      expect(item.width).toBeCloseTo(boxes[0].width, 0);
       expect(item.height).toBeGreaterThanOrEqual(44);
     }
+    await expect(days(page).first()).toHaveCSS("border-radius", "14px");
     await expect(day(page, "Dom 1 nov")).toHaveAccessibleName("Dom 1 nov, 1 tarefa");
-    await expect(page.getByRole("button", { name: "Out 2026, escolher data" })).toHaveText("Out 2026");
+    const range = page.getByRole("button", { name: "27 out – 2 nov, escolher data" });
+    await expect(range).toHaveText("27 out – 2 nov");
+    await expect(page.getByRole("button", { name: "Hoje", exact: true })).toBeDisabled();
     const heading = page.getByRole("heading", { name: "Em breve", level: 1 });
     await expect(heading).toHaveCount(1);
-    expect((await box(heading)).y).toBeLessThan((await box(page.locator(".week-month"))).y);
-    await expect(page.locator(".page-h")).toHaveCount(0);
+    await expect(page.locator(".page-h")).toContainText("Em breve");
+    expect((await box(heading)).y).toBeLessThan((await box(range)).y);
   });
 
-  test("tocar num dia marca o círculo, leva até o dia sem sair da tela e atualiza o mês", async ({ page }) => {
+  test("tocar num dia marca o cartão e leva até o dia sem sair da tela", async ({ page }) => {
     // Os dias livres viram um bloco curto: a terça cheia deixa domingo fora da primeira tela.
     await openUpcoming(page, Array.from({ length: 12 }, (_, index): [string, string] => [`Tarefa ${index + 1}`, "2026-10-27"]));
     await expect(day(page, "Ter 27 out")).toHaveAttribute("aria-pressed", "true");
@@ -55,8 +59,7 @@ test.describe("faixa de dias no celular", () => {
     await expect(page.locator("#day-2026-11-01")).toBeInViewport();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expect(page).toHaveURL(/#\/upcoming$/);
-    await expect(page.getByRole("heading", { name: "Em breve", level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Nov 2026, escolher data" })).toBeAttached();
+    await expect(page.getByRole("button", { name: "27 out – 2 nov, escolher data" })).toBeAttached();
   });
 
   test("o teclado escolhe o dia e mostra o foco", async ({ page }) => {
@@ -64,7 +67,7 @@ test.describe("faixa de dias no celular", () => {
     await day(page, "Ter 27 out").focus();
     await page.keyboard.press("Tab");
     await expect(day(page, "Qua 28 out")).toBeFocused();
-    await expect(day(page, "Qua 28 out").locator(".n")).toHaveCSS("outline-style", "solid");
+    await expect(day(page, "Qua 28 out")).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("Enter");
     await expect(day(page, "Qua 28 out")).toHaveAttribute("aria-pressed", "true");
   });
@@ -81,25 +84,29 @@ test.describe("faixa de dias no celular", () => {
     await expect(previous).toBeDisabled();
   });
 
-  test("o mês abre o calendário e começa a semana na data escolhida", async ({ page }) => {
+  test("o período abre o calendário, começa a semana na data escolhida e Hoje volta", async ({ page }) => {
     await openUpcoming(page);
-    const month = page.getByRole("button", { name: "Out 2026, escolher data" });
-    await month.tap();
+    const range = page.getByRole("button", { name: "27 out – 2 nov, escolher data" });
+    await range.tap();
     const dialog = page.getByRole("dialog", { name: "Escolher data" });
     // Hoje e os dias passados não fazem parte de "Em breve".
     await expect(dialog.getByRole("button", { name: "Segunda, 26 de outubro" })).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Terça, 27 de outubro" })).toBeEnabled();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(month).toBeFocused();
+    await expect(range).toBeFocused();
 
-    await month.tap();
+    await range.tap();
     await dialog.getByRole("button", { name: "Quinta, 10 de dezembro" }).tap();
     await dialog.getByRole("button", { name: "Salvar", exact: true }).tap();
     await expect(dialog).toBeHidden();
     await expect(day(page, "Qui 10 dez")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "Dez 2026, escolher data" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "10 – 16 dez, escolher data" })).toBeFocused();
     await expect(page.locator("#day-2026-12-10")).toContainText("Renovar o seguro");
+
+    await page.getByRole("button", { name: "Hoje", exact: true }).tap();
+    await expect(day(page, "Ter 27 out")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Hoje", exact: true })).toBeDisabled();
   });
 
   test("Painel e Calendário mantêm o mês e as setas, sem a faixa", async ({ page }) => {
@@ -126,10 +133,10 @@ test.describe("faixa de dias no celular", () => {
         probe.remove();
         return { backgroundColor, color };
       });
-      const circle = day(page, "Dom 1 nov").locator(".n");
-      await expect(circle).toHaveCSS("background-color", colors.backgroundColor);
-      await expect(circle).toHaveCSS("color", colors.color);
-      await expect(circle).toHaveCSS("border-radius", "50%");
+      const card = day(page, "Dom 1 nov");
+      await expect(card).toHaveCSS("background-color", colors.backgroundColor);
+      await expect(card.locator(".n")).toHaveCSS("color", colors.color);
+      await expect(card).toHaveCSS("border-radius", "14px");
       await page.screenshot({ path: test.info().outputPath(`em-breve-${colorScheme}.png`) });
     });
   }
