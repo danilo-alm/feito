@@ -42,7 +42,7 @@ export function CompletedScreen() {
   const filter = <ProjectFilter projects={projects} selected={project} onPick={setProjectId} />;
 
   return (
-    <Page refreshing={activity.loading && !!activity.data} onRefresh={() => void activity.reload()}>
+    <Page onRefresh={activity.reload}>
       {Platform.OS === "ios" && (
         <NativeHost matchContents={{ vertical: true }} style={styles.tabs}>
           <Picker selection={tab} onSelectionChange={(value: HistoryTab) => setTab(value)} modifiers={[pickerStyle("segmented")]}>

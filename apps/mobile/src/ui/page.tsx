@@ -9,8 +9,11 @@ import { fonts, useColors, SIZES } from "./theme";
 type Props = {
   /** A line above the content, such as Today's greeting. */
   eyebrow?: string;
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  /**
+   * Pulling the page down reloads it. The spinner shows only for this pull, until the promise settles: a load
+   * the screen starts on its own (as it opens, or when the data changes) never shows it.
+   */
+  onRefresh?: () => Promise<unknown>;
   /** Lays the content out without the side margins, as the board does. */
   bleed?: boolean;
   withoutAmbience?: boolean;
@@ -37,7 +40,7 @@ export const usePageScroll = () => useContext(PageScrollContext);
  * The scrolling body of a screen. The title is the system navigation bar's large title, which
  * collapses as the content scrolls under it; the scroll view insets itself for the bars.
  */
-export function Page({ eyebrow, refreshing = false, onRefresh, bleed, withoutAmbience, spaced, fixed, children }: Props) {
+export function Page({ eyebrow, onRefresh, bleed, withoutAmbience, spaced, fixed, children }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { titleFont } = useAmbience();
@@ -49,6 +52,14 @@ export function Page({ eyebrow, refreshing = false, onRefresh, bleed, withoutAmb
   const [scrollEnabled, setScrollEnabled] = useState(true);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollY = useRef(0);
+  const [pulled, setPulled] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  const pull = () => {
+    if (!onRefresh) return;
+    setPulled(true);
+    void onRefresh().catch(() => undefined).finally(() => { if (mounted.current) setPulled(false); });
+  };
   const scroll = useMemo<PageScroll>(() => ({
     offset: () => scrollY.current,
     measure: () => new Promise((resolve) => {
@@ -69,7 +80,7 @@ export function Page({ eyebrow, refreshing = false, onRefresh, bleed, withoutAmb
         listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => { scrollY.current = event.nativeEvent.contentOffset.y; },
       })}
       onLayout={withoutAmbience ? undefined : ({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}
-      refreshControl={onRefresh && !fixed ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text2} /> : undefined}>
+      refreshControl={onRefresh && !fixed ? <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={colors.text2} /> : undefined}>
       {/* Drawn again at each size, as the pattern does not follow its box when the sidebar opens or folds. */}
       {!withoutAmbience && size.height > 0 && (
         <Animated.View key={size.width} pointerEvents="none" style={[styles.wallpaper, { height: size.height, transform: [{ translateY: offset }] }]}>
