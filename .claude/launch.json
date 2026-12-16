@@ -1,0 +1,98 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "desktop-vite",
+      "runtimeExecutable": "mise",
+      "runtimeArgs": [
+        "exec",
+        "node@24",
+        "--",
+        "pnpm",
+        "--filter",
+        "@feito/desktop",
+        "dev"
+      ],
+      "port": 1420,
+      "url": "http://127.0.0.1:1420"
+    },
+    {
+      "name": "desktop-vite-alt",
+      "runtimeExecutable": "mise",
+      "runtimeArgs": [
+        "exec",
+        "node@24",
+        "--",
+        "pnpm",
+        "--filter",
+        "@feito/desktop",
+        "exec",
+        "vite",
+        "--port",
+        "1431",
+        "--strictPort"
+      ],
+      "port": 1431,
+      "url": "http://127.0.0.1:1431"
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "mise",
+      "runtimeArgs": [
+        "exec",
+        "node@24",
+        "--",
+        "pnpm",
+        "--filter",
+        "@feito/landing",
+        "dev"
+      ],
+      "port": 1440,
+      "url": "http://127.0.0.1:1440"
+    },
+    {
+      "name": "desktop-vite-beta-updates",
+      "runtimeExecutable": "mise",
+      "runtimeArgs": [
+        "exec",
+        "node@24",
+        "--",
+        "pnpm",
+        "--dir",
+        "/Users/danilo/Dev/feito-beta-updates",
+        "--filter",
+        "@feito/desktop",
+        "exec",
+        "vite",
+        "--port",
+        "1432",
+        "--strictPort"
+      ],
+      "port": 1432,
+      "url": "http://127.0.0.1:1432"
+    },
+    {
+      "name": "desktop-vite-sheet-keyboard",
+      "runtimeExecutable": "mise",
+      "runtimeArgs": [
+        "exec",
+        "node@24",
+        "--",
+        "pnpm",
+        "--dir",
+        "/Users/danilo/Dev/feito-sheet-keyboard",
+        "--filter",
+        "@feito/desktop",
+        "exec",
+        "vite",
+        "--port",
+        "1420",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 1420,
+      "url": "http://127.0.0.1:1420"
+    }
+  ]
+}

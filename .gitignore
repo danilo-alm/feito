@@ -14,8 +14,6 @@ playwright-report/
 /apps/web/public/sqlite-dev/
 /apps/web/dist-tools/
 *.crt
-.claude/*
-!.claude/skills
 .DS_Store
 
 # Tauri e Vite
