@@ -386,11 +386,14 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
     animation-duration: 1100ms; animation-fill-mode: both; animation-timing-function: var(--ease-out);
     animation-play-state: paused;
   }
+  /* Camada própria só perto da entrada e durante ela (main.ts marca [data-near] e [data-done]). */
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame)[data-near]:not([data-done]),
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot)[data-near] img:not([data-done]) { will-change: transform, opacity; }
   html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame)[data-shown],
   html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot)[data-shown] img { animation-play-state: running; }
   html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img { animation-name: lp-shot-zoom; transform-origin: 50% 0; }
 
-  /* Recursos: a foto sobe do lado em que fica, e o recorte se abre até a moldura. */
+  /* Recursos: a foto sobe do lado em que fica, enquanto a imagem assenta dentro da moldura. */
   html[data-reveal] :is(.lp-shot-crop, .lp-view-panel .lp-shot) { animation-name: lp-shot-rise; }
   .lp-row .lp-shot-crop { --lp-from-x: 72px; }
   .lp-row-rev .lp-shot-crop { --lp-from-x: -72px; }
@@ -422,9 +425,9 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
   to { transform: scale(1); }
 }
 @keyframes lp-shot-rise {
-  from { opacity: 0; transform: translate(var(--lp-from-x, 0px), 96px) scale(.9); clip-path: inset(16% 12% round 28px); }
-  /* A borda final passa da moldura para não cortar a sombra. */
-  to { opacity: 1; transform: translate(0px, 0px) scale(1); clip-path: inset(-80px round 14px); }
+  /* Só transform e opacity, que o compositor anima sem repintar a foto e a sombra a cada quadro. */
+  from { opacity: 0; transform: translate(var(--lp-from-x, 0px), 96px) scale(.9); }
+  to { opacity: 1; transform: translate(0px, 0px) scale(1); }
 }
 @keyframes lp-shot-drift {
   from { opacity: 0; transform: translate(var(--lp-from)) rotate(var(--lp-turn)) scale(.92); }
@@ -451,9 +454,10 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
   html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt) {
     animation: lp-rise-in 600ms var(--ease-out) both paused;
   }
+  html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt)[data-near]:not([data-done]) { will-change: transform, opacity; }
   html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt)[data-shown] { animation-play-state: running; }
 }
 @keyframes lp-rise-in {
-  from { opacity: 0; translate: 0 28px; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
 }
