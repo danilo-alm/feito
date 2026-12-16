@@ -1,9 +1,10 @@
 import { Button } from "@expo/ui/swift-ui";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { Fragment, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import Reanimated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
+import { Children, Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
+import Reanimated, { cancelAnimation, Easing, FadeOut, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import type { Activity, ProjectPage, ProjectView, Section, SortMode } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
 import { useQuery } from "@feito/ui/client/store";
@@ -204,20 +205,20 @@ export function ProjectContent({ id }: { id: string }) {
       return [{ sectionId, section, roots }];
     });
 
-  const renderGroup = ({ sectionId, section, roots }: (typeof groups)[number], index: number) => (
+  const renderGroup = ({ sectionId, section, roots }: (typeof groups)[number], index: number, column?: Column) => (
     <TaskGroup key={sectionId ?? "none"} board={board} reference={page.referenceDate} tasks={roots} sectionId={sectionId}
       title={section ? section.name : board || page.sections.length ? sectionName(page, null) : undefined}
       aside={section && !archived ? <SectionMenu section={section} page={page} /> : undefined}
-      onAdd={section || index === 0 || board ? add(sectionId) : undefined} onOpen={open} tree={tasks} />
+      onAdd={section || index === 0 || board ? add(sectionId) : undefined} onOpen={open} tree={tasks} column={column} />
   );
 
-  const refresh = () => void query.reload();
+  const refresh = query.reload;
   const share = !page.project.isInbox && (
     <ShareSheet projectId={page.project.id} archived={archived} open={sharing} onClose={() => setSharing(false)} />
   );
   if (calendar && !page.project.isInbox) {
     return (
-      <Page refreshing={query.loading} onRefresh={refresh}>
+      <Page onRefresh={refresh}>
         <ProjectCalendar page={page} archived={archived} onOpen={open} />
         {share}
       </Page>
@@ -235,8 +236,8 @@ export function ProjectContent({ id }: { id: string }) {
     return (
       <Page bleed fixed>
         {drag(
-          <Board dragging={dragging}>
-            {groups.map((group, index) => <Fragment key={group.sectionId ?? "none"}>{renderGroup(group, index)}</Fragment>)}
+          <Board dragging={dragging} count={groups.length}>
+            {(column) => groups.map((group, index) => <Fragment key={group.sectionId ?? "none"}>{renderGroup(group, index, column)}</Fragment>)}
           </Board>,
         )}
         {share}
@@ -244,7 +245,7 @@ export function ProjectContent({ id }: { id: string }) {
     );
   }
   return (
-    <Page spaced={page.project.isInbox} refreshing={query.loading} onRefresh={refresh}>
+    <Page spaced={page.project.isInbox} onRefresh={refresh}>
       {!page.project.isInbox && (page.project.description || !archived) && (
         <Pressable onPress={() => void editDescription()} disabled={archived} accessibilityRole="button"
           accessibilityLabel={page.project.description ? `${t("Descrição do projeto")}: ${page.project.description}` : t("Adicionar uma descrição")} style={styles.description}>
@@ -276,33 +277,71 @@ function ProjectEmpty({ projectId, isInbox }: { projectId: string; isInbox: bool
     : <EmptyState image="project" title={t("Nenhuma tarefa ainda")}>{t("Adicione tarefas e organize em seções.")}</EmptyState>;
 }
 
+type Column = { height: number; bottom: number; scrollEnabled: boolean };
+
+const BOARD_PAD = 16;
+const BOARD_GAP = 12;
+// --dur-slow and --ease-out: a column settles quickly, so the next touch finds the board still.
+const SETTLE = { duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
+
 /**
  * The board's columns side by side. The page stays still and each column scrolls on its own, down to the
- * bottom of the screen, so a long column does not lend its height to the others.
+ * bottom of the screen, with its heading in place. A sideways swipe moves one column at a time; the swipe takes
+ * over only once the finger goes sideways, so a vertical swipe right after one scrolls the column even while the
+ * board is still settling, which a horizontal scroll view would keep for itself until it stops.
  */
-function Board({ dragging, children }: { dragging: boolean; children: ReactNode[] }) {
+function Board({ dragging, count, children }: { dragging: boolean; count: number; children: (column: Column) => ReactNode }) {
   const scroll = usePageScroll();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const { width: screen } = useWindowDimensions();
   const row = useRef<ComponentRef<typeof View>>(null);
   const [height, setHeight] = useState(0);
-  const width = Math.min(Dimensions.get("window").width - 56, 340);
+  const width = Math.min(screen - 56, 340);
+  const step = width + BOARD_GAP;
+  const max = Math.max(0, BOARD_PAD * 2 + count * width + (count - 1) * BOARD_GAP - screen);
+  const offset = useSharedValue(0);
+  const start = useSharedValue(0);
+  // A column removed, or the screen turned, can leave the board past its end.
+  useEffect(() => { if (offset.value > max) offset.value = max; }, [max, offset]);
   const measure = () => {
     void scroll?.measure().then((frame) => {
       row.current?.measureInWindow((_x, top) => setHeight(Math.max(0, frame.y + frame.height - top)));
     });
   };
+  const swipe = usePanGesture({
+    enabled: !dragging && max > 0,
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-10, 10],
+    onActivate: () => {
+      cancelAnimation(offset);
+      start.value = offset.value;
+    },
+    onUpdate: ({ translationX }) => {
+      const next = start.value - translationX;
+      // Past either end the board follows the finger at a third of its pace, as a scroll view bounces.
+      offset.value = next < 0 ? next / 3 : next > max ? max + (next - max) / 3 : next;
+    },
+    onDeactivate: ({ velocityX }) => {
+      // One column per swipe, as the snapping scroll view had: a flick goes on to the next one.
+      const from = Math.round(start.value / step);
+      const aim = Math.round((offset.value - velocityX * 0.2) / step);
+      const index = Math.max(from - 1, Math.min(from + 1, aim));
+      const target = Math.max(0, Math.min(max, index * step));
+      offset.value = reduceMotion ? target : withTiming(target, SETTLE);
+    },
+  });
+  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: -offset.value }] }));
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" scrollEnabled={!dragging}
-      snapToInterval={width + 12} snapToAlignment="start" contentContainerStyle={styles.board}>
-      <View ref={row} onLayout={measure} style={styles.columns}>
-        {children.map((column, index) => (
-          <ScrollView key={index} style={{ width, height: height || undefined }} showsVerticalScrollIndicator={false}
-            scrollEnabled={!dragging} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
-            {column}
-          </ScrollView>
-        ))}
-      </View>
-    </ScrollView>
+    <GestureHandlerRootView style={styles.boardFrame}>
+      <GestureDetector gesture={swipe}>
+        <Reanimated.View ref={row} onLayout={measure} style={[styles.columns, moving]}>
+          {Children.map(children({ height, bottom: insets.bottom + 96, scrollEnabled: !dragging }), (column) => (
+            <View style={{ width }}>{column}</View>
+          ))}
+        </Reanimated.View>
+      </GestureDetector>
+    </GestureHandlerRootView>
   );
 }
 
@@ -342,6 +381,6 @@ const SECTION_EXIT = FadeOut.duration(160);
 const styles = StyleSheet.create({
   description: { paddingHorizontal: 4, paddingTop: 2, paddingBottom: 6 },
   descriptionText: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21 },
-  board: { paddingHorizontal: 16 },
-  columns: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  boardFrame: { overflow: "hidden" },
+  columns: { flexDirection: "row", gap: BOARD_GAP, alignItems: "flex-start", paddingHorizontal: BOARD_PAD, alignSelf: "flex-start" },
 });

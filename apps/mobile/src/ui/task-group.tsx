@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "./text";
 import type { TaskItem } from "@feito/core/types";
 import { toggleCollapsed, useCollapsedTasks } from "@feito/ui/client/collapsed-tasks";
@@ -11,7 +11,7 @@ import { IconChevronDown, IconPlus } from "./icons";
 import { useT } from "./i18n";
 import { DropGap, useDropGroup } from "./task-drag";
 import { TaskRow } from "./task-row";
-import { fonts, useColors, SIZES } from "./theme";
+import { fonts, useColors, withAlpha, SIZES } from "./theme";
 
 type Props = {
   title?: string;
@@ -30,10 +30,15 @@ type Props = {
   onOpen: (task: TaskItem) => void;
   /** The project's tasks by id: with it, each task's subtasks are listed under it, as in the web's List and Board. */
   tree?: ReadonlyMap<string, TaskItem>;
+  /**
+   * A board column of this height: the heading stays in place and the tasks scroll under it, as `.col-body` on the web.
+   * `bottom` is the room left after the last task, above the tab bar.
+   */
+  column?: { height: number; bottom: number; scrollEnabled: boolean };
 };
 
 /** A titled, collapsible group whose tasks sit in one card, as `.sec-h` and `.task-card` on the web. */
-export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, sectionId, aside, onAdd, onOpen, board, tree }: Props) {
+export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, sectionId, aside, onAdd, onOpen, board, tree, column }: Props) {
   const collapsed = useCollapsedTasks();
   // A task and the subtasks under it, as `renderTaskBlock` on the web: down to the same depth, minus the folded ones.
   const shownChildren = (task: TaskItem, depth: number) =>
@@ -55,55 +60,21 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
   const addInCard = !!onAdd;
   const showCard = tasks.length > 0 || addInCard;
   const drop = useDropGroup(sectionId);
-  return (
-    <View ref={drop} collapsable={false}>
-      {pill && (
-        <View style={styles.pillRow}>
-          <Pressable onPress={toggle} accessibilityRole="button"
-            accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
-            accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}
-            style={({ pressed }) => pressed && { opacity: 0.7 }}>
-            <GlassCapsule style={styles.pill}>
-              <Chevron open={open} />
-              <Text style={[styles.pillTitle, { color: colors.text }]}>{title}</Text>
-              <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
-                <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
-              </View>
-            </GlassCapsule>
-          </Pressable>
-          <View style={styles.grow} />
-          {aside}
-          {onAdd && <GlassAddButton label={addLabel ?? t("Adicionar tarefa")} onPress={onAdd} />}
+  const boardHeading = board && title !== undefined && (
+    // A board column does not fold, as on the web: its heading is the name, the count, ⋯ and +.
+    <View style={styles.pillRow}>
+      <View style={styles.boardTitle} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${tasks.length}`}>
+        <Text style={[styles.pillTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+        <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
+          <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
         </View>
-      )}
-      {board && title !== undefined && (
-        // A board column does not fold, as on the web: its heading is the name, the count, ⋯ and +.
-        <View style={styles.pillRow}>
-          <View style={styles.boardTitle} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${tasks.length}`}>
-            <Text style={[styles.pillTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
-            <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
-              <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
-            </View>
-          </View>
-          <View style={styles.grow} />
-          {aside}
-          {onAdd && <GlassAddButton label={addLabel ?? t("Adicionar tarefa")} onPress={onAdd} />}
-        </View>
-      )}
-      {!pill && !board && title !== undefined && (
-        <View style={[styles.headerRow, classic && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineStrong }]}>
-        <Pressable onPress={toggle} style={styles.header} accessibilityRole="button"
-          accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
-          accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}>
-          <Chevron open={open} />
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
-            <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
-          </View>
-        </Pressable>
-        {aside}
-        </View>
-      )}
+      </View>
+      <View style={styles.grow} />
+      {aside}
+      {onAdd && <GlassAddButton label={addLabel ?? t("Adicionar tarefa")} onPress={onAdd} />}
+    </View>
+  );
+  const body = (
       <Collapse open={open}>
       {tasks.length === 0 && empty}
       {/* A section with no card still opens a space for a task dropped into it. */}
@@ -133,6 +104,79 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
         </View>
       )}
       </Collapse>
+  );
+  if (board && column) {
+    return (
+      <View ref={drop} collapsable={false} style={column.height ? { height: column.height } : undefined}>
+        {boardHeading}
+        <ColumnBody bottom={column.bottom} scrollEnabled={column.scrollEnabled}>{body}</ColumnBody>
+      </View>
+    );
+  }
+  return (
+    <View ref={drop} collapsable={false}>
+      {pill && (
+        <View style={styles.pillRow}>
+          <Pressable onPress={toggle} accessibilityRole="button"
+            accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
+            accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}
+            style={({ pressed }) => pressed && { opacity: 0.7 }}>
+            <GlassCapsule style={styles.pill}>
+              <Chevron open={open} />
+              <Text style={[styles.pillTitle, { color: colors.text }]}>{title}</Text>
+              <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
+                <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
+              </View>
+            </GlassCapsule>
+          </Pressable>
+          <View style={styles.grow} />
+          {aside}
+          {onAdd && <GlassAddButton label={addLabel ?? t("Adicionar tarefa")} onPress={onAdd} />}
+        </View>
+      )}
+      {boardHeading}
+      {!pill && !board && title !== undefined && (
+        <View style={[styles.headerRow, classic && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineStrong }]}>
+        <Pressable onPress={toggle} style={styles.header} accessibilityRole="button"
+          accessibilityLabel={`${title}, ${tasks.length}`} accessibilityState={{ expanded: open }}
+          accessibilityHint={open ? t("Recolher seção") : t("Expandir seção")}>
+          <Chevron open={open} />
+          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+          <View style={[styles.count, { backgroundColor: colors.accentSoft }]}>
+            <Text style={[styles.countText, { color: colors.accentText }]}>{tasks.length}</Text>
+          </View>
+        </Pressable>
+        {aside}
+        </View>
+      )}
+      {body}
+    </View>
+  );
+}
+
+/**
+ * The tasks of a board column, which scroll on their own under the heading. Once scrolled, they fade into the
+ * page's colour as they pass under it, as `.col-body[data-scrolled]` on the web, instead of being cut off.
+ */
+function ColumnBody({ bottom, scrollEnabled, children }: { bottom: number; scrollEnabled: boolean; children: ReactNode }) {
+  const colors = useColors();
+  const fade = useRef(new Animated.Value(0)).current;
+  const scrolled = useRef(false);
+  return (
+    <View style={styles.columnBody}>
+      <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollEnabled} scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: bottom }}
+        onScroll={({ nativeEvent }) => {
+          const next = nativeEvent.contentOffset.y > 1;
+          if (next === scrolled.current) return;
+          scrolled.current = next;
+          // --dur-fast
+          Animated.timing(fade, { toValue: next ? 1 : 0, duration: 120, useNativeDriver: true }).start();
+        }}>
+        {children}
+      </ScrollView>
+      <Animated.View pointerEvents="none" style={[styles.columnFade, { opacity: fade,
+        experimental_backgroundImage: `linear-gradient(${colors.bg}, ${withAlpha(colors.bg, 0)})` }]} />
     </View>
   );
 }
@@ -153,6 +197,8 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  columnBody: { flex: 1, minHeight: 0 },
+  columnFade: { position: "absolute", top: 0, left: 0, right: 0, height: 28 },
   pillRow: { flexDirection: "row", alignItems: "center", gap: SIZES.sectionGap, paddingTop: SIZES.sectionTop, paddingBottom: SIZES.sectionBottom },
   pill: { gap: SIZES.sectionGap, paddingLeft: SIZES.pillPad, paddingRight: SIZES.pillPad },
   pillTitle: { fontFamily: fonts.bold, fontSize: SIZES.sectionTitle },

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { weekdayPace } from "@feito/core/domain/history";
 import { handleLocal, newWorkspace, type Workspace } from "@feito/core/product/local-executor";
 import { exportDocument } from "@feito/core/portability/export";
 import { portableDocument } from "@feito/core/portability/document";
@@ -97,7 +96,6 @@ describe("histórico de conclusões", () => {
     await complete(daily.id, "2026-12-04T10:00:00Z");
     const activity = await call<Activity>("GET", "/views/activity");
     expect(activity).toMatchObject({ referenceDate: "2026-12-04", start: "2025-12-01" });
-    expect(activity.days.map(({ daily }) => daily)).toEqual([0, 1]);
     expect(activity.days.map(({ date, count, recurring }) => [date, count, recurring])).toEqual([["2026-12-03", 1, 0], ["2026-12-04", 1, 1]]);
     const { entries } = await call<CompletedPage>("GET", "/views/completed?from=2026-12-03&to=2026-12-04");
     expect(entries.map(({ title, date }) => [title, date])).toEqual([["Alongar", "2026-12-04"], ["Avulsa", "2026-12-03"]]);
@@ -142,26 +140,5 @@ describe("histórico de conclusões", () => {
     expect(slots.map(({ date, state }) => [date, state])).toEqual([
       ["2026-12-01", "done"], ["2026-12-02", "missed"], ["2026-12-03", "done"], ["2026-12-04", "pending"],
     ]);
-  });
-});
-
-describe("ritmo por dia da semana", () => {
-  const day = (date: string, count: number, daily = 0) => ({ date, count, projectId: "p", recurring: daily, daily });
-
-  it("usa as últimas oito semanas completas, sem o dia de hoje", () => {
-    const days = [day("2026-10-09", 8), day("2026-11-27", 8), day("2026-12-03", 16), day("2026-12-04", 50), day("2026-10-08", 90)];
-    const pace = weekdayPace({ days, referenceDate: "2026-12-04" })!;
-    expect(pace.byWeekday).toEqual([0, 0, 0, 0, 2, 2, 0]);
-    expect(pace.week).toBe(4);
-  });
-
-  it("deixa as tarefas diárias fora do ritmo", () => {
-    const days = [day("2026-10-08", 1), day("2026-11-27", 24, 8)];
-    expect(weekdayPace({ days, referenceDate: "2026-12-04" })!.byWeekday[5]).toBe(2);
-  });
-
-  it("não estima com menos de três semanas de histórico", () => {
-    expect(weekdayPace({ days: [day("2026-11-20", 5)], referenceDate: "2026-12-04" })).toBeNull();
-    expect(weekdayPace({ days: [], referenceDate: "2026-12-04" })).toBeNull();
   });
 });

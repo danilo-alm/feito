@@ -531,6 +531,27 @@ test.describe("no celular", () => {
     await expect.poll(() => left("Comprar")).toBe(16);
   });
 
+  test("logo depois de trocar de coluna, o dedo na vertical já rola a coluna", async ({ page }) => {
+    await openProject(page);
+    await expect(card(page, "Comprar 01")).toBeVisible();
+    const left = async (name: string) => Math.round((await column(page, name).boundingBox())!.x);
+    await expect.poll(() => left("Comprar")).toBe(16);
+    const touch = await finger(page);
+    const box = (await column(page, "Comprar").boundingBox())!;
+    const y = box.y + 200;
+    // Um peteleco para a esquerda leva uma coluna só.
+    await touch("touchStart", 300, y);
+    for (let step = 1; step <= 6; step++) await touch("touchMove", 300 - 25 * step, y);
+    await touch("touchEnd");
+    // Sem esperar o painel se acomodar, o dedo sobe: a coluna nova rola e o painel não volta a andar de lado.
+    const area = body(column(page, "Resolver"));
+    await touch("touchStart", 200, y);
+    for (let step = 1; step <= 8; step++) await touch("touchMove", 200, y - 30 * step);
+    await expect.poll(() => scrollTop(area)).toBeGreaterThan(100);
+    await touch("touchEnd");
+    await expect.poll(() => left("Resolver")).toBe(16);
+  });
+
   test("as abas das colunas continuam levando de uma coluna a outra", async ({ page }) => {
     await openProject(page);
     await page.getByRole("tab", { name: /^Depois/ }).tap();

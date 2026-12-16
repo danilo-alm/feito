@@ -116,7 +116,7 @@ export function FocusScreen({ route }: { route: { params?: { projectId?: string 
   const scope = session?.scope;
   const project = scope?.kind === "project" ? view?.projects.find(({ id }) => id === scope.projectId) : undefined;
   return (
-    <Page refreshing={current.loading && !!view} onRefresh={() => void current.reload()}>
+    <Page onRefresh={current.reload}>
       {!view ? (current.error
         ? <EmptyState image="connection" title={t("Não foi possível carregar.")}>{t("Puxe para tentar de novo.")}</EmptyState>
         : <ActivityIndicator style={styles.loading} color={colors.text2} />)
