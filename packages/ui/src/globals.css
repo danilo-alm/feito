@@ -1087,13 +1087,16 @@ button.t-origin:hover{background:var(--hover)}
 .md-card{background:var(--surface-raised);border:1px solid var(--line);border-radius:18px;padding:14px 16px 16px;display:flex;flex-direction:column}
 .md-grow{flex:1;min-width:0}
 .md-title{display:flex;gap:12px;align-items:flex-start;padding-bottom:10px}
-.md-title .chk{margin-top:2px}
+/* Centro da bolinha no centro da 1ª linha do título (2px de folga + 26px/2 = 13px do topo). */
+.md-title .chk{margin-top:-1px}
 .md-title .title-input{font-size:1.25rem}
 .md-title-input{display:block;resize:none;overflow:hidden}
 .md-row{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--line)}
 .md-row.md-desc{align-items:flex-start;border-top:0;padding:4px 0 10px}
 /* A barra de formatação passa por baixo do ícone: em 320 px, os dez botões precisam da largura do cartão. */
 .md-desc .task-description>.collapse{margin-left:-32px}
+/* Editando, a descrição não tem o ícone à esquerda: a barra fica alinhada ao texto. */
+.task-detail-editing .md-desc .task-description>.collapse{margin-left:0}
 .md-ic{width:20px;height:20px;flex:none;color:var(--text-2)}
 .md-link{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:1rem;text-align:left}
 .md-link svg{width:20px;height:20px;flex:none;color:var(--text-2)}
@@ -1163,6 +1166,7 @@ button.t-origin:hover{background:var(--hover)}
 .phone .task{padding:12px 0;gap:12px}
 .phone .list-group{--task-indent-step:14px}
 .phone .chk{width:44px;height:44px;margin:-12px -10px -12px -12px}
+.phone .md-title .chk{margin-top:-9px}
 .phone .t-title{font-size:.9375rem;line-height:1.3125rem}
 .phone .sec-h{padding:20px 0 8px;font-size:.9375rem}
 /* Celular: abas numa pílula flutuante de borda a borda, nas medidas da barra do iOS, com o botão de adicionar acima dela, à direita. */
@@ -2032,6 +2036,7 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .task{padding:12px 0;gap:12px}
   .list-group{--task-indent-step:clamp(12px,3.6vw,22px)}
   .chk{width:44px;height:44px;margin:-12px -10px -12px -12px}
+  .md-title .chk{margin-top:-9px}
   /* No celular não há margem à esquerda: a seta vai para a direita da linha, antes do menu ⋯, com área de toque maior. */
   .task>.sub-toggle{order:1;width:32px;height:44px;margin:-12px -10px -12px 0}
   .task>.t-acts{order:2}
