@@ -65,7 +65,7 @@ export function TodayScreen() {
   const add = () => app.openSheet({ mode: "create", defaults: { dueDate: view!.referenceDate } });
 
   return (
-    <Page spaced eyebrow={showGreeting ? greeting : undefined} refreshing={query.loading && !!view} onRefresh={() => void query.reload()}>
+    <Page spaced eyebrow={showGreeting ? greeting : undefined} onRefresh={query.reload}>
       {!view ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} /> : (
         <View>
           {view.overdue.length > 0 && (

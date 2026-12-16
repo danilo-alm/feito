@@ -2063,6 +2063,9 @@ textarea.project-heading-input{resize:none;overflow:hidden}
   .t-acts{opacity:1}
   /* O encaixe para na mesma margem do título, e não na borda da tela. */
   .board{padding:8px 16px 140px;scroll-padding-inline:16px;scroll-snap-type:x mandatory;height:calc(100dvh - 200px)}
+  /* O dedo só rola as colunas na vertical; o gesto lateral é do painel (board-frame.tsx), que encaixa uma coluna por vez. */
+  .board-frame>.board,.board-frame>.board .col-body{touch-action:pan-y}
+  .board-frame>.board[data-swiping]{scroll-snap-type:none}
   .column{--column-width:min(300px,82vw);scroll-snap-align:start;background:var(--surface-sunken);padding:6px 8px 8px}
   /* Painel no celular: a altura fica presa à janela, e as colunas terminam acima da barra de abas. */
   .main:has(>.project-content>.board-frame){height:100dvh;min-height:0;overflow:hidden}

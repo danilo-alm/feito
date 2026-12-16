@@ -64,7 +64,7 @@ export function UpcomingScreen() {
   const summary = load && weekLoadText(load, t);
 
   return (
-    <Page spaced refreshing={query.loading && !!data} onRefresh={() => void query.reload()}>
+    <Page spaced onRefresh={query.reload}>
       <View style={styles.range}>
         <RangePill label={rangeLabel(first, dates[6]!)} selection={first} from={tomorrow} onPick={setStart} />
         <TodayPill disabled={first === tomorrow} onPress={() => setStart(null)} />

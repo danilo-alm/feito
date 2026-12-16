@@ -52,7 +52,7 @@ export function LabelScreen({ route }: { route: { params: { id: string; name: st
 
   const data = query.data;
   return (
-    <Page refreshing={query.loading && !!data} onRefresh={() => void query.reload()}>
+    <Page onRefresh={query.reload}>
       {!data ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} />
         : data.tasks.length === 0
           ? <EmptyState image="label" title={t("Nenhuma tarefa ativa")}>{t("Associe esta etiqueta a tarefas pelo detalhe.")}</EmptyState>
