@@ -405,7 +405,11 @@ export function DropGap({ sectionId, beforeId }: { sectionId: string | null | un
   );
 }
 
-/** The row being moved folds away from its place, as the space where it would land opens. */
+/**
+ * The row being moved folds away from its place, as the space where it would land opens. Its content goes
+ * at once, as `.drag-src` hides it on the web: the lifted copy carries it, and the system leaves the row
+ * itself in place, which folding would otherwise show cut off as it shrinks.
+ */
 export function useLeavingRow(height: number) {
   const value = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -413,7 +417,7 @@ export function useLeavingRow(height: number) {
     value.setValue(height);
     Animated.timing(value, { toValue: 0, ...GAP_MOTION, useNativeDriver: false }).start();
   }, [height, value]);
-  return height ? { height: value, overflow: "hidden" as const } : undefined;
+  return height ? { height: value, overflow: "hidden" as const, opacity: 0 } : undefined;
 }
 
 const styles = StyleSheet.create({

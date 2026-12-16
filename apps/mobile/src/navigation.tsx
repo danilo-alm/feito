@@ -1,5 +1,5 @@
 import {
-  DarkTheme, DefaultTheme, NavigationContainer, NavigationIndependentTree, useNavigation, type NavigationContainerRefWithCurrent, type NavigationState, type Theme,
+  DarkTheme, DefaultTheme, NavigationContainer, NavigationIndependentTree, useNavigation, type InitialState, type NavigationContainerRefWithCurrent, type NavigationState, type Theme,
 } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMemo, useSyncExternalStore, type ComponentType } from "react";
@@ -194,7 +194,7 @@ export function TabStack({ tab, wide, navigation, initialState, onState, sidebar
   tab: Tab; wide: boolean; navigation: NavigationContainerRefWithCurrent<Routes>;
   /** The wide layout's sidebar, which the page's bar folds away and brings back. */
   sidebar?: "open" | "collapsed";
-  initialState: NavigationState | undefined; onState: (tab: Tab, state: NavigationState | undefined, screen: TabScreen) => void;
+  initialState: InitialState | undefined; onState: (tab: Tab, state: NavigationState | undefined, screen: TabScreen) => void;
 }) {
   const t = useT();
   const colors = useColors();

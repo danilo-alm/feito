@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { createNavigationContainerRef, StackActions, type NavigationState } from "@react-navigation/native";
+import { createNavigationContainerRef, StackActions, type InitialState, type NavigationState } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CreateTask, Me, Navigation, TaskItem } from "@feito/core/types";
 import { api, ApiFailure, errorMessage } from "@feito/ui/client/api";
@@ -14,6 +14,7 @@ import { AppContext, type AppContextValue, type RunOptions } from "./app-context
 import { useAmbience } from "./data/ambience";
 import { reactToTask } from "./data/ambience-events";
 import { useDailySummary } from "./data/daily-summary";
+import { readLastPlace, saveLastPlace } from "./data/last-place";
 import { setSidebarState, useSidebarState } from "./data/sidebar-state";
 import { TabStack, type TabScreen } from "./navigation";
 import type { Routes } from "./routes";
@@ -50,14 +51,30 @@ export function Shell({ fallback }: { fallback: (retry: () => void, detail?: str
   // between tabs and sidebar comes back on the same screen.
   const stacks = useMemo(() => Object.fromEntries(TABS.map((id) => [id, createNavigationContainerRef<Routes>()])) as
     Record<Tab, ReturnType<typeof createNavigationContainerRef<Routes>>>, []);
-  const histories = useRef<Partial<Record<Tab, NavigationState>>>({});
+  const histories = useRef<Partial<Record<Tab, InitialState>>>({});
+  // The app opens where it was left, in this workspace: the tab and the pages of each tab's stack.
+  const workspaceId = me.data?.inboxProjectId;
+  const restored = useRef<string | null>(null);
+  if (workspaceId && restored.current !== workspaceId) {
+    restored.current = workspaceId;
+    const place = readLastPlace(workspaceId);
+    histories.current = place?.stacks ?? {};
+    if (place && place.tab !== tab) setTab(place.tab);
+  }
+  const remember = useCallback(() => {
+    if (restored.current) saveLastPlace(restored.current, tabRef.current, histories.current);
+  }, []);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  useEffect(() => { remember(); }, [tab, remember]);
   const onState = useCallback((id: Tab, state: NavigationState | undefined, screen: TabScreen) => {
     if (state) histories.current[id] = state;
+    remember();
     setScreens((current) => {
       const was = current[id];
       return was?.name === screen.name && was.id === screen.id ? current : { ...current, [id]: screen };
     });
-  }, []);
+  }, [remember]);
   const [sheet, setSheet] = useState<SheetRequest | null>(null);
   const toasts = useToasts();
   // First launch on this device: the introduction, unless the account already has a name (another device went through it).
