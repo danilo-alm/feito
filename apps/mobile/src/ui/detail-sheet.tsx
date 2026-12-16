@@ -76,7 +76,7 @@ function DetailDialog({ children, header, controls, onDismiss }: SheetProps) {
         ],
       }]}>
         <View style={[styles.clip, { maxHeight, backgroundColor: colors.surfaceSunken }]}>
-          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
+          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
             contentContainerStyle={header ? styles.dialogInset : undefined}>
             {children}
           </ScrollView>
@@ -117,6 +117,8 @@ function PhoneSheet({ children, header, editing = false, controls, onDismiss }: 
   const scrollY = useSharedValue(0);
   const start = useSharedValue(0);
   const tracking = useSharedValue(false);
+  const dragging = useSharedValue(false);
+  const lastScroll = useSharedValue({ y: 0, at: 0 });
   const [expanded, setExpanded] = useState(false);
   const goBack = stack.goBack;
 
@@ -139,7 +141,21 @@ function PhoneSheet({ children, header, editing = false, controls, onDismiss }: 
     if (changed) void Haptics.selectionAsync();
   };
 
-  const scroll = useAnimatedScrollHandler((event) => { scrollY.value = event.contentOffset.y; });
+  const scroll = useAnimatedScrollHandler({
+    onBeginDrag: () => { dragging.value = true; },
+    onEndDrag: () => { dragging.value = false; },
+    onScroll: (event) => {
+      const next = event.contentOffset.y;
+      const now = Date.now();
+      const { y: before, at } = lastScroll.value;
+      lastScroll.value = { y: next, at: now };
+      scrollY.value = next;
+      // The content stops at its top, so a throw that reaches it gives the sheet a small dip instead of a dead stop.
+      if (next > 0 || before <= 0 || dragging.value || tracking.value || stage.value !== FULL) return;
+      const speed = Math.min(1500, ((before - next) / Math.max(1, now - at)) * 1000);
+      if (speed > 200) y.value = withSpring(0, { velocity: speed * 0.6, damping: 22, stiffness: 300, mass: 1 });
+    },
+  });
   const pan = usePanGesture({
     enabled: !editing,
     activeOffsetY: [-6, 6],
