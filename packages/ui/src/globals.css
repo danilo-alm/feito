@@ -407,7 +407,7 @@ html[data-accent="custom"]{--accent:var(--custom-accent);--accent-hover:var(--cu
   --ui-control:34px;--ui-touch:44px;
   --ui-card-radius:14px;--ui-sheet-radius:32px;--ui-field-radius:20px;--ui-field-height:40px;
   --ui-section-top:22px;--ui-section-bottom:10px;--ui-section-gap:8px;--ui-pill-pad:12px;--ui-count:20px;
-  --ui-row-pad:12px;--ui-row-gap:12px;--ui-check:20px;--ui-add-pad:14px;
+  --ui-row-pad:12px;--ui-row-gap:12px;--ui-check:20px;--ui-add-pad:14px;--ui-indent:18px;
   --ui-task-title:15px;--ui-task-title-line:21px;--ui-task-desc:13px;--ui-task-desc-line:18px;--ui-task-meta:12px;--ui-task-meta-line:16px;
   --ui-section-title:15px;--ui-greeting:16px;--ui-large-title:34px;--ui-inline-title:17px;
 }
@@ -3820,6 +3820,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .sec-h>.icon-btn{width:var(--ui-control);height:var(--ui-control);flex:none}
   .sec-pill+*{margin-left:auto}
 
+  .list-group{--task-indent-step:var(--ui-indent)}
   .task-card{border-radius:var(--ui-card-radius)}
   .task-card>.task:first-child{border-start-start-radius:calc(var(--ui-card-radius) - 1px);border-start-end-radius:calc(var(--ui-card-radius) - 1px)}
   .task-card>.task:last-child{border-end-start-radius:calc(var(--ui-card-radius) - 1px);border-end-end-radius:calc(var(--ui-card-radius) - 1px)}

@@ -7,8 +7,11 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Activity, CompletedEntry, CompletedPage, HistoryProject, PostponedPage, PostponedTask, TaskItem } from "@feito/core/types";
 import { api } from "../client/api";
 import {
-  addDays, dateLabel, dayOfMonth, periodRange, recurrenceLabel, monthTitle, rangeLabel, shortDate, weekdayShort,
+  addDays, dateLabel, dayOfMonth, recurrenceLabel, monthTitle, rangeLabel, shortDate, weekdayShort,
 } from "../client/dates";
+import {
+  datesBetween, entriesByDay, HISTORY_TABS as TABS, historySummary, postponedDates, sayPhrase, type HistoryMode as Mode, type HistoryTab as Tab,
+} from "../client/completed-history";
 import { useQuery } from "../client/store";
 import { editTask } from "../client/task-mutations";
 import { ActivityMap } from "../components/activity-map";
@@ -21,19 +24,6 @@ import { Collapse } from "../components/motion";
 import { MenuButton, ReadFallback, SegmentedControl, useIsMobile } from "../components/ui";
 import { EmptyState } from "../components/empty-state";
 
-type Mode = "week" | "month";
-type Tab = "done" | "postponed";
-const TABS: readonly { id: Tab; label: string }[] = [
-  { id: "done", label: "O que foi feito" }, { id: "postponed", label: "O que vem sendo adiado" },
-];
-
-function datesBetween(from: string, to: string) {
-  const dates: string[] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
-  return dates;
-}
-
-const earlier = (left: string, right: string) => (left < right ? left : right);
 
 export default function CompletedScreen() {
   const t = useT();
@@ -112,32 +102,12 @@ function Done({ activity, project, projectFilter }: {
   const list = useRef<HTMLElement>(null);
   const today = app.reference;
 
-  const { from, to } = periodRange(mode, anchor ?? today);
-  const last = earlier(to, today);
-  const current = to >= today;
-  const before = periodRange(mode, addDays(from, -1));
-  const hasBefore = before.from >= activity.start;
+  const summary = historySummary(activity, { mode, anchor: anchor ?? today, today, projectId: project?.id ?? null });
+  const { from, to, last, current, total, count, ranking } = summary;
   const page = useQuery<CompletedPage>(`history:completed:${from}:${last}`, () => api.views.completed(from, last));
   useReadReveal(page.data ? true : page.error ? undefined : false, { ref: list, key: `${from}:${last}`, selector: ":scope > :not(.done-all)" });
   const entries = page.data?.entries.filter((entry) => !project || entry.projectId === project.id);
 
-  const byDay = new Map<string, number>();
-  const byProject = new Map<string, number>();
-  for (const item of activity.days) {
-    if (project && item.projectId !== project.id) continue;
-    if (!item.count) continue;
-    byDay.set(item.date, (byDay.get(item.date) ?? 0) + item.count);
-    if (item.date >= from && item.date <= last) byProject.set(item.projectId, (byProject.get(item.projectId) ?? 0) + item.count);
-  }
-  const count = (date: string) => byDay.get(date) ?? 0;
-  const sum = (start: string, end: string) => datesBetween(start, end).reduce((total, date) => total + count(date), 0);
-  const total = sum(from, last);
-  // O período atual é comparado até o mesmo ponto do anterior, porque ainda não terminou.
-  const samePoint = earlier(before.to, addDays(before.from, datesBetween(from, last).length - 1));
-  const difference = total - sum(before.from, current ? samePoint : before.to);
-  const previousName = mode === "week"
-    ? (current ? t("no mesmo ponto da semana passada") : t("na semana anterior"))
-    : (current ? t("no mesmo ponto do mês passado") : t("no mês anterior"));
   const postponed = entries?.filter((entry) => entry.postponed > 0).length ?? 0;
   const describe = (value: number) => value === 1 ? t("1 concluída") : t("{0} concluídas", [value]);
 
@@ -146,13 +116,11 @@ function Done({ activity, project, projectFilter }: {
     setDay(day === date ? null : date);
     setAnchor(date);
   };
-  const ranking = activity.projects.filter(({ id }) => byProject.has(id)).sort((a, b) => byProject.get(b.id)! - byProject.get(a.id)!);
-  const largest = Math.max(1, ...byProject.values());
 
   const period = (
     <div className="done-period">
-      <button type="button" className="icon-btn" aria-label={t("Período anterior")} disabled={!hasBefore}
-        onClick={() => go(before.from)}><IconChevronLeft /></button>
+      <button type="button" className="icon-btn" aria-label={t("Período anterior")} disabled={!summary.previous}
+        onClick={() => go(summary.previous)}><IconChevronLeft /></button>
       <h2 aria-live="polite">{mode === "week" ? rangeLabel(from, to) : monthTitle(from)}</h2>
       <button type="button" className="icon-btn" aria-label={t("Próximo período")} disabled={current}
         onClick={() => go(addDays(to, 1))}><IconChevronRight /></button>
@@ -163,11 +131,11 @@ function Done({ activity, project, projectFilter }: {
       <h2 className="done-h">{t("Por projeto")}</h2>
       <div className="done-card done-projects">
         <ul>
-          {ranking.map((item) => (
+          {ranking.map(({ project: item, count: done, share }) => (
             <li key={item.id}>
               <span className="done-project-name">{item.isInbox ? t("Entrada") : item.name}</span>
-              <span className="done-project-count">{byProject.get(item.id)}</span>
-              <i aria-hidden="true" style={{ width: `${byProject.get(item.id)! / largest * 100}%`, background: historyProjectColor(item) }} />
+              <span className="done-project-count">{done}</span>
+              <i aria-hidden="true" style={{ width: `${share * 100}%`, background: historyProjectColor(item) }} />
             </li>
           ))}
         </ul>
@@ -188,10 +156,7 @@ function Done({ activity, project, projectFilter }: {
       <div className="done-card done-total">
         {period}
         <p className="done-number"><strong>{total}</strong> {total === 1 ? t("tarefa concluída") : t("tarefas concluídas")}</p>
-        <p>{!hasBefore ? t("Sem período anterior para comparar.")
-          : difference === 0 ? t("O mesmo que {0}.", [previousName])
-            : difference > 0 ? t("{0} a mais que {1}.", [difference, previousName])
-              : t("{0} a menos que {1}.", [-difference, previousName])}</p>
+        <p>{sayPhrase(t, summary.comparison)}</p>
         {postponed > 0 && <p>{postponed === 1 ? t("1 delas tinha sido adiada.") : t("{0} delas tinham sido adiadas.", [postponed])}</p>}
         <DayBars mode={mode} dates={datesBetween(from, to)} today={today} count={count} describe={describe} selected={day} onPick={pickDay} />
         {mobile && (
@@ -272,10 +237,8 @@ function EntryDays({ entries, activity, timezone, today }: {
   const t = useT();
   // O resumo acima já mostra o zero: sem ilustração, a tela cabe na altura de notebooks.
   if (!entries.length) return <p className="empty done-empty">{t("Nenhuma tarefa concluída aqui com esses filtros.")}</p>;
-  const days = new Map<string, CompletedEntry[]>();
-  for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry]);
   const projects = new Map(activity.projects.map((project) => [project.id, project]));
-  return [...days].map(([date, items]) => {
+  return entriesByDay(entries).map(([date, items]) => {
     const name = dateLabel(date, today);
     return (
       <div key={date}>
@@ -343,10 +306,7 @@ function PostponedRow({ item: { task, postponements }, cleared, busy, onToggleDa
   const app = useApp();
   const [open, setOpen] = useState(false);
   const dueDate = cleared ? null : task.dueDate;
-  const dates: string[] = [];
-  for (const date of [...postponements.flatMap(({ from, to }) => [from, to]), ...(dueDate ? [dueDate] : [])]) {
-    if (dates.at(-1) !== date) dates.push(date);
-  }
+  const dates = postponedDates({ task, postponements }, dueDate);
   const toggleLabel = open ? t("Ocultar datas") : t("Ver datas");
   const clearLabel = cleared ? t("Desfazer") : t("Tirar a data");
   const project = task.origin?.isInbox ? t("Entrada") : task.origin?.projectName;

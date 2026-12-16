@@ -3,19 +3,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { addDays, dayOfMonth, monthShort, shortDate } from "../client/dates";
 import { useT } from "./language";
+import { activityLevel, activityWeeks, DAY_LEVELS, type ActivityLevel } from "../client/completed-history";
 
 const GAP = 3;
-export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
-
-/** Um mapa não tem dado fora do período, então os limites são contagens fixas e não quantis do que está na tela. */
-export const DAY_LEVELS = [1, 3, 5, 7] as const;
-
-export function activityLevel(count: number, levels: readonly [number, number, number, number]): ActivityLevel {
-  if (count >= levels[3]) return 4;
-  if (count >= levels[2]) return 3;
-  if (count >= levels[1]) return 2;
-  return count >= levels[0] ? 1 : 0;
-}
 
 export function ActivityLegend({ items }: { items: readonly { level: ActivityLevel; label: string }[] }) {
   return (
@@ -70,9 +60,7 @@ export function ActivityMap({ start, end, label, count, describe, levels = DAY_L
     return () => observer.disconnect();
   }, [minCell]);
 
-  const weeks: string[] = [];
-  for (let date = start; date <= end; date = addDays(date, 7)) weeks.push(date);
-  const shown = weeks.slice(-fitting || weeks.length);
+  const shown = activityWeeks(start, end, fitting);
   const dates = shown.flatMap((week) => Array.from({ length: 7 }, (_, day) => addDays(week, day)).filter((date) => date <= end));
   const available = (date: string) => !from || date >= from;
   const tabStop = [focused, selected, dates.at(-1)].find((date) => date && dates.includes(date) && available(date));

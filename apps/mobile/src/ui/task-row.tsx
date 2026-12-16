@@ -27,6 +27,10 @@ type Props = {
   classic?: boolean;
   /** The section the row is listed in, inside a `TaskDragProvider`: holding the row drags it. */
   sectionId?: string | null;
+  /** How deep the row is among the subtasks shown under their task, as `.task.sub` on the web. */
+  depth?: number;
+  /** Folds or unfolds the subtasks listed under the row; without it the subtask count is only text. */
+  subtasks?: { expanded: boolean; onToggle: () => void };
   onOpen: (task: TaskItem) => void;
 };
 
@@ -37,7 +41,7 @@ function ringStyle(colors: Colors, priority: TaskItem["priority"]) {
   return { borderColor: color, backgroundColor: fill, borderWidth: priority <= 2 ? 2.5 : priority === 3 ? 2 : 1.5 };
 }
 
-function Row({ task, reference, showOrigin, timeOnly, first, classic, onOpen, width }: Omit<Props, "sectionId"> & { width?: number }) {
+function Row({ task, reference, showOrigin, timeOnly, first, classic, depth = 0, subtasks, onOpen, width }: Omit<Props, "sectionId"> & { width?: number }) {
   const app = useApp();
   const colors = useColors();
   const t = useT();
@@ -66,7 +70,8 @@ function Row({ task, reference, showOrigin, timeOnly, first, classic, onOpen, wi
 
   const meta = !!(due || task.recurrence || (showOrigin && task.origin) || task.subtasks.total || task.labels.length);
   return (
-    <View style={[styles.row, { backgroundColor, width }, divider, classic ? styles.classic : !first && styles.divider]}>
+    <View style={[styles.row, { backgroundColor, width }, divider, classic ? styles.classic : !first && styles.divider,
+      depth > 0 && { paddingLeft: (classic ? 4 : SIZES.rowPad) + depth * SIZES.indent }]}>
       <Pressable onPress={toggle} hitSlop={10} accessibilityRole="checkbox" accessibilityLabel={label}
         accessibilityState={{ checked: ticked }} style={styles.check}>
         <View style={[styles.ring, ringStyle(colors, task.priority), ticked && { backgroundColor: color, borderColor: color }]}>
@@ -102,12 +107,20 @@ function Row({ task, reference, showOrigin, timeOnly, first, classic, onOpen, wi
                 <Text style={[styles.metaText, { color: colors.text2 }]}>{recurrenceLabel(task.recurrence)}</Text>
               </View>
             )}
-            {task.subtasks.total > 0 && (
+            {task.subtasks.total > 0 && (subtasks ? (
+              <Pressable onPress={subtasks.onToggle} hitSlop={10} style={styles.metaItem} accessibilityRole="button"
+                accessibilityState={{ expanded: subtasks.expanded }}
+                accessibilityLabel={t(subtasks.expanded ? "Recolher subtarefas de “{0}”" : "Mostrar subtarefas de “{0}”", [task.title])}>
+                <SymbolView name="checklist" size={12} tintColor={colors.text2} />
+                <Text style={[styles.metaText, { color: colors.text2 }]}>{task.subtasks.completed}/{task.subtasks.total}</Text>
+                <SymbolView name={subtasks.expanded ? "chevron.up" : "chevron.down"} size={9} tintColor={colors.text2} />
+              </Pressable>
+            ) : (
               <View style={styles.metaItem}>
                 <SymbolView name="checklist" size={12} tintColor={colors.text2} />
                 <Text style={[styles.metaText, { color: colors.text2 }]}>{task.subtasks.completed}/{task.subtasks.total}</Text>
               </View>
-            )}
+            ))}
             {task.labels.map((item) => (
               <View key={item.id} style={styles.metaItem}>
                 <SymbolView name="tag" size={11} tintColor={colors.text2} />
