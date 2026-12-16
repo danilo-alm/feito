@@ -29,18 +29,53 @@ const ms = (name: string) => {
 const moving = () => !reduceMotion.matches;
 
 /* Entradas: fotos, títulos e cartões animam uma vez quando chegam à tela e depois ficam parados.
-   O que já passou para cima da tela (ao abrir num link de seção) aparece sem esperar. */
+   O que já passou para cima da tela (ao abrir num link de seção) aparece sem esperar.
+   Para a entrada não engasgar no meio do scroll: uma tela antes, a foto já é baixada e decodificada e o
+   elemento ganha camada própria ([data-near] → will-change); a animação só começa com a foto pronta, e a
+   camada sai quando ela termina ([data-done]). */
 {
+  const decoding = new WeakMap<Element, Promise<unknown>>();
+  const prepare = (element: HTMLElement) => {
+    const known = decoding.get(element);
+    if (known) return known;
+    element.dataset.near = "";
+    const ready = Promise.all([...element.querySelectorAll("img")].map((img) => {
+      img.loading = "eager";
+      return img.decode().catch(() => undefined);
+    }));
+    decoding.set(element, ready);
+    return ready;
+  };
+  const show = (element: HTMLElement) => {
+    // Uma foto lenta não segura a entrada para sempre: depois de um instante, ela entra assim mesmo.
+    const wait = new Promise((resolve) => setTimeout(resolve, 350));
+    void Promise.race([prepare(element), wait]).then(() => { element.dataset.shown = ""; });
+  };
+  const near = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      void prepare(entry.target as HTMLElement);
+      near.unobserve(entry.target);
+    }
+  }, { rootMargin: "0px 0px 100% 0px" });
   const reveal = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const box = entry.boundingClientRect;
       // Fora da tela abaixo, ou escondido numa aba ainda fechada: espera a vez.
       if (box.height === 0 || (!entry.isIntersecting && box.top > 0)) continue;
-      (entry.target as HTMLElement).dataset.shown = "";
+      show(entry.target as HTMLElement);
       reveal.unobserve(entry.target);
+      near.unobserve(entry.target);
     }
   }, { rootMargin: "0px 0px -12% 0px" });
-  for (const element of $$(".lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame, .lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt")) reveal.observe(element);
+  for (const element of $$<HTMLElement>(".lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame, .lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt")) {
+    near.observe(element);
+    reveal.observe(element);
+  }
+  const entrance = /^lp-(shot-|frame-in|rise-in)/;
+  document.addEventListener("animationend", (event) => {
+    if (entrance.test(event.animationName) && event.target instanceof HTMLElement) event.target.dataset.done = "";
+  });
   root.dataset.reveal = "";
 }
 
@@ -133,19 +168,16 @@ for (const button of $$<HTMLButtonElement>("[data-face-pick]")) {
 const languagePicker = $<HTMLElement>("[data-language-picker]");
 if (languagePicker) {
   let mounting: Promise<void> | undefined;
-  const mount = () => {
-    nearby.disconnect();
-    return mounting ??= import("./language-picker").then(({ mountLanguagePicker }) => {
-      languagePicker.removeEventListener("click", activate);
-      mountLanguagePicker(languagePicker);
-    });
-  };
-  // O rodapé carrega o picker compartilhado quando se aproxima da tela ou recebe foco.
-  const nearby = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) void mount(); }, { rootMargin: "600px" });
+  const mount = () => mounting ??= import("./language-picker").then(({ mountLanguagePicker }) => {
+    languagePicker.removeEventListener("click", activate);
+    mountLanguagePicker(languagePicker);
+  });
+  // O picker compartilhado traz o React do app (centenas de KB de JS). Ele só carrega quando a pessoa vai
+  // usá-lo (ponteiro em cima, foco ou clique), nunca durante o scroll: o HTML pré-renderizado é igual.
   const activate = () => { void mount().then(() => languagePicker.querySelector("button")?.click()); };
   languagePicker.addEventListener("click", activate);
+  languagePicker.addEventListener("pointerenter", mount, { once: true });
   languagePicker.addEventListener("focusin", mount, { once: true });
-  nearby.observe(languagePicker);
 }
 
 /* O passeio e a física são os do app. Aqui, o topo da abertura limita o arremesso. */

@@ -386,6 +386,9 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
     animation-duration: 1100ms; animation-fill-mode: both; animation-timing-function: var(--ease-out);
     animation-play-state: paused;
   }
+  /* Camada própria só perto da entrada e durante ela (main.ts marca [data-near] e [data-done]). */
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame)[data-near]:not([data-done]),
+  html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot)[data-near] img:not([data-done]) { will-change: transform, opacity; }
   html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot, .lp-frame)[data-shown],
   html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot)[data-shown] img { animation-play-state: running; }
   html[data-reveal] :is(.lp-shot-crop, .lp-faces .lp-shot, .lp-view-panel .lp-shot) img { animation-name: lp-shot-zoom; transform-origin: 50% 0; }
@@ -451,9 +454,10 @@ html:not([data-dl]) .lp-v-none, html[data-dl="none"] .lp-v-none { display: conte
   html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt) {
     animation: lp-rise-in 600ms var(--ease-out) both paused;
   }
+  html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt)[data-near]:not([data-done]) { will-change: transform, opacity; }
   html[data-reveal] :is(.lp-sec-h, .lp-card, .lp-fact, .lp-more-list li, .lp-map, .lp-q, .lp-row-txt)[data-shown] { animation-play-state: running; }
 }
 @keyframes lp-rise-in {
-  from { opacity: 0; translate: 0 28px; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
 }

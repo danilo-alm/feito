@@ -27,11 +27,16 @@
 			Permissions-Policy "camera=(), microphone=(), geolocation=()"
 			-Server
 		}
-		# Os arquivos de assets/ levam o hash no nome; as páginas e as fotos são revalidadas.
+		# Os arquivos de assets/ levam o hash no nome. As páginas são revalidadas a cada visita. As fotos
+		# e os demais arquivos só mudam numa release: valem uma hora e, depois disso, a borda da Cloudflare
+		# e o navegador entregam a cópia que têm na hora e buscam a nova por trás, sem a foto atrasar a
+		# animação de entrada.
 		@hashed path /assets/*
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
-		@fresh not path /assets/*
-		header @fresh Cache-Control "public, max-age=0, must-revalidate"
+		@page path / *.html */
+		header @page Cache-Control "public, max-age=0, must-revalidate"
+		@static not path /assets/* / *.html */
+		header @static Cache-Control "public, max-age=3600, stale-while-revalidate=604800"
 		file_server
 	}
 }
