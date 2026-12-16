@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./text";
 import type { TaskItem } from "@feito/core/types";
+import { toggleCollapsed, useCollapsedTasks } from "@feito/ui/client/collapsed-tasks";
+import { maxOverviewDepth } from "@feito/ui/client/tree";
 import { useAmbience } from "../data/ambience";
 import { Collapse } from "./collapse";
 import { GlassAddButton, GlassCapsule } from "./glass";
@@ -26,10 +28,20 @@ type Props = {
   aside?: ReactNode;
   onAdd?: () => void;
   onOpen: (task: TaskItem) => void;
+  /** The project's tasks by id: with it, each task's subtasks are listed under it, as in the web's List and Board. */
+  tree?: ReadonlyMap<string, TaskItem>;
 };
 
 /** A titled, collapsible group whose tasks sit in one card, as `.sec-h` and `.task-card` on the web. */
-export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, sectionId, aside, onAdd, onOpen, board }: Props) {
+export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLabel, empty, sectionId, aside, onAdd, onOpen, board, tree }: Props) {
+  const collapsed = useCollapsedTasks();
+  // A task and the subtasks under it, as `renderTaskBlock` on the web: down to the same depth, minus the folded ones.
+  const shownChildren = (task: TaskItem, depth: number) =>
+    tree && depth < maxOverviewDepth ? task.childIds.flatMap((id) => tree.get(id) ?? []) : [];
+  const branch = (task: TaskItem, depth: number): { task: TaskItem; depth: number }[] => [
+    { task, depth },
+    ...collapsed.has(task.id) ? [] : shownChildren(task, depth).flatMap((child) => branch(child, depth + 1)),
+  ];
   const colors = useColors();
   const t = useT();
   const classic = useAmbience().face === "classic" && !board;
@@ -101,8 +113,12 @@ export function TaskGroup({ title, tasks, reference, showOrigin, timeOnly, addLa
           {tasks.map((task, index) => (
             <Fragment key={task.id}>
               <DropGap sectionId={sectionId} beforeId={task.id} />
-              <TaskRow task={task} reference={reference} showOrigin={showOrigin} timeOnly={timeOnly}
-                first={index === 0} classic={classic} sectionId={sectionId} onOpen={onOpen} />
+              {branch(task, 0).map(({ task: item, depth }) => (
+                <TaskRow key={item.id} task={item} reference={reference} showOrigin={showOrigin} timeOnly={timeOnly}
+                  first={index === 0 && depth === 0} classic={classic} sectionId={depth === 0 ? sectionId : undefined} depth={depth}
+                  subtasks={tree && shownChildren(item, depth).length ? { expanded: !collapsed.has(item.id), onToggle: () => toggleCollapsed(item.id) } : undefined}
+                  onOpen={onOpen} />
+              ))}
             </Fragment>
           ))}
           <DropGap sectionId={sectionId} beforeId={null} />

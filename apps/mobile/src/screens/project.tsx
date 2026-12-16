@@ -208,7 +208,7 @@ export function ProjectContent({ id }: { id: string }) {
     <TaskGroup key={sectionId ?? "none"} board={board} reference={page.referenceDate} tasks={roots} sectionId={sectionId}
       title={section ? section.name : board || page.sections.length ? sectionName(page, null) : undefined}
       aside={section && !archived ? <SectionMenu section={section} page={page} /> : undefined}
-      onAdd={section || index === 0 || board ? add(sectionId) : undefined} onOpen={open} />
+      onAdd={section || index === 0 || board ? add(sectionId) : undefined} onOpen={open} tree={tasks} />
   );
 
   const refresh = () => void query.reload();

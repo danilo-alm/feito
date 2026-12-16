@@ -2031,6 +2031,7 @@ export const SIZES = {
   "rowGap": 12,
   "check": 20,
   "addPad": 14,
+  "indent": 18,
   "taskTitle": 15,
   "taskTitleLine": 21,
   "taskDesc": 13,
