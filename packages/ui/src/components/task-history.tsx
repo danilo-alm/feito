@@ -123,7 +123,7 @@ function OccurrenceMap({ history, frequency }: { history: History; frequency: Fr
         <span>{current ? text(current) : frequency === "weekly" ? t("Cada quadrado é uma semana.")
           : frequency === "yearly" ? t("Cada quadrado é um ano.") : t("Cada quadrado é um mês.")}</span>
         <ActivityLegend items={[
-          { level: LEVEL.done, label: t("No prazo") }, { level: LEVEL.late, label: t("Com atraso") }, { level: LEVEL.missed, label: t("Não feita") },
+          { level: LEVEL.done, label: t("Em dia") }, { level: LEVEL.late, label: t("Com atraso") }, { level: LEVEL.missed, label: t("Não feita") },
         ]} />
       </div>
     </div>
