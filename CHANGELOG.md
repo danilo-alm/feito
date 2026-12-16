@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.17.0-beta](https://github.com/danilo-alm/feito/compare/v0.16.0-beta...v0.17.0-beta) (2026-12-16)
+
+
+### What's New
+
+* fade the page in when switching tabs, in the app and the web ([#33](https://github.com/danilo-alm/feito/issues/33)) ([99cb5c9](https://github.com/danilo-alm/feito/commit/99cb5c9153f7f8d395f6e135753ee4b58fcdd302))
+* **landing:** serve the landing from the VPS and open the web app without an account ([#41](https://github.com/danilo-alm/feito/issues/41)) ([404e9e6](https://github.com/danilo-alm/feito/commit/404e9e6657778b743e32ad284c6b70f63ccb0569))
+* mascots brake on a throw and float down on their own parachute ([#37](https://github.com/danilo-alm/feito/issues/37)) ([9ab540d](https://github.com/danilo-alm/feito/commit/9ab540d916be792fbb3ff31a738005ea6c9cd420))
+* **mobile:** Concluídas with summary and postponed tasks, and subtasks under their task ([#32](https://github.com/danilo-alm/feito/issues/32)) ([406d685](https://github.com/danilo-alm/feito/commit/406d685cef6747bac63dc106cef786478fa91b09))
+* **mobile:** date sheet follows the finger with a spring, and the detail sheet dips when a scroll hits the top ([#38](https://github.com/danilo-alm/feito/issues/38)) ([4df9f1b](https://github.com/danilo-alm/feito/commit/4df9f1b5466756743d09ce33d950dd90f0795f48))
+* **mobile:** iOS screens and sections, smoother sheets and gestures ([#27](https://github.com/danilo-alm/feito/issues/27)) ([b46b2d6](https://github.com/danilo-alm/feito/commit/b46b2d6162247f5bdad957eaad0c0415c6a2e739))
+* simpler MCP settings, and native time and repeat sheets on iOS ([#36](https://github.com/danilo-alm/feito/issues/36)) ([b5806d7](https://github.com/danilo-alm/feito/commit/b5806d70ed1734f98d5e59413ec11190ae031382))
+* **ui:** call the planned date "Data" and the deadline "Prazo" ([#30](https://github.com/danilo-alm/feito/issues/30)) ([df19d59](https://github.com/danilo-alm/feito/commit/df19d59787c1e0b10118c3294a84115c90b85fe1))
+* **ui:** phone web follows the iOS app design ([#28](https://github.com/danilo-alm/feito/issues/28)) ([2145c96](https://github.com/danilo-alm/feito/commit/2145c9628eebd09b854fbdfd4bda019a17a3d74e))
+* **ui:** repeat lives only in the date popover of the desktop task detail ([#39](https://github.com/danilo-alm/feito/issues/39)) ([1d20798](https://github.com/danilo-alm/feito/commit/1d207988962b1f2963e25b0972984ad0e4fccd56))
+* **ui:** simpler Upcoming without the weekly pace, showing only days with tasks ([#35](https://github.com/danilo-alm/feito/issues/35)) ([a88b301](https://github.com/danilo-alm/feito/commit/a88b301d04030b6b03a7b1b88b754730779fab68))
+
+
+### Fixes
+
+* **landing:** prepare entrances ahead and keep scrolling light ([#42](https://github.com/danilo-alm/feito/issues/42)) ([ac93d96](https://github.com/danilo-alm/feito/commit/ac93d9687a6efbaed1185bda95fb1f1e98cc9a10))
+* **mobile:** show the empty-state art as the screen slides in ([#29](https://github.com/danilo-alm/feito/issues/29)) ([ddf747f](https://github.com/danilo-alm/feito/commit/ddf747f0bf2f2417a3197ed7fee9521f55952f4b))
+* smoother board swipes, pinned column headers in the app, no stray refresh spinner ([#34](https://github.com/danilo-alm/feito/issues/34)) ([b41d127](https://github.com/danilo-alm/feito/commit/b41d1270a46ae2d98bd8076685b5ba41fd4cdb2d))
+* **ui:** align the task sheet title with its checkbox and the markdown toolbar with the description ([#40](https://github.com/danilo-alm/feito/issues/40)) ([aa51244](https://github.com/danilo-alm/feito/commit/aa5124413fcc85aff1b61cb70df25fd848c15c7f))
+
 ## [0.16.0-beta](https://github.com/danilo-alm/feito/compare/v0.15.0-beta...v0.16.0-beta) (2026-12-13)
 
 
