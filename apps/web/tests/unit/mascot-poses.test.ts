@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CHUTE_BOX, chutePivot, MASCOT_CHUTES, MASCOT_NAMES } from "@feito/ui/client/mascot-art";
 import { mascotMotions, mascotPart } from "@feito/ui/client/mascot-poses";
 
 describe("animações do desenho do mascote", () => {
@@ -22,5 +23,27 @@ describe("animações do desenho do mascote", () => {
     const sleep = mascotMotions("tux", "sleep");
     expect(mascotPart(sleep["mc-z1"]!, [0, 0], 810)).toMatchObject({ opacity: undefined });
     expect(mascotPart(sleep["mc-z2"]!, [0, 0], 810)).toMatchObject({ opacity: 0 });
+  });
+
+  it("segura as cordas e balança as pernas de pano aberto", () => {
+    const glide = mascotMotions("novelo", "glide");
+    expect(mascotPart(glide["mc-armL"]!, [0, 0], 0).transform).toContain("rotate(105)");
+    expect(mascotPart(glide["mc-legL"]!, [0, 0], 0).transform).toContain("rotate(-10)");
+    expect(mascotPart(glide["mc-legL"]!, [0, 0], 950).transform).toContain("rotate(10)");
+    const tug = mascotMotions("tux", "tug");
+    expect(mascotPart(tug["mc-body"]!, [0, 0], 147).transform).toContain("scale(0.9 1.14)");
+  });
+});
+
+describe("panos dos mascotes", () => {
+  it("cada mascote tem o seu pano, com o eixo do balanço acima da cabeça", () => {
+    for (const species of Object.keys(MASCOT_NAMES) as (keyof typeof MASCOT_NAMES)[]) {
+      const chute = MASCOT_CHUTES[species];
+      expect(chute.canopy).toMatch(/^<(path|g|clipPath)/);
+      expect(chute.rim).toBeGreaterThan(chute.pivot);
+      expect(chute.rim).toBeLessThan(CHUTE_BOX.height);
+      expect(chutePivot(species, 64)).toBeLessThan(0);
+    }
+    expect(chutePivot("broto", 128)).toBe(chutePivot("broto", 64) * 2);
   });
 });

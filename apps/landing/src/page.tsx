@@ -1,6 +1,6 @@
 // A landing page inteira, renderizada em HTML estático na build. O comportamento fica em main.ts, sem React no navegador.
 import type { ReactNode } from "react";
-import { MascotArt } from "@feito/ui/components/mascot";
+import { MascotArt, MascotChute } from "@feito/ui/components/mascot";
 import { WallpaperLayer } from "@feito/ui/components/wallpaper";
 import * as I from "./icons";
 import { PAGE_LOCALES, PAGES, pagePath, type Copy, type PageLocale } from "./locales";
@@ -107,6 +107,7 @@ function Hero({ t }: { t: Copy }) {
       <div className="lp-lane">
         <div className="lp-lane-track mascot-walk">
           <div className="mascot-pos">
+            <MascotChute species="broto" size={72} />
             <button type="button" className="mascot-grab" aria-label={t.pokeMascot}>
               <MascotArt species="broto" size={72} />
             </button>

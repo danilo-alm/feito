@@ -5,9 +5,11 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "
 import { scheduleOnRN } from "react-native-worklets";
 import type { Mascot } from "@feito/ui/client/ambience";
 import { hourIn } from "@feito/ui/client/greeting";
+import { chutePivot } from "@feito/ui/client/mascot-art";
 import { createMascotMotion, DRAG_START, MASCOT_SIZE, type MascotPose } from "@feito/ui/client/mascot-motion";
 import { onTaskReaction, playPokeSound } from "../data/ambience-events";
 import { MascotFigure } from "./mascot";
+import { MascotChute } from "./mascot-chute";
 
 const EDGE = 16;
 // The floating add button sits on the same baseline as the mascot.
@@ -21,7 +23,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightIns
 }) {
   const [reduced, setReduced] = useState(true);
   const [foreground, setForeground] = useState(AppState.currentState !== "background");
-  const [pose, setPose] = useState<Pick<MascotPose, "mood" | "facing">>({ mood: "idle", facing: "right" });
+  const [pose, setPose] = useState<Pick<MascotPose, "mood" | "facing" | "chute">>({ mood: "idle", facing: "right", chute: "none" });
   // Position and tilt live on the UI thread: while it is held, the mascot follows the finger there, at the
   // screen's own rate, and the shared motion only decides the mood, the swing and the fall.
   const x = useSharedValue(24);
@@ -47,8 +49,8 @@ export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightIns
       }
       lastX.current = next.x;
       tilt.value = next.tilt;
-      setPose((current) => current.mood === next.mood && current.facing === next.facing
-        ? current : { mood: next.mood, facing: next.facing });
+      setPose((current) => current.mood === next.mood && current.facing === next.facing && current.chute === next.chute
+        ? current : { mood: next.mood, facing: next.facing, chute: next.chute });
     },
     isNight: () => {
       if (!schedule.current.sleeps) return false;
@@ -113,6 +115,11 @@ export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightIns
     transform: [{ translateX: x.value }, { translateY: y.value }, { rotate: `${tilt.value}deg` }],
   }));
 
+  // With the parachute open, the swing turns around the canopy instead of the head. The figure sits FEET_MARGIN
+  // lower than the web's box, so the canopy and its pivot move up by the same amount.
+  const open = pose.chute === "pop" || pose.chute === "glide";
+  const origin = open ? { transformOrigin: [MASCOT_SIZE / 2, chutePivot(species, MASCOT_SIZE) - FEET_MARGIN, 0] } : null;
+
   return (
     <View style={[styles.area, { bottom, right: rightInset + ADD_BUTTON_CLEARANCE }, !visible && styles.hidden]}
       pointerEvents={visible ? "box-none" : "none"}
@@ -123,7 +130,8 @@ export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightIns
       }}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.pet, petStyle]}>
+        <Animated.View style={[styles.pet, origin, petStyle]}>
+          {pose.chute !== "none" ? <MascotChute species={species} state={pose.chute} size={MASCOT_SIZE} lift={FEET_MARGIN} /> : null}
           <MascotFigure species={species} mood={pose.mood} facing={pose.facing} size={MASCOT_SIZE}
             animate={foreground && visible && !reduced} />
         </Animated.View>
@@ -135,5 +143,5 @@ export function MascotWalk({ species, reacts, sleeps, timezone, bottom, rightIns
 const styles = StyleSheet.create({
   area: { position: "absolute", zIndex: 2, left: EDGE, top: 0 },
   hidden: { opacity: 0 },
-  pet: { position: "absolute", left: 0, bottom: -FEET_MARGIN, width: MASCOT_SIZE, height: MASCOT_SIZE, transformOrigin: "50% 8%" },
+  pet: { position: "absolute", left: 0, bottom: -FEET_MARGIN, width: MASCOT_SIZE, height: MASCOT_SIZE, transformOrigin: "50% 8%", overflow: "visible" },
 });

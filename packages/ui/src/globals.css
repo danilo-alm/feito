@@ -3473,6 +3473,13 @@ svg.mascot-svg{width:100%;height:100%;fill:#000;stroke:none;stroke-width:1;strok
 .mascot.mc-held .mc-eyes{transform:scale(1.18)}.mascot.mc-held .mc-mo-smile{display:none}.mascot.mc-held .mc-mo-o,.mascot.mc-held .mc-sweat{display:inline}.mascot.mc-held .mc-sprout{animation:mc-sway .4s ease-in-out infinite}.mascot.mc-held .mc-tail{transform:rotate(30deg)}
 .mascot.mc-fall .mc-armL{transform:rotate(165deg)}.mascot.mc-fall .mc-armR{transform:rotate(-165deg)}.mascot.mc-fall .mc-body{transform:scale(.94,1.07)}.mascot.mc-fall .mc-eyes{transform:scale(1.25)}.mascot.mc-fall .mc-mo-smile{display:none}.mascot.mc-fall .mc-mo-open{display:inline}
 .mascot.mc-fall .mc-sprout{transform:rotate(12deg) scale(1.08)}.mascot.mc-fall .mc-ears{transform:scale(1,1.12)}.mascot.mc-fall .mc-tail{transform:rotate(-30deg)}
+/* De pano aberto: o tranco da abertura e a descida tranquila, segurando as cordas. */
+.mascot.mc-tug .mc-shadow,.mascot.mc-glide .mc-shadow{display:none}
+.mascot.mc-tug .mc-armL,.mascot.mc-glide .mc-armL{transform:rotate(105deg)}.mascot.mc-tug .mc-armR,.mascot.mc-glide .mc-armR{transform:rotate(-105deg)}
+.mascot.mc-tug .mc-body{animation:mc-tug .42s cubic-bezier(.3,1.5,.5,1)}.mascot.mc-tug .mc-eyes{transform:scale(1.25)}.mascot.mc-tug .mc-mo-smile{display:none}.mascot.mc-tug .mc-mo-o{display:inline}.mascot.mc-tug .mc-sprout,.mascot.mc-tug .mc-ears{animation:mc-perk .5s ease-out}
+.mascot.mc-glide .mc-e-open{display:none}.mascot.mc-glide .mc-e-happy{display:inline}.mascot.mc-glide .mc-legL{animation:mc-dangle .95s ease-in-out infinite alternate}.mascot.mc-glide .mc-legR{animation:mc-dangle .95s ease-in-out infinite alternate-reverse}.mascot.mc-glide .mc-sprout{animation:mc-sway 1.9s ease-in-out infinite}.mascot.mc-glide .mc-tail{animation:mc-tail 1.9s ease-in-out infinite}
+@keyframes mc-tug{0%{transform:scale(1)}35%{transform:scale(.9,1.14) translateY(-3px)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
+@keyframes mc-dangle{0%{transform:rotate(-10deg)}100%{transform:rotate(10deg)}}
 .mascot.mc-land .mc-body{animation:mc-land .45s cubic-bezier(.3,1.5,.5,1)}.mascot.mc-land .mc-e-open{display:none}.mascot.mc-land .mc-e-closed{display:inline}.mascot.mc-land .mc-sprout,.mascot.mc-land .mc-ears{animation:mc-perk .5s ease-out}
 .mascot.mc-shake .mc-body{animation:mc-shake .5s ease-in-out}.mascot.mc-shake .mc-e-open{display:none}.mascot.mc-shake .mc-e-happy{display:inline}.mascot.mc-shake .mc-sprout{animation:mc-sway .16s ease-in-out 3}
 /* Rotina: bocejar antes de dormir e ficar entediado depois de muito tempo sem uso. */
@@ -3520,6 +3527,20 @@ html[data-sidebar="collapsed"] .mascot-walk{left:24px;transition:left var(--dur-
 /* Os pés terminam em 75,8 do quadro de 80: desce o desenho essa sobra para ele pisar no chão. */
 .mascot-walk .mascot{transform:translateY(5.25%)}
 @media (prefers-reduced-motion:reduce){.mascot-pos{transition:none}}
+/* O pano: escondido no passeio, estoura no arremesso, desce aberto e murcha no chão (física em mascot-motion.ts). */
+.mascot-chute{position:absolute;display:none;overflow:visible;pointer-events:none}
+.mascot-chute:is([data-state="pop"],[data-state="glide"],[data-state="fold"]){display:block}
+.mascot-chute .mc-chute-canopy{transform-box:view-box;transform-origin:60px var(--chute-rim)}.mascot-chute .mc-chute-cords{transform-box:view-box;transform-origin:60px 141px}
+.mascot-chute[data-state="pop"] .mc-chute-canopy{animation:mc-chute-pop .42s cubic-bezier(.3,1.6,.5,1) both}.mascot-chute[data-state="pop"] .mc-chute-cords{animation:mc-chute-cords .3s ease-out both}
+.mascot-chute[data-state="glide"] .mc-chute-canopy{animation:mc-chute-breathe 1.9s ease-in-out infinite}
+.mascot-chute[data-state="fold"] .mc-chute-canopy{animation:mc-chute-fold .9s cubic-bezier(.5,0,.8,.4) both}.mascot-chute[data-state="fold"] .mc-chute-cords{animation:mc-chute-cords-out .35s ease-in both}
+@keyframes mc-chute-pop{0%{transform:scale(.12,.04);opacity:.2}55%{transform:scale(1.14,.86);opacity:1}100%{transform:scale(1)}}
+@keyframes mc-chute-cords{0%{transform:scaleY(.25);opacity:0}100%{transform:scaleY(1);opacity:1}}
+@keyframes mc-chute-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035,.95)}}
+@keyframes mc-chute-fold{0%{transform:scale(1)}30%{transform:translate(8px,24px) rotate(6deg) scale(1.06,.62)}65%{transform:translate(42px,calc(169px - var(--chute-rim))) rotate(14deg) scale(.9,.2);opacity:1}100%{transform:translate(42px,calc(169px - var(--chute-rim))) rotate(14deg) scale(.9,.2);opacity:0}}
+@keyframes mc-chute-cords-out{to{transform:scaleY(.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mascot-chute{display:none!important}}
+
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px){
   .mascot-walk{left:16px;margin-right:16px;bottom:var(--mobile-tabbar-height);z-index:5}
 }

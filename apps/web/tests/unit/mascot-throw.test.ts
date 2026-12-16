@@ -63,20 +63,83 @@ describe("movimento compartilhado do mascote", () => {
     motion.destroy();
   });
 
-  it("limita o arrasto, volta do ar ao chão e se sacode após a queda", () => {
-    const { motion, pose } = setup();
+  it("limita o arrasto e, de uma altura baixa, cai sem pano e se sacode no chão", () => {
+    const { motion, pose } = setup({ width: 200, height: 80 });
     motion.begin({ x: 0, y: 0 });
     motion.move({ x: 500, y: 500 });
     vi.advanceTimersByTime(32);
-    expect(pose()).toMatchObject({ mood: "held", x: 200, y: 120 });
+    expect(pose()).toMatchObject({ mood: "held", x: 200, y: 80 });
 
     motion.release();
     vi.advanceTimersByTime(32);
-    expect(pose().mood).toBe("fall");
+    expect(pose()).toMatchObject({ mood: "fall", chute: "none" });
     vi.advanceTimersByTime(340);
-    expect(pose()).toMatchObject({ mood: "land", y: 0, tilt: 0 });
+    expect(pose()).toMatchObject({ mood: "land", y: 0, tilt: 0, chute: "none" });
     vi.advanceTimersByTime(470);
     expect(pose().mood).toBe("shake");
+    motion.destroy();
+  });
+
+  it("freia a subida de um arremesso forte e abre o pano já caindo", () => {
+    const { motion, pose } = setup({ width: 200, height: 3_000 });
+    motion.begin({ x: 0, y: 0 });
+    motion.move({ x: 0, y: 10 });
+    vi.advanceTimersByTime(10);
+    motion.move({ x: 0, y: 50 });
+    motion.release();
+    let peak = 0;
+    const moods = new Set<string>();
+    for (let elapsed = 0; elapsed < 1_200; elapsed += 16) {
+      vi.advanceTimersByTime(16);
+      peak = Math.max(peak, pose().y);
+      moods.add(pose().mood);
+    }
+    // Sem o freio, 4000 px/s levariam o mascote a mais de 3000 px.
+    expect(peak).toBeGreaterThan(200);
+    expect(peak).toBeLessThan(450);
+    expect(moods).toContain("tug");
+    expect(pose()).toMatchObject({ mood: "glide", chute: "glide" });
+    motion.destroy();
+  });
+
+  it("desce de pano aberto a 120 px/s, balançando, e o pano murcha depois do pouso", () => {
+    const { motion, pose } = setup({ width: 200, height: 400 });
+    motion.begin({ x: 0, y: 0 });
+    motion.move({ x: 0, y: 300 });
+    motion.release();
+    vi.advanceTimersByTime(200);
+    expect(pose()).toMatchObject({ mood: "tug", chute: "pop" });
+    vi.advanceTimersByTime(600);
+    expect(pose()).toMatchObject({ mood: "glide", chute: "glide" });
+
+    const from = pose().y;
+    const tilts = [pose().tilt];
+    for (let elapsed = 0; elapsed < 1_000; elapsed += 16) {
+      vi.advanceTimersByTime(16);
+      tilts.push(pose().tilt);
+    }
+    expect((from - pose().y) / 1.008).toBeCloseTo(120, -1);
+    expect(Math.max(...tilts)).toBeGreaterThan(4);
+    expect(Math.min(...tilts)).toBeLessThan(-4);
+
+    for (let elapsed = 0; elapsed < 3_000 && pose().y > 0; elapsed += 16) vi.advanceTimersByTime(16);
+    expect(pose()).toMatchObject({ mood: "land", y: 0, chute: "fold" });
+    vi.advanceTimersByTime(1_000);
+    expect(pose().chute).toBe("none");
+    motion.destroy();
+  });
+
+  it("pego no ar de pano aberto, fecha o pano e volta para a mão", () => {
+    const { motion, pose } = setup({ width: 200, height: 400 });
+    motion.begin({ x: 0, y: 0 });
+    motion.move({ x: 0, y: 300 });
+    motion.release();
+    vi.advanceTimersByTime(800);
+    expect(pose().chute).toBe("glide");
+
+    motion.begin({ x: pose().x, y: pose().y });
+    vi.advanceTimersByTime(16);
+    expect(pose()).toMatchObject({ mood: "held", chute: "none" });
     motion.destroy();
   });
 
@@ -126,7 +189,7 @@ describe("movimento compartilhado do mascote", () => {
     motion.move({ x: 0, y: 60 });
     expect(pose()).toMatchObject({ mood: "held", y: 60 });
     motion.release();
-    expect(pose()).toMatchObject({ mood: "idle", y: 0, tilt: 0 });
+    expect(pose()).toMatchObject({ mood: "idle", y: 0, tilt: 0, chute: "none" });
     motion.destroy();
   });
 });

@@ -4,7 +4,7 @@ import type { Mascot } from "../client/ambience";
 import { onTaskReaction, playPokeSound } from "../client/ambience-events";
 import { MASCOT_SIZE, mountMascotMotion, type MascotMood } from "../client/mascot-motion";
 import { hourIn } from "../client/greeting";
-import { accessoryArt, dressRig, MASCOT_MOOD_EFFECTS, MASCOT_RIG } from "../client/mascot-art";
+import { accessoryArt, CHUTE_BOX, chutePivot, dressRig, MASCOT_CHUTES, MASCOT_MOOD_EFFECTS, MASCOT_RIG } from "../client/mascot-art";
 import { useMascotAccessory } from "./mascot-accessory";
 
 export { releaseSpeed, throwSpeed, type MascotMood } from "../client/mascot-motion";
@@ -17,6 +17,26 @@ export function MascotArt({ species, mood = "idle", facing = "right", size = 64,
     <span className={`mascot mc-${species} mc-${mood}${facing === "left" ? " mc-left" : ""}`} style={{ width: size, height: size }}>
       <svg className="mascot-svg" viewBox="0 0 80 80" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: dressRig(MASCOT_RIG, accessory) + MASCOT_MOOD_EFFECTS }} />
     </span>
+  );
+}
+
+/**
+ * O pano do mascote, atrás dele e escondido até o arremesso. `mountMascotMotion` marca o estado em `data-state`
+ * e usa `data-pivot` como eixo do balanço; o React não volta a mexer nesses atributos.
+ */
+export function MascotChute({ species, size = 64 }: { species: Mascot; size?: number }) {
+  const art = MASCOT_CHUTES[species];
+  const scale = size / 64;
+  return (
+    <svg className="mascot-chute" viewBox={`0 0 ${CHUTE_BOX.width} ${CHUTE_BOX.height}`} aria-hidden="true" focusable="false"
+      data-pivot={chutePivot(species, size)}
+      style={{
+        left: CHUTE_BOX.left * scale, top: CHUTE_BOX.top * scale,
+        width: CHUTE_BOX.width * scale, height: CHUTE_BOX.height * scale, ["--chute-rim" as string]: `${art.rim}px`,
+      }}>
+      <g className="mc-chute-cords" dangerouslySetInnerHTML={{ __html: art.cords }} />
+      <g className="mc-chute-canopy" dangerouslySetInnerHTML={{ __html: art.canopy }} />
+    </svg>
   );
 }
 
@@ -71,6 +91,7 @@ export function MascotWalk({ species, reacts, sleeps, timezone }: { species: Mas
   return (
     <div ref={area} className="mascot-walk" aria-hidden="true">
       <div ref={pos} className="mascot-pos">
+        <MascotChute species={species} size={MASCOT_SIZE} />
         <button ref={button} type="button" className="mascot-grab" tabIndex={-1}>
           <MascotFigure species={species} mood={shown.mood} facing={shown.facing} size={MASCOT_SIZE} />
         </button>
