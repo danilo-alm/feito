@@ -67,6 +67,15 @@ const MOODS: Partial<Record<MascotMood, Record<string, Motion>>> = {
     ...arms(165), "mc-body": still({ sx: .94, sy: 1.07 }), "mc-eyes": still({ sx: 1.25, sy: 1.25 }),
     "mc-sprout": still({ turn: 12, sx: 1.08, sy: 1.08 }), "mc-ears": still({ sy: 1.12 }), "mc-tail": still({ turn: -30 }),
   },
+  // De pano aberto: o tranco da abertura e a descida segurando as cordas, como as regras .mc-tug e .mc-glide.
+  tug: {
+    ...arms(105), "mc-body": travel(420, [[0], [.35, { sx: .9, sy: 1.14, y: -3 }], [.7, { sx: 1.04, sy: .97 }], [1]]),
+    "mc-eyes": still({ sx: 1.25, sy: 1.25 }), "mc-sprout": travel(500, perk), "mc-ears": travel(500, perk),
+  },
+  glide: {
+    ...arms(105), "mc-legL": travel(1900, sway(10), loop), "mc-legR": travel(1900, sway(10), loop, -950),
+    "mc-sprout": travel(1900, sway(7), loop), "mc-tail": travel(1900, sway(9), loop),
+  },
   land: {
     "mc-body": travel(450, [[0, { sx: 1.28, sy: .68 }], [.45, { sx: .92, sy: 1.1 }], [.75, { sx: 1.04, sy: .97 }], [1]]),
     "mc-sprout": travel(500, perk), "mc-ears": travel(500, perk),

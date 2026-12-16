@@ -1,4 +1,4 @@
-export type MascotMood = "idle" | "walk" | "look" | "party" | "sleep" | "poke" | "dizzy" | "held" | "fall" | "land" | "shake" | "yawn" | "bored";
+export type MascotMood = "idle" | "walk" | "look" | "party" | "sleep" | "poke" | "dizzy" | "held" | "fall" | "tug" | "glide" | "land" | "shake" | "yawn" | "bored";
 
 export const MASCOT_SIZE = 64;
 const TICK = 100;
@@ -16,6 +16,20 @@ const MAX_THROW = 4000;
 // A velocidade do arremesso vem do arrasto nos últimos 100 ms antes de soltar; parado mais que isso, ele só cai.
 const THROW_WINDOW = 100;
 const MAX_TILT = 28;
+// Subindo, o arremesso perde metade da velocidade a cada 70 ms, e de lado, a cada 270 ms: vai alto, mas não some.
+const RISE_BRAKE = 10;
+const AIR_DRAG = 2.6;
+// Já caindo há 0,12 s e acima de 90 px, abre o pano, que dá um tranco por 420 ms. Daí desce a 120 px/s, balançando
+// ±9° a cada 1,9 s com o eixo no pano. No chão, o pano murcha em 900 ms. Caindo de mais baixo, não abre.
+const CHUTE_DELAY = 0.12;
+const CHUTE_MIN_HEIGHT = 90;
+const CHUTE_SPEED = 120;
+const CHUTE_SETTLE = 6;
+const CHUTE_DRAG = 1.2;
+const CHUTE_SWAY = 9;
+const CHUTE_PERIOD = 1.9;
+const CHUTE_POP_MS = 420;
+export const CHUTE_FOLD_MS = 900;
 // Antes de dormir, boceja. Depois de 8 min sem ponteiro nem tecla no app, fica entediado, no máximo a cada 10 min.
 const YAWN_MS = 1600;
 const BORED_AFTER = 8 * 60_000;
@@ -25,16 +39,25 @@ const BORED_MS = 3200;
 const WATCH_RADIUS = 180;
 
 export type Facing = "left" | "right";
-/** `y` é a altura acima da borda de baixo. `play` segura um humor até `until` e depois passa para `next`. */
+/** O pano: estourando, descendo aberto ou murchando no chão. */
+export type ChuteState = "none" | "pop" | "glide" | "fold";
+/**
+ * `y` é a altura acima da borda de baixo. `play` segura um humor até `until` e depois passa para `next`.
+ * `falling` conta o tempo já caindo, `drifting` o tempo com o pano aberto, e o pano murcha até `chuteUntil`.
+ */
 type Walk = {
   x: number; y: number; vx: number; vy: number; tilt: number;
   target: number; speed: number; mood: MascotMood; facing: Facing; wait: number;
   until: number; next?: { mood: MascotMood; ms: number };
+  chute: ChuteState; falling: number; drifting: number; chuteUntil: number;
 };
+
+/** No ar: na mão, caindo ou de pano aberto. Fora do passeio e das reações. */
+export const isAirborne = (mood: MascotMood) => mood === "held" || mood === "fall" || mood === "tug" || mood === "glide";
 type TrailPoint = { at: number; x: number; y: number };
 type Point = { x: number; y: number };
 type Grab = { start: Point; offset: Point; dragging: boolean; trail: TrailPoint[] };
-export type MascotPose = Point & Pick<Walk, "tilt" | "mood" | "facing">;
+export type MascotPose = Point & Pick<Walk, "tilt" | "mood" | "facing" | "chute">;
 
 /** Velocidade do arrasto logo antes de soltar, em px/s, com `y` positivo para cima. */
 export function throwSpeed(trail: TrailPoint[], now: number) {
@@ -62,7 +85,9 @@ type MotionOptions = {
 
 /** Passeio, reações e física em coordenadas locais, com y positivo acima do chão. */
 export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpeedMultiplier = 1 }: MotionOptions) {
-  const state: Walk = { x: 24, y: 0, vx: 0, vy: 0, tilt: 0, target: 24, speed: 0, mood: "idle", facing: "right", wait: ticks(2, 5), until: 0 };
+  const state: Walk = { x: 24, y: 0, vx: 0, vy: 0, tilt: 0, target: 24, speed: 0, mood: "idle", facing: "right", wait: ticks(2, 5), until: 0,
+    chute: "none", falling: 0, drifting: 0, chuteUntil: 0,
+  };
   let grab: Grab | null = null;
   let taps: number[] = [];
   let paused = false;
@@ -72,27 +97,48 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
   const height = () => Math.max(0, bounds().height);
   const faceCenter = () => { state.facing = state.x < width() / 2 ? "right" : "left"; };
   const publish = () => {
-    const { x, y, tilt, mood, facing } = state;
-    showPose({ x, y, tilt, mood, facing });
+    const { x, y, tilt, mood, facing, chute } = state;
+    showPose({ x, y, tilt, mood, facing, chute });
   };
 
-  // Queda livre até a borda de baixo, com o arremesso quicando nas paredes e no alto da área.
+  // Arremesso freado na subida e queda livre até abrir o pano, quicando nas paredes. No alto da área, para de subir.
   let frame = 0;
   let last = 0;
   let previousX = state.x;
   const physics = (now: number) => {
     frame = 0;
     if (paused || !visible) return;
-    if (state.mood !== "held" && state.mood !== "fall") return;
+    if (!isAirborne(state.mood)) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
     const maxX = width();
+    let swing = 0;
+    let follow = 12;
     if (state.mood === "held") {
       // A velocidade vem do próprio arrasto; parado, o balanço volta ao centro.
       state.vx = state.vx * 0.7 + ((state.x - previousX) / Math.max(dt, 0.001)) * 0.3;
       previousX = state.x;
+      swing = clamp(state.vx * 0.035, -MAX_TILT, MAX_TILT);
     } else {
-      state.vy -= GRAVITY * dt;
+      if (state.mood === "fall") {
+        state.vy -= GRAVITY * dt;
+        if (state.vy > 0) state.vy *= Math.exp(-RISE_BRAKE * dt);
+        state.vx *= Math.exp(-AIR_DRAG * dt);
+        if (state.vy <= 0) state.falling += dt;
+        if (state.vy <= 0 && state.falling >= CHUTE_DELAY && state.y > CHUTE_MIN_HEIGHT) {
+          Object.assign(state, { mood: "tug", chute: "pop", drifting: 0 });
+        }
+        swing = clamp(state.vx * 0.035, -MAX_TILT, MAX_TILT);
+      } else {
+        // De pano aberto, chega logo à velocidade de descida e balança como um pêndulo preso nele.
+        state.drifting += dt;
+        state.vy += (-CHUTE_SPEED - state.vy) * (1 - Math.exp(-CHUTE_SETTLE * dt));
+        state.vx *= Math.exp(-CHUTE_DRAG * dt);
+        if (state.mood === "tug" && state.drifting * 1000 >= CHUTE_POP_MS) Object.assign(state, { mood: "glide", chute: "glide" });
+        swing = CHUTE_SWAY * Math.sin((2 * Math.PI * state.drifting) / CHUTE_PERIOD) * Math.min(1, state.drifting / 0.5)
+          + clamp(state.vx * 0.02, -12, 12);
+        follow = 6;
+      }
       state.x += state.vx * dt;
       state.y += state.vy * dt;
       if (state.x < 0 || state.x > maxX) {
@@ -102,31 +148,29 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
       const maxY = height();
       if (state.y > maxY) {
         state.y = maxY;
-        state.vy = -state.vy * 0.5;
+        state.vy = Math.min(0, state.vy);
       }
+      if (Math.abs(state.vx) > 30) state.facing = state.vx < 0 ? "left" : "right";
       if (state.y <= 0) {
-        state.y = 0;
-        state.vx = 0;
-        state.vy = 0;
-        state.tilt = 0;
-        state.mood = "land";
-        state.until = performance.now() + 450;
-        state.next = { mood: "shake", ms: 520 };
+        const opened = state.chute !== "none";
+        Object.assign(state, {
+          y: 0, vx: 0, vy: 0, tilt: 0, mood: "land", until: performance.now() + 450, next: { mood: "shake", ms: 520 },
+          chute: opened ? "fold" : "none", chuteUntil: performance.now() + CHUTE_FOLD_MS,
+        });
         return publish();
       }
     }
-    // Pendurado pela cabeça, o corpo fica para trás do movimento. Com movimento reduzido, não balança.
-    const swing = reduced ? 0 : clamp(state.vx * 0.035, -MAX_TILT, MAX_TILT);
-    state.tilt += (swing - state.tilt) * Math.min(1, dt * 12);
+    // Pendurado, o corpo fica para trás do movimento. Com movimento reduzido, não balança.
+    state.tilt += ((reduced ? 0 : swing) - state.tilt) * Math.min(1, dt * follow);
     publish();
     frame = requestAnimationFrame(physics);
   };
   const startPhysics = () => {
     if (paused || !visible) return;
     if (reduced && state.mood === "held") return;
-    if (reduced && state.mood === "fall") {
-      // Sem animação: volta direto para a borda de baixo.
-      Object.assign(state, { y: 0, vx: 0, vy: 0, tilt: 0, mood: "idle", until: 0, next: undefined, wait: ticks(2, 4) });
+    if (reduced && state.mood !== "held") {
+      // Sem animação: volta direto para a borda de baixo, sem pano.
+      Object.assign(state, { y: 0, vx: 0, vy: 0, tilt: 0, mood: "idle", until: 0, next: undefined, wait: ticks(2, 4), chute: "none" });
       return publish();
     }
     last = 0;
@@ -156,7 +200,8 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
   };
 
   const step = () => {
-    if (state.mood === "held" || state.mood === "fall") return;
+    if (isAirborne(state.mood)) return;
+    if (state.chute === "fold" && performance.now() >= state.chuteUntil) state.chute = "none";
     const max = width();
     state.x = Math.min(state.x, max);
     state.target = Math.min(state.target, max);
@@ -248,7 +293,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
     if (paused || !visible) return;
     activity();
     timer = setInterval(step, TICK);
-    if (state.mood === "fall" || state.mood === "held") startPhysics();
+    if (isAirborne(state.mood)) startPhysics();
   };
   const layout = () => {
     // A pista escondida da landing volta com o mesmo ponto de partida.
@@ -269,7 +314,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
 
   const startDrag = (current: Grab) => {
     current.dragging = true;
-    Object.assign(state, { mood: "held", vx: 0, vy: 0, until: 0, next: undefined });
+    Object.assign(state, { mood: "held", vx: 0, vy: 0, until: 0, next: undefined, chute: "none" });
     startPhysics();
   };
 
@@ -278,8 +323,8 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
     activity();
     const current: Grab = { start: point, offset, dragging: false, trail: [] };
     grab = current;
-    // Pego no ar, volta a ficar pendurado na hora.
-    if (state.mood === "fall") {
+    // Pego no ar, de pano aberto ou não, volta a ficar pendurado na hora.
+    if (isAirborne(state.mood)) {
       state.tilt = 0;
       startDrag(current);
       place(point, current);
@@ -303,8 +348,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
     grab = null;
     if (current.dragging) {
       const speed = canceled ? { vx: 0, vy: 0 } : throwSpeed(current.trail, performance.now());
-      state.mood = "fall";
-      Object.assign(state, releaseSpeed(speed));
+      Object.assign(state, { mood: "fall", falling: 0, drifting: 0 }, releaseSpeed(speed));
       startPhysics();
     } else if (!canceled) {
       poke();
@@ -312,7 +356,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
   };
 
   const poke = () => {
-    if (!visible || paused || grab || state.mood === "held" || state.mood === "fall") return;
+    if (!visible || paused || grab || isAirborne(state.mood)) return;
     // Um toque: cutucada. Vários seguidos: fica tonto.
     const now = performance.now();
     taps = [...taps.filter((at) => now - at < DIZZY_WINDOW), now];
@@ -330,7 +374,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
     activity, begin, move, release, poke, layout,
     watch(point: Point | null) { pointer = point; },
     react(kind: "create" | "complete") {
-      if (!visible || paused || state.mood === "held" || state.mood === "fall") return;
+      if (!visible || paused || isAirborne(state.mood)) return;
       state.mood = kind === "complete" ? "party" : "look";
       faceCenter();
       state.until = performance.now() + (kind === "complete" ? 1900 : 1600);
@@ -341,7 +385,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
       if (next === reduced) return;
       reduced = next;
       if (!visible || paused) return;
-      if (state.mood === "held" || state.mood === "fall") {
+      if (isAirborne(state.mood)) {
         if (reduced) {
           cancelAnimationFrame(frame);
           frame = 0;
@@ -365,7 +409,7 @@ export function createMascotMotion({ bounds, showPose, isNight, onPoke, walkSpee
       if (paused) {
         stop();
         grab = null;
-        Object.assign(state, { y: 0, vx: 0, vy: 0, tilt: 0, mood: "idle", until: 0, next: undefined, wait: ticks(2, 5) });
+        Object.assign(state, { y: 0, vx: 0, vy: 0, tilt: 0, mood: "idle", until: 0, next: undefined, wait: ticks(2, 5), chute: "none" });
       } else resume();
       layout();
     },
@@ -393,11 +437,16 @@ export function mountMascotMotion({ area, pos, button, ceiling, size, showPose, 
       width: area.clientWidth - size,
       height: area.getBoundingClientRect().bottom - (ceiling?.getBoundingClientRect().top ?? 0) - size,
     }),
-    showPose: ({ x, y, tilt, mood, facing }) => {
+    showPose: ({ x, y, tilt, mood, facing, chute }) => {
       pos.style.setProperty("--mascot-x", `${x}px`);
       pos.style.setProperty("--mascot-y", `${y}px`);
       pos.style.setProperty("--mascot-tilt", `${tilt}deg`);
-      area.classList.toggle("is-free", mood === "held" || mood === "fall");
+      // O pano (`.mascot-chute`) vem com o desenho; aberto, o balanço passa a girar em volta dele.
+      const canopy = pos.querySelector<SVGElement>(".mascot-chute");
+      if (canopy) canopy.dataset.state = chute;
+      const open = chute === "pop" || chute === "glide";
+      pos.style.transformOrigin = open && canopy?.dataset.pivot ? `50% ${canopy.dataset.pivot}px` : "";
+      area.classList.toggle("is-free", isAirborne(mood));
       area.classList.toggle("is-held", mood === "held");
       showPose(mood, facing);
     },

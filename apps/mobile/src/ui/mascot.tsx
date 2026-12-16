@@ -22,6 +22,8 @@ const MOODS: Partial<Record<MascotMood, Rule>> = {
   dizzy: { hide: ["mc-e-open", "mc-mo-smile"], show: ["mc-e-dizzy", "mc-mo-o", "mc-stars"] },
   held: { hide: ["mc-shadow", "mc-mo-smile"], show: ["mc-mo-o", "mc-sweat"] },
   fall: { hide: ["mc-shadow", "mc-mo-smile"], show: ["mc-mo-open"] },
+  tug: { hide: ["mc-shadow", "mc-mo-smile"], show: ["mc-mo-o"] },
+  glide: { hide: ["mc-shadow", "mc-e-open"], show: ["mc-e-happy"] },
   land: { hide: ["mc-e-open"], show: ["mc-e-closed"] },
   shake: { hide: ["mc-e-open"], show: ["mc-e-happy"] },
   yawn: { hide: ["mc-e-open", "mc-mo-smile"], show: ["mc-e-closed", "mc-mo-o"] },
