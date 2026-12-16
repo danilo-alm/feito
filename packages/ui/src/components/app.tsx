@@ -458,10 +458,11 @@ function Main({ children, pageEntrance }: { children: ReactNode; pageEntrance?: 
       return;
     }
     const keyframes = pageEntrance?.();
-    const duration = motionMs("base");
+    // Sem uma entrada própria, a página aparece e sobe um pouco, como as abas do app iOS (tab-bar.tsx).
+    const duration = motionMs(keyframes ? "base" : "slow");
     if (!duration) return;
-    const animation = main.current?.animate(keyframes ?? [{ opacity: 0 }, { opacity: 1 }], {
-      duration, easing: keyframes ? motionEasing("out") : "ease-out",
+    const animation = main.current?.animate(keyframes ?? [{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], {
+      duration, easing: motionEasing("out"),
     });
     return () => animation?.cancel();
   }, [pathname, pageEntrance]);
