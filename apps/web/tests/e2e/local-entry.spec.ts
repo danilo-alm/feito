@@ -35,6 +35,8 @@ test("com uma conta aberta, segue para a conta em vez de criar um espaço sem co
 
   await page.goto("/local");
   await expect(page).toHaveURL(/\/today$/);
+  // O menu da conta só existe depois que a tela da conta monta (botão no desktop, aba Navegar no celular).
+  await expect(page.locator(".account-btn:visible, .tabbar a[href$='/browse']:visible").first()).toBeVisible();
   await openAccountMenu(page);
   await expect(page.getByRole("menuitem").first()).not.toHaveText(/Espaço sem conta/);
 });
