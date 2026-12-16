@@ -6,6 +6,7 @@ import { clearComposer } from "@feito/ui/client/composer";
 import { clearParkedEditors, closeEditor } from "@feito/ui/client/editor-store";
 import { clearScrollPositions } from "@feito/ui/client/scroll-memory";
 import { forgetRoute } from "@feito/ui/client/last-route";
+import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { clearTaskMutationQueues } from "@feito/ui/client/task-mutations";
 import type { StoredDraft } from "@feito/core/types";
@@ -90,6 +91,12 @@ export function persistBrowserData() {
   try {
     void navigator.storage?.persist?.().catch(() => undefined);
   } catch { /* A permissão opcional não impede abrir o espaço. */ }
+}
+
+/** Abre o espaço sem conta deste navegador. O idioma do navegador só abre o espaço: o primeiro acesso pergunta o idioma logo em seguida. */
+export async function openLocalSpace() {
+  persistBrowserData();
+  await workspace.openLocal(knownLocale() ?? DEFAULT_LOCALE);
 }
 
 /** Rascunhos de tarefas no mesmo SQLite, presos à seleção aberta: sair da conta apaga os dela junto com o espaço. */

@@ -38,3 +38,11 @@ it("pré-carrega a foto principal com as mesmas variantes usadas na página", ()
   expect(images[1].srcset).toContain("pt-classic-light-today-full.webp");
   expect(images[3].srcset).toContain("pt-cozy-light-today-full.webp");
 });
+
+it("inclui o Umami do próprio domínio só quando há um site configurado", () => {
+  const options = { locale: "en" as const, base: "/", site: "https://getfeito.app", fonts: {} };
+  expect(headHtml(options)).not.toContain("u/script.js");
+  expect(headHtml({ ...options, umami: "site-id" })).toContain(
+    '<script defer src="/u/script.js" data-website-id="site-id" data-domains="getfeito.app" data-exclude-hash="true"></script>',
+  );
+});

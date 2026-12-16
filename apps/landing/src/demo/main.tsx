@@ -57,6 +57,9 @@ addEventListener("wheel", (event) => {
   if (!event.ctrlKey && !scrollsWithin(event.target, event.deltaX, event.deltaY)) event.preventDefault();
 }, { passive: false });
 
+// A primeira ação dentro da demo (toque, clique ou tecla) conta como uso, não só como abertura.
+for (const type of ["pointerdown", "keydown"] as const) addEventListener(type, () => post({ type: "engaged" }), { once: true, capture: true });
+
 // O último visual combinado com a página. Os Ajustes da demo também trocam tema e estilo: a página acompanha.
 let shown: Look;
 

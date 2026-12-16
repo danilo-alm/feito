@@ -139,11 +139,11 @@
     },
     {
       "q": "Preciso de um servidor?",
-      "a": "Não. Baixe o app, abra e comece: as tarefas ficam no seu computador, sem conta e sem configurar nada. Um servidor só entra se você quiser usar o Feito no navegador ou em vários aparelhos."
+      "a": "Não. Baixe o app ou use no navegador e comece: as tarefas ficam no seu aparelho, sem conta e sem configurar nada. Um servidor só entra se você quiser sincronizar vários aparelhos."
     },
     {
       "q": "Tem app para celular?",
-      "a": "Ainda não. Com o Feito instalado num servidor, ele abre no navegador do celular, com telas feitas para o toque."
+      "a": "Ainda não nas lojas. O Feito abre no navegador do celular, com telas feitas para o toque, e funciona sem conta."
     },
     {
       "q": "Consigo trazer minhas tarefas de outro app?",
@@ -152,6 +152,10 @@
     {
       "q": "E se eu quiser parar de usar?",
       "a": "Exporte um backup quando quiser: as tarefas vão num arquivo JSON e, se houver anexos, tudo vai junto num ZIP. Os dados são seus."
+    },
+    {
+      "q": "Esta página coleta dados?",
+      "a": "Ela conta visitas e cliques de forma anônima, sem cookies, com um Umami no nosso próprio servidor. O app não coleta nada: suas tarefas não passam por nós."
     },
     {
       "q": "Quem faz o Feito?",
@@ -345,7 +349,11 @@
     "macIntelT": "macOS · Intel",
     "linuxArm": "Linux · aarch64",
     "pick": "Todos os instaladores",
-    "dlAll": "Ver os instaladores"
+    "dlAll": "Ver os instaladores",
+    "useWeb": "Usar no navegador",
+    "webNote": "Prefere não instalar?",
+    "webNoteLink": "Use no navegador",
+    "webNoteTail": ", com as tarefas guardadas só neste aparelho."
   },
   "demo": {
     "region": "Demo do Feito com dados de exemplo",

@@ -10,6 +10,8 @@ const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const dist = here("../dist/");
 const base = process.env.LANDING_BASE ?? "/";
 const site = (process.env.LANDING_URL ?? "").replace(/\/$/, "");
+// ID do site no Umami do servidor; sem ele, as páginas saem sem o script de contagem.
+const umami = process.env.LANDING_UMAMI_WEBSITE_ID || undefined;
 if (!site) console.warn("LANDING_URL vazio: os links canônicos e a imagem do Open Graph saem sem o domínio.");
 
 const vite = await createServer({ root: here("../"), configFile: here("../vite.config.ts"), server: { middlewareMode: true }, appType: "custom", logLevel: "warn" });
@@ -45,7 +47,7 @@ try {
   for (const locale of render.PAGE_LOCALES) {
     const folder = dist + render.pagePath("/", locale).slice(1);
     mkdirSync(folder, { recursive: true });
-    writeFileSync(`${folder}index.html`, render.renderLanding(template, { locale, base, site, demoSize, fonts }));
+    writeFileSync(`${folder}index.html`, render.renderLanding(template, { locale, base, site, demoSize, fonts, umami }));
     console.log(`${render.pagePath(base, locale)} (${locale})`);
   }
   writeFileSync(`${dist}demo.html`, render.renderDemo(readFileSync(`${dist}demo.html`, "utf8")));

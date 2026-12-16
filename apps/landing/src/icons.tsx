@@ -23,6 +23,7 @@ export const Server = () => <Icon><rect x="4" y="3" width="16" height="7" rx="2"
 export const Devices = () => <Icon><rect x="2" y="5" width="13" height="9" rx="2" /><path d="M5 18h7" /><rect x="17" y="4" width="5" height="16" rx="1.5" /><path d="M15 9.5h2" /></Icon>;
 export const Sofa = () => <Icon><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" /><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z" /><path d="M6 18v2M18 18v2" /></Icon>;
 export const List = () => <Icon><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 12h8M8 15h8" /></Icon>;
+export const Globe = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></Icon>;
 export const Moon = () => <Icon><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></Icon>;
 
 export const PlayRound = () => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>;
