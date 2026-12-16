@@ -39,7 +39,7 @@ export function detail(closed: HistorySlot[], frequency: Frequency, t: Translate
   const done = closed.slice(-slots).filter(isDone);
   const late = done.filter(({ state }) => state === "late").length;
   if (done.length < 2) return null;
-  if (!late) return t("Todas no prazo.");
+  if (!late) return t("Todas em dia.");
   return late === 1 ? t("Uma delas com atraso.") : t("{0} delas com atraso.", [late]);
 }
 
@@ -50,5 +50,5 @@ export function stateText(slot: HistorySlot | undefined, frequency: Frequency, t
   if (slot.state === "late") {
     return slot.daysLate === 1 ? t("concluída com 1 dia de atraso") : t("concluída com {0} dias de atraso", [slot.daysLate]);
   }
-  return byDay(frequency) ? t("concluída") : t("concluída no prazo");
+  return byDay(frequency) ? t("concluída") : t("concluída em dia");
 }

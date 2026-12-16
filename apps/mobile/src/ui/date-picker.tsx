@@ -116,8 +116,8 @@ export function DatePickerSheet({ value, reference, label, clearLabel, min, inli
                 shortcuts={(
                   <>
                     <View style={styles.field}>
-                      <TextInput value={draft.text} onChangeText={draft.setInput} accessibilityLabel={t("Digite um vencimento")}
-                        placeholder={t("Digite um vencimento: sexta, 25/12…")} placeholderTextColor={colors.text2}
+                      <TextInput value={draft.text} onChangeText={draft.setInput} accessibilityLabel={t("Digite uma data")}
+                        placeholder={t("Digite uma data: sexta, 25/12…")} placeholderTextColor={colors.text2}
                         style={[styles.input, { color: colors.text, backgroundColor: colors.surfaceSunken, borderColor: colors.line }]}
                         autoCorrect={false} autoCapitalize="none" returnKeyType="done" onFocus={() => setExpanded(true)} onSubmitEditing={save} />
                       {draft.editing && !!draft.text.trim() && !draft.typed && (

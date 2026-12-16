@@ -193,7 +193,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
       ) : <Row {...props} />}
       {picking && (
         <DatePickerSheet label={t("Data")} value={task.dueDate} reference={reference} schedule={schedule}
-          clearLabel={task.recurrence ? undefined : t("Sem vencimento")}
+          clearLabel={task.recurrence ? undefined : t("Sem data")}
           onPick={(date) => { if (date !== task.dueDate) app.reschedule(task, date); }} onClose={() => setPicking(false)} />
       )}
     </Animated.View>

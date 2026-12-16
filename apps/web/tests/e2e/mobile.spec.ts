@@ -162,7 +162,7 @@ test.describe("celular", () => {
     const title = "Medir a parede da sala";
     await page.goto(`/projects/${seed.id}`);
     const picker = page.locator(".popover .due-pop");
-    const input = picker.getByLabel("Digite um vencimento");
+    const input = picker.getByLabel("Digite uma data");
     const expectNoKeyboard = async () => {
       await expect(picker).toBeFocused();
       await expect(input).not.toBeFocused();

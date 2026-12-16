@@ -1,4 +1,5 @@
 import { translate as t } from "./locale";
+import { compareNearDeadline, nearDeadlineLimit } from "@feito/core/domain/agenda";
 import { agendaDate, inboxName } from "@feito/core/domain/product";
 import { compareSearchKey, descriptionMatch, DESCRIPTION_MATCH_RANK, normalizeSearchText,
   taskTextMatchRank } from "@feito/core/domain/search";
@@ -64,8 +65,16 @@ const active = (task: TaskState) => task.status === "active";
 const entryId = ({ before, after }: TaskChanges["rows"][number]) => (after ?? before)!.id;
 const byId = (a: TaskItem, b: TaskItem) => a.id.localeCompare(b.id);
 const byTime = (a: TaskItem, b: TaskItem) => (a.dueTime ?? "24:00").localeCompare(b.dueTime ?? "24:00");
-const agendaOrder = (a: TaskItem, b: TaskItem) => byTime(a, b) || a.priority - b.priority || byId(a, b);
-const overdueOrder = (a: TaskItem, b: TaskItem) => agendaDate(a)!.localeCompare(agendaDate(b)!) || agendaOrder(a, b);
+/** Same order as `agendaComparator` in `@feito/core`: near deadline, time, priority, id. */
+function agendaOrder(reference: string) {
+  const limit = nearDeadlineLimit(reference);
+  return (a: TaskItem, b: TaskItem) =>
+    compareNearDeadline(a.deadline, b.deadline, limit) || byTime(a, b) || a.priority - b.priority || byId(a, b);
+}
+function overdueOrder(reference: string) {
+  const order = agendaOrder(reference);
+  return (a: TaskItem, b: TaskItem) => agendaDate(a)!.localeCompare(agendaDate(b)!) || order(a, b);
+}
 /** Day the task belongs to in Today and Upcoming, or a date after every agenda day. */
 const agendaDay = (task: TaskState) => agendaDate(task) ?? "9999-99-99";
 const completedOrder = (a: TaskItem, b: TaskItem) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!) || byId(a, b);
@@ -251,8 +260,8 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
       data.set(key, patchDetail(value as TaskDetail, rows, groups));
     } else if (key.startsWith("today:")) {
       const page = value as TodayView;
-      const overdue = updateList(page.overdue, rows, (task) => visibleActive(task) && agendaDay(task) < page.referenceDate, overdueOrder);
-      const today = updateList(page.today, rows, (task) => visibleActive(task) && agendaDay(task) === page.referenceDate, agendaOrder);
+      const overdue = updateList(page.overdue, rows, (task) => visibleActive(task) && agendaDay(task) < page.referenceDate, overdueOrder(page.referenceDate));
+      const today = updateList(page.today, rows, (task) => visibleActive(task) && agendaDay(task) === page.referenceDate, agendaOrder(page.referenceDate));
       const completed = page.completedToday && updateList(page.completedToday, rows, (task) =>
         visible(data, task) && !!task.completedAt
         && new Intl.DateTimeFormat("sv-SE", { timeZone: page.timezone }).format(new Date(task.completedAt)) === page.referenceDate, completedOrder);
@@ -261,8 +270,9 @@ export function applyTaskChanges(data: QueryData, { rows, groups = [] }: TaskCha
       }
     } else if (key.startsWith("upcoming:")) {
       const page = value as UpcomingView;
+      const order = agendaOrder(page.referenceDate);
       const days = page.days.map((day) => {
-        const tasks = updateList(day.tasks, rows, (task) => visibleActive(task) && agendaDay(task) === day.date, agendaOrder);
+        const tasks = updateList(day.tasks, rows, (task) => visibleActive(task) && agendaDay(task) === day.date, order);
         return tasks === day.tasks ? day : { ...day, tasks };
       });
       if (days.some((day, index) => day !== page.days[index])) data.set(key, { ...page, days });

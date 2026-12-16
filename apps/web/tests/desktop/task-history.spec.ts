@@ -56,7 +56,7 @@ test("diária mostra um quadrado por dia e a conta dos últimos 30", async ({ pa
 test("semanal separa o que foi feito no prazo, com atraso e o que ficou sem fazer", async ({ page }) => {
   const history = await open(page, "Regar as plantas", weekly);
   await expect(history.getByText(/^Feita em \d+ das últimas 12 semanas$/)).toBeVisible();
-  await expect(history.getByRole("button", { name: "Qua 9 set · concluída no prazo" })).toHaveAttribute("data-state", "done");
+  await expect(history.getByRole("button", { name: "Qua 9 set · concluída em dia" })).toHaveAttribute("data-state", "done");
   const late = history.getByRole("button", { name: "Qua 23 set · concluída com 2 dias de atraso" });
   await expect(late).toHaveAttribute("data-state", "late");
   await late.hover();
