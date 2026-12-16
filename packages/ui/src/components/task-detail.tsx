@@ -534,16 +534,6 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
           )}
         </Section>
 
-        <Section title={t("Repetir")} note={recurrenceBlocked ? t("Indisponível para subtarefas e para tarefas com subtarefas.") : undefined}
-          add={!task.recurrenceRule && !completed && !recurrenceBlocked ? { ref: anchorRef("repeat"), label: t("Repetir: definir repetição"), expanded: pop === "repeat", onClick: () => setPop(pop === "repeat" ? null : "repeat") } : undefined}>
-          {task.recurrenceRule && (
-            <button type="button" ref={anchorRef("repeat")} className="d-val" disabled={completed} aria-haspopup="listbox"
-              onClick={() => setPop(pop === "repeat" ? null : "repeat")}>
-              <IconRepeat className="ic-repeat" /><span className="d-text">{recurrenceLabel(task.recurrenceRule)}</span>
-            </button>
-          )}
-        </Section>
-
         <Section title={t("Prioridade")}>
           <button type="button" ref={anchorRef("priority")} className={`d-val p${task.priority}`} disabled={completed}
             aria-haspopup="listbox" aria-label={t("Prioridade: {0}", [t(PRIORITY_NAMES[task.priority])])}
