@@ -8,6 +8,7 @@ import { IconChevronRight, IconGlobe, IconMonitor, IconPlus } from "@feito/ui/co
 import { SettingsGroup, SettingsLinkRow } from "@feito/ui/components/settings";
 import { ReadFallback } from "@feito/ui/components/ui";
 import { ConnectionDialog } from "@feito/ui/components/connection-dialog";
+import { offerLocalSpace } from "./bring-local";
 import { RecoveryKeyRow } from "./recovery-key";
 import { LocalSpace, ServerSpace } from "./space-details";
 import { AttachmentStorage, serverName, useAttachmentUsage, type Confirm } from "./space-storage";
@@ -62,9 +63,11 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
 
   // The dialog shows its own errors; the list's error line is for the other actions.
   const connect = async (origin: string, email: string, password: string) => {
-    if (editing) await desktop.updateConnection(editing.origin, origin, email, password);
-    else await desktop.connect(origin, email, password);
+    const offer = editing
+      ? await desktop.updateConnection(editing.origin, origin, email, password)
+      : await desktop.connect(origin, email, password);
     void reload();
+    if (offer) offerLocalSpace(offer, origin, email);
   };
 
   // O idioma do aparelho só abre o espaço: o primeiro acesso pergunta o idioma logo em seguida.

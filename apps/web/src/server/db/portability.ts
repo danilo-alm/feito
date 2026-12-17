@@ -98,20 +98,20 @@ export async function findReceipt(tx: Transaction, operationId: string) {
   const [row] = await tx.select().from(importOperations).where(eq(importOperations.operationId, operationId));
   if (!row) return null;
   const summary = importCounts.parse(row.summary);
-  return { operationId, summary, fingerprint: row.fingerprint };
+  return { operationId, summary, taskIds: row.taskIds, fingerprint: row.fingerprint };
 }
 
 export function replay(receipt: NonNullable<Awaited<ReturnType<typeof findReceipt>>>, fingerprint: Buffer) {
   if (!timingSafeEqual(receipt.fingerprint, fingerprint)) {
     throw invalidImport([{ path: "", message: "A operação já foi usada com outro arquivo." }]);
   }
-  return { operationId: receipt.operationId, summary: receipt.summary };
+  return { operationId: receipt.operationId, summary: receipt.summary, taskIds: receipt.taskIds };
 }
 
 export async function getImportOperation({ db, tenantId }: ProductAccess, operationId: string) {
   const receipt = await withTenant(db, tenantId, (tx) => findReceipt(tx, operationId), readOnlySnapshot);
   if (!receipt) throw notFound();
-  return { operationId, status: "completed" as const, summary: receipt.summary };
+  return { operationId, status: "completed" as const, summary: receipt.summary, taskIds: receipt.taskIds };
 }
 
 type Restoration = {
@@ -119,14 +119,18 @@ type Restoration = {
   document: PortableDocument; options: RestoreOptions; operationId: string; fingerprint: Buffer;
 };
 
-async function finish(tx: Transaction, { tenant, version, key, destination, document, options, operationId, fingerprint }: Restoration) {
+async function finish(
+  tx: Transaction, { tenant, version, key, destination, document, options, operationId, fingerprint }: Restoration,
+  ids: Map<string, string>,
+) {
   if (options.preferences === "backup") {
     await writePreferences(tx, tenant.id, version, key, destination.preferenceRevision + 1, document.preferences);
   }
   const summary = countsFor(document);
-  await tx.insert(importOperations).values({ tenantId: tenant.id, operationId, fingerprint, summary });
+  const taskIds = Object.fromEntries(ids);
+  await tx.insert(importOperations).values({ tenantId: tenant.id, operationId, fingerprint, summary, taskIds });
   await advanceProductRevision(tx, tenant);
-  return { operationId, summary };
+  return { operationId, summary, taskIds };
 }
 
 /** The backup takes the place of everything in the space. Comments, completions and attachments leave with their tasks. */
@@ -143,7 +147,7 @@ async function replaceWith(tx: Transaction, restoration: Restoration) {
   const inbox = data.projects.find((project) => project.isInbox)!;
   await tx.update(projects).set(encode.project(inbox)).where(eq(projects.id, inbox.id));
   await insertProduct(tx, tenantId, encode, { ...data, projects: data.projects.filter((project) => !project.isInbox) });
-  return finish(tx, restoration);
+  return finish(tx, restoration, data.taskIds);
 }
 
 /** The backup joins what is already in the space, which stays as it is. */
@@ -161,11 +165,11 @@ async function mergeWith(tx: Transaction, reader: ProductReader, restoration: Re
     await Promise.all(labelRows.map((row) => readLabelRecord(reader, row))),
     await Promise.all(sectionRows.map((row) => readSectionRecord(reader, row))),
     await Promise.all(taskRows.map((row) => readTaskRecord(reader, row))));
-  const { taskIds: _taskIds, ...records } = mergeForImport(document, target, randomUUID, new Date().toISOString());
+  const { taskIds, ...records } = mergeForImport(document, target, randomUUID, new Date().toISOString());
   const encode = productEncoder(tenant.id, version, key);
   for (const project of target.numbered) await tx.update(projects).set(encode.project(project)).where(eq(projects.id, project.id));
   await insertProduct(tx, tenant.id, encode, records);
-  return finish(tx, restoration);
+  return finish(tx, restoration, taskIds);
 }
 
 export async function restoreDocument(

@@ -298,6 +298,19 @@ pub async fn write_space(
     .map_err(String::from)
 }
 
+/// The local space's working layer, whichever space is open: bringing it into an account reads it from there.
+#[tauri::command]
+pub async fn read_local_layer(store: State<'_, WorkspaceStore>) -> Result<Option<Value>, String> {
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || -> StoreResult<Option<Value>> {
+        let db = store.open_relational(|can_create| store.storage_key(can_create))?;
+        scoped::read_local_layer(&db).map_err(|_| STORE_ERROR)
+    })
+    .await
+    .map_err(|_| STORE_ERROR)?
+    .map_err(String::from)
+}
+
 #[tauri::command]
 pub async fn read_layer(
     store: State<'_, WorkspaceStore>,

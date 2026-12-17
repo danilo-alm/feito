@@ -4,6 +4,7 @@ fn main() {
             "read_meta",
             "write_space",
             "read_layer",
+            "read_local_layer",
             "reset_workspace",
             "has_recovery_key",
             "create_recovery_key",

@@ -302,7 +302,7 @@ it("converts working and confirmed layers, pending operations and receipts in on
 
     const receipt = {
       binding: "backup:synthetic",
-      result: { operationId: "import", summary: { projects: 1, archivedProjects: 0, sections: 0, tasks: 1, completedTasks: 0, labels: 2, occurrences: 1 } },
+      result: { operationId: "import", summary: { projects: 1, archivedProjects: 0, sections: 0, tasks: 1, completedTasks: 0, labels: 2, occurrences: 1 }, taskIds: {} },
     };
     const source = {
       selection: { generation: 100, epoch: "epoch", spaceId: "account:one", discoverSession: false, revokeSession: "signed-out" },

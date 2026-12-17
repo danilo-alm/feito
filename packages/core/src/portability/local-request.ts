@@ -114,7 +114,7 @@ export async function localPortability({ method, path, init, workspace, imports,
     } satisfies ImportPreview);
   }
 
-  const result = await commit<SourceImportResult>(async (current) => {
+  const result = await commit<ImportResult | SourceImportResult>(async (current) => {
     const receipt = current.imports?.[id];
     if (receipt) {
       if (receipt.binding !== binding) throw new ApiError(409, "IMPORT_OPERATION_CONFLICT", "A operação já foi usada para outro arquivo.");
@@ -125,7 +125,7 @@ export async function localPortability({ method, path, init, workspace, imports,
       throw new ApiError(410, "PREVIEW_EXPIRED", "Escolha o arquivo de novo para gerar uma prévia.");
     }
     let { workspace } = current;
-    let value: SourceImportResult;
+    let value: ImportResult | SourceImportResult;
     let restored: LocalRestoration | undefined;
     if (source && files) {
       const randomUUID = () => crypto.randomUUID();
@@ -142,9 +142,9 @@ export async function localPortability({ method, path, init, workspace, imports,
       const restoration = restoreLocalWorkspace(workspace, backup.document, options!);
       ({ workspace } = restoration);
       restored = { taskIds: restoration.taskIds, replaced: restoration.replaced };
-      value = { operationId: id, summary: countsFor(backup.document) };
+      value = { operationId: id, summary: countsFor(backup.document), taskIds: Object.fromEntries(restoration.taskIds) };
     }
-    const saved = { operationId: id, summary: value.summary };
+    const saved = { operationId: id, summary: value.summary, taskIds: "taskIds" in value ? value.taskIds : {} };
     return {
       value, next: { workspace, imports: { ...current.imports, [id]: { binding, result: saved } }, restored },
     };

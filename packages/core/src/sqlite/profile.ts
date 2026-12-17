@@ -22,6 +22,8 @@ export type ProfileUpdate = {
   selection?: Selection;
   data?: SpaceData;
   localIfMissing?: LocalSpace;
+  /** The local space starts over with this one, whichever space is open. */
+  replaceLocal?: LocalSpace;
   deleteAccount?: string;
 };
 /** A server account kept in the profile: who, where it syncs and how many changes wait for it. */

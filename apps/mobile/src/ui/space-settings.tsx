@@ -10,6 +10,7 @@ import type { StoredAccount } from "@feito/core/sqlite/profile";
 import { useSettingsStack, type SettingsRoutes } from "../routes";
 import { probeServer } from "../data/server";
 import { connectServer, disconnectServer, openAccount, openLocalSpace, storedAccounts, workspace } from "../data/workspace";
+import { offerLocalSpace } from "./local-offer";
 import { Field } from "./field";
 import { useT } from "./i18n";
 import { Page } from "./page";
@@ -237,8 +238,10 @@ export function ConnectScreen({ route }: NativeStackScreenProps<SettingsRoutes, 
     setFailure("");
     setBusy(true);
     try {
-      await connectServer(checked.origin, email, secret, editing);
+      const offered = await connectServer(checked.origin, email, secret, editing);
       setPassword("");
+      // The account opens in a new shell, so the question about the local space lives above it.
+      if (offered) offerLocalSpace(offered, checked.origin, email.trim());
       // Back to where the person came from: the server's page, or the list of spaces.
       settings.goBack();
     } catch (error) {
@@ -249,7 +252,6 @@ export function ConnectScreen({ route }: NativeStackScreenProps<SettingsRoutes, 
   };
   const host = checked ? serverHost(checked.origin) : "";
   const moved = editing && checked && route.params?.origin && checked.origin !== route.params.origin;
-
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.connect} keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic">
@@ -293,7 +295,7 @@ export function ConnectScreen({ route }: NativeStackScreenProps<SettingsRoutes, 
   );
 }
 
-function Primary({ label, busy, disabled, onPress }: { label: string; busy: boolean; disabled: boolean; onPress: () => void }) {
+export function Primary({ label, busy, disabled, onPress }: { label: string; busy: boolean; disabled: boolean; onPress: () => void }) {
   const colors = useColors();
   return (
     <Pressable onPress={onPress} disabled={busy || disabled} accessibilityRole="button" accessibilityState={{ busy, disabled: busy || disabled }}

@@ -94,6 +94,7 @@ fn main() {
             workspace::read_meta,
             workspace::write_space,
             workspace::read_layer,
+            workspace::read_local_layer,
             workspace::reset_workspace,
             workspace::recovery::has_recovery_key,
             workspace::recovery::create_recovery_key,

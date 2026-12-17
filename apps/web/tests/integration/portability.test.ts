@@ -20,7 +20,7 @@ import {
 } from "./product-client";
 
 type Preview = Awaited<ReturnType<typeof previewImport>>;
-type Receipt = { operationId: string; summary: ImportCounts };
+type Receipt = { operationId: string; summary: ImportCounts; taskIds: Record<string, string> };
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -161,6 +161,10 @@ describe("portable export and restoration", () => {
     const projectPage = await page(target, listed.projects[0].id, "?includeCompleted=true");
     const restored = projectPage.tasks.find((task) => task.title === "Série")!;
     expect(restored).toMatchObject({ dueDate: "2027-03-03", dueTime: "10:00" });
+    // The receipt names the ID each backup task received, so files can follow their tasks.
+    const backupSeries = (JSON.parse(file) as { tasks: { id: string; title: string }[] }).tasks.find((task) => task.title === "Série")!;
+    expect(Object.keys(receipt.taskIds)).toHaveLength(5);
+    expect(receipt.taskIds[backupSeries.id]).toBe(restored.id);
     expect(restored.id).not.toBe(recurring.id);
     const next = await payload<{ task: Task }>(await target("POST", `/tasks/${restored.id}/complete`, {
       revision: restored.revision, occurrenceId: restored.occurrenceId,

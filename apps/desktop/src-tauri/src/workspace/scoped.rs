@@ -240,6 +240,21 @@ pub fn read_layer(
         .transpose()
 }
 
+/// The local space's working layer without selecting it, or `None` when this computer has no local space.
+pub fn read_local_layer(db: &Connection) -> rusqlite::Result<Option<Value>> {
+    let local: Option<String> = db
+        .query_row("SELECT id FROM spaces WHERE kind = 'local'", [], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    let Some(local) = local else { return Ok(None) };
+    let raw: Option<String> = db
+        .query_row(READ_LAYER, params![local, "working"], |row| row.get(0))
+        .optional()?;
+    raw.map(|text| serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery))
+        .transpose()
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SpaceWrite {
@@ -1388,6 +1403,9 @@ mod tests {
         let gen = meta["generation"].as_i64().unwrap();
 
         let mut db = store.open_relational(|c| store.storage_key(c)).unwrap();
+        // The local space stays readable while the account is open, to be brought into it.
+        let local = read_local_layer(&db).unwrap().unwrap();
+        assert_eq!(local["tasks"][0]["data"]["title"], "Antes");
         // Queue a local edit on `t1` in the remote space.
         let (outcome, _) = commit_changes(
             &mut db,

@@ -326,6 +326,8 @@ export const importOperations = domain.table("import_operations", {
   operationId: uuid("operation_id").notNull(),
   fingerprint: bytea("fingerprint").notNull(),
   summary: jsonb("summary").$type<ImportCounts>().notNull(),
+  /** Backup task IDs and the IDs they received, returned again when the operation repeats. */
+  taskIds: jsonb("task_ids").$type<Record<string, string>>().notNull().default({}),
   createdAt: timestampUtc("created_at").notNull().defaultNow(),
 }, (row) => [
   primaryKey({ columns: [row.tenantId, row.operationId] }),
