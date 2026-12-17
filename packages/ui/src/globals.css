@@ -1632,6 +1632,10 @@ html:has(>body>.dialog-wrap:not([data-state=exiting])){overflow:hidden}
 .local-notice-account{padding-top:16px;border-top:1px solid var(--line)}
 .connection-fields{display:grid;gap:12px;min-width:0;margin:0;padding:0;border:0}
 .connection-form .inline-input{font:inherit}
+.connection-step{margin:0;font-size:.75rem;font-weight:600;color:var(--text-2)}
+.connection-found{margin:0;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:var(--accent-soft);color:var(--accent-text);font-size:.8125rem;font-weight:600;overflow-wrap:anywhere}
+.connection-found svg{flex:none;width:16px;height:16px}
+.connection-found.elsewhere{background:var(--hover);color:var(--text)}
 .dialog-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 22px 16px;flex-wrap:wrap}
 .failed-drafts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .failed-draft{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px}

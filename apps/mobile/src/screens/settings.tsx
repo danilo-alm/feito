@@ -5,9 +5,8 @@ import { SymbolView } from "expo-symbols";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../ui/text";
-import type { AttachmentStorage, Avatar, Locale, McpKey, Me, Preferences, TimeFormat } from "@feito/core/types";
+import type { Avatar, Locale, McpKey, Me, Preferences, TimeFormat } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { formatBytes } from "@feito/ui/client/attachments";
 import { DEFAULT_AVATAR, ICON_AVATARS, ICONS } from "@feito/ui/client/avatar-art";
 import { MASCOTS } from "@feito/ui/client/ambience";
 import { greetingName } from "@feito/ui/client/greeting";
@@ -37,7 +36,10 @@ import { NativeHost } from "../ui/native-host";
 import { Page } from "../ui/page";
 import { confirm } from "../ui/prompt";
 import { Carousel, Segmented, SettingsGroup, SettingsLinkRow, SettingsRow, Toggle } from "../ui/settings-rows";
-import { SpaceSettings } from "../ui/space-settings";
+import { SpacesSettings } from "../ui/space-settings";
+import { SYNC_LABELS } from "../ui/sync-queue";
+import { getServerSession } from "../data/server";
+import { pendingLabel } from "@feito/ui/client/queue-labels";
 import { StorageSettings } from "../ui/storage-settings";
 import { fonts, useColors, useThemeName } from "../ui/theme";
 import { version } from "../../package.json";
@@ -94,6 +96,7 @@ export function SettingsScreen({ route }: { route: { params?: { section?: Settin
           : section === "armazenamento" ? <StorageSettings />
           : section === "assistentes" ? <AssistantSettings />
           : section === "sincronizacao" ? <SyncQueue />
+          : section === "espacos" ? <SpacesSettings />
           : <SettingsIndex />}
       </View>
     </Page>
@@ -105,11 +108,11 @@ function SettingsIndex() {
   const app = useApp();
   const stack = useSettingsStack();
   const colors = useColors();
-  const { account } = useWorkspaceStatus();
+  const { status, account } = useWorkspaceStatus();
+  const host = account ? getServerSession()?.origin.replace(/^https:\/\//, "") : undefined;
   const theme = themeName(useThemeName(), t);
   const { face } = useAmbience();
   const locale = app.me.preferences.locale ?? "pt-BR";
-  const storage = useQuery<AttachmentStorage>(account ? "storage" : null, api.storage.read);
   const keys = useQuery<{ keys: McpKey[] }>(account ? mcpKeysQuery : null, api.mcpKeys.list);
   const open = (section: SettingsSection) => stack.push("Section", { section });
   const archived = app.nav?.archivedCount ?? 0;
@@ -117,30 +120,29 @@ function SettingsIndex() {
   return (
     <>
       <ProfileCard onPress={() => open("perfil")} />
+      {/* The account menu of the desktop, in the same order: the space in use, its queue, archived projects. */}
+      <SettingsGroup>
+        <SettingsLinkRow first icon={account ? "globe" : "iphone"} label={t("Espaço de trabalho")}
+          value={host ?? t("Espaço local")} onPress={() => open("espacos")} />
+        {account && (
+          <SettingsLinkRow icon="arrow.triangle.2.circlepath" label={t("Alterações pendentes")}
+            value={status.pending ? pendingLabel(status.pending) : t(SYNC_LABELS[status.sync])} onPress={() => open("sincronizacao")} />
+        )}
+        <SettingsLinkRow icon="archivebox" label={t("Projetos arquivados")} value={archived ? String(archived) : undefined}
+          onPress={() => open("arquivados")} />
+      </SettingsGroup>
       <SettingsGroup title={t("Preferências")}>
         <SettingsLinkRow first icon="slider.horizontal.3" label={t("Geral")} value={languages.find((item) => item.value === locale)?.label}
           onPress={() => open("geral")} />
         <SettingsLinkRow icon="sun.max" label={t("Aparência")} value={theme} onPress={() => open("aparencia")} />
         <SettingsLinkRow icon="sofa" label={t("Ambiente")} value={face === "classic" ? t("Clássica") : t("Aconchegante")}
           onPress={() => open("ambiente")} />
-      </SettingsGroup>
-      <SettingsGroup title={t("Seus dados")}
-        footer={account ? undefined : t("Armazenamento e Assistentes só aparecem com um servidor conectado.")}>
-        <SettingsLinkRow first icon="archivebox" label={t("Projetos arquivados")} value={archived ? String(archived) : undefined}
-          onPress={() => open("arquivados")} />
-        <SettingsLinkRow icon="square.and.arrow.down" label={t("Backup e importação")} onPress={() => open("dados")} />
         {account && (
-          <SettingsLinkRow icon="internaldrive" label={t("Armazenamento")}
-            value={storage.data ? formatBytes(storage.data.bytes) : undefined} onPress={() => open("armazenamento")} />
-        )}
-      </SettingsGroup>
-      {account && (
-        <SettingsGroup title={t("Conexões")}>
-          <SettingsLinkRow first icon="link" label={t("Assistentes (MCP)")} hint={t("Assistentes como o Claude")}
+          <SettingsLinkRow icon="link" label={t("Assistentes (MCP)")}
             value={keyCount === undefined ? undefined : keyCount === 1 ? t("1 chave") : t("{0} chaves", [keyCount])}
             onPress={() => open("assistentes")} />
-        </SettingsGroup>
-      )}
+        )}
+      </SettingsGroup>
       <SettingsGroup>
         <SettingsLinkRow first external icon="cup.and.saucer" tone="brand" label={t("Apoie o Feito")} onPress={() => void Linking.openURL(SUPPORT_URL)} />
       </SettingsGroup>
@@ -180,7 +182,7 @@ function ProfileCard({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Geral: idioma, data e hora, the daily summary, this device's spell checker and the space. */
+/** Geral: idioma, data e hora, the daily summary and this device's spell checker. */
 function GeneralSettings() {
   const t = useT();
   const app = useApp();
@@ -239,7 +241,6 @@ function GeneralSettings() {
           control={<Toggle on={device.spellcheck} label={t("Corretor ortográfico")}
             onChange={(spellcheck) => void setDeviceSettings({ ...device, spellcheck })} />} />
       </SettingsGroup>
-      <SpaceSettings />
     </>
   );
 }

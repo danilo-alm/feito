@@ -34,7 +34,7 @@ test.describe("entrar", () => {
     // Sair encerra a sessão e protege as telas.
     await page.goto("/account");
     await expect(page.getByRole("heading", { name: "Conta", level: 1, exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Sincronização", exact: true })).toContainText("Nenhuma alteração pendente.");
+    await expect(page.getByRole("region", { name: "Servidor", exact: true })).toContainText("Nenhuma alteração pendente.");
     await openAccountMenu(page);
     await page.getByRole("menuitem", { name: "Sair", exact: true }).click();
     await page.waitForURL("**/sign-in");

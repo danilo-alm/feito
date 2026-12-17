@@ -1,12 +1,13 @@
 import { ListSkeleton } from "@feito/ui/components/skeleton";
 import { DEFAULT_LOCALE, knownLocale, translateMessage, translate as t } from "@feito/ui/client/locale";
 import { useT } from "@feito/ui/components/language";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { desktop } from "./data/native";
 import type { DesktopStatus } from "./data/desktop";
 import { IconChevronRight, IconGlobe, IconMonitor, IconPlus } from "@feito/ui/components/icons";
 import { SettingsGroup, SettingsLinkRow } from "@feito/ui/components/settings";
-import { ReadFallback, Dialog } from "@feito/ui/components/ui";
+import { ReadFallback } from "@feito/ui/components/ui";
+import { ConnectionDialog } from "@feito/ui/components/connection-dialog";
 import { RecoveryKeyRow } from "./recovery-key";
 import { LocalSpace, ServerSpace } from "./space-details";
 import { AttachmentStorage, serverName, useAttachmentUsage, type Confirm } from "./space-storage";
@@ -25,12 +26,9 @@ function syncLabel(status: DesktopStatus) {
 /** Lista de espaços, com um botão por linha. O resto de cada espaço fica na página dele. */
 export function SpaceManager({ status, confirm }: { status: DesktopStatus; confirm?: Confirm }) {
   const t = useT();
-  const [origin, setOrigin] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [editingOrigin, setEditingOrigin] = useState<string>();
+  const [editing, setEditing] = useState<{ origin: string; email: string }>();
   const [error, setError] = useState<string>();
   // `local` ou o endereço do servidor aberto em detalhes.
   const [details, setDetails] = useState<string>();
@@ -57,31 +55,16 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   const run = (action: () => Promise<unknown>) => { void perform(action); };
 
   const openForm = (server?: DesktopStatus["server"]) => {
-    setEditingOrigin(server?.origin);
-    setOrigin(server?.origin ?? "");
-    setEmail(server?.email ?? "");
-    setPassword("");
+    setEditing(server ? { origin: server.origin, email: server.email } : undefined);
     setError(undefined);
     setShowForm(true);
   };
 
-  const closeForm = () => {
-    setShowForm(false);
-    setEditingOrigin(undefined);
-    setPassword("");
-    setError(undefined);
-  };
-
-  const connect = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy) return;
-    const submittedPassword = password;
-    setPassword("");
-    void perform(async () => {
-      if (editingOrigin) await desktop.updateConnection(editingOrigin, origin, email, submittedPassword);
-      else await desktop.connect(origin, email, submittedPassword);
-      closeForm();
-    });
+  // The dialog shows its own errors; the list's error line is for the other actions.
+  const connect = async (origin: string, email: string, password: string) => {
+    if (editing) await desktop.updateConnection(editing.origin, origin, email, password);
+    else await desktop.connect(origin, email, password);
+    void reload();
   };
 
   // O idioma do aparelho só abre o espaço: o primeiro acesso pergunta o idioma logo em seguida.
@@ -144,32 +127,7 @@ export function SpaceManager({ status, confirm }: { status: DesktopStatus; confi
   };
 
   const form = (
-    <Dialog open={showForm} onClose={() => { if (!busy) closeForm(); }} title={editingOrigin ? t("Editar conexão") : t("Conectar a um servidor")} width={440}>
-      <form className="dialog-b connection-form" onSubmit={connect} aria-label={editingOrigin ? t("Editar conexão") : t("Conectar a um servidor")}>
-        <fieldset disabled={busy} className="connection-fields">
-          <label className="ps-field">
-            <span className="lbl">{t("Endereço HTTPS do Feito")}</span>
-            <input className="inline-input" type="url" value={origin} placeholder={t("https://feito.exemplo.com")} autoComplete="url"
-              required data-autofocus onChange={(event) => setOrigin(event.target.value)} />
-          </label>
-          <div className="connection-fields">
-            <label className="ps-field">
-              <span className="lbl">{t("E-mail")}</span>
-              <input className="inline-input" type="email" value={email} autoComplete="username" required onChange={(event) => setEmail(event.target.value)} />
-            </label>
-            <label className="ps-field">
-              <span className="lbl">{t("Senha")}</span>
-              <input className="inline-input" type="password" value={password} autoComplete="current-password" required onChange={(event) => setPassword(event.target.value)} />
-            </label>
-          </div>
-        </fieldset>
-        <div className="named-details-actions">
-          <button className="btn primary" type="submit" disabled={busy}>{busy ? t("Conectando…") : editingOrigin ? t("Salvar conexão") : t("Conectar")}</button>
-          <button className="btn ghost" type="button" disabled={busy} onClick={closeForm}>{t("Cancelar")}</button>
-        </div>
-        {error && <p className="field-error" role="alert">{translateMessage(error)}</p>}
-      </form>
-    </Dialog>
+    <ConnectionDialog open={showForm} onClose={() => setShowForm(false)} editing={editing} probe={desktop.probe} connect={connect} />
   );
   const failure = error && !showForm && <p className="field-error" role="alert">{translateMessage(error)}</p>;
 

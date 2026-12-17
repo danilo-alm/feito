@@ -15,6 +15,8 @@ import { LabelScreen } from "./screens/label";
 import { ProjectScreen } from "./screens/project";
 import { SearchScreen } from "./screens/search";
 import { SettingsScreen } from "./screens/settings";
+import { ConnectScreen, ServerScreen } from "./ui/space-settings";
+import { serverHost } from "@feito/ui/client/server-address";
 import { TaskScreen } from "./screens/task";
 import { TodayScreen } from "./screens/today";
 import { UpcomingScreen } from "./screens/upcoming";
@@ -31,6 +33,7 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
   perfil: "Você", geral: "Geral", aparencia: "Aparência", "tema-claro": "Quando claro", "tema-escuro": "Quando escuro", tema: "Tema",
   ambiente: "Ambiente", arquivados: "Projetos arquivados", dados: "Backup e importação", armazenamento: "Armazenamento",
   assistentes: "Assistentes", sincronizacao: "Alterações pendentes", licencas: "Licenças de terceiros",
+  espacos: "Espaços de trabalho",
 };
 
 const Stack = createNativeStackNavigator<Routes>();
@@ -172,6 +175,12 @@ function SettingsSheet() {
         title: t(SECTION_TITLES[route.params.section]),
         // A section's title sits in the bar, beside the back button, rather than as a large title below it.
         headerLargeTitle: false,
+      })} />
+      <SettingsStack.Screen name="Server" component={ServerScreen} options={({ route }) => ({
+        title: serverHost(route.params.origin), headerLargeTitle: false,
+      })} />
+      <SettingsStack.Screen name="Connect" component={ConnectScreen} options={({ route }) => ({
+        title: route.params?.account ? t("Conexão") : t("Conectar a um servidor"), headerLargeTitle: false,
       })} />
 
     </SettingsStack.Navigator>

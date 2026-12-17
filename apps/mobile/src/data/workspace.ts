@@ -98,7 +98,11 @@ function draftStore(storage: ProfileStore): DraftStore {
 export const deviceLocale = () =>
   matchLocale(getLocales().map((locale) => locale.languageTag)) ?? DEFAULT_LOCALE;
 
-const storage = profileStore(openProfile());
+const profile = openProfile();
+const storage = profileStore(profile);
+
+/** The server accounts kept on this iPhone, the open one included. */
+export const storedAccounts = () => profile.accounts();
 
 export const workspace = createProfileWorkspace({
   storage,
@@ -123,14 +127,17 @@ async function changeSpace(run: () => Promise<void>) {
   }
 }
 
-export function connectServer(address: string, email: string, password: string) {
+/**
+ * Signs in to a server and opens its account. An account this iPhone already keeps opens with its copy and
+ * its queue, at the new address if the server moved; another account is downloaded. `sameAccount` is the
+ * account whose address is being changed: signing in with any other is refused, so tasks never mix.
+ */
+export function connectServer(address: string, email: string, password: string, sameAccount?: string) {
   return changeSpace(async () => {
     const origin = serverOrigin(address);
     await workspace.reconnect();
     const { selection } = await storage.read();
     const previous = getServerSession();
-    const existing = selection.space.kind === "account" ? selection.space.user : undefined;
-    if (existing && previous?.origin !== origin) throw new Error("Saia da conta antes de conectar a outro servidor.");
     if (selection.revokeSession) throw new Error("Não foi possível encerrar a sessão anterior. Tente de novo.");
 
     const reply = await serverRequest(origin, "/api/v1/auth/login", {
@@ -145,15 +152,10 @@ export function connectServer(address: string, email: string, password: string) 
 
     try {
       if (body.mustChangePassword) throw new Error("Troque a senha provisória no site e depois entre aqui.");
-      if (existing && existing.id !== body.user.id) throw new Error("Use a mesma conta que já está vinculada a este endereço.");
+      if (sameAccount && sameAccount !== body.user.id) throw new Error("Use a mesma conta que já está vinculada a este endereço.");
 
-      if (existing) {
-        setServerSession({ origin, cookie });
-        await workspace.sync({ force: true });
-        return;
-      }
-
-      const data = await downloadReplica(async (method, path, payload) => {
+      const kept = storedAccounts().find((account) => account.user.id === body.user.id);
+      const data = kept ? undefined : await downloadReplica(async (method, path, payload) => {
         const response = await serverRequest(origin, path, {
           method, headers: {
             "X-Feito-Account": body.user.id,
@@ -166,9 +168,15 @@ export function connectServer(address: string, email: string, password: string) 
 
       const latest = await storage.read();
       if (latest.selection.epoch !== selection.epoch) throw new Error("O espaço de trabalho mudou durante a ação.");
+      // The account's row takes the address of the session in force, so the session changes first.
       setServerSession({ origin, cookie });
+      // The account already open only changes address: it keeps its epoch, so the screens stay where they are.
+      const open = latest.selection.space.kind === "account" && latest.selection.space.user.id === body.user.id;
       const committed = await storage.commit(latest.generation, {
-        selection: { epoch: crypto.randomUUID(), space: { kind: "account", user: body.user }, discoverSession: false },
+        selection: {
+          epoch: open ? latest.selection.epoch : crypto.randomUUID(),
+          space: { kind: "account", user: body.user }, discoverSession: false,
+        },
         data,
       });
       if (!committed) {
@@ -180,18 +188,50 @@ export function connectServer(address: string, email: string, password: string) 
       throw error;
     }
 
+    // The session at the old address is no longer used. The server may be gone, so this never waits.
+    if (previous && previous.cookie !== getServerSession()?.cookie) {
+      void serverRequest(previous.origin, "/api/v1/auth/logout", { method: "POST" }, previous.cookie).catch(() => undefined);
+    }
     await workspace.refresh();
-    void workspace.sync();
+    void workspace.sync({ force: true });
   });
 }
 
-export function disconnectServer() {
-  return changeSpace(async () => {
-    const { epoch } = workspace.getStatus();
-    const { pending } = await workspace.logout(false, epoch);
-    if (pending) throw new Error("Sincronize as alterações pendentes antes de sair da conta.");
-    await workspace.openLocal(deviceLocale());
+/** Opens the space on this iPhone. The account keeps its copy and its queue, waiting for its turn. */
+export function openLocalSpace() {
+  return changeSpace(() => workspace.openLocal(deviceLocale()));
+}
+
+/**
+ * Opens an account kept on this iPhone. It needs the session of its server; without one it answers false and
+ * the screen asks to sign in again.
+ */
+export async function openAccount(user: { id: string; email: string }, origin: string) {
+  if (getServerSession()?.origin !== origin) return false;
+  await changeSpace(async () => {
+    const { generation } = await storage.read();
+    const committed = await storage.commit(generation, {
+      selection: { epoch: crypto.randomUUID(), space: { kind: "account", user }, discoverSession: false },
+    });
+    if (!committed) throw new Error("O espaço de trabalho mudou durante a ação.");
+    await workspace.refresh();
+    void workspace.sync({ force: true });
   });
+  return true;
+}
+
+/**
+ * Signs out and removes the account's copy from this iPhone. With changes in the queue it answers how many,
+ * and only `discardPending` signs out anyway.
+ */
+export async function disconnectServer(discardPending = false) {
+  let pending = 0;
+  await changeSpace(async () => {
+    const { epoch } = workspace.getStatus();
+    pending = (await workspace.logout(discardPending, epoch)).pending;
+    if (!pending) await workspace.openLocal(deviceLocale());
+  });
+  return pending;
 }
 
 let foregroundSync: ReturnType<typeof setInterval> | undefined;

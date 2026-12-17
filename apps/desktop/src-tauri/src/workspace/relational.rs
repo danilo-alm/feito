@@ -753,7 +753,6 @@ mod tests {
                     email: "account@example.invalid".into(),
                     cursor: 7,
                     snapshot: Some(snap),
-                    remove_origin: None,
                 },
                 load_key,
             )

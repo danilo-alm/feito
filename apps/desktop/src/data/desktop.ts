@@ -74,7 +74,6 @@ export type SpaceWrite =
     email: string;
     cursor: number;
     snapshot: unknown | null;
-    removeOrigin?: string | null;
   }
   | { kind: "removeServer"; origin: string }
   | { kind: "setSyncPaused"; origin: string; paused: boolean }
@@ -550,6 +549,16 @@ export function createDesktop(
     return { origin, app: appVersion, server, compatibility: versionCompatibility(appVersion, server) };
   }
 
+  /** Checks that a Feito answers at the address before the password is asked for. */
+  async function probe(origin: string) {
+    const reply = await bridge.request(origin, "GET", healthPath).catch(() => {
+      throw new Error("Não encontramos um Feito neste endereço. Confira o endereço e a conexão.");
+    });
+    const body = reply.body as { status?: unknown; version?: unknown } | null;
+    if (reply.status !== 200 || body?.status !== "ok") throw new Error("Este endereço responde, mas não parece ser um Feito.");
+    return { origin, version: typeof body.version === "string" ? body.version : undefined };
+  }
+
   async function runSync() {
     const meta = await locked(init);
     const server = currentServer(meta);
@@ -642,8 +651,6 @@ export function createDesktop(
       const editing = editingOrigin ? meta.remotes.find((server) => server.origin === editingOrigin) : undefined;
       if (editingOrigin && !editing) throw new Error("Esta conexão não está mais disponível.");
       if (editing && origin !== editing.origin) {
-        const left = await unsent(editing);
-        if (left.changes || left.uploads) throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
         if (meta.remotes.some((server) => server.origin === origin)) {
           throw new Error("Este endereço já tem uma conexão. Edite a conexão existente.");
         }
@@ -680,9 +687,9 @@ export function createDesktop(
           const latestEditing = editingOrigin ? latest.remotes.find((space) => space.origin === editingOrigin) : undefined;
           if (editingOrigin && !latestEditing) throw new Error("Esta conexão não está mais disponível.");
           const left = latestEditing && await unsent(latestEditing);
-          if (left && origin !== editingOrigin && (left.changes || left.uploads)) {
-            throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
-          }
+          // The same account at a new address keeps its space, copy and queue: the queue goes to the new address.
+          const moved = latestEditing && origin !== latestEditing.origin && latestEditing.user.id === linkedUser.id
+            ? latestEditing : undefined;
           const latestPrevious = latest.remotes.find((space) => space.origin === origin);
           const accountChanged = latestPrevious && latestPrevious.user.id !== linkedUser.id;
           if (accountChanged && (!editing || latestPrevious.pending.length || left?.uploads)) {
@@ -690,7 +697,7 @@ export function createDesktop(
             throw new Error("Use a mesma conta que já está vinculada a este endereço.");
           }
 
-          const spaceId = remoteSpaceId(origin, linkedUser.id);
+          const spaceId = moved?.id ?? remoteSpaceId(origin, linkedUser.id);
           const nextMeta = await writeSpace({
             kind: "connectServer",
             id: spaceId,
@@ -699,14 +706,13 @@ export function createDesktop(
             email: linkedUser.email,
             cursor: linkedCursor,
             snapshot: downloaded ? snapshotPayloadForWorkspace(downloaded.confirmed) : null,
-            removeOrigin: editingOrigin ?? null,
           });
           // Replay any pending operations that were kept on the same account.
           const connected = nextMeta.remotes.find((r) => r.id === spaceId);
           if (downloaded && connected?.pending.length) {
             await replayPendingOps(spaceId, connected.pending);
           }
-          workspaceSwitched = activeKind(latest) !== "server" || currentServer(latest)?.origin !== origin || !!accountChanged;
+          workspaceSwitched = activeKind(latest) !== "server" || currentServer(latest)?.id !== spaceId || !!accountChanged;
           if (workspaceSwitched) onWorkspaceSwitch();
           authentication = "valid";
           serverVersion = checked;
@@ -1428,7 +1434,7 @@ export function createDesktop(
 
   return {
     drafts,
-    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent,
+    fetch, sync, syncForRevision, setSyncPaused, probe, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent,
     attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected, queue,
     initialize: () => locked(init).then(() => undefined),
     startOver,

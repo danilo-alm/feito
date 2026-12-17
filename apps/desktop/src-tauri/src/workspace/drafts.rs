@@ -189,7 +189,6 @@ mod tests {
                     email: "ana@feito.example".into(),
                     cursor: 1,
                     snapshot: Some(snapshot),
-                    remove_origin: None,
                 },
                 key,
             )

@@ -164,14 +164,13 @@ export function memoryDesktopBridge(
         };
       } else if (update.kind === "connectServer") {
         let remotes = meta.remotes.filter((r) => {
-          const dropOld = update.removeOrigin && update.removeOrigin !== update.origin && r.origin === update.removeOrigin;
           const dropDiffAccount = r.origin === update.origin && r.id !== update.id;
-          if (dropOld || dropDiffAccount) layers.delete(r.id);
-          return !dropOld && !dropDiffAccount;
+          if (dropDiffAccount) layers.delete(r.id);
+          return !dropDiffAccount;
         });
         const existing = remotes.find((r) => r.id === update.id);
         const nextRemote: RemoteSpaceMeta = existing
-          ? { ...existing, user: { id: update.userId, email: update.email }, cursor: update.cursor }
+          ? { ...existing, origin: update.origin, user: { id: update.userId, email: update.email }, cursor: update.cursor }
           : {
             id: update.id, origin: update.origin, user: { id: update.userId, email: update.email },
             cursor: update.cursor, notice: null, syncPaused: false, pending: [],

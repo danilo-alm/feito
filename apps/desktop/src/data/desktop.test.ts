@@ -187,7 +187,7 @@ describe("sincronização do desktop", () => {
     expect(reopened.getStatus().servers).toEqual([expect.objectContaining({ origin: nextOrigin })]);
   });
 
-  it("edita as credenciais e isola a nova conta sem enviar a fila anterior", async () => {
+  it("leva a fila para o novo endereço da mesma conta e isola outra conta sem enviar a fila anterior", async () => {
     const server = testBridge();
     const switched = vi.fn();
     const client = createDesktop(server.bridge, vi.fn(), switched);
@@ -196,17 +196,26 @@ describe("sincronização do desktop", () => {
     server.setOnline(false);
     const queued = await (await createTask(client, "Da conta anterior")).json() as TaskDetail;
     await client.sync();
-    await expect(client.updateConnection(origin, "https://novo.feito.example", owner.email, "senha nova")).rejects.toThrow("pendentes");
     server.setOnline(true);
     await expect(client.updateConnection(origin, origin, alternate.email, "senha nova")).rejects.toThrow("pendentes");
     expect(client.getStatus().server).toMatchObject({ email: owner.email, pending: 1 });
     expect(server.attempts).toHaveLength(0);
-    await client.updateConnection(origin, origin, owner.email, "senha nova");
+    // O servidor mudou de endereço: o mesmo espaço vai junto, com a fila, sem trocar de espaço.
+    const moved = "https://novo.feito.example";
+    const request = server.bridge.request;
+    // Cada endereço tem a sua sessão: sair do endereço antigo não encerra a do novo.
+    server.bridge.request = (address, method, path, body) => address === origin && path === "/api/v1/auth/logout"
+      ? Promise.resolve({ status: 204, body: null })
+      : request(address === moved ? origin : address, method, path, body);
+    await client.updateConnection(origin, moved, owner.email, "senha nova");
+    expect(client.getStatus().server).toMatchObject({ origin: moved, email: owner.email, pending: 1 });
     await client.sync();
     expect(server.taskRecord(queued.id)).toBeDefined();
+    await client.updateConnection(moved, origin, owner.email, "senha nova");
+    server.bridge.request = request;
+    expect(switched).toHaveBeenCalledTimes(1);
     // A outra conta tem uma base distinta.
     const other = testBridge();
-    const request = server.bridge.request;
     server.bridge.request = (address, method, path, body) =>
       other.bridge.request(address, method, path, body);
     await client.updateConnection(origin, origin, alternate.email, "senha nova");

@@ -314,14 +314,13 @@ export async function mockDesktop(
                 meta = { ...meta, generation: nextGen, spaceId: update.spaceId, currentServerId: update.serverId ?? meta.currentServerId };
               } else if (update.kind === "connectServer") {
                 let remotes = meta.remotes.filter((r) => {
-                  const dropOld = update.removeOrigin && update.removeOrigin !== update.origin && r.origin === update.removeOrigin;
                   const dropDiff = r.origin === update.origin && r.id !== update.id;
-                  if (dropOld || dropDiff) layers.delete(r.id);
-                  return !dropOld && !dropDiff;
+                  if (dropDiff) layers.delete(r.id);
+                  return !dropDiff;
                 });
                 const existing = remotes.find((r) => r.id === update.id);
                 const nextRemote: RemoteSpaceMeta = existing
-                  ? { ...existing, user: { id: update.userId, email: update.email }, cursor: update.cursor }
+                  ? { ...existing, origin: update.origin, user: { id: update.userId, email: update.email }, cursor: update.cursor }
                   : {
                     id: update.id, origin: update.origin, user: { id: update.userId, email: update.email },
                     cursor: update.cursor, notice: null, syncPaused: false, pending: [],
