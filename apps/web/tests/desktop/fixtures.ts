@@ -23,6 +23,8 @@ export const test = base.extend({
 export type MockProfile = {
   generation: number;
   serverVersion?: string;
+  /** The account a new connection signs in to, before this computer keeps any. */
+  newAccount?: { user: { id: string; email: string }; workspace: Workspace };
   value: {
     version: 1;
     active: "local" | "server" | "none";
@@ -363,6 +365,10 @@ export async function mockDesktop(
               const layer = args?.layer === "confirmed" ? entry?.confirmed : entry?.working;
               return layer ? structuredClone(layer) : null;
             }
+            case "read_local_layer": {
+              const local = meta?.localId ? layers.get(meta.localId)?.working : undefined;
+              return local ? structuredClone(local) : null;
+            }
             case "read_workspace_context": {
               checkSelection(args?.selection);
               return structuredClone(layers.get(args!.selection!.spaceId)?.working ?? null);
@@ -597,6 +603,11 @@ export async function mockDesktop(
               if (!simulateServer) throw new Error("Servidor indisponível na prévia");
               if (args?.path === "/api/health/live") return { status: 200, body: { status: "ok", version: initial?.serverVersion ?? appVersion } };
               const remote = meta?.remotes.find((r) => r.id === meta!.currentServerId) ?? meta?.remotes[0];
+              const fresh = initial?.newAccount;
+              if (!remote && fresh) {
+                if (args?.path === "/api/v1/auth/login") return { status: 200, body: { user: fresh.user, mustChangePassword: false } };
+                return { status: 200, body: { user: fresh.user, cursor: 0, workspace: fresh.workspace } };
+              }
               if (!remote) throw new Error("Servidor não configurado");
               if (args?.path === "/api/v1/storage") {
                 return { status: 200, body: {

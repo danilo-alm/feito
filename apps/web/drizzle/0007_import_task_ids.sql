@@ -1,0 +1,1 @@
+ALTER TABLE "domain"."import_operations" ADD COLUMN "task_ids" jsonb;

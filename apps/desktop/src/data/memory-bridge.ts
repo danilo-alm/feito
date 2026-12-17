@@ -213,6 +213,10 @@ export function memoryDesktopBridge(
       const ws = getWorkspace(selection.spaceId, layer);
       return ws ? structuredClone(ws) : null;
     },
+    async readLocalLayer() {
+      const ws = meta?.localId ? getWorkspace(meta.localId, "working") : undefined;
+      return ws ? structuredClone(ws) : null;
+    },
     async readContext(selection: SQLiteSelection, kind: "task" | "project", id: string) {
       checkSelection(selection);
       const ws = getWorkspace(selection.spaceId, "working");

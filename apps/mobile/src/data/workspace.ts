@@ -6,6 +6,8 @@ import type { ProfileStore } from "@feito/core/sqlite/profile";
 import { createSqliteProfile } from "@feito/core/sqlite/profile-store";
 import { migrateSqlite } from "@feito/core/sqlite/storage";
 import { downloadReplica } from "@feito/core/product/replica";
+import { newWorkspace } from "@feito/core/product/local-workspace";
+import { localOffer, sendLocalSpace, type LocalOffer } from "@feito/core/portability/bring";
 import type { Session } from "@feito/core/types";
 import { api, configureApi } from "@feito/ui/client/api";
 import { DEFAULT_LOCALE, matchLocale, setLocale } from "@feito/ui/client/locale";
@@ -132,8 +134,9 @@ async function changeSpace(run: () => Promise<void>) {
  * its queue, at the new address if the server moved; another account is downloaded. `sameAccount` is the
  * account whose address is being changed: signing in with any other is refused, so tasks never mix.
  */
-export function connectServer(address: string, email: string, password: string, sameAccount?: string) {
-  return changeSpace(async () => {
+export async function connectServer(address: string, email: string, password: string, sameAccount?: string) {
+  let offer: LocalOffer | undefined;
+  await changeSpace(async () => {
     const origin = serverOrigin(address);
     await workspace.reconnect();
     const { selection } = await storage.read();
@@ -183,6 +186,9 @@ export function connectServer(address: string, email: string, password: string, 
         setServerSession(previous);
         throw new Error("O espaço de trabalho mudou durante a ação.");
       }
+      // A new account on an iPhone whose local space has tasks of its own: offer to bring them along.
+      const local = data && profile.localWorkspace();
+      offer = local && data ? localOffer(local, data.confirmed) : undefined;
     } catch (error) {
       await serverRequest(origin, "/api/v1/auth/logout", { method: "POST" }, cookie).catch(() => undefined);
       throw error;
@@ -194,6 +200,25 @@ export function connectServer(address: string, email: string, password: string, 
     }
     await workspace.refresh();
     void workspace.sync({ force: true });
+  });
+  return offer;
+}
+
+/**
+ * Brings the local space into the open account, as `connectServer` offered. The local space then starts over
+ * empty, so nothing stays twice on this iPhone.
+ */
+export function bringLocal(accountEmpty: boolean) {
+  return changeSpace(async () => {
+    const session = getServerSession();
+    const local = profile.localWorkspace();
+    if (!session || !local) throw new Error("O espaço de trabalho mudou durante a ação.");
+    await sendLocalSpace(local, accountEmpty, (step, body, headers) => serverRequest(session.origin, `/api/v1/import/${step}`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...headers }, body,
+    }, session.cookie));
+    const { generation } = await storage.read();
+    await storage.commit(generation, { replaceLocal: { workspace: newWorkspace(deviceLocale()), imports: {} } });
+    await workspace.sync({ force: true });
   });
 }
 

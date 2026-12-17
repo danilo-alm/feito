@@ -138,8 +138,13 @@ export function createProfileStorage(db: SqliteDatabase, queries: Record<string,
     }));
   }
 
+  /** The local space's tasks, whichever space is open, to be brought into an account. */
+  function localWorkspace() {
+    return localExists() ? readLayer("local", "working") : undefined;
+  }
+
   return {
-    read, summary, accounts,
+    read, summary, accounts, localWorkspace,
     initialize() {
       db.transaction("IMMEDIATE", () => {
         if (db.selectValue("SELECT 1 FROM selection WHERE id = 1") === 1) return;
@@ -161,7 +166,7 @@ export function createProfileStorage(db: SqliteDatabase, queries: Record<string,
         const spaceId = space.kind === "account" ? "account:" + space.user.id
           : space.kind === "local" ? "local" : null;
         const localData = space.kind === "local" && update.data ? update.data as LocalSpace
-          : update.localIfMissing && !localExists() ? update.localIfMissing : undefined;
+          : update.replaceLocal ?? (update.localIfMissing && !localExists() ? update.localIfMissing : undefined);
 
         if (update.deleteAccount) {
           const delId = "account:" + update.deleteAccount;

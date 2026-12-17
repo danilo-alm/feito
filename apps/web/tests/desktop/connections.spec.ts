@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { handleLocal } from "../../../desktop/src/data/local";
 import { mockDesktop, newPortugueseWorkspace, test, openSettingsSection } from "./fixtures";
 import { syncIndicator } from "../e2e/sync-indicator";
 
@@ -95,5 +96,37 @@ for (const narrow of [false, true]) {
     await expect(page.getByRole("button", { name: /^novo\.example/ })).toBeVisible();
     await expect(row).toHaveCount(0);
     await page.screenshot({ path: `/tmp/feito-connections-${narrow ? "narrow" : "wide"}.png`, fullPage: true });
+  });
+}
+
+for (const narrow of [false, true]) {
+  test(`oferece levar o espaço local para uma conta vazia em janela ${narrow ? "estreita" : "ampla"}`, async ({ page }) => {
+    if (narrow) await page.setViewportSize({ width: 390, height: 844 });
+    const created = await handleLocal(newPortugueseWorkspace(), { method: "POST", path: "/tasks", body: { title: "Feita no espaço local" } });
+    await mockDesktop(page, {
+      generation: 1, value: { version: 1, active: "local", local: created.workspace },
+      newAccount: { user: { id: "c3a1f1d2-6f40-4a4e-9a51-3f9a2a5f7e10", email: "nova@example.test" }, workspace: newPortugueseWorkspace() },
+    }, true);
+    await page.goto("/#/today");
+    await openSettingsSection(page, "Espaços de trabalho");
+    await page.getByRole("button", { name: /Conectar a um servidor/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Conectar a um servidor" });
+    await dialog.getByLabel("Onde está o seu Feito?").fill("feito.example");
+    await dialog.getByRole("button", { name: "Continuar" }).click();
+    await expect(dialog.getByRole("status")).toHaveText(/encontrado neste endereço$/);
+    await expect(dialog.getByLabel("E-mail")).toBeFocused();
+    await dialog.getByLabel("E-mail").fill("nova@example.test");
+    await dialog.getByLabel("Senha", { exact: true }).fill("senha de teste");
+    await dialog.getByRole("button", { name: "Entrar em feito.example" }).click();
+
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog.getByText("Levar suas tarefas para feito.example?")).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: /Levar minhas tarefas/ })).toBeChecked();
+    const bring = dialog.getByRole("button", { name: "Levar 1 tarefa" });
+    await expect(bring).toBeFocused();
+    await page.screenshot({ path: `/tmp/feito-desktop-bring-${narrow ? "narrow" : "wide"}.png`, fullPage: true });
+    await dialog.getByRole("radio", { name: /Começar com a conta vazia/ }).check();
+    await dialog.getByRole("button", { name: "Abrir feito.example" }).click();
+    await expect(dialog).toHaveCount(0);
   });
 }

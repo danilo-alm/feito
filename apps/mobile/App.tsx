@@ -13,6 +13,7 @@ import { startWorkspace, workspace } from "./src/data/workspace";
 
 applyDeviceSettings();
 import { Shell } from "./src/shell";
+import { BringLocalHost } from "./src/ui/bring-local";
 import { useT } from "./src/ui/i18n";
 import { fonts, useColors } from "./src/ui/theme";
 
@@ -39,6 +40,7 @@ export default function App() {
       {!loaded || state === "starting" ? <Splash />
         : state === "failed" ? <Failure onRetry={start} detail={failure} />
         : <Shell key={epoch} fallback={(retry, detail) => detail ? <Failure onRetry={retry} detail={detail} /> : <Splash />} />}
+      {state === "ready" && <BringLocalHost />}
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );

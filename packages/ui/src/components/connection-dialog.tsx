@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { LocalOffer } from "@feito/core/portability/bring";
+import { bringLabel, countWord } from "../client/bring-labels";
 import { serverAddress, serverHost } from "../client/server-address";
 import { translateMessage } from "../client/locale";
-import { IconCheck, IconGlobe } from "./icons";
+import { IconCheck, IconMonitor, IconGlobe } from "./icons";
 import { useT } from "./language";
 import { Dialog } from "./ui";
 
@@ -147,5 +149,117 @@ export function ConnectionDialog({ open, onClose, editing, probe, connect, openE
         </form>
       )}
     </Dialog>
+  );
+}
+
+export type BringLocalDialogProps = {
+  /** What `connect` offered right after a new account was connected; closed without it. */
+  offer?: { offer: LocalOffer; origin: string; email: string };
+  onClose: () => void;
+  /** Brings the local space into the account. */
+  bring: (offer: LocalOffer) => Promise<void>;
+};
+
+/**
+ * The step after connecting a new account on a computer whose local space has tasks: bring them along, or keep
+ * the two apart. It stands on its own so it survives the screens remounting when the open space changes.
+ */
+export function BringLocalDialog({ offer: offered, onClose, bring }: BringLocalDialogProps) {
+  const t = useT();
+  const offer = offered?.offer;
+  const host = offered ? serverHost(offered.origin) : "";
+  const email = offered?.email ?? "";
+  // An empty account takes the local space by default; one with tasks keeps it apart unless asked.
+  const [bringing, setBringing] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    if (offer) setBringing(offer.account.empty);
+    setError(undefined);
+  }, [offer]);
+  const title = t("Conectar a um servidor");
+
+  const decide = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || !offer) return;
+    if (!bringing) { onClose(); return; }
+    setError(undefined);
+    setBusy(true);
+    try {
+      await bring(offer);
+      onClose();
+    } catch (failure) {
+      setError(failureText(failure, "Não foi possível levar as tarefas para a conta."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!offer} onClose={() => { if (!busy) onClose(); }} title={title} width={440}>
+      {offer && (
+        <form className="dialog-b connection-form" onSubmit={decide} aria-label={title}>
+          <div className="connection-offer">
+            <p className="connection-offer-title">{offer.account.empty
+              ? t("Levar suas tarefas para {0}?", [host]) : t("A conta e este computador já têm tarefas")}</p>
+            <p className="hint">{offer.account.empty
+              ? t("Esta conta ainda está vazia. Tudo o que você fez no espaço local pode ir para ela e passar a sincronizar.")
+              : t("Nada se perde. Escolha se o espaço local continua à parte ou se junta à conta.")}</p>
+          </div>
+          <div className="connection-compare">
+            <SpaceCard icon={<IconMonitor />} name={t("Espaço local")} where={t("Neste computador")} counts={offer.local} />
+            <SpaceCard icon={<IconGlobe />} name={host} where={offer.account.empty ? t("Conta nova") : email} counts={offer.account}
+              empty={offer.account.empty} />
+          </div>
+          <fieldset className="choice-pick" disabled={busy}>
+            <legend className="sr-only">{t("O que fazer com o espaço local")}</legend>
+            {offer.account.empty ? <>
+              <Choice checked={bringing} onPick={() => setBringing(true)} label={t("Levar minhas tarefas")}
+                hint={t("Projetos, etiquetas, anexos e histórico vão para a conta. O espaço local sai da lista: nada fica duplicado.")} />
+              <Choice checked={!bringing} onPick={() => setBringing(false)} label={t("Começar com a conta vazia")}
+                hint={t("O espaço local continua aqui, separado.")} />
+            </> : <>
+              <Choice checked={!bringing} onPick={() => setBringing(false)} label={t("Manter separados")}
+                hint={t("A conta abre como outro espaço. Troque entre os dois pelo menu do nome, quando quiser.")} />
+              <Choice checked={bringing} onPick={() => setBringing(true)} label={t("Juntar na conta")}
+                hint={t("As tarefas locais entram na conta, sem apagar nada do servidor. O espaço local sai da lista.")} />
+            </>}
+          </fieldset>
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="named-details-actions">
+            <button type="submit" className="btn primary" disabled={busy} data-autofocus>
+              {busy ? t("Levando…") : !bringing ? t("Abrir {0}", [host])
+                : bringLabel(offer.account.empty, offer.local.tasks)}
+            </button>
+          </div>
+          {offer.account.empty && bringing && <p className="hint">{t("Dá para desfazer: exporte um backup da conta e restaure no espaço local.")}</p>}
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+function SpaceCard({ icon, name, where, counts, empty }: {
+  icon: ReactNode; name: string; where: string; counts: LocalOffer["local"]; empty?: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="connection-space">
+      <span className="connection-space-name">{icon}<span>{name}</span></span>
+      <span className="connection-space-where">{where}</span>
+      <span className="connection-space-counts">
+        <span><b>{counts.tasks}</b>{countWord("tasks", counts.tasks, empty)}</span>
+        {!empty && <span><b>{counts.projects}</b>{countWord("projects", counts.projects)}</span>}
+      </span>
+    </div>
+  );
+}
+
+function Choice({ checked, onPick, label, hint }: { checked: boolean; onPick: () => void; label: string; hint: string }) {
+  return (
+    <label>
+      <input type="radio" name="connection-offer" checked={checked} onChange={onPick} />
+      <span className="set-text"><span className="set-label">{label}</span><span>{hint}</span></span>
+    </label>
   );
 }
