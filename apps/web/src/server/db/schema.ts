@@ -327,7 +327,8 @@ export const importOperations = domain.table("import_operations", {
   fingerprint: bytea("fingerprint").notNull(),
   summary: jsonb("summary").$type<ImportCounts>().notNull(),
   /** Backup task IDs and the IDs they received, returned again when the operation repeats. */
-  taskIds: jsonb("task_ids").$type<Record<string, string>>().notNull().default({}),
+  // Where each backup task went. Imports from other apps move no backup tasks and leave it empty.
+  taskIds: jsonb("task_ids").$type<Record<string, string>>(),
   createdAt: timestampUtc("created_at").notNull().defaultNow(),
 }, (row) => [
   primaryKey({ columns: [row.tenantId, row.operationId] }),

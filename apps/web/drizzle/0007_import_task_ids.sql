@@ -1,1 +1,1 @@
-ALTER TABLE "domain"."import_operations" ADD COLUMN "task_ids" jsonb DEFAULT '{}'::jsonb NOT NULL;
+ALTER TABLE "domain"."import_operations" ADD COLUMN "task_ids" jsonb;

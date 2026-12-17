@@ -9,7 +9,7 @@ import { parseDocument } from "./validate";
 import { ApiError, notFound } from "../product/errors";
 import { asProduct, mutateProduct, type Workspace } from "../product/local-workspace";
 import { entityId } from "../validation/product";
-import type { ImportPreview, ImportResult, SourceImportPreview, SourceImportResult } from "../types";
+import type { ImportPreview, ImportReceipt, ImportResult, SourceImportPreview, SourceImportResult } from "../types";
 
 export const maxImportBytes = 32 * 1024 * 1024;
 const tokenLifetime = 20 * 60_000;
@@ -18,7 +18,7 @@ const sourcePath = /^\/import\/sources\/([^/]+)\/(preview|confirm)$/;
 const operationPath = /^\/import\/operations\/([^/]+)$/;
 
 export type Preview = { binding: string; token: string; expires: number };
-export type ImportReceipts = Record<string, { binding: string; result: ImportResult }>;
+export type ImportReceipts = Record<string, { binding: string; result: ImportReceipt }>;
 type LocalImports = { workspace: Workspace; imports?: ImportReceipts; revision: number };
 /** A backup restored in this commit: the IDs its tasks received, and whether the previous records left. */
 export type LocalRestoration = { taskIds: Map<string, string>; replaced: boolean };
@@ -144,7 +144,9 @@ export async function localPortability({ method, path, init, workspace, imports,
       restored = { taskIds: restoration.taskIds, replaced: restoration.replaced };
       value = { operationId: id, summary: countsFor(backup.document), taskIds: Object.fromEntries(restoration.taskIds) };
     }
-    const saved = { operationId: id, summary: value.summary, taskIds: "taskIds" in value ? value.taskIds : {} };
+    const saved: ImportReceipt = "taskIds" in value
+      ? { operationId: id, summary: value.summary, taskIds: value.taskIds }
+      : { operationId: id, summary: value.summary };
     return {
       value, next: { workspace, imports: { ...current.imports, [id]: { binding, result: saved } }, restored },
     };

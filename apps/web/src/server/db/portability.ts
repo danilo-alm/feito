@@ -98,20 +98,20 @@ export async function findReceipt(tx: Transaction, operationId: string) {
   const [row] = await tx.select().from(importOperations).where(eq(importOperations.operationId, operationId));
   if (!row) return null;
   const summary = importCounts.parse(row.summary);
-  return { operationId, summary, taskIds: row.taskIds, fingerprint: row.fingerprint };
+  return { operationId, summary, ...(row.taskIds && { taskIds: row.taskIds }), fingerprint: row.fingerprint };
 }
 
 export function replay(receipt: NonNullable<Awaited<ReturnType<typeof findReceipt>>>, fingerprint: Buffer) {
   if (!timingSafeEqual(receipt.fingerprint, fingerprint)) {
     throw invalidImport([{ path: "", message: "A operação já foi usada com outro arquivo." }]);
   }
-  return { operationId: receipt.operationId, summary: receipt.summary, taskIds: receipt.taskIds };
+  return { operationId: receipt.operationId, summary: receipt.summary, ...(receipt.taskIds && { taskIds: receipt.taskIds }) };
 }
 
 export async function getImportOperation({ db, tenantId }: ProductAccess, operationId: string) {
   const receipt = await withTenant(db, tenantId, (tx) => findReceipt(tx, operationId), readOnlySnapshot);
   if (!receipt) throw notFound();
-  return { operationId, status: "completed" as const, summary: receipt.summary, taskIds: receipt.taskIds };
+  return { operationId, status: "completed" as const, summary: receipt.summary, ...(receipt.taskIds && { taskIds: receipt.taskIds }) };
 }
 
 type Restoration = {

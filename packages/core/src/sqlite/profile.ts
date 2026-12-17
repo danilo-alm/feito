@@ -1,11 +1,11 @@
 import type { Workspace } from "../product/local-executor";
 import type { QueueEntry } from "../product/queue-entries";
 import type { Operation, Replica, ReplicaUpdate } from "../product/replica";
-import type { ImportResult, User } from "../types";
+import type { ImportReceipt, User } from "../types";
 import type { StoredDraft } from "../types";
 
 export type Space = { kind: "none" } | { kind: "local" } | { kind: "account"; user: User };
-export type LocalSpace = { workspace: Workspace; imports?: Record<string, { binding: string; result: ImportResult }> };
+export type LocalSpace = { workspace: Workspace; imports?: Record<string, { binding: string; result: ImportReceipt }> };
 export type SpaceData = LocalSpace | Replica;
 export type Selection = {
   epoch: string;

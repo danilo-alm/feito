@@ -433,6 +433,8 @@ export type ImportPreview = {
 type ImportOutcome = { operationId: string; summary: ImportCounts };
 /** `taskIds` maps each backup task ID to the ID it received, so files can follow their tasks. */
 export type ImportResult = ImportOutcome & { taskIds: Record<string, string> };
+/** What an import leaves behind for a repeated request: a backup also keeps where each of its tasks went. */
+export type ImportReceipt = ImportOutcome & { taskIds?: Record<string, string> };
 
 export type SourceImportProject = {
   name: string; layout: Layout; sections: number; tasks: number; subtasks: number; dated: number; recurring: number;
