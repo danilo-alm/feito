@@ -139,9 +139,19 @@ export async function connectServer(address: string, email: string, password: st
   await changeSpace(async () => {
     const origin = serverOrigin(address);
     await workspace.reconnect();
-    const { selection } = await storage.read();
-    const previous = getServerSession();
-    if (selection.revokeSession) throw new Error("Não foi possível encerrar a sessão anterior. Tente de novo.");
+    const read = await storage.read();
+    let { selection } = read;
+    let previous = getServerSession();
+    if (selection.revokeSession) {
+      // A removed account whose server did not take the logout, gone or moved: `reconnect` just tried again.
+      // Connecting never waits on it; this iPhone forgets that session, which the server lets expire.
+      if (previous) setServerSession(undefined);
+      previous = undefined;
+      if (!await storage.commit(read.generation, { selection: { ...selection, revokeSession: undefined } })) {
+        throw new Error("O espaço de trabalho mudou durante a ação.");
+      }
+      ({ selection } = await storage.read());
+    }
 
     const reply = await serverRequest(origin, "/api/v1/auth/login", {
       method: "POST",
