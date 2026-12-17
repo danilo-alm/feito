@@ -45,6 +45,8 @@ async function main() {
         const [, reply] = await send<typeof workspace | null>("read_layer", { selection, layer });
         return reply;
       },
+      // The benchmark opens no local space beside the one it measures.
+      async readLocalLayer() { return null; },
       async readScope(request) {
         const [, reply] = await send<unknown>("read_scope", { request });
         return reply;

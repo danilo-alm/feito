@@ -639,7 +639,6 @@ mod tests {
                     email: "ana@feito.example".into(),
                     cursor: 1,
                     snapshot: Some(snap.clone()),
-                    remove_origin: None,
                 },
                 key,
             )
@@ -654,7 +653,6 @@ mod tests {
                     email: "ana@feito.example".into(),
                     cursor: 1,
                     snapshot: Some(snap),
-                    remove_origin: None,
                 },
                 key,
             )

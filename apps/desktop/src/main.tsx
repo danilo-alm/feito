@@ -32,6 +32,7 @@ import { StorageError, type StorageFailure } from "./storage-error";
 import { detectTitlebar, Titlebar } from "./titlebar";
 import { FocusTray, focusTrayPlatform } from "./focus-tray";
 import { AppUpdateNotice, AppUpdateWatcher } from "./app-update";
+import { BringLocalHost } from "./bring-local";
 import "@feito/ui/globals.css";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/inter-tight/latin-600.css";
@@ -235,6 +236,7 @@ function DesktopApp() {
   const workspace = <AppProviders contextMenus>
     {focusTrayPlatform && <FocusTray key={cacheScope()} platform={focusTrayPlatform} workspaceReady={status.ready && status.active !== "none"} />}
     <WorkspaceScreen status={status} />
+    <BringLocalHost />
   </AppProviders>;
   return (
     <NavigationProvider pathname={pathname} router={router} Link={Link}>

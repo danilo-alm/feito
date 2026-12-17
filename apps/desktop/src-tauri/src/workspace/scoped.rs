@@ -240,6 +240,21 @@ pub fn read_layer(
         .transpose()
 }
 
+/// The local space's working layer without selecting it, or `None` when this computer has no local space.
+pub fn read_local_layer(db: &Connection) -> rusqlite::Result<Option<Value>> {
+    let local: Option<String> = db
+        .query_row("SELECT id FROM spaces WHERE kind = 'local'", [], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    let Some(local) = local else { return Ok(None) };
+    let raw: Option<String> = db
+        .query_row(READ_LAYER, params![local, "working"], |row| row.get(0))
+        .optional()?;
+    raw.map(|text| serde_json::from_str(&text).map_err(|_| rusqlite::Error::InvalidQuery))
+        .transpose()
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SpaceWrite {
@@ -271,8 +286,6 @@ pub enum SpaceWrite {
         email: String,
         cursor: i64,
         snapshot: Option<Value>,
-        #[serde(rename = "removeOrigin")]
-        remove_origin: Option<String>,
     },
     RemoveServer {
         origin: String,
@@ -415,21 +428,7 @@ pub fn write_space(
             email,
             cursor,
             snapshot,
-            remove_origin,
         } => {
-            if let Some(old_origin) = remove_origin.filter(|old| old != &origin) {
-                tx.execute(
-                    "UPDATE selection SET space_id = CASE WHEN space_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1) THEN NULL ELSE space_id END,
-                        current_server_id = CASE WHEN current_server_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1) THEN NULL ELSE current_server_id END
-                     WHERE id = 1",
-                    [&old_origin],
-                )?;
-                tx.execute(
-                    "DELETE FROM spaces WHERE kind = 'remote' AND origin = ?1",
-                    [&old_origin],
-                )?;
-                needs_cleanup = true;
-            }
             // Drop any earlier space bound to the same origin with a different account.
             tx.execute(
                 "UPDATE selection SET space_id = CASE WHEN space_id IN (SELECT id FROM spaces WHERE kind = 'remote' AND origin = ?1 AND id <> ?2) THEN NULL ELSE space_id END,
@@ -463,9 +462,10 @@ pub fn write_space(
                     params![id, cursor],
                 )?;
             } else {
+                // The same space at a new address keeps its copy, queue and attachment key.
                 tx.execute(
-                    "UPDATE spaces SET account_email = ?2 WHERE id = ?1",
-                    params![id, email],
+                    "UPDATE spaces SET origin = ?2, account_email = ?3 WHERE id = ?1",
+                    params![id, origin, email],
                 )?;
                 tx.execute(
                     "UPDATE replica_state SET cursor = ?2 WHERE space_id = ?1",
@@ -1293,6 +1293,71 @@ mod tests {
     }
 
     #[test]
+    fn moves_a_server_space_to_a_new_address_with_its_queue() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = WorkspaceStore::new_dev(dir.path().to_path_buf());
+        let remote_id = "remote:https://antigo.test:u1";
+        let snap = snapshot_for_workspace(json!({
+            "preferences": { "timezone": "UTC", "theme": "system" },
+            "projects": [{
+                "id": "inbox", "revision": 1, "isInbox": true,
+                "data": { "name": "Caixa de entrada", "description": "", "color": null, "icon": "hash", "archived": false, "view": { "layout": "list", "sortMode": "manual", "showCompleted": false }, "createdAt": "2026-03-10T12:00:00Z" }
+            }],
+            "sections": [], "tasks": [], "labels": [], "taskLabels": [], "occurrences": [], "comments": [], "focusSessions": []
+        }));
+        let connect = |generation: Option<i64>, origin: &str| {
+            store
+                .write_space_relational(
+                    generation,
+                    SpaceWrite::ConnectServer {
+                        id: remote_id.into(),
+                        origin: origin.into(),
+                        user_id: "u1".into(),
+                        email: "ana@feito.test".into(),
+                        cursor: 1,
+                        snapshot: Some(snap.clone()),
+                    },
+                    |c| store.storage_key(c),
+                )
+                .unwrap()
+        };
+        let meta = store
+            .write_space_relational(
+                None,
+                SpaceWrite::Init {
+                    local_id: None,
+                    snapshot: None,
+                },
+                |c| store.storage_key(c),
+            )
+            .unwrap();
+        let meta = connect(meta["generation"].as_i64(), "https://antigo.test");
+        let db = store.open_relational(|c| store.storage_key(c)).unwrap();
+        db.execute(
+            "INSERT INTO pending_operations (space_id, id, sequence, method, path, authored_at)
+             VALUES (?1, 'op-1', 1, 'POST', '/tasks', '2026-03-10T12:01:00Z')",
+            [remote_id],
+        )
+        .unwrap();
+        drop(db);
+
+        let meta = connect(meta["generation"].as_i64(), "https://novo.test");
+        let remotes = meta["remotes"].as_array().unwrap();
+        assert_eq!(remotes.len(), 1);
+        assert_eq!(remotes[0]["id"], remote_id);
+        assert_eq!(remotes[0]["origin"], "https://novo.test");
+        let db = store.open_relational(|c| store.storage_key(c)).unwrap();
+        let queued: i64 = db
+            .query_row(
+                "SELECT count(*) FROM pending_operations WHERE space_id = ?1",
+                [remote_id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(queued, 1);
+    }
+
+    #[test]
     fn reconciles_remote_replica_and_preserves_local_space_on_switch() {
         let dir = tempfile::tempdir().unwrap();
         let store = WorkspaceStore::new_dev(dir.path().to_path_buf());
@@ -1331,7 +1396,6 @@ mod tests {
                     email: "ana@feito.test".into(),
                     cursor: 1,
                     snapshot: Some(snap),
-                    remove_origin: None,
                 },
                 |c| store.storage_key(c),
             )
@@ -1339,6 +1403,9 @@ mod tests {
         let gen = meta["generation"].as_i64().unwrap();
 
         let mut db = store.open_relational(|c| store.storage_key(c)).unwrap();
+        // The local space stays readable while the account is open, to be brought into it.
+        let local = read_local_layer(&db).unwrap().unwrap();
+        assert_eq!(local["tasks"][0]["data"]["title"], "Antes");
         // Queue a local edit on `t1` in the remote space.
         let (outcome, _) = commit_changes(
             &mut db,

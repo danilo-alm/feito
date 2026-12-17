@@ -23,7 +23,7 @@ test("Ajustes no celular: lista, seção em tela própria e link direto", async 
 
   await page.goto("/account");
   await expect(title("Conta")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Sincronização", exact: true })).toBeInViewport();
+  await expect(page.getByRole("region", { name: "Servidor", exact: true })).toBeInViewport();
   // A barra do topo acompanha a rolagem, com o botão de voltar ao alcance.
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);

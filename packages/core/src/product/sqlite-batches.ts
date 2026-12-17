@@ -1,4 +1,4 @@
-import type { ImportResult, User } from "../types";
+import type { ImportReceipt, User } from "../types";
 import type { LocalChanges, TouchedRecords } from "./changeset";
 import type { Workspace } from "./local-workspace";
 import type { Operation, QueueUpdate, Replica } from "./replica";
@@ -36,7 +36,7 @@ export type SQLiteProfile = {
   local?: {
     id: string;
     workspace: Workspace;
-    imports?: Record<string, { binding: string; result: ImportResult }>;
+    imports?: Record<string, { binding: string; result: ImportReceipt }>;
   };
   accountWithoutReplica?: { id: string; origin: string; user: User };
   remotes: (Replica & { id: string; origin: string; order?: number })[];

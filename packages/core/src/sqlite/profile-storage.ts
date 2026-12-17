@@ -3,7 +3,7 @@ import { snapshotPayloadForWorkspace } from "../product/changeset";
 import type { Workspace } from "../product/local-executor";
 import type { Operation, Replica } from "../product/replica";
 import type { ImportResult } from "../types";
-import { type ProfileRecord, type ProfileSummary, type ProfileUpdate, type LocalSpace, type Space } from "./profile";
+import { type ProfileRecord, type ProfileSummary, type ProfileUpdate, type LocalSpace, type Space, type StoredAccount } from "./profile";
 
 function splitStatements(script: string) {
   return script.split(/;\s*(?:\n|$)/).map((part) => part.trim()).filter(Boolean);
@@ -126,8 +126,25 @@ export function createProfileStorage(db: SqliteDatabase, queries: Record<string,
     return db.selectValue("SELECT 1 FROM spaces WHERE id = 'local'") === 1;
   }
 
+  /** The server accounts this profile keeps, open or not, with where each one syncs and its queue. */
+  function accounts(): StoredAccount[] {
+    return db.selectObjects(`
+      SELECT account_id, account_email, origin,
+        (SELECT count(*) FROM pending_operations WHERE space_id = spaces.id) AS pending
+      FROM spaces WHERE kind = 'remote' ORDER BY account_email, origin
+    `).map((row) => ({
+      user: { id: String(row.account_id), email: String(row.account_email) },
+      origin: String(row.origin), pending: Number(row.pending),
+    }));
+  }
+
+  /** The local space's tasks, whichever space is open, to be brought into an account. */
+  function localWorkspace() {
+    return localExists() ? readLayer("local", "working") : undefined;
+  }
+
   return {
-    read, summary,
+    read, summary, accounts, localWorkspace,
     initialize() {
       db.transaction("IMMEDIATE", () => {
         if (db.selectValue("SELECT 1 FROM selection WHERE id = 1") === 1) return;
@@ -149,7 +166,7 @@ export function createProfileStorage(db: SqliteDatabase, queries: Record<string,
         const spaceId = space.kind === "account" ? "account:" + space.user.id
           : space.kind === "local" ? "local" : null;
         const localData = space.kind === "local" && update.data ? update.data as LocalSpace
-          : update.localIfMissing && !localExists() ? update.localIfMissing : undefined;
+          : update.replaceLocal ?? (update.localIfMissing && !localExists() ? update.localIfMissing : undefined);
 
         if (update.deleteAccount) {
           const delId = "account:" + update.deleteAccount;

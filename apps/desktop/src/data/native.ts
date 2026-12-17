@@ -11,6 +11,7 @@ const nativeBridge: Bridge = {
   readMeta: () => invoke("read_meta"),
   writeSpace: (generation, update) => invoke("write_space", { generation, update }),
   readLayer: (selection, layer) => invoke("read_layer", { selection, layer }),
+  readLocalLayer: () => invoke("read_local_layer"),
   reset: () => invoke("reset_workspace"),
   recoveryKey: {
     exists: () => invoke("has_recovery_key"),

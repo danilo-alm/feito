@@ -54,7 +54,7 @@ test("sair offline confirma o descarte, encerra as abas e preserva o espaço sem
   await context.setOffline(true);
   await add(page, isMobile, "Só na fila da conta");
   await expect(row(page, "Só na fila da conta")).toBeVisible();
-  await expect(settings.getByRole("region", { name: "Sincronização", exact: true })).toContainText("1 alteração pendente");
+  await expect(settings.getByRole("region", { name: "Servidor", exact: true })).toContainText("1 alteração pendente");
   const reopened = await context.newPage();
   const offlineNavigation = await reopened.goto("/inbox");
   expect(offlineNavigation?.fromServiceWorker()).toBe(true);

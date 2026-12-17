@@ -302,7 +302,7 @@ it("converts working and confirmed layers, pending operations and receipts in on
 
     const receipt = {
       binding: "backup:synthetic",
-      result: { operationId: "import", summary: { projects: 1, archivedProjects: 0, sections: 0, tasks: 1, completedTasks: 0, labels: 2, occurrences: 1 } },
+      result: { operationId: "import", summary: { projects: 1, archivedProjects: 0, sections: 0, tasks: 1, completedTasks: 0, labels: 2, occurrences: 1 }, taskIds: {} },
     };
     const source = {
       selection: { generation: 100, epoch: "epoch", spaceId: "account:one", discoverSession: false, revokeSession: "signed-out" },
@@ -1042,4 +1042,36 @@ describe("scoped SQLite commits", () => {
       db.close();
     }
   });
+});
+
+it("lists the kept accounts with their queues and moves one to a new address without copying it", async () => {
+  const sqlite = await sqlite3InitModule();
+  const db = new sqlite.oo1.DB();
+  try {
+    migrateSqlite(wasmDatabase(db), sqlite.version.libVersionNumber, migrations);
+    let origin = "https://old.synthetic.invalid";
+    const store = createProfileStorage(wasmDatabase(db), {
+      "read-layer.sql": readSql("queries/read-layer.sql"),
+      "apply-snapshot.sql": readSql("queries/apply-snapshot.sql"),
+    }, () => origin);
+    store.initialize();
+    const user = { id: "moving", email: "moving@example.invalid" };
+    const workspace = newWorkspace();
+    expect(store.accounts()).toEqual([]);
+    expect(store.commit(0, {
+      selection: { epoch: "first", space: { kind: "account", user }, discoverSession: false },
+      data: { user, cursor: 1, confirmed: workspace, working: workspace, pending: [] },
+    })).toBe(true);
+    db.exec(`INSERT INTO pending_operations (space_id, id, sequence, method, path, authored_at)
+      VALUES ('account:moving', 'queued', 1, 'POST', '/tasks', '2026-12-16T12:00:00.000Z')`);
+    expect(store.accounts()).toEqual([{ user, origin: "https://old.synthetic.invalid", pending: 1 }]);
+
+    // The server moved: the same account, selected again under the new address, keeps its row and its queue.
+    origin = "https://new.synthetic.invalid";
+    expect(store.commit(1, { selection: { epoch: "first", space: { kind: "account", user }, discoverSession: false } })).toBe(true);
+    expect(store.accounts()).toEqual([{ user, origin: "https://new.synthetic.invalid", pending: 1 }]);
+    expect(db.selectValue("SELECT count(*) FROM spaces WHERE kind = 'remote'")).toBe(1);
+  } finally {
+    db.close();
+  }
 });

@@ -112,7 +112,6 @@ fn measure(size: u64, mode: &str) {
                         email: body["email"].as_str().unwrap().to_owned(),
                         cursor: 1,
                         snapshot: Some(snap),
-                        remove_origin: None,
                     },
                 )
                 .unwrap();

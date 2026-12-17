@@ -5,7 +5,7 @@ import { useT } from "@feito/ui/components/language";
 
 import { useState } from "react";
 import { useApp } from "@feito/ui/components/app";
-import { IconClock, IconLock, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
+import { IconGlobe, IconLock, IconMail, IconMonitor, IconRepeat, IconUpload } from "@feito/ui/components/icons";
 import { DataSettings } from "@feito/ui/components/data-settings";
 import { McpKeys } from "@feito/ui/components/mcp-keys";
 import { StorageSettings } from "@feito/ui/components/storage-settings";
@@ -16,7 +16,7 @@ import { Link } from "@feito/ui/navigation";
 import { persistBrowserData, useWorkspaceStatus, workspace } from "@/browser/client";
 import { browserRouter, useBrowserRoute } from "@/browser/navigation";
 import { OfflineStatus } from "./offline-status";
-import { ConnectionSettings } from "./connection-settings";
+import { ConnectionRow } from "./connection-settings";
 import { pendingLabel } from "@feito/ui/client/queue-labels";
 import { AccountQueue, useDiscardRejected } from "./account-queue";
 import { syncLabels } from "./sync-labels";
@@ -89,36 +89,43 @@ export function AccountSettings() {
     </SettingsGroup>
   );
 
+  const host = window.location.host;
+  const reconnect = status.sync === "login";
   return (
     <>
-      <SettingsGroup id="conta" title={t("Conta")}>
+      <SettingsGroup id="conta" title={t("Servidor")}>
         <div className="set-card">
-          <SettingsRow icon={<IconMail />} label={t("E-mail de acesso")} hint={app.me.user.email} />
-          {status.sync === "login" || status.sync === "offline"
-            ? <SettingsRow icon={<IconLock />} label={t("Trocar senha")} hint={t("Conecte-se à conta para trocar a senha.")} />
-            : <SettingsLinkRow href="/change-password" icon={<IconLock />} label={t("Trocar senha")}
-              hint={t("Quem administra esta instalação pode ajudar a recuperar o acesso.")} />}
-          <SettingsLinkRow onClick={() => void localSpace()} icon={<IconMonitor />} label={t("Abrir espaço sem conta")}
-            hint={t("A cópia e a fila desta conta ficam guardadas neste navegador.")} />
-        </div>
-      </SettingsGroup>
-      <SettingsGroup id="sync" title={t("Sincronização")}>
-        <div className="set-card">
-          <SettingsRow icon={<IconClock />} label={<span role="status">{t(syncLabels[status.sync])}</span>}
-            control={<><ConnectionSettings email={app.me.user.email} />{status.sync === "login"
-              ? <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Faccount">{t("Entrar novamente")}</Link>
-              : <button type="button" className="icon-btn" aria-label={t("Sincronizar agora")} data-tooltip={t("Sincronizar agora")} disabled={status.sync === "syncing"}
-                onClick={() => void workspace.sync({ force: true })}><IconRepeat /></button>}</>}
+          <SettingsRow icon={<IconGlobe />} label={host}
+            hint={<span role="status">{app.me.user.email} · {t(syncLabels[status.sync])}</span>}
+            control={<span className="set-pill">{t("Em uso")}</span>}
             extra={(status.error || status.notice || status.blocked) && <div className="set-status">
-              {status.error && <p className="field-error" role="alert">{status.error && t(status.error)}</p>}
-              {status.notice && <p className="hint">{status.notice && translateMessage(status.notice)}</p>}
+              {status.error && <p className="field-error" role="alert">{t(status.error)}</p>}
+              {status.notice && <p className="hint">{translateMessage(status.notice)}</p>}
               {status.blocked && <button type="button" className="btn ghost danger"
                 onClick={() => void discard(status.blocked!)}>{t("Descartar alteração rejeitada")}</button>}
             </div>} />
+        </div>
+        <div className="set-card">
+          <SettingsRow icon={<IconRepeat />} label={t("Sincronizar")} hint={t("Acontece enquanto este espaço está aberto.")}
+            control={reconnect
+              ? <Link className="btn" href="/sign-in?reauthenticate=1&next=%2Faccount">{t("Entrar novamente")}</Link>
+              : <button type="button" className="btn ghost" aria-label={t("Sincronizar agora")} disabled={status.sync === "syncing"}
+                onClick={() => void workspace.sync({ force: true })}>{t("Agora")}</button>} />
           <SettingsLinkRow onClick={() => setQueueOpen(true)} icon={<IconUpload />} label={t("Alterações pendentes")}
             hint={<span role="status">{status.pending ? pendingLabel(status.pending) : t("Nenhuma alteração pendente.")}</span>} />
+          <ConnectionRow email={app.me.user.email} />
+          {status.sync === "offline" || reconnect
+            ? <SettingsRow icon={<IconLock />} label={t("Trocar senha")} hint={t("Conecte-se à conta para trocar a senha.")} />
+            : <SettingsLinkRow href="/change-password" icon={<IconLock />} label={t("Trocar senha")}
+              hint={t("Quem administra esta instalação pode ajudar a recuperar o acesso.")} />}
         </div>
         <AccountQueue open={queueOpen} onClose={() => setQueueOpen(false)} />
+      </SettingsGroup>
+      <SettingsGroup id="navegador" title={t("Este navegador")}>
+        <div className="set-card">
+          <SettingsLinkRow onClick={() => void localSpace()} icon={<IconMonitor />} label={t("Abrir espaço sem conta")}
+            hint={t("A cópia e a fila desta conta ficam guardadas neste navegador.")} />
+        </div>
       </SettingsGroup>
     </>
   );

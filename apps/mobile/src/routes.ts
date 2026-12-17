@@ -27,11 +27,17 @@ export type Routes = {
 export type SettingsRoutes = {
   Index: undefined;
   Section: { section: SettingsSection };
+  /** A server account kept on this iPhone, by its address, as the desktop's page of each server. */
+  /** A server account, by id: its address can change while the page is open. */
+  Server: { account: string; origin: string };
+  /** Connecting to a server, or changing the address of `account` (its id) when the server moved. */
+  Connect: { origin?: string; email?: string; account?: string } | undefined;
 };
 
 /** The pages of Ajustes, as the web's settings sections, and the theme lists Aparência opens. */
 export type SettingsSection = "perfil" | "geral" | "aparencia" | "tema-claro" | "tema-escuro" | "tema" | "ambiente"
-  | "arquivados" | "dados" | "armazenamento" | "assistentes" | "sincronizacao" | "licencas";
+  | "arquivados" | "dados" | "armazenamento" | "assistentes" | "sincronizacao" | "licencas"
+  | "espacos";
 
 export type StackNavigation = NativeStackNavigationProp<Routes>;
 export const useStack = () => useNavigation<StackNavigation>();

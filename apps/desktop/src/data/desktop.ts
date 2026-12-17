@@ -16,6 +16,7 @@ import {
   isLocalPortability, localPortability, maxImportBytes, type ImportReceipts, type Preview,
 } from "@feito/core/portability/local-request";
 import { exportLocalWorkspace } from "@feito/core/portability/local";
+import { localOffer, sendLocalSpace, type LocalOffer } from "@feito/core/portability/bring";
 import { openBackup, type Backup } from "@feito/core/portability/backup";
 import { restoreOptions } from "@feito/core/portability/restore-options";
 import { ApiError, notFound } from "@feito/core/product/errors";
@@ -74,7 +75,6 @@ export type SpaceWrite =
     email: string;
     cursor: number;
     snapshot: unknown | null;
-    removeOrigin?: string | null;
   }
   | { kind: "removeServer"; origin: string }
   | { kind: "setSyncPaused"; origin: string; paused: boolean }
@@ -179,6 +179,8 @@ export type Bridge = {
   readMeta(): Promise<SpaceMeta | null>;
   writeSpace(generation: number | null, update: SpaceWrite): Promise<SpaceMeta>;
   readLayer(selection: SQLiteSelection, layer?: "working" | "confirmed"): Promise<Workspace | null>;
+  /** O espaço local, qualquer que seja o espaço aberto. */
+  readLocalLayer(): Promise<Workspace | null>;
   reset?(): Promise<void>;
   recoveryKey?: RecoveryKey;
   readContext?(selection: SQLiteSelection, kind: "task" | "project", id: string): Promise<Workspace | null>;
@@ -550,6 +552,16 @@ export function createDesktop(
     return { origin, app: appVersion, server, compatibility: versionCompatibility(appVersion, server) };
   }
 
+  /** Checks that a Feito answers at the address before the password is asked for. */
+  async function probe(origin: string) {
+    const reply = await bridge.request(origin, "GET", healthPath).catch(() => {
+      throw new Error("Não encontramos um Feito neste endereço. Confira o endereço e a conexão.");
+    });
+    const body = reply.body as { status?: unknown; version?: unknown } | null;
+    if (reply.status !== 200 || body?.status !== "ok") throw new Error("Este endereço responde, mas não parece ser um Feito.");
+    return { origin, version: typeof body.version === "string" ? body.version : undefined };
+  }
+
   async function runSync() {
     const meta = await locked(init);
     const server = currentServer(meta);
@@ -635,6 +647,7 @@ export function createDesktop(
     }
     if (signingIn) throw new Error("Já há uma conexão em andamento.");
     signingIn = true;
+    let offer: LocalOffer | undefined;
     try {
       await syncing;
       await Promise.all(remoteRequests);
@@ -642,8 +655,6 @@ export function createDesktop(
       const editing = editingOrigin ? meta.remotes.find((server) => server.origin === editingOrigin) : undefined;
       if (editingOrigin && !editing) throw new Error("Esta conexão não está mais disponível.");
       if (editing && origin !== editing.origin) {
-        const left = await unsent(editing);
-        if (left.changes || left.uploads) throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
         if (meta.remotes.some((server) => server.origin === origin)) {
           throw new Error("Este endereço já tem uma conexão. Edite a conexão existente.");
         }
@@ -680,9 +691,9 @@ export function createDesktop(
           const latestEditing = editingOrigin ? latest.remotes.find((space) => space.origin === editingOrigin) : undefined;
           if (editingOrigin && !latestEditing) throw new Error("Esta conexão não está mais disponível.");
           const left = latestEditing && await unsent(latestEditing);
-          if (left && origin !== editingOrigin && (left.changes || left.uploads)) {
-            throw new Error("Sincronize as alterações pendentes antes de trocar o endereço do servidor.");
-          }
+          // The same account at a new address keeps its space, copy and queue: the queue goes to the new address.
+          const moved = latestEditing && origin !== latestEditing.origin && latestEditing.user.id === linkedUser.id
+            ? latestEditing : undefined;
           const latestPrevious = latest.remotes.find((space) => space.origin === origin);
           const accountChanged = latestPrevious && latestPrevious.user.id !== linkedUser.id;
           if (accountChanged && (!editing || latestPrevious.pending.length || left?.uploads)) {
@@ -690,7 +701,10 @@ export function createDesktop(
             throw new Error("Use a mesma conta que já está vinculada a este endereço.");
           }
 
-          const spaceId = remoteSpaceId(origin, linkedUser.id);
+          const spaceId = moved?.id ?? remoteSpaceId(origin, linkedUser.id);
+          // A new account on a computer whose local space has tasks of its own: offer to bring them along.
+          const local = !editing && downloaded && latest.localId ? await bridge.readLocalLayer() : null;
+          offer = local && downloaded ? localOffer(local, downloaded.confirmed) : undefined;
           const nextMeta = await writeSpace({
             kind: "connectServer",
             id: spaceId,
@@ -699,14 +713,13 @@ export function createDesktop(
             email: linkedUser.email,
             cursor: linkedCursor,
             snapshot: downloaded ? snapshotPayloadForWorkspace(downloaded.confirmed) : null,
-            removeOrigin: editingOrigin ?? null,
           });
           // Replay any pending operations that were kept on the same account.
           const connected = nextMeta.remotes.find((r) => r.id === spaceId);
           if (downloaded && connected?.pending.length) {
             await replayPendingOps(spaceId, connected.pending);
           }
-          workspaceSwitched = activeKind(latest) !== "server" || currentServer(latest)?.origin !== origin || !!accountChanged;
+          workspaceSwitched = activeKind(latest) !== "server" || currentServer(latest)?.id !== spaceId || !!accountChanged;
           if (workspaceSwitched) onWorkspaceSwitch();
           authentication = "valid";
           serverVersion = checked;
@@ -728,10 +741,37 @@ export function createDesktop(
       signingIn = false;
     }
     void sync();
+    return offer;
   }
 
   async function updateConnection(previousOrigin: string, origin: string, email: string, password: string) {
     await connect(origin, email, password, previousOrigin);
+  }
+
+  /**
+   * Leva o espaço local para a conta aberta, com os anexos. Depois que tudo chega, o espaço local sai deste
+   * computador; se um anexo falhar, ele fica, e as tarefas já estão na conta.
+   */
+  async function bringLocal(accountEmpty: boolean) {
+    const meta = await locked(init);
+    const server = currentServer(meta);
+    if (activeKind(meta) !== "server" || !server || !meta.localId) throw new Error("O espaço de trabalho mudou durante a ação.");
+    const localId = meta.localId;
+    const local = await bridge.readLocalLayer();
+    if (!local) throw new Error("O espaço de trabalho mudou durante a ação.");
+    const ids = await sendLocalSpace(local, accountEmpty, (step, body, headers) => requestImport(
+      server, "POST", `${apiPrefix}/import/${step}`, { headers, body: new Blob([body], { type: "application/json" }) },
+    ));
+    for (const [taskId] of local.attachmentCounts) {
+      const target = ids.get(taskId);
+      if (!target || !bridge.files) continue;
+      for (const attachment of await bridge.files.list(localId, taskId)) {
+        const contents = await bridge.files.read(localId, attachment.id);
+        const reply = contents && await uploadToServer(server, { ...attachment, taskId: target }, new Blob([contents], { type: attachment.contentType }));
+        if (!reply?.ok) throw new Error("As tarefas chegaram à conta, mas nem todos os anexos. O espaço local continua neste computador.");
+      }
+    }
+    await deleteLocal();
   }
 
   async function discardRejected(id: string) {
@@ -1428,8 +1468,8 @@ export function createDesktop(
 
   return {
     drafts,
-    fetch, sync, syncForRevision, setSyncPaused, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent,
-    attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, discardRejected, queue,
+    fetch, sync, syncForRevision, setSyncPaused, probe, connect, updateConnection, signOut, removeServer, unsentItems, sendUnsent,
+    attachments, saveBackup, switchSpace, openServer, createLocal, deleteLocal, bringLocal, discardRejected, queue,
     initialize: () => locked(init).then(() => undefined),
     startOver,
     recoveryKey: bridge.recoveryKey,

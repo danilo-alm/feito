@@ -65,6 +65,23 @@ export async function serverRequest(origin: string, path: string, init: ApiInit 
   }
 }
 
+/**
+ * Checks that a Feito answers at the address before asking for the password, with the route the desktop
+ * reads the server's version from. Gives the origin and the version it reports.
+ */
+export async function probeServer(address: string): Promise<{ origin: string; version?: string }> {
+  const origin = serverOrigin(address);
+  let reply: Response;
+  try {
+    reply = await serverRequest(origin, "/api/health/live");
+  } catch {
+    throw new Error("Não encontramos um Feito neste endereço. Confira o endereço e a conexão.");
+  }
+  const body = await reply.json().catch(() => null) as { status?: unknown; version?: unknown } | null;
+  if (!reply.ok || body?.status !== "ok") throw new Error("Este endereço responde, mas não parece ser um Feito.");
+  return { origin, version: typeof body.version === "string" ? body.version : undefined };
+}
+
 export async function workspaceNetwork(path: string, init: ApiInit) {
   const session = getServerSession();
   if (!session) return Response.json(null, { status: 401 });

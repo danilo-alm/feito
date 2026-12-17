@@ -6,6 +6,9 @@ import { memoryFiles } from "./attachments";
 import { createDesktop, openFailure, recoveryFailure, type Bridge } from "./desktop";
 import { handleLocal, newWorkspace, type LocalRequest } from "./local";
 import { memoryDesktopBridge } from "./memory-bridge";
+import { restoreLocalWorkspace } from "@feito/core/portability/local";
+import type { PortableDocument } from "@feito/core/portability/document";
+import type { RestoreOptions } from "@feito/core/types";
 import { version as appVersion } from "../../package.json";
 
 const origin = "https://feito.example";
@@ -35,7 +38,7 @@ function testBridge(serverOrigin = origin) {
     return result.body as TaskDetail;
   }
 
-  const memory = memoryDesktopBridge(async (remoteOrigin, method, path, body) => {
+  const memory = memoryDesktopBridge(async (remoteOrigin, method, path, body, upload) => {
     expect(remoteOrigin).toBe(serverOrigin);
     if (!online) throw new Error("Sem internet");
     if (method === "GET" && path === "/api/health/live") {
@@ -52,6 +55,15 @@ function testBridge(serverOrigin = origin) {
       return { status: 204, body: null };
     }
     if (!connectedUser) return { status: 401, body: null };
+    if (method === "GET" && path === "/api/v1/auth/session") return { status: 200, body: { user: connectedUser, mustChangePassword: false } };
+    if (method === "POST" && path === "/api/v1/import/preview") return { status: 200, body: { previewToken: "prévia" } };
+    if (method === "POST" && path === "/api/v1/import/confirm") {
+      expect(upload?.previewToken).toBe("prévia");
+      const restored = restoreLocalWorkspace(workspace, JSON.parse(body as string) as PortableDocument, upload!.restore as RestoreOptions);
+      workspace = restored.workspace;
+      cursor++;
+      return { status: 200, body: { operationId: upload!.operationId, summary: {}, taskIds: Object.fromEntries(restored.taskIds) } };
+    }
     const url = new URL(path, serverOrigin);
     expect(url.pathname).toBe("/api/v1/desktop-sync");
     if (method === "GET") {
@@ -187,7 +199,7 @@ describe("sincronização do desktop", () => {
     expect(reopened.getStatus().servers).toEqual([expect.objectContaining({ origin: nextOrigin })]);
   });
 
-  it("edita as credenciais e isola a nova conta sem enviar a fila anterior", async () => {
+  it("leva a fila para o novo endereço da mesma conta e isola outra conta sem enviar a fila anterior", async () => {
     const server = testBridge();
     const switched = vi.fn();
     const client = createDesktop(server.bridge, vi.fn(), switched);
@@ -196,17 +208,26 @@ describe("sincronização do desktop", () => {
     server.setOnline(false);
     const queued = await (await createTask(client, "Da conta anterior")).json() as TaskDetail;
     await client.sync();
-    await expect(client.updateConnection(origin, "https://novo.feito.example", owner.email, "senha nova")).rejects.toThrow("pendentes");
     server.setOnline(true);
     await expect(client.updateConnection(origin, origin, alternate.email, "senha nova")).rejects.toThrow("pendentes");
     expect(client.getStatus().server).toMatchObject({ email: owner.email, pending: 1 });
     expect(server.attempts).toHaveLength(0);
-    await client.updateConnection(origin, origin, owner.email, "senha nova");
+    // O servidor mudou de endereço: o mesmo espaço vai junto, com a fila, sem trocar de espaço.
+    const moved = "https://novo.feito.example";
+    const request = server.bridge.request;
+    // Cada endereço tem a sua sessão: sair do endereço antigo não encerra a do novo.
+    server.bridge.request = (address, method, path, body) => address === origin && path === "/api/v1/auth/logout"
+      ? Promise.resolve({ status: 204, body: null })
+      : request(address === moved ? origin : address, method, path, body);
+    await client.updateConnection(origin, moved, owner.email, "senha nova");
+    expect(client.getStatus().server).toMatchObject({ origin: moved, email: owner.email, pending: 1 });
     await client.sync();
     expect(server.taskRecord(queued.id)).toBeDefined();
+    await client.updateConnection(moved, origin, owner.email, "senha nova");
+    server.bridge.request = request;
+    expect(switched).toHaveBeenCalledTimes(1);
     // A outra conta tem uma base distinta.
     const other = testBridge();
-    const request = server.bridge.request;
     server.bridge.request = (address, method, path, body) =>
       other.bridge.request(address, method, path, body);
     await client.updateConnection(origin, origin, alternate.email, "senha nova");
@@ -1092,6 +1113,36 @@ describe("sincronização do desktop", () => {
     await reopened.deleteLocal();
     expect(reopened.getStatus()).toMatchObject({ active: "server", hasLocal: false, server: { pending: 1 } });
     expect((await readTask(reopened, queued.id)).status).toBe(200);
+  });
+
+  it("oferece levar o espaço local para uma conta vazia e o tira deste computador depois", async () => {
+    const server = testBridge();
+    const client = createDesktop(server.bridge, vi.fn());
+    await createTask(client, "Feita no espaço local");
+    const offer = await client.connect(origin, owner.email, "senha de teste");
+    expect(offer).toEqual({ local: { tasks: 1, projects: 0 }, account: { tasks: 0, projects: 0, empty: true } });
+    await client.bringLocal(true);
+    await client.sync();
+    expect(server.taskCount()).toBe(1);
+    expect(client.getStatus()).toMatchObject({ active: "server", hasLocal: false, server: { pending: 0 } });
+    const { inboxProjectId } = await (await client.fetch("/api/v1/me", { method: "GET" })).json() as Me;
+    const page = await (await client.fetch(`/api/v1/projects/${inboxProjectId}`, { method: "GET" })).text();
+    expect(page).toContain("Feita no espaço local");
+  });
+
+  it("não oferece nada quando o espaço local só tem a Entrada, e junta numa conta que já tem tarefas", async () => {
+    const empty = testBridge();
+    expect(await createDesktop(empty.bridge, vi.fn()).connect(origin, owner.email, "senha de teste")).toBeUndefined();
+
+    const server = testBridge();
+    await server.changeServer({ method: "POST", path: "/tasks", body: { title: "Já na conta" } });
+    const client = createDesktop(server.bridge, vi.fn());
+    await createTask(client, "Do espaço local");
+    const offer = await client.connect(origin, owner.email, "senha de teste");
+    expect(offer).toMatchObject({ account: { tasks: 1, empty: false } });
+    await client.bringLocal(false);
+    expect(server.taskCount()).toBe(2);
+    expect(client.getStatus()).toMatchObject({ hasLocal: false });
   });
 
   it("isola o espaço local e mantém a fila se a sessão expirar ou a conta mudar", async () => {
