@@ -1307,7 +1307,14 @@ mod tests {
                 .unwrap()
         };
         let meta = store
-            .write_space_relational(None, SpaceWrite::Init { local_id: None, snapshot: None }, |c| store.storage_key(c))
+            .write_space_relational(
+                None,
+                SpaceWrite::Init {
+                    local_id: None,
+                    snapshot: None,
+                },
+                |c| store.storage_key(c),
+            )
             .unwrap();
         let meta = connect(meta["generation"].as_i64(), "https://antigo.test");
         let db = store.open_relational(|c| store.storage_key(c)).unwrap();
@@ -1326,7 +1333,11 @@ mod tests {
         assert_eq!(remotes[0]["origin"], "https://novo.test");
         let db = store.open_relational(|c| store.storage_key(c)).unwrap();
         let queued: i64 = db
-            .query_row("SELECT count(*) FROM pending_operations WHERE space_id = ?1", [remote_id], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM pending_operations WHERE space_id = ?1",
+                [remote_id],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(queued, 1);
     }
