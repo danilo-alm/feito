@@ -10,7 +10,7 @@ import { logger } from "@/server/logger";
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
   if (command !== "cleanup" || rest.length) {
-    process.stderr.write("Uso: pnpm attachments cleanup\n");
+    process.stderr.write("Usage: pnpm attachments cleanup\n");
     process.exitCode = 1;
     return;
   }
@@ -24,7 +24,7 @@ async function main() {
     const removed = await removeDueObjects(connection.db, createObjectStore(config));
     logger.info({ operation, operator, outcome: "ok", removed });
   } catch (error) {
-    if (error instanceof ConfigurationError) process.stderr.write(`${error.message}\n`);
+    if (error instanceof ConfigurationError) process.stderr.write(`Missing, invalid, or duplicated setting ${error.setting}.\n`);
     logger.error({ operation, operator, outcome: "failed", error: errorDiagnostics(error) });
     process.exitCode = 1;
   } finally {
@@ -33,6 +33,6 @@ async function main() {
 }
 
 main().catch(() => {
-  process.stderr.write("Não foi possível executar a limpeza de anexos.\n");
+  process.stderr.write("Could not clean up attachments.\n");
   process.exitCode = 1;
 });

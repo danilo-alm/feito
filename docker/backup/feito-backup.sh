@@ -19,12 +19,12 @@ readonly current=attachments/current
 readonly deleted=attachments/deleted
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
-fail() { log "ERRO: $*" >&2; exit 1; }
+fail() { log "ERROR: $*" >&2; exit 1; }
 
 require() {
   local name
   for name in "$@"; do
-    [ -n "${!name:-}" ] || fail "Defina $name no arquivo de ambiente."
+    [ -n "${!name:-}" ] || fail "Set $name in the environment file."
   done
 }
 
@@ -34,7 +34,7 @@ configure() {
   # A URL do bucket, como o painel do R2 mostra: https://<ACCOUNT_ID>.r2.cloudflarestorage.com/<bucket>
   local url=${BACKUP_S3_URL%/}
   [[ $url =~ ^https?://[^/]+/[^/]+$ ]] ||
-    fail 'BACKUP_S3_URL deve ser a URL do bucket, como https://<ACCOUNT_ID>.r2.cloudflarestorage.com/feito-backup.'
+    fail 'BACKUP_S3_URL must be the bucket URL, such as https://<ACCOUNT_ID>.r2.cloudflarestorage.com/feito-backup.'
   local endpoint=${url%/*} bucket=${url##*/}
   local region=${BACKUP_S3_REGION:-auto} provider=Other
   case $endpoint in
@@ -68,7 +68,7 @@ configure() {
 
 lock() {
   # /tmp é um tmpfs do contêiner: um `exec` manual e o daemon disputam o mesmo lock.
-  mkdir /tmp/feito-backup.lock 2>/dev/null || fail 'Outro backup ou restauração está em andamento.'
+  mkdir /tmp/feito-backup.lock 2>/dev/null || fail 'Another backup or restore is running.'
   locked=1
 }
 
@@ -84,7 +84,7 @@ notify() {
     url=${url%/}/$event
   fi
   curl --fail --silent --show-error --max-time 10 --retry 2 --output /dev/null "$url" 2>/dev/null ||
-    log "Não foi possível avisar o monitor${event:+ ($event)}."
+    log "Could not reach the monitor${event:+ ($event)}."
 }
 
 on_exit() {
@@ -101,8 +101,8 @@ ensure_repository() {
   restic "${restic_options[@]}" cat config >/dev/null 2>&1 || status=$?
   case $status in
     0) ;;
-    10) log 'Criando o repositório Restic.'; restic "${restic_options[@]}" init ;;
-    *) fail "Não foi possível abrir o repositório Restic (código $status)." ;;
+    10) log 'Creating the Restic repository.'; restic "${restic_options[@]}" init ;;
+    *) fail "Could not open the Restic repository (exit code $status)." ;;
   esac
 }
 
@@ -116,21 +116,21 @@ run() {
   today=$(date -u +%F)
 
   # 1. Copia os objetos novos antes do dump, para que quase todos os que ele cita já estejam no bucket.
-  log 'Copiando anexos novos.'
+  log 'Copying new attachments.'
   rclone copy "$source_bucket" "$target/$current" "${rclone_options[@]}"
 
   # 2. Snapshot consistente do banco, sem parar o app. O Restic descarta o snapshot se o pg_dump falhar.
   # Sem compressão no pg_dump, o Restic deduplica entre os dias e comprime por conta própria.
-  log 'Enviando o dump do PostgreSQL.'
+  log 'Sending the PostgreSQL dump.'
   restic "${restic_options[@]}" backup --host feito --tag feito --stdin-from-command --stdin-filename feito.dump -- \
     pg_dump --format=custom --compress=0 --no-password
 
   # 3. Espelha o Garage. O que saiu dele vai para deleted/<hoje> em vez de ser apagado.
-  log 'Espelhando anexos.'
+  log 'Mirroring attachments.'
   rclone sync "$source_bucket" "$target/$current" --backup-dir "$target/$deleted/$today" "${rclone_options[@]}"
 
   # 4. Retenção. O prune e a leitura de amostra rodam uma vez por semana, no domingo.
-  log 'Aplicando a retenção.'
+  log 'Applying retention.'
   local forget=(forget --tag feito --keep-daily "${BACKUP_KEEP_DAILY:-7}"
     --keep-weekly "${BACKUP_KEEP_WEEKLY:-4}" --keep-monthly "${BACKUP_KEEP_MONTHLY:-2}")
   if [ "$(date +%u)" = 7 ]; then
@@ -141,7 +141,7 @@ run() {
   fi
 
   date +%s > "$state_dir/last-success"
-  log 'Backup concluído.'
+  log 'Backup finished.'
 }
 
 snapshots() {
@@ -156,22 +156,22 @@ check() {
 
 restore() {
   local snapshot=${1:-}
-  [ -n "$snapshot" ] || fail 'Informe o snapshot: feito-backup restore latest, ou um ID de feito-backup snapshots.'
+  [ -n "$snapshot" ] || fail 'Give a snapshot: feito-backup restore latest, or an ID from feito-backup snapshots.'
   configure
   lock
 
   local tables
   tables=$(psql -XAtq -c "SELECT count(*) FROM information_schema.tables WHERE table_schema IN ('identity', 'domain', 'crypto_ops')")
-  [ "$tables" = 0 ] || fail 'O banco de destino já tem tabelas do Feito. Restaure numa instalação com volumes vazios.'
+  [ "$tables" = 0 ] || fail 'The target database already has Feito tables. Restore into an installation with empty volumes.'
   [ -z "$(rclone lsf "$source_bucket" --max-depth 1 --config "" | head -n 1)" ] ||
-    fail 'O bucket de anexos de destino não está vazio. Restaure numa instalação com volumes vazios.'
+    fail 'The target attachment bucket is not empty. Restore into an installation with empty volumes.'
 
   local json id time day
   json=$(restic "${restic_options[@]}" snapshots --tag feito --json "$snapshot")
-  id=$(jq -er '.[-1].short_id' <<< "$json") || fail "Snapshot $snapshot não encontrado."
+  id=$(jq -er '.[-1].short_id' <<< "$json") || fail "Snapshot $snapshot not found."
   time=$(jq -er '.[-1].time' <<< "$json")
   day=$(date -u -d "$time" +%F)
-  log "Restaurando o snapshot $id, de $time."
+  log "Restoring snapshot $id, from $time."
 
   psql -XAtq -v roles_only=1 -f /usr/share/feito-backup/postgres-maintenance.sql >/dev/null
   restic "${restic_options[@]}" dump "$id" feito.dump |
@@ -181,7 +181,7 @@ restore() {
 
   # current/ tem tudo o que ainda existia no último backup. Os objetos que o snapshot cita e
   # que saíram depois estão nas pastas deleted/ do dia do snapshot em diante.
-  log 'Copiando anexos.'
+  log 'Copying attachments.'
   rclone copy "$target/$current" "$source_bucket" "${rclone_options[@]}"
   local folder
   while IFS= read -r folder; do
@@ -191,7 +191,7 @@ restore() {
     fi
   done < <(rclone lsf "$target/$deleted" --dirs-only --config "")
 
-  log 'Restauração concluída. Antes de abrir o acesso, siga os passos seguintes da documentação.'
+  log 'Restore finished. Before opening access, follow the next steps in apps/web/README.md.'
 }
 
 health() {
@@ -214,18 +214,18 @@ seconds_until() {
 
 daemon() {
   local at=${BACKUP_TIME:-03:00}
-  [[ $at =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || fail "BACKUP_TIME deve ter o formato HH:MM ($at)."
+  [[ $at =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || fail "BACKUP_TIME must be in HH:MM format ($at)."
   configure
   [ -f "$state_dir/started" ] || date +%s > "$state_dir/started"
   # O primeiro backup não espera o horário: ativar o perfil já deixa uma cópia.
   if [ ! -f "$state_dir/last-success" ]; then
-    "$0" run || log 'O backup falhou; nova tentativa no próximo horário.'
+    "$0" run || log 'The backup failed; it will run again at the next scheduled time.'
   fi
   while true; do
-    log "Próximo backup às $at (${TZ:-UTC})."
+    log "Next backup at $at (${TZ:-UTC})."
     sleep "$(seconds_until "$at")"
     # Um processo próprio: dentro de `( run ) ||` o Bash ignoraria o `set -e` e seguiria depois de um erro.
-    "$0" run || log 'O backup falhou; nova tentativa no próximo horário.'
+    "$0" run || log 'The backup failed; it will run again at the next scheduled time.'
   done
 }
 
@@ -236,5 +236,5 @@ case ${1:-} in
   check) check ;;
   restore) shift; restore "$@" ;;
   health) health ;;
-  *) fail 'Uso: feito-backup daemon | run | snapshots | check | restore SNAPSHOT | health' ;;
+  *) fail 'Usage: feito-backup daemon | run | snapshots | check | restore SNAPSHOT | health' ;;
 esac

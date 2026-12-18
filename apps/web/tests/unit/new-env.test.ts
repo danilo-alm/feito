@@ -50,30 +50,30 @@ describe("new-env.sh", () => {
     execFileSync("sh", [script, file, origin]);
     const layout = readFileSync(file, "utf8").trimEnd().replace(/^(\w+)=.*$/gm, "$1");
     expect(layout.split("\n\n")).toEqual([
-      ["# Aplicação e HTTPS", "FEITO_ORIGIN", "FEITO_HTTPS_PORT", "FEITO_PRODUCT_CACHE_MODE"].join("\n"),
-      ["# Segredos da aplicação", "BETTER_AUTH_SECRET", "IMPORT_PREVIEW_SECRET"].join("\n"),
-      ["# Criptografia dos dados", "DATA_KEK_ACTIVE_VERSION", "DATA_KEK_V1"].join("\n"),
+      ["# App and HTTPS", "FEITO_ORIGIN", "FEITO_HTTPS_PORT", "FEITO_PRODUCT_CACHE_MODE"].join("\n"),
+      ["# App secrets", "BETTER_AUTH_SECRET", "IMPORT_PREVIEW_SECRET"].join("\n"),
+      ["# Data encryption", "DATA_KEK_ACTIVE_VERSION", "DATA_KEK_V1"].join("\n"),
       [
-        "# Anexos no Garage", "ATTACHMENT_ACCESS_KEY",
+        "# Attachments in Garage", "ATTACHMENT_ACCESS_KEY",
         "ATTACHMENT_SECRET_KEY", "GARAGE_RPC_SECRET",
       ].join("\n"),
       [
-        "# PostgreSQL e credenciais das roles", "POSTGRES_PORT", "POSTGRES_BOOTSTRAP_PASSWORD",
+        "# PostgreSQL and role credentials", "POSTGRES_PORT", "POSTGRES_BOOTSTRAP_PASSWORD",
         "POSTGRES_MIGRATOR_PASSWORD", "POSTGRES_APP_PASSWORD", "POSTGRES_AUTH_PASSWORD",
         "POSTGRES_IDENTITY_ADMIN_PASSWORD", "POSTGRES_BACKUP_PASSWORD",
       ].join("\n"),
       [
-        "# Backup no R2: ative com COMPOSE_PROFILES=backup e preencha o destino",
+        "# Backup to R2: turn on with COMPOSE_PROFILES=backup and fill in the destination",
         "GARAGE_BACKUP_ACCESS_KEY", "GARAGE_BACKUP_SECRET_KEY", "RESTIC_PASSWORD",
         "BACKUP_S3_URL", "BACKUP_S3_ACCESS_KEY", "BACKUP_S3_SECRET_KEY", "BACKUP_PING_URL",
       ].join("\n"),
       [
-        "# Métricas para um Prometheus no mesmo host: ative com COMPOSE_PROFILES=metrics",
+        "# Metrics for a Prometheus on the same host: turn on with COMPOSE_PROFILES=metrics",
         "POSTGRES_MONITORING_PASSWORD",
       ].join("\n"),
-      ["# Endereço do Garage para execução sem Docker", "GARAGE_PORT", "ATTACHMENT_STORAGE_URL"].join("\n"),
+      ["# Garage address for running without Docker", "GARAGE_PORT", "ATTACHMENT_STORAGE_URL"].join("\n"),
       [
-        "# URLs do PostgreSQL para execução sem Docker",
+        "# PostgreSQL URLs for running without Docker",
         ...databaseAccounts.map(([key]) => key),
       ].join("\n"),
     ]);
@@ -106,8 +106,8 @@ describe("new-env.sh", () => {
     const result = spawnSync("sh", [script, file, ...flags, "--origin", origin, "--supabase"], { input, encoding: "utf8" });
 
     expect(result.status).toBe(0);
-    expect(result.stderr.includes("Referência do projeto Supabase")).toBe(projectPrompt);
-    expect(result.stderr.includes("Host do Session pooler")).toBe(poolerPrompt);
+    expect(result.stderr.includes("Supabase project reference")).toBe(projectPrompt);
+    expect(result.stderr.includes("Session pooler host")).toBe(poolerPrompt);
     expectDatabaseUrls(`${poolerHost}:5432/postgres?${tls}`, `.${projectRef}`);
   });
 
@@ -115,7 +115,7 @@ describe("new-env.sh", () => {
     const result = spawnSync("sh", [script, file, "--supabase", "--project-ref", "https://db.example.org"], { encoding: "utf8" });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("referência do projeto Supabase");
+    expect(result.stderr).toContain("Supabase project reference");
     expect(existsSync(file)).toBe(false);
   });
 
@@ -130,7 +130,7 @@ describe("new-env.sh", () => {
     const result = spawnSync("sh", [script, file, "--supabase"], { input: `${projectRef}\n`, encoding: "utf8" });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("Informe o host com --pooler-host");
+    expect(result.stderr).toContain("Give the host with --pooler-host");
     expect(existsSync(file)).toBe(false);
   });
 
@@ -141,7 +141,7 @@ describe("new-env.sh", () => {
     const result = spawnSync("sh", [script, file, "--supabase"], { input: "", encoding: "utf8" });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("já existe");
+    expect(result.stderr).toContain("already exists");
     expect(readFileSync(file, "utf8")).toBe(original);
   });
 });

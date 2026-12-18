@@ -6,8 +6,8 @@ import { z } from "zod";
 type Environment = Record<string, string | undefined>;
 
 export class ConfigurationError extends Error {
-  constructor(name: string) {
-    super(`Configuração ausente, inválida ou duplicada (${name}).`);
+  constructor(readonly setting: string) {
+    super(`Configuração ausente, inválida ou duplicada (${setting}).`);
   }
 }
 

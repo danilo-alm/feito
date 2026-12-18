@@ -98,8 +98,8 @@ describe("feito-backup run", () => {
 
     expect(result.status).toBe(0);
     expect(result.succeeded).toBe(true);
-    expect(result.output).toContain("Não foi possível avisar o monitor (start).");
-    expect(result.output).toContain("Não foi possível avisar o monitor.");
+    expect(result.output).toContain("Could not reach the monitor (start).");
+    expect(result.output).toContain("Could not reach the monitor.");
     expect(result.output).not.toContain("token-secreto");
   });
 });

@@ -16,7 +16,7 @@ async function main() {
   const [command, flag, id, ...rest] = process.argv.slice(2);
   const tenant = entityId.safeParse(id);
   if (!command || !Object.hasOwn(commands, command) || flag !== "--tenant" || !tenant.success || rest.length) {
-    process.stderr.write("Uso: pnpm keys <kek:rewrap|dek:activate|dek:rekey> --tenant UUID\n");
+    process.stderr.write("Usage: pnpm keys <kek:rewrap|dek:activate|dek:rekey> --tenant UUID\n");
     process.exitCode = 1;
     return;
   }
@@ -42,6 +42,6 @@ async function main() {
 }
 
 main().catch(() => {
-  process.stderr.write("Não foi possível executar a manutenção de chaves.\n");
+  process.stderr.write("Could not run the key maintenance.\n");
   process.exitCode = 1;
 });

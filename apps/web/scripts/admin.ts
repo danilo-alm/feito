@@ -18,13 +18,21 @@ const commands = [
 type Command = typeof commands[number];
 const audit = pino({ base: null }, process.stderr);
 
+// Server errors are written for the app, which translates them; the operator reads English.
+const messages: Record<string, string> = {
+  NOT_FOUND: "Account not found.",
+  WEAK_PASSWORD: "The password must have 5 to 128 characters.",
+  TTY_REQUIRED: "Run the command in an interactive terminal.",
+  CANCELLED: "Operation cancelled.",
+};
+
 function usage() {
-  process.stderr.write(`Uso: pnpm admin <${commands.join(" | ")}> [--email endereço]\n`);
+  process.stderr.write(`Usage: pnpm admin <${commands.join(" | ")}> [--email address]\n`);
 }
 
 function requireTerminal() {
   if (!process.stdin.isTTY || !process.stderr.isTTY) {
-    throw new ApiError(400, "TTY_REQUIRED", "Execute o comando em um terminal interativo.");
+    throw new ApiError(400, "TTY_REQUIRED", messages.TTY_REQUIRED);
   }
 }
 
@@ -32,11 +40,11 @@ function promptPassword() {
   requireTerminal();
   const silent = new Writable({ write(_chunk, _encoding, done) { done(); } });
   const terminal = createInterface({ input: process.stdin, output: silent, terminal: true, historySize: 0 });
-  process.stderr.write("Senha provisória: ");
+  process.stderr.write("Temporary password: ");
   return new Promise<string>((resolve, reject) => {
     terminal.once("close", () => {
       process.stderr.write("\n");
-      reject(new ApiError(400, "CANCELLED", "Operação cancelada."));
+      reject(new ApiError(400, "CANCELLED", messages.CANCELLED));
     });
     terminal.once("SIGINT", () => terminal.close());
     terminal.question("", (answer) => {
@@ -83,10 +91,10 @@ async function runCommand(action: Command, email?: string) {
     if (action === "account:list") {
       // Explicit CLI output for the operator. Pino audit entries contain no email.
       for (const row of await listAccounts(store)) {
-        process.stdout.write(`${row.email}\t${row.enabled ? "ativa" : "desativada"}\t${row.createdAt.toISOString()}\n`);
+        process.stdout.write(`${row.email}\t${row.enabled ? "enabled" : "disabled"}\t${row.createdAt.toISOString()}\n`);
       }
     } else if (action === "account:create") {
-      // Idioma, fuso e nome ficam para o primeiro acesso, no próprio app.
+      // Language, time zone, and name are chosen in the app on first sign-in.
       targetId = await createAccount(store, email!, await promptPassword());
     } else {
       const password = action === "account:reset-password" ? await promptPassword() : undefined;
@@ -98,7 +106,7 @@ async function runCommand(action: Command, email?: string) {
   } catch (error) {
     const known = error instanceof ApiError;
     audit.warn({ operation: action, operator, targetRef, result: "failed", code: known ? error.code : "ADMIN_ERROR" });
-    process.stderr.write(`${known ? error.message : "Não foi possível executar o comando administrativo."}\n`);
+    process.stderr.write(`${(known && messages[error.code]) || "Could not run the admin command."}\n`);
     return 1;
   } finally {
     await close?.();
@@ -108,6 +116,6 @@ async function runCommand(action: Command, email?: string) {
 main().then((status) => {
   process.exitCode = status;
 }).catch(() => {
-  process.stderr.write("Não foi possível executar o comando administrativo.\n");
+  process.stderr.write("Could not run the admin command.\n");
   process.exitCode = 1;
 });
