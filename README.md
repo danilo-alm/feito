@@ -33,3 +33,15 @@ Run `pnpm dev:landing` from the repository root to open the landing page at [htt
 - [Brand](docs/05-brand.md)
 - [Local storage and sync](docs/06-local-first-and-sync.md)
 - [Product engine: adding fields and commands](docs/07-product-engine.md)
+
+## Contributing
+
+Read the [contributing guide](CONTRIBUTING.md) before opening an issue or a pull request. Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Report vulnerabilities privately, as described in the [security policy](SECURITY.md). Don't open a public issue.
+
+## License
+
+Feito is free software under the [GNU General Public License v3.0](LICENSE).

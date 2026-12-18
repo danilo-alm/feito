@@ -33,3 +33,15 @@ Na raiz do repositório, rode `pnpm dev:landing` e acesse a landing page em [htt
 - [Marca](docs/05-brand.md)
 - [Armazenamento local e sincronização](docs/06-local-first-and-sync.md)
 - [Motor de produto: campos e comandos novos](docs/07-product-engine.md)
+
+## Como contribuir
+
+Leia o [guia de contribuição](CONTRIBUTING.pt-br.md) antes de abrir uma issue ou um pull request. Todo mundo que participa segue o [Código de Conduta](CODE_OF_CONDUCT.pt-br.md).
+
+## Segurança
+
+Relate vulnerabilidades de forma privada, como descreve a [política de segurança](SECURITY.pt-br.md). Não abra issue pública.
+
+## Licença
+
+O Feito é software livre sob a [GNU General Public License v3.0](LICENSE).
