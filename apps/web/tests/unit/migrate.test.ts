@@ -8,7 +8,7 @@ const exec = promisify(execFile);
 describe("pnpm db:migrate", () => {
   it.each([
     ["a rejected connection", "28P01"],
-    ["an unresponsive server", "tempo limite de 10 s"],
+    ["an unresponsive server", "timed out after 10 s"],
   ])("logs the cause of %s and exits with failure", async (_, expected) => {
     const secret = "fake-migrator-password";
     let connection: Socket | undefined;
@@ -41,7 +41,7 @@ describe("pnpm db:migrate", () => {
 
       await expect(run).rejects.toMatchObject({
         code: 1,
-        stderr: expect.stringContaining(`Falha ao conectar ao PostgreSQL (${expected})`),
+        stderr: expect.stringContaining(`Failed to connect to PostgreSQL (${expected})`),
       });
       await expect(run).rejects.toMatchObject({
         stdout: expect.not.stringContaining(secret),
