@@ -102,7 +102,7 @@ printf '%s\n' "$@" "$PGSSLMODE" "$POSTGRES_MIGRATOR_PASSWORD" "$POSTGRES_APP_PAS
     const result = run();
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("Configure MIGRATION_DATABASE_URL com o host externo");
+    expect(result.stderr).toContain("Set MIGRATION_DATABASE_URL to an external host");
     expect(result.stdout).toBe("");
   });
 });

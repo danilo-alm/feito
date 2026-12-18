@@ -10,20 +10,20 @@ const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
 
 function reportFailure(stage: string, error: unknown) {
   const cause = error instanceof DrizzleQueryError ? error.cause : error;
-  let detail = "erro sem código";
+  let detail = "error without a code";
   if (cause instanceof ConfigurationError) {
-    detail = cause.message;
+    detail = `missing, invalid, or duplicated setting ${cause.setting}`;
   } else if (cause instanceof Error && cause.message === "timeout expired") {
-    detail = `tempo limite de ${connectionTimeoutMillis / 1000} s`;
+    detail = `timed out after ${connectionTimeoutMillis / 1000} s`;
   } else if (cause instanceof Error && "code" in cause && typeof cause.code === "string" && /^[A-Z0-9_]{3,48}$/.test(cause.code)) {
     detail = cause.code;
   }
-  console.error(`Falha ao ${stage} (${detail}).`);
+  console.error(`Failed to ${stage} (${detail}).`);
   process.exitCode = 1;
 }
 
 async function main() {
-  let stage = "conectar ao PostgreSQL";
+  let stage = "connect to PostgreSQL";
   const client = new Client({
     connectionString: databaseUrl("MIGRATION_DATABASE_URL"),
     connectionTimeoutMillis,
@@ -31,12 +31,12 @@ async function main() {
   client.on("error", (error) => reportFailure(stage, error));
 
   try {
-    console.log("Conectando ao PostgreSQL...");
+    console.log("Connecting to PostgreSQL...");
     await client.connect();
-    stage = "aplicar as migrações";
-    console.log("Aplicando migrações...");
+    stage = "apply the migrations";
+    console.log("Applying migrations...");
     await migrate(drizzle(client), { migrationsFolder });
-    console.log("Migrações aplicadas com sucesso.");
+    console.log("Migrations applied.");
   } catch (error) {
     reportFailure(stage, error);
   } finally {
@@ -44,4 +44,4 @@ async function main() {
   }
 }
 
-main().catch((error) => reportFailure("executar a migração", error));
+main().catch((error) => reportFailure("run the migration", error));
