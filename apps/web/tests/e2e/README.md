@@ -2,7 +2,15 @@
 
 **English** | [Português (Brasil)](README.pt-br.md)
 
-From the monorepo root, Playwright uses headless Chromium with desktop and mobile profiles. Prepare a disposable PostgreSQL instance as described in the [integration guide](../../../../docs/03-operations.md#testes), with `FEITO_ORIGIN=https://127.0.0.1:3100` in the environment file.
+From the monorepo root, Playwright uses headless Chromium with desktop and mobile profiles. Use a disposable PostgreSQL 18 and Garage, configured in a private environment file outside the checkout.
+
+```sh
+scripts/new-env.sh /private/path/feito-e2e.env --origin https://127.0.0.1:3100
+docker compose -p feito-test --env-file /private/path/feito-e2e.env up -d --wait postgres garage
+(set -a; . /private/path/feito-e2e.env; set +a; pnpm db:migrate)
+```
+
+Set other ports in `POSTGRES_PORT` and `GARAGE_PORT`, and in the URLs that use them, if a development instance already uses the defaults. Then run the suite.
 
 ```sh
 pnpm --filter @feito/web exec playwright install --only-shell chromium

@@ -2,7 +2,15 @@
 
 [English](README.md) | **Português (Brasil)**
 
-A partir da raiz do monorepo, o Playwright usa o Chromium headless nos perfis desktop e celular. Prepare um PostgreSQL descartável, conforme o [guia de integração](../../../../docs/03-operations.md#testes), com `FEITO_ORIGIN=https://127.0.0.1:3100` no arquivo de ambiente.
+A partir da raiz do monorepo, o Playwright usa o Chromium headless nos perfis desktop e celular. Use um PostgreSQL 18 e um Garage descartáveis, configurados num arquivo de ambiente privado, fora do checkout.
+
+```sh
+scripts/new-env.sh /caminho/privado/feito-e2e.env --origin https://127.0.0.1:3100
+docker compose -p feito-test --env-file /caminho/privado/feito-e2e.env up -d --wait postgres garage
+(set -a; . /caminho/privado/feito-e2e.env; set +a; pnpm db:migrate)
+```
+
+Se uma instância de desenvolvimento já usa as portas padrão, defina outras em `POSTGRES_PORT` e `GARAGE_PORT`, e nas URLs que as usam. Depois, rode a suíte.
 
 ```sh
 pnpm --filter @feito/web exec playwright install --only-shell chromium

@@ -9,7 +9,7 @@
 # O Next.js e o PostgreSQL não publicam portas no host.
 # O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
 # O backup no R2 é opcional: COMPOSE_PROFILES=backup no arquivo de ambiente sobe o serviço `backup`.
-# Métricas para um Prometheus no mesmo host: COMPOSE_PROFILES=metrics (docs/03-operations.md).
+# Métricas para um Prometheus no mesmo host: COMPOSE_PROFILES=metrics (apps/web/README.md#metrics).
 # As imagens latest são a release mais nova: a estável, ou a beta enquanto não houver estável.
 # FEITO_VERSION fixa uma versão publicada (0.14.0-beta). A tag main segue a branch main.
 name: feito

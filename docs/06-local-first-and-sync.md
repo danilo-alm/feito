@@ -6,7 +6,7 @@ O navegador e o desktop trabalham sobre uma cópia local em SQLite e sincronizam
 
 | Cliente | Banco | Proteção | Código |
 | --- | --- | --- | --- |
-| Navegador | SQLite WASM (`@sqlite.org/sqlite-wasm`) em `/feito.sqlite3` no OPFS, aberto por um `DedicatedWorker` | A do perfil do navegador. A criptografia de envelope continua só no PostgreSQL. | [browser/sqlite](../apps/web/src/browser/sqlite), [workspace.ts](../apps/web/src/browser/workspace.ts), [client.ts](../apps/web/src/browser/client.ts) |
+| Navegador | SQLite WASM (`@sqlite.org/sqlite-wasm`) em `/feito.sqlite3` no OPFS, aberto por um `DedicatedWorker` | A do perfil do navegador. A criptografia de envelope continua só no PostgreSQL. | [browser/sqlite](../apps/web/src/browser/sqlite), [workspace.ts](../packages/ui/src/client/workspace.ts), [client.ts](../apps/web/src/browser/client.ts) |
 | Desktop | SQLCipher em `feito-workspace.sqlite3` | Chave derivada com HKDF da chave guardada no cofre do sistema. Dados de produto e sessões ficam na mesma base. | [relational.rs](../apps/desktop/src-tauri/src/workspace/relational.rs), [workspace.rs](../apps/desktop/src-tauri/src/workspace.rs), [desktop.ts](../apps/desktop/src/data/desktop.ts), [native.ts](../apps/desktop/src/data/native.ts) |
 
 Os dois usam o mesmo esquema e as mesmas consultas, em [packages/core/sqlite](../packages/core/sqlite):

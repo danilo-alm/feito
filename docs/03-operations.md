@@ -277,77 +277,17 @@ Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no b
 | `GARAGE_BACKUP_ACCESS_KEY`, `GARAGE_BACKUP_SECRET_KEY` | geradas pelo `new-env.sh` | Chave de leitura do Garage. |
 | `POSTGRES_BACKUP_PASSWORD` | gerada pelo `new-env.sh` | Senha de `feito_backup`. |
 | `BACKUP_TIME`, `BACKUP_TZ` | `03:00`, `UTC` | Horário diário, no fuso IANA indicado, como `America/Sao_Paulo`. |
-| `BACKUP_PING_URL` | | Opcional. URL de um monitor externo que o backup avisa a cada execução. Veja [Acompanhar](#acompanhar). |
+| `BACKUP_PING_URL` | | Opcional. URL de um monitor externo que o backup avisa a cada execução. Veja [Acompanhar](../apps/web/README.pt-br.md#acompanhar). |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY` | `7`, `4`, `2` | Snapshots do banco mantidos: os dos últimos 7 dias, um por semana nas últimas 4 semanas e o último de cada um dos 2 meses mais recentes. O Restic conta o mês corrente, então `2` mantém o fim do mês anterior, e o snapshot mais antigo tem no máximo 31 dias. |
 
-#### Ativar
+O passo a passo para [ativar](../apps/web/README.pt-br.md#ativar), [acompanhar](../apps/web/README.pt-br.md#acompanhar) e [restaurar](../apps/web/README.pt-br.md#restaurar) está no guia de instalação web, que é a referência para quem instala. Ao mudar o backup, atualize-o lá, em inglês e em português.
 
-1. No painel da Cloudflare, crie um bucket R2, por exemplo `feito-backup`. Em **Settings → Object lifecycle rules**, acrescente uma regra que apague os objetos com prefixo `attachments/deleted/` depois de 45 dias. O prazo conta a partir da exclusão e precisa passar da idade do snapshot mais antigo, 31 dias com a retenção padrão: esse snapshot ainda cita os anexos excluídos depois dele. Se aumentar a retenção, aumente a regra na mesma medida.
-2. Em **R2 → Manage API tokens**, crie um token com **Object Read & Write** restrito a esse bucket. Copie o Access Key ID e o Secret Access Key. A URL do bucket fica em **Settings** do bucket, em **S3 API**.
-3. Acrescente ao arquivo de ambiente `COMPOSE_PROFILES=backup` e preencha `BACKUP_S3_URL`, `BACKUP_S3_ACCESS_KEY` e `BACKUP_S3_SECRET_KEY`. Guarde `RESTIC_PASSWORD` junto das KEKs, fora do host.
-4. Registre no Garage a chave de leitura do backup. As chaves ficam nos metadados do Garage: repita este passo depois de restaurar em volumes novos.
+Detalhes que o guia não cobre:
 
-   ```sh
-   set -a; . "$FEITO_ENV"; set +a
-   FEITO_COMPOSE=(-f compose.prod.yaml)
-   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec garage \
-     /garage key import --yes -n backup "$GARAGE_BACKUP_ACCESS_KEY" "$GARAGE_BACKUP_SECRET_KEY"
-   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec garage \
-     /garage bucket allow --read feito-attachments --key backup
-   ```
-
-5. Suba os serviços. O primeiro backup começa assim que o serviço inicia; os seguintes seguem `BACKUP_TIME`.
-
-   ```sh
-   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" up -d --wait --remove-orphans
-   docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" logs -f backup
-   ```
-
-Com o Tunnel, troque `compose.prod.yaml` por `compose.prod.tunnel.yaml`, como nos outros comandos.
-
-#### Acompanhar
-
-O healthcheck do serviço fica `unhealthy` quando o último backup concluído tem mais de 26 horas; `docker compose ps` mostra o estado. Uma falha aparece no log e é repetida no próximo horário. Para executar ou consultar agora, use o contêiner em execução, que impede dois backups ao mesmo tempo:
-
-```sh
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup run
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup snapshots
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" exec backup feito-backup check
-```
-
-O healthcheck só aparece no próprio host. Para receber um alerta quando o backup falhar ou deixar de rodar, crie um monitor no [healthchecks.io](https://healthchecks.io/) ou um monitor **Push** no Uptime Kuma e preencha `BACKUP_PING_URL` com a URL dele; depois, recrie o serviço com `up -d`. Cada `run`, o diário e o manual, avisa o monitor:
-
-- Com uma URL sem query string, como `https://hc-ping.com/<uuid>`, o início vai para `<url>/start`, o sucesso para `<url>` e a falha para `<url>/fail`, no formato do healthchecks.io.
-- Com uma URL com query string, como o push do Uptime Kuma (`https://kuma.exemplo/api/push/<token>?status=up&msg=OK`), só o sucesso é enviado; o monitor alerta quando o aviso não chega no intervalo configurado. Use um intervalo um pouco maior que 24 horas.
-
-O aviso tem 10 segundos por tentativa e até duas novas tentativas. Se o monitor estiver fora do ar, o backup segue e o log registra só que o aviso falhou: a URL carrega o token do monitor e não aparece no log.
-
-O R2 não cobra a transferência de saída, e os primeiros 10 GB armazenados por mês são gratuitos. [Preços do R2](https://developers.cloudflare.com/r2/pricing/)
-
-O token do R2 fica no host. Quem obtiver o host pode apagar o bucket. Para se proteger disso, mantenha também uma cópia que o host não alcance.
-
-#### Restaurar
-
-A restauração parte de uma instalação com volumes vazios, antes do primeiro `up`, e usa o mesmo arquivo de ambiente, com as KEKs da época do snapshot. O serviço `backup-restore`, do perfil `restore`, usa o superusuário do bootstrap e a chave de escrita do app. Ele recusa um banco que já tenha tabelas do Feito ou um bucket de anexos com objetos.
-
-```sh
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" run --rm backup-restore snapshots
-docker compose "${FEITO_COMPOSE[@]}" --env-file "$FEITO_ENV" run --rm backup-restore restore latest
-```
-
-Em vez de `latest`, informe o ID de um snapshot da lista. O comando:
-
-1. Cria as roles de manutenção e restaura o dump numa única transação, preservando as permissões.
-2. Apaga as sessões restauradas: todos entram de novo.
-3. Copia `attachments/current/` e as pastas `attachments/deleted/` do dia do snapshot em diante. Objetos excluídos antes do snapshot não voltam. Objetos que sobram ficam no Garage sem uso, e a limpeza não os conhece.
-
-Depois:
-
-1. Repita o passo 4 de [Ativar](#ativar) e suba com `up -d --wait`. A migração só aplica o que o snapshot ainda não tinha.
-2. Confirme login, leitura e gravação antes de abrir o acesso. Se o snapshot reverteu contadores de cifragem, abra uma versão nova de KEK e ative uma nova DEK para cada tenant **antes de retomar escritas**, como em [Rotação local](#rotação-local).
-3. Um anexo criado e excluído nos poucos segundos entre o dump e o espelhamento fica na lista sem o arquivo e responde `503` ao abrir.
-
-Em `revision` e em `single-process`, reinicie o app depois de restaurar, como descrito no [cache de leituras](#cache-interno-de-leituras-do-produto).
+- O aviso de `BACKUP_PING_URL` tem 10 segundos por tentativa e até duas novas tentativas. Se o monitor estiver fora do ar, o backup segue e o log registra só que o aviso falhou: a URL carrega o token do monitor e não aparece no log.
+- O healthchecks.io recebe o início em `<url>/start`, o sucesso em `<url>` e a falha em `<url>/fail`.
+- A restauração cria as roles de manutenção, restaura o dump numa única transação preservando as permissões, apaga as sessões e copia `attachments/current/` e as pastas `attachments/deleted/` do dia do snapshot em diante. Objetos excluídos antes do snapshot não voltam, e os que sobram ficam no Garage sem uso, fora do alcance da limpeza.
+- Se o snapshot reverteu contadores de cifragem, abra uma versão nova de KEK e ative uma nova DEK para cada tenant antes de retomar escritas. Em `revision` e em `single-process`, reinicie o app depois de restaurar, como descrito no [cache de leituras](#cache-interno-de-leituras-do-produto).
 
 #### Atualizar uma instalação existente
 
@@ -390,7 +330,7 @@ pnpm keys dek:activate --tenant "$TENANT_ID"
 pnpm keys dek:rekey --tenant "$TENANT_ID"
 ```
 
-`kek:rewrap` reencapsula as DEKs em lotes, preservando os payloads. `dek:activate` cria uma versão nova a cada execução bem-sucedida. `dek:rekey` recifra os registros com a versão ativa e preserva IDs e revisões. Execute novamente `kek:rewrap` ou `dek:rekey` para retomar lotes interrompidos. Mantenha as KEKs necessárias aos snapshots retidos na custódia de backup.
+`kek:rewrap` reencapsula as DEKs em lotes, preservando os payloads. `dek:activate` cria uma versão nova a cada execução bem-sucedida. `dek:rekey` recifra os registros com a versão ativa e preserva IDs e revisões. Execute novamente `kek:rewrap` ou `dek:rekey` para retomar lotes interrompidos. Mantenha as KEKs necessárias aos snapshots retidos na custódia de backup. O passo a passo numa instalação com Docker está em [Rotação de chaves](../apps/web/README.pt-br.md#rotação-de-chaves).
 
 ## Métricas para o Prometheus
 
@@ -402,19 +342,7 @@ O app publica `/metrics` na porta `9464`, o Caddy em `:2020` e o Garage em `:390
 | `postgres-exporter` | Conexões, transações, tamanho do banco e estatísticas das tabelas, com o papel `feito_monitoring`. |
 | `metrics-role` | Cria `feito_monitoring` com `pg_monitor` (estatísticas, sem ler as tabelas) e sincroniza a senha a cada subida, com o superusuário do bootstrap. |
 
-### Ativar
-
-1. Crie no host a rede que o Prometheus também usa, se ainda não existir: `docker network create metrics`. Outro nome vai em `FEITO_METRICS_NETWORK`.
-2. Acrescente `metrics` a `COMPOSE_PROFILES` (por exemplo `COMPOSE_PROFILES=backup,metrics`) e defina `POSTGRES_MONITORING_PASSWORD` (`openssl rand -hex 32`). O `scripts/new-env.sh` já gera a senha.
-3. Suba o Compose. No Prometheus, um job por caminho, todos no alvo `feito-metrics:9100`:
-
-```yaml
-- job_name: feito-app
-  metrics_path: /app
-  static_configs: [{ targets: ["feito-metrics:9100"] }]
-```
-
-Repita com `/caddy`, `/garage` e `/postgres`. O `compose.prod.tunnel.yaml` não tem Caddy nem o perfil `metrics`.
+O passo a passo para ativar está no [guia de instalação web](../apps/web/README.pt-br.md#métricas). O `compose.prod.tunnel.yaml` não tem Caddy nem o perfil `metrics`.
 
 ### Métricas do app
 
