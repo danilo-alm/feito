@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Animated, Easing } from "react-native";
+import Reanimated, { type SharedValue, useAnimatedProps, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { G, parse, SvgAst, type XmlAST } from "react-native-svg";
 import type { Mascot } from "@feito/ui/client/ambience";
 import type { MascotMood } from "@feito/ui/client/mascot-motion";
-import { mascotMotions, mascotPart } from "@feito/ui/client/mascot-poses";
+import { mascotMatrix, mascotMotions, mascotPose } from "@feito/ui/client/mascot-poses";
 import { accessoryArt, dressRig, MASCOT_MOOD_EFFECTS, MASCOT_RIG } from "@feito/ui/client/mascot-art";
 import { seasonalAccessory } from "@feito/ui/client/seasonal";
 import { useApp } from "../app-context";
@@ -87,7 +88,10 @@ export function useMascotAccessory(species: Mascot) {
   return accessory ? accessoryArt(accessory, species) : "";
 }
 
-const AnimationTime = createContext<{ time: number; blink: number } | null>(null);
+/** Milliseconds into the mood and on the blink clock, written on the UI thread; `null` while the figure stands still. */
+type AnimationClock = { time: SharedValue<number | null>; blink: SharedValue<number | null> };
+const AnimationTime = createContext<AnimationClock | null>(null);
+const AnimatedG = Reanimated.createAnimatedComponent(G);
 
 const ORIGINS: Record<string, readonly [number, number]> = {
   "mc-body": [40, 73], "mc-legL": [32, 63], "mc-legR": [48, 63],
@@ -120,10 +124,19 @@ function attachMotion(node: XmlAST, motions: ReturnType<typeof mascotMotions>, p
   }
   if (!motion || !origin) return;
   const Tag = node.Tag;
+  const blink = part === "mc-blink";
+  const still = mascotPose(motion, null, delay);
+  const stillProps = { transform: mascotMatrix(still, origin), opacity: still.opacity };
   node.Tag = function MovingPart(props) {
-    const animation = useContext(AnimationTime);
-    const elapsed = !animation ? null : part === "mc-blink" ? animation.blink : animation.time;
-    return <G {...mascotPart(motion, origin, elapsed, delay)}><Tag {...props} /></G>;
+    const clock = useContext(AnimationTime);
+    // The pose is worked out on the UI thread each frame and goes straight to the native SVG (`matrix` is what
+    // react-native-svg sends for `transform`), so the drawing never renders again while it moves.
+    const animatedProps = useAnimatedProps(() => {
+      const elapsed = !clock ? null : blink ? clock.blink.value : clock.time.value;
+      const pose = mascotPose(motion, elapsed, delay);
+      return { matrix: mascotMatrix(pose, origin), opacity: pose.opacity };
+    });
+    return <AnimatedG {...stillProps} animatedProps={animatedProps}><Tag {...props} /></AnimatedG>;
   };
 }
 
@@ -141,25 +154,32 @@ function FigureArt({ species, mood, accessory, size }: { species: Mascot; mood: 
   return <SvgAst ast={ast} override={{ width: size + 2 * margin, height: size + 2 * margin, style: { margin: -margin } }} />;
 }
 
+/** Moves the figure from the UI thread, about 33 times a second, as long as it runs. */
 function MotionClock({ running, children }: { running: boolean; children: React.ReactNode }) {
-  const [elapsed, setElapsed] = useState({ time: 0, blink: performance.now() });
+  const time = useSharedValue<number | null>(null);
+  const blink = useSharedValue<number | null>(null);
+  const start = useSharedValue(-1);
+  const previous = useSharedValue(-Infinity);
+  const clock = useMemo(() => ({ time, blink }), [time, blink]);
+  const frames = useFrameCallback(({ timestamp }) => {
+    if (start.value < 0) start.value = timestamp;
+    if (timestamp - previous.value < 30) return;
+    previous.value = timestamp;
+    time.value = timestamp - start.value;
+    blink.value = timestamp;
+  }, false);
   useEffect(() => {
     if (!running) return;
-    const start = performance.now();
-    let frame = 0;
-    let previous = -Infinity;
-    const tick = (now: number) => {
-      if (now - previous >= 30) {
-        const clock = performance.now();
-        setElapsed({ time: Math.max(0, clock - start), blink: clock });
-        previous = now;
-      }
-      frame = requestAnimationFrame(tick);
+    start.value = -1;
+    previous.value = -Infinity;
+    frames.setActive(true);
+    return () => {
+      frames.setActive(false);
+      time.value = null;
+      blink.value = null;
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [running]);
-  return <AnimationTime.Provider value={running ? elapsed : null}>{children}</AnimationTime.Provider>;
+  }, [running, frames, start, previous, time, blink]);
+  return <AnimationTime.Provider value={clock}>{children}</AnimationTime.Provider>;
 }
 
 /** A mascot in the shared drawing, with motion on the screen and still previews in settings. */
