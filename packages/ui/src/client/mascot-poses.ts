@@ -116,37 +116,63 @@ export function mascotMotions(species: Mascot, mood: MascotMood): Record<string,
   return motions;
 }
 
-const mix = (a: number, b: number, time: number) => Math.round((a + (b - a) * time) * 1000) / 1000;
+function mix(a: number, b: number, time: number) {
+  "worklet";
+  return Math.round((a + (b - a) * time) * 1000) / 1000;
+}
 
-export function mascotPart(motion: Motion, origin: readonly [number, number], elapsed: number | null, delay = 0): { transform?: string; opacity?: number } {
+/** How far a part has moved from where the drawing puts it, in viewBox units and degrees. */
+export type MascotPose = { x: number; y: number; turn: number; sx: number; sy: number; opacity: number };
+
+/**
+ * The pose of a part `elapsed` ms into its mood (`null` for a still figure). A worklet, so the phone can run it on the
+ * UI thread each frame without rendering React.
+ */
+export function mascotPose(motion: Motion, elapsed: number | null, delay = 0): MascotPose {
+  "worklet";
+  const rest = { x: 0, y: 0, turn: 0, sx: 1, sy: 1, opacity: 1 };
   const { frames, duration, repeats = 1, hold, linear } = motion;
   let start: Frame = frames[0]!;
   let end = start;
   let time = 0;
   if (duration) {
-    if (elapsed === null) return {};
+    if (elapsed === null) return rest;
     const active = elapsed - (motion.delay ?? 0) - delay;
-    if (active < 0 && !hold) return frames[0]?.[1]?.opacity === 0 ? { opacity: 0 } : {};
-    if (active >= duration * repeats && !hold) return {};
+    if (active < 0 && !hold) return frames[0]?.[1]?.opacity === 0 ? { ...rest, opacity: 0 } : rest;
+    if (active >= duration * repeats && !hold) return rest;
     const phase = active >= duration * repeats ? 1 : Math.max(0, active) % duration / duration;
-    const next = frames.findIndex(([at]) => at >= phase);
+    let next = 0;
+    while (next < frames.length - 1 && frames[next]![0] < phase) next += 1;
     start = frames[Math.max(0, next - 1)]!;
     end = frames[next]!;
     const fraction = end[0] === start[0] ? 0 : (phase - start[0]) / (end[0] - start[0]);
     time = linear ? fraction : (1 - Math.cos(Math.PI * fraction)) / 2;
   }
-  const [left, top] = origin;
   const a = start[1];
   const b = end[1];
-  const x = mix(a?.x ?? 0, b?.x ?? 0, time);
-  const y = mix(a?.y ?? 0, b?.y ?? 0, time);
-  const turn = mix(a?.turn ?? 0, b?.turn ?? 0, time);
-  const sx = mix(a?.sx ?? 1, b?.sx ?? 1, time);
-  const sy = mix(a?.sy ?? 1, b?.sy ?? 1, time);
-  const opacity = mix(a?.opacity ?? 1, b?.opacity ?? 1, time);
   return {
-    transform: x || y || turn || sx !== 1 || sy !== 1
-      ? `translate(${x + left} ${y + top}) rotate(${turn}) scale(${sx} ${sy}) translate(${-left} ${-top})` : undefined,
-    opacity: opacity === 1 ? undefined : opacity,
+    x: mix(a?.x ?? 0, b?.x ?? 0, time),
+    y: mix(a?.y ?? 0, b?.y ?? 0, time),
+    turn: mix(a?.turn ?? 0, b?.turn ?? 0, time),
+    sx: mix(a?.sx ?? 1, b?.sx ?? 1, time),
+    sy: mix(a?.sy ?? 1, b?.sy ?? 1, time),
+    opacity: mix(a?.opacity ?? 1, b?.opacity ?? 1, time),
   };
+}
+
+/**
+ * The pose as an SVG matrix `[a, b, c, d, e, f]` turning and scaling around `origin`, as the CSS transform-origin on
+ * the web: translate(x + left, y + top) rotate(turn) scale(sx, sy) translate(-left, -top).
+ */
+export function mascotMatrix(pose: MascotPose, origin: readonly [number, number]): [number, number, number, number, number, number] {
+  "worklet";
+  const [left, top] = origin;
+  const angle = (pose.turn * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const a = cos * pose.sx;
+  const b = sin * pose.sx;
+  const c = -sin * pose.sy;
+  const d = cos * pose.sy;
+  return [a, b, c, d, pose.x + left - a * left - c * top, pose.y + top - b * left - d * top];
 }
