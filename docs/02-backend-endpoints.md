@@ -602,7 +602,7 @@ type ImportPreview = {
 
 #### Importação de outros apps
 
-Diferente da restauração, é **aditiva**: cria projetos novos em qualquer conta ou, com `projectId`, acrescenta tarefas e seções ao fim de um projeto existente, sem alterar os dados existentes. Na interface, fica em Ajustes → Importar e em “Importar…” nos menus do projeto (cabeçalho e barra lateral). As fontes ficam em [`src/domain/import-sources.ts`](../src/domain/import-sources.ts) (metadados para a interface) e [`src/server/importers`](../src/server/importers) (um parser por fonte que produz um plano neutro de projetos, seções, tarefas, subtarefas e etiquetas). Hoje a única fonte é `todoist`.
+Diferente da restauração, é **aditiva**: cria projetos novos em qualquer conta ou, com `projectId`, acrescenta tarefas e seções ao fim de um projeto existente, sem alterar os dados existentes. Na interface, fica em Ajustes → Importar e em “Importar…” nos menus do projeto (cabeçalho e barra lateral). As fontes ficam em [`src/domain/import-sources.ts`](../packages/core/src/domain/import-sources.ts) (metadados para a interface) e [`src/server/importers`](../apps/web/src/server/importers) (um parser por fonte que produz um plano neutro de projetos, seções, tarefas, subtarefas e etiquetas). Hoje a única fonte é `todoist`.
 
 | Método e rota | Entrada | Resposta |
 | --- | --- | --- |
@@ -627,7 +627,7 @@ type SourceImportPreview = {
 - Etiquetas são reaproveitadas pelo nome normalizado; as que faltam são criadas.
 - Com `projectId`, todos os arquivos vão para esse projeto: tarefas soltas depois das raízes existentes e seções depois das existentes. `counts.projects` é `0` e o layout do arquivo é ignorado. Na Caixa de entrada, as seções são desfeitas, com aviso.
 
-**Todoist.** Cada CSV de projeto (Projeto → Importar e exportar → Exportar como CSV) vira um projeto com o nome do arquivo. O formato oficial está na [central de ajuda do Todoist](https://www.todoist.com/help/articles/import-or-export-a-project-as-a-CSV-file-in-todoist-YC8YvN); exemplos reais em [`tests/fixtures/todoist`](../tests/fixtures/todoist).
+**Todoist.** Cada CSV de projeto (Projeto → Importar e exportar → Exportar como CSV) vira um projeto com o nome do arquivo. O formato oficial está na [central de ajuda do Todoist](https://www.todoist.com/help/articles/import-or-export-a-project-as-a-CSV-file-in-todoist-YC8YvN); exemplos reais em [`tests/fixtures/todoist`](../apps/web/tests/fixtures/todoist).
 
 | CSV do Todoist | No Feito |
 | --- | --- |

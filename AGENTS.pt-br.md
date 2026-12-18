@@ -4,7 +4,7 @@
 
 ## Projeto
 
-O Feito é um aplicativo web de tarefas pessoais para auto-hospedagem. A interface segue o idioma do navegador ou do sistema e usa inglês quando ele não é oferecido. Ela reúne Caixa de entrada, Hoje, Em breve, projetos em Lista e Painel, subtarefas, etiquetas, busca, recorrência e importação e exportação. O cadastro é fechado e cada conta tem seu próprio tenant no banco.
+O Feito é um aplicativo web de tarefas pessoais para auto-hospedagem. A interface segue o idioma do navegador ou do sistema e usa inglês quando ele não é oferecido. Ela reúne Caixa de entrada, Hoje, Em breve, projetos em Lista, Painel, Calendário e Tabela, subtarefas, etiquetas, busca, recorrência e importação e exportação. O cadastro é fechado e cada conta tem seu próprio tenant no banco.
 
 O monorepo reúne o web em [apps/web](apps/web), o desktop Tauri em [apps/desktop](apps/desktop) e o app mobile Expo/React Native em [apps/mobile](apps/mobile). O desktop e o mobile funcionam com um espaço local ou sincronizam com uma instalação Feito por HTTPS. Os pacotes [@feito/core](packages/core) e [@feito/ui](packages/ui) são a fonte comum dos três apps. Leia o [AGENTS.md do desktop](apps/desktop/AGENTS.pt-br.md) ao trabalhar em Tauri ou nos espaços, e o [AGENTS.md do mobile](apps/mobile/AGENTS.pt-br.md) ao trabalhar em Expo/React Native. A landing page pública, em [apps/landing](apps/landing), é estática e usa as telas do desktop na demo.
 
@@ -23,7 +23,7 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 
 - Antes de editar, siga o fluxo desde a tela ou rota até a implementação e os testes. Reaproveite os componentes, regras e contratos existentes. Quando a documentação histórica divergir da implementação, confirme o comportamento atual no código e nos testes.
 - Mantenha a mudança no escopo pedido e preserve alterações já presentes no checkout. Prefira código simples, tipos precisos e nomes claros. Justifique dependências novas com uma necessidade concreta.
-- O Feito está em beta e só o mantenedor usa. Não acrescente precauções para instalações, versões ou clientes antigos sem perguntar antes: camadas de compatibilidade, fallbacks, leitura de formatos antigos ou recursos opcionais ou desligados por padrão para que configurações anteriores continuem funcionando. Implemente para a versão atual e diga o que precisa mudar na instalação existente. Isso também vale para o desktop e prevalece sobre outras orientações de compatibilidade. Não autoriza perder dados já gravados: migre-os ou pergunte antes de descartá-los.
+- Nunca perca dados gravados quando um formato ou esquema mudar: migre-os ou pergunte antes de descartá-los.
 - Quando alterar um contrato, ajuste os tipos, os chamadores, os testes e a documentação correspondente.
 - As regras de produto rodam no servidor (PostgreSQL) e nos clientes (SQLite) pelo mesmo `ProductPort`. Antes de acrescentar um campo de tarefa ou um comando, leia o [guia do motor de produto](docs/07-product-engine.md): ele lista cada lugar que precisa mudar, inclusive as consultas SQLite, a lista de migrações do desktop, a fila de sincronização e o teste de mutações por escopo.
 - Ao alterar módulos compartilhados, confira os adaptadores e testes de web, desktop e mobile. As dependências seguem de `apps/web`, `apps/desktop` e `apps/mobile` para `@feito/ui` e `@feito/core`, e de `@feito/ui` para `@feito/core`. A navegação, a persistência, o armazenamento do aparelho e a geração de IDs entram pelos adaptadores. Confirme as rotas `/api/v1/desktop-sync` e `/api/v1/product-events` e as migrações ao validar uma instalação integrada.
@@ -72,10 +72,6 @@ Use **Node.js 24**, **pnpm 10** e **PostgreSQL 18**. O app usa Next.js App Route
 - O [workflow desktop](.github/workflows/desktop.yml) verifica TypeScript e Rust em seis alvos. Pushes de tags `vX.Y.Z` e execuções manuais geram os 11 instaladores e os guardam nos artefatos da execução. Pushes dessas tags também publicam os instaladores no GitHub Releases após a matriz passar, junto com os pacotes de atualização assinados e o `latest.json` que o atualizador do app lê da release fixa `updater`. [Matriz de instaladores](apps/desktop/README.pt-br.md#ci-e-releases)
 - O [workflow da landing](.github/workflows/landing.yml) gera [apps/landing](apps/landing/README.md) numa imagem própria, `feito-landing` (Caddy com a página estática), confere a build em pull requests e, em pushes para `main`, publica no GHCR e aplica no servidor por SSH, em `getfeito.app`. Ele só roda quando mudam a landing ou as telas que ela mostra, e captura as fotos do app. A própria página lê do GitHub, ao abrir, a última versão estável ou, sem nenhuma, a última beta, então uma release não exige nova build.
 - Os dois workflows verificam pull requests e pushes para a `main`, inclusive alterações nos pacotes compartilhados. Para uma release oficial, ambos usam a mesma tag, que deve corresponder à versão em `apps/desktop/src-tauri/tauri.conf.json`. [Instruções de release](docs/03-operations.md#releases)
-
-## Skills
-
-As skills dos agentes ficam em [.agents/skills](.agents/skills), no formato aberto [Agent Skills](https://agentskills.io), com `.claude/skills` como link simbólico para o Claude Code. Quando o usuário pedir uma release nova, siga a [skill de release](.agents/skills/release/SKILL.md).
 
 ## Testes
 

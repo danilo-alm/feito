@@ -41,29 +41,133 @@ Registration is closed, so accounts are created from the command line. The comma
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:create --email you@example.org
 ```
 
+The other account commands run the same way: `account:list` takes no option, and `account:reset-password`, `account:revoke-sessions`, `account:disable`, and `account:enable` take `--email`.
+
 Then open the configured address in your browser.
 
 ## Using it in the browser
 
-On the **Sign in** screen, sign in to your account or choose **Use in this browser without an account**, a separate workspace stored only in this browser. The browser keeps a copy of your tasks and pending changes, which sync when the connection returns. Once **Settings → Offline access** shows that preparation is complete, Feito opens without a connection. **Sign out** deletes that account's copy from the browser.
+On the **Sign in** screen, sign in to your account or choose **Use in this browser without an account**, a separate workspace stored only in this browser. The browser keeps a copy of your tasks and pending changes, which sync when the connection returns. Once **Account → Offline access**, in the menu under your name, shows that preparation is complete, Feito opens without a connection. **Sign out** deletes that account's copy from the browser.
 
-The interface follows your browser's language, falling back to English; change it in **Settings → Appearance → Language**. Task descriptions support Markdown. Use **Settings → Data** to export a backup of the open workspace.
+The interface follows your browser's language, falling back to English; change it in **Settings → General → Language**. Task descriptions support Markdown. Use **Account → Data in this space** to export a backup of the open workspace.
+
+Assistants such as Claude Code, Claude Desktop, and Codex can read and update your tasks through MCP. Create and revoke their access keys in **Settings → MCP**.
 
 ## Attachments
 
 Attachments are stored encrypted in a [Garage](https://garagehq.deuxfleurs.fr/) container reachable only from the internal network. `new-env.sh` already writes its credentials. Each file can have up to 50 MiB by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
 
-Attachments are not part of the JSON backup, offline copies, or desktop sync. The server backup below covers them.
+The JSON backup you export from the app doesn't include attachments. The server backup below does.
 
 ## Server backup
 
-The optional `backup` service copies the whole database, covering every account, and all attachments to a Cloudflare R2 bucket once a day. The database dump goes to an encrypted Restic repository, and the attachments, already encrypted by the app, are mirrored as they are. Restoring brings back the whole installation, never a single account. To turn it on, create the bucket and an R2 token, add `COMPOSE_PROFILES=backup` and the `BACKUP_S3_*` variables to the environment file, and follow [Backup on Cloudflare R2](../../docs/03-operations.md#backup-no-cloudflare-r2). That section also covers restoring and upgrading an existing installation.
+The optional `backup` service copies the whole database, covering every account, and all attachments to a Cloudflare R2 bucket once a day. The database dump goes to an encrypted Restic repository, and the attachments, already encrypted by the app, are mirrored as they are. Restoring brings back the whole installation, never a single account.
 
-To collect metrics with a Prometheus on the same host, add `metrics` to `COMPOSE_PROFILES` and follow [Metrics for Prometheus](../../docs/03-operations.md#métricas-para-o-prometheus).
+The backup holds identities, password hashes, and wrapped data keys, but not the keys that open them. Keep the environment file, with its `DATA_KEK_*` keys and `RESTIC_PASSWORD`, outside this host and outside the backup bucket: without them, the backup cannot be decrypted.
+
+### Turn it on
+
+1. In the Cloudflare dashboard, create an R2 bucket, for example `feito-backup`. Under **Settings → Object lifecycle rules**, add a rule that deletes objects with the `attachments/deleted/` prefix after 45 days. The period counts from the deletion and must be longer than the age of the oldest snapshot, 31 days with the default retention, because that snapshot still refers to attachments deleted after it. If you increase the retention, increase the rule by the same amount.
+2. Under **R2 → Manage API tokens**, create a token with **Object Read & Write** limited to that bucket. Copy the Access Key ID and the Secret Access Key. The bucket URL is in the bucket's **Settings**, under **S3 API**.
+3. In the environment file, add `COMPOSE_PROFILES=backup` and fill in `BACKUP_S3_URL`, `BACKUP_S3_ACCESS_KEY`, and `BACKUP_S3_SECRET_KEY`.
+4. Register the backup's read-only key in Garage. Garage keeps keys in its own metadata, so repeat this step after restoring into new volumes.
+
+   ```sh
+   set -a; . ~/.config/feito/feito.env; set +a
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec garage \
+     /garage key import --yes -n backup "$GARAGE_BACKUP_ACCESS_KEY" "$GARAGE_BACKUP_SECRET_KEY"
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec garage \
+     /garage bucket allow --read feito-attachments --key backup
+   ```
+
+5. Start the services. The first backup runs as soon as the service starts, and the following ones at `BACKUP_TIME` (`03:00` UTC by default; set `BACKUP_TZ` to use another time zone).
+
+   ```sh
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env up -d --wait --remove-orphans
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env logs -f backup
+   ```
+
+By default, it keeps 7 daily, 4 weekly, and 2 monthly snapshots (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`). R2 doesn't charge for data transfer out, and the first 10 GB stored each month are free ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)). The R2 token stays on the host, so whoever takes over the host can erase the bucket: to guard against that, also keep a copy the host cannot reach.
+
+### Check it
+
+The service turns `unhealthy` when the last finished backup is more than 26 hours old, which `docker compose ps` shows. A failure appears in the log and is retried at the next scheduled time. To run or inspect a backup now:
+
+```sh
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup run
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup snapshots
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup check
+```
+
+To be warned when a backup fails or stops running, create a monitor on [healthchecks.io](https://healthchecks.io/) or a **Push** monitor in Uptime Kuma, set `BACKUP_PING_URL` to its URL, and run `up -d` again. A URL without a query string follows the healthchecks.io format, with `/start` and `/fail`. A URL with a query string, such as the Uptime Kuma one, is only called on success, so set the monitor's interval slightly above 24 hours.
+
+### Restore
+
+Restoring starts from an installation with empty volumes, before the first `up`, and uses the same environment file, with the keys in use when the snapshot was made. It refuses a database that already has Feito tables or an attachment bucket that has objects.
+
+```sh
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm backup-restore snapshots
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm backup-restore restore latest
+```
+
+Instead of `latest`, you can give the ID of a snapshot from the list. The command restores the database and the attachments and ends every session, so everyone signs in again. Then:
+
+1. Repeat step 4 of [Turn it on](#turn-it-on) and run `up -d --wait`.
+2. Confirm that you can sign in, read, and write before opening access. If the snapshot is older than data written afterwards with the same keys, [rotate the keys](#key-rotation) **before writing again**.
+
+An attachment created and deleted in the few seconds between the database dump and the file copy stays listed without its file.
+
+## Metrics
+
+To collect metrics with a Prometheus on the same host:
+
+1. Create the Docker network that Prometheus also uses, if it doesn't exist: `docker network create metrics`. For another name, set `FEITO_METRICS_NETWORK`.
+2. In the environment file, add `metrics` to `COMPOSE_PROFILES`, for example `COMPOSE_PROFILES=backup,metrics`. `new-env.sh` already writes `POSTGRES_MONITORING_PASSWORD`.
+3. Run `up -d --wait` again. In Prometheus, add one job per path, all with the target `feito-metrics:9100`:
+
+   ```yaml
+   - job_name: feito-app
+     metrics_path: /app
+     static_configs: [{ targets: ["feito-metrics:9100"] }]
+   ```
+
+   Repeat for `/caddy`, `/garage`, and `/postgres`.
+
+No metrics port is published on the host, and the metric labels carry no IDs, search text, or account content.
+
+## Key rotation
+
+Task data is encrypted with a data key per account, which is itself wrapped by the key in `DATA_KEK_V1`. To rotate them:
+
+1. Make a [backup](#server-backup). In the environment file, add a new key, `DATA_KEK_V2=` followed by the output of `openssl rand -base64 32`, set `DATA_KEK_ACTIVE_VERSION=2`, and keep `DATA_KEK_V1`. Then run `up -d --wait`. Up to `DATA_KEK_V3` is accepted.
+2. The first time, create the database role that rotates keys, and set its password at the prompt:
+
+   ```sh
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec -T postgres psql -U postgres -d feito < scripts/postgres-maintenance.sql
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec postgres psql -U postgres -d feito -c "CREATE ROLE feito_rotation LOGIN IN ROLE feito_keys"
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec postgres psql -U postgres -d feito -c "\password feito_rotation"
+   ```
+
+   Then add `KEY_MAINTENANCE_DATABASE_URL=postgresql://feito_rotation:PASSWORD@postgres:5432/feito` to the environment file, with that password.
+3. List each account's ID:
+
+   ```sh
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec postgres psql -U postgres -d feito -c 'SELECT email, tenant_id FROM identity."user"'
+   ```
+
+4. For each account, set `TENANT_ID` and run:
+
+   ```sh
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm keys kek:rewrap --tenant "$TENANT_ID"
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm keys dek:activate --tenant "$TENANT_ID"
+   docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm keys dek:rekey --tenant "$TENANT_ID"
+   ```
+
+`kek:rewrap` rewraps the data keys with the new key, `dek:activate` creates a new data key, and `dek:rekey` encrypts the records again with it. Run `kek:rewrap` or `dek:rekey` again to resume an interrupted batch. Keep the old keys for as long as you keep snapshots that need them.
 
 ## Update and stop
 
-Before updating, make sure there is a recent [backup](../../docs/03-operations.md#backup-no-cloudflare-r2), for example with `docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env exec backup feito-backup run`. Then:
+Before updating, make sure there is a recent [backup](#check-it). Then:
 
 ```sh
 git pull
@@ -71,4 +175,4 @@ docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env pull
 docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env up -d --wait --remove-orphans
 ```
 
-To stop without deleting data, run the same command with `down`. See [Operations and maintenance](../../docs/03-operations.md) for key rotation, the product cache, and other CLI operations.
+To stop without deleting data, run the same command with `down`.

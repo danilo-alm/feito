@@ -4,7 +4,7 @@
 
 ## Project
 
-Feito is a self-hosted personal task web app. Its interface follows the browser or system language, falls back to English, and includes Inbox, Today, Upcoming, projects in List and Board views, subtasks, labels, search, recurring tasks, and import and export. Registration is closed, and each account has its own database tenant.
+Feito is a self-hosted personal task web app. Its interface follows the browser or system language, falls back to English, and includes Inbox, Today, Upcoming, projects in List, Board, Calendar, and Table views, subtasks, labels, search, recurring tasks, and import and export. Registration is closed, and each account has its own database tenant.
 
 The monorepo contains the web app in [apps/web](apps/web), the Tauri desktop app in [apps/desktop](apps/desktop), and the Expo/React Native mobile app in [apps/mobile](apps/mobile). The desktop and mobile apps work with a local workspace or sync with a Feito installation over HTTPS. The [@feito/core](packages/core) and [@feito/ui](packages/ui) packages are the shared source across all three apps. Read the [desktop AGENTS.md](apps/desktop/AGENTS.md) when working on Tauri or workspaces, and the [mobile AGENTS.md](apps/mobile/AGENTS.md) when working on Expo/React Native. The public landing page in [apps/landing](apps/landing) is static and reuses the desktop app's screens for its demo.
 
@@ -23,7 +23,7 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 
 - Before editing, trace the flow from the screen or route through the implementation and tests. Reuse existing components, rules, and contracts. When historical documentation differs from the implementation, confirm current behavior in the code and tests.
 - Keep changes within the requested scope and preserve changes already in the checkout. Prefer simple code, precise types, and clear names. Justify new dependencies with a concrete need.
-- Feito is in beta and its maintainer is the only user. Do not add precautions for old installations, versions, or clients without asking first: compatibility layers, fallbacks, reading of old formats, or features made optional or off by default so that earlier setups keep working. Build for the current version and say what must change in the existing installation. This also applies to the desktop app and takes precedence over other compatibility guidance. It does not allow losing stored data: migrate it, or ask before discarding it.
+- Never lose stored data when a format or schema changes: migrate it, or ask before discarding it.
 - When changing a contract, update the types, callers, tests, and corresponding documentation.
 - Product rules run on the server (PostgreSQL) and on the clients (SQLite) through the same `ProductPort`. Before adding a task field or a command, read the [product engine guide](docs/07-product-engine.md): it lists every place that must change, including the SQLite queries, the desktop migration list, the sync queue, and the scoped-mutation test.
 - When changing shared modules, check the adapters and tests for web, desktop, and mobile. Dependencies run from `apps/web`, `apps/desktop`, and `apps/mobile` to `@feito/ui` and `@feito/core`, and from `@feito/ui` to `@feito/core`. Navigation, persistence, device storage, and ID generation are supplied through adapters. Check the `/api/v1/desktop-sync` and `/api/v1/product-events` routes and migrations when validating an integrated installation.
@@ -72,10 +72,6 @@ Use **Node.js 24**, **pnpm 10**, and **PostgreSQL 18**. The app uses Next.js App
 - The [desktop workflow](.github/workflows/desktop.yml) checks TypeScript and Rust across six targets. Pushes of `vX.Y.Z` tags and manual runs generate all 11 installers and store them in run artifacts. These tag pushes also publish the installers to GitHub Releases after the matrix passes, along with the signed update packages and the `latest.json` that the app's updater reads from the fixed `updater` release. [Installer matrix](apps/desktop/README.md#ci-and-releases)
 - The [landing workflow](.github/workflows/landing.yml) builds [apps/landing](apps/landing/README.md) into its own image, `feito-landing` (Caddy with the static page), checks it on pull requests, and on pushes to `main` publishes it to GHCR and deploys it to the server over SSH, at `getfeito.app`. It runs only when the landing or the screens it shows change, and it captures the app photos. The page itself reads the latest stable version, or the latest beta when there is none, from GitHub when it opens, so a release needs no rebuild.
 - Both workflows check pull requests and pushes to `main`, including changes to shared packages. For an official release, both use the same tag, which must match the version in `apps/desktop/src-tauri/tauri.conf.json`. [Release instructions](docs/03-operations.md#releases)
-
-## Skills
-
-Agent skills live in [.agents/skills](.agents/skills) using the open [Agent Skills](https://agentskills.io) format, with `.claude/skills` as a symlink for Claude Code. When the user asks for a new release, follow the [release skill](.agents/skills/release/SKILL.md).
 
 ## Tests
 

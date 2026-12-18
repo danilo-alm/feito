@@ -2,9 +2,21 @@
 
 **English** | [Português (Brasil)](README.pt-br.md)
 
-Feito is a personal task app you host on your own computer or server. Capture tasks in Inbox, plan your day with Today and Upcoming, and organize projects in lists or boards. The app supports subtasks, labels, priorities, and recurring tasks, as well as Todoist imports and data exports. Task and project data is stored encrypted. The interface follows your browser or system language, with English as the fallback, and you can change it in Settings.
+Feito is a personal task app you host on your own computer or server. See it at [getfeito.app](https://getfeito.app).
 
-> _Screenshot coming soon._
+## Features
+
+- **Plan your day**: capture tasks in Inbox, then work from Today and Upcoming.
+- **Organize**: projects in List, Board, Calendar, and Table views, with sections, subtasks, labels, priorities, recurring tasks, and search.
+- **Keep the details**: descriptions in Markdown, comments, and attachments, including files, photos, and recorded audio.
+- **Focus**: Pomodoro sessions tied to your tasks, with the same timer on every device of a synced account.
+- **Share**: a read-only public link to a project.
+- **Work offline**: in the browser and on the desktop, with a server or in a workspace without an account.
+- **Connect assistants**: Claude Code, Claude Desktop, Codex, and other MCP clients can read and update your tasks.
+- **Bring your data**: import from Todoist, and export or restore backups.
+- **Make it yours**: light and dark themes, a cozy or classic style, and an interface in English, Portuguese (Brazil and Portugal), Spanish, French, Italian, or German.
+
+Registration is closed, each account is isolated, and task and project data is stored encrypted.
 
 ## Getting started
 
@@ -22,14 +34,8 @@ pnpm dev:desktop
 
 Run `pnpm dev:landing` from the repository root to open the landing page at [http://127.0.0.1:1440](http://127.0.0.1:1440). See the [landing page guide](apps/landing/README.md) for generating the app screenshots and testing the production build.
 
-`pnpm typecheck`, `pnpm test`, and `pnpm build` check both apps. See [Operations and maintenance](docs/03-operations.md) for web development mode, tests, and releases.
+`pnpm typecheck`, `pnpm test`, and `pnpm build` check both apps. The [agent guidelines](AGENTS.md) describe the project layout, the other commands, and the conventions.
 
-## Documentation
+## License
 
-- [Operations and maintenance](docs/03-operations.md)
-- [Architecture](docs/01-architecture-and-stack.md)
-- [API](docs/02-backend-endpoints.md)
-- [Motion and interaction](docs/04-motion-and-interaction.md)
-- [Brand](docs/05-brand.md)
-- [Local storage and sync](docs/06-local-first-and-sync.md)
-- [Product engine: adding fields and commands](docs/07-product-engine.md)
+[GNU General Public License v3.0](LICENSE).
