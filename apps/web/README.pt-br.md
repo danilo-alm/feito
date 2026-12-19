@@ -45,14 +45,6 @@ Os outros comandos de conta rodam do mesmo jeito: `account:list` não recebe op�
 
 Depois, abra o endereço configurado no navegador.
 
-## Uso no navegador
-
-Na tela **Entrar**, entre na sua conta ou escolha **Usar neste navegador, sem conta**, um espaço separado guardado só neste navegador. O navegador mantém uma cópia das tarefas e das alterações pendentes, que sincronizam quando a conexão volta. Depois que **Conta → Acesso offline**, no menu do seu nome, indicar que a preparação terminou, o Feito abre sem conexão. **Sair** apaga a cópia dessa conta do navegador.
-
-A interface segue o idioma do navegador e usa inglês quando ele não é oferecido; para trocar, vá em **Ajustes → Geral → Idioma**. As descrições das tarefas aceitam Markdown. Use **Conta → Dados deste espaço** para exportar um backup do espaço aberto.
-
-Assistentes como o Claude Code, o Claude Desktop e o Codex podem consultar e atualizar suas tarefas por MCP. Crie e revogue as chaves de acesso deles em **Ajustes → MCP**.
-
 ## Anexos
 
 Os anexos ficam guardados, cifrados, em um contêiner do [Garage](https://garagehq.deuxfleurs.fr/) que só a rede interna alcança. O `new-env.sh` já grava as credenciais. Cada arquivo pode ter até 50 MiB por padrão (`ATTACHMENT_MAX_BYTES`, em bytes, até 200 MiB).
