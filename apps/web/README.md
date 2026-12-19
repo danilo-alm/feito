@@ -45,14 +45,6 @@ The other account commands run the same way: `account:list` takes no option, and
 
 Then open the configured address in your browser.
 
-## Using it in the browser
-
-On the **Sign in** screen, sign in to your account or choose **Use in this browser without an account**, a separate workspace stored only in this browser. The browser keeps a copy of your tasks and pending changes, which sync when the connection returns. Once **Account → Offline access**, in the menu under your name, shows that preparation is complete, Feito opens without a connection. **Sign out** deletes that account's copy from the browser.
-
-The interface follows your browser's language, falling back to English; change it in **Settings → General → Language**. Task descriptions support Markdown. Use **Account → Data in this space** to export a backup of the open workspace.
-
-Assistants such as Claude Code, Claude Desktop, and Codex can read and update your tasks through MCP. Create and revoke their access keys in **Settings → MCP**.
-
 ## Attachments
 
 Attachments are stored encrypted in a [Garage](https://garagehq.deuxfleurs.fr/) container reachable only from the internal network. `new-env.sh` already writes its credentials. Each file can have up to 50 MiB by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
