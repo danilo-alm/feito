@@ -139,10 +139,12 @@ jobs:
         run: pnpm --filter @feito/web exec playwright install --only-shell chromium
 
       - name: Testes de interface do desktop em Chromium
+        id: playwright
         run: pnpm --filter @feito/web exec playwright test --config playwright.desktop.config.ts
 
       - name: Testes instáveis da interface do desktop
-        if: always()
+        # Sem os testes não há relatório, e sem o checkout não há nem o script.
+        if: always() && steps.playwright.outcome != 'skipped'
         run: node apps/web/scripts/playwright-flaky-summary.mjs apps/web/test-results/desktop-report.json "Interface do desktop"
 
       - name: Guardar diagnóstico do Playwright em caso de falha
@@ -185,6 +187,7 @@ jobs:
         run: pnpm --filter @feito/web exec playwright install --only-shell chromium
 
       - name: Testes ponta a ponta em HTTPS
+        id: playwright
         run: |
           set -a; . "$RUNNER_TEMP/test.env"; set +a
           umask 077
@@ -196,7 +199,8 @@ jobs:
             pnpm test:e2e
 
       - name: Testes ponta a ponta instáveis
-        if: always()
+        # Sem os testes não há relatório, e sem o checkout não há nem o script.
+        if: always() && steps.playwright.outcome != 'skipped'
         run: node apps/web/scripts/playwright-flaky-summary.mjs apps/web/test-results/web-report.json "Ponta a ponta"
 
       - name: Logs do PostgreSQL e do Garage em caso de falha
