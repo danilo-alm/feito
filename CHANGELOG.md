@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.0](https://github.com/danilo-alm/feito/compare/v0.17.0-beta...v1.0.0) (2026-12-19)
+
+
+### What's New
+
+* **mobile:** reopen the last page and smooth editing, reordering and boards on iOS ([#47](https://github.com/danilo-alm/feito/issues/47)) ([e677da0](https://github.com/danilo-alm/feito/commit/e677da028b2b87f9145fde89ad26587dc6a0cb8f))
+* unify server connection settings and keep the queue when the address changes ([#49](https://github.com/danilo-alm/feito/issues/49)) ([98e512d](https://github.com/danilo-alm/feito/commit/98e512d0592765b8c103d80e21df8cf955785e8a))
+
+
+### Fixes
+
+* **mobile:** animate the mascot on the UI thread instead of re-rendering it ([#52](https://github.com/danilo-alm/feito/issues/52)) ([170cc9a](https://github.com/danilo-alm/feito/commit/170cc9a982d4760e9e50ae0ba2c570b1039c52bc))
+* **mobile:** connect even when the previous account's logout never reached its server ([#51](https://github.com/danilo-alm/feito/issues/51)) ([f2723e7](https://github.com/danilo-alm/feito/commit/f2723e78965c849219db5fb4745cea387472d103))
+* print operator messages in English ([#57](https://github.com/danilo-alm/feito/issues/57)) ([81ce698](https://github.com/danilo-alm/feito/commit/81ce698fc794c2b7376b2a2a1aa100850cefc571))
+
+
+### Chores
+
+* leave beta and release 1.0.0 ([#60](https://github.com/danilo-alm/feito/issues/60)) ([8daffc7](https://github.com/danilo-alm/feito/commit/8daffc7392f04aff258760be0cfefae5cd1dc087))
+
 ## [0.17.0-beta](https://github.com/danilo-alm/feito/compare/v0.16.0-beta...v0.17.0-beta) (2026-12-16)
 
 
