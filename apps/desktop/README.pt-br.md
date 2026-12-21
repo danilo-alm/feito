@@ -23,7 +23,7 @@ Os instaladores ainda não têm assinatura de distribuição:
 
 ### Atualizações
 
-O app consulta o GitHub em busca de uma release mais nova logo depois de abrir e, depois, a cada hora. Quando existe uma, o botão **Nova versão disponível** aparece no canto da janela, e **Ajustes → Geral → Atualizações** também mostra a versão, com **Verificar atualização** para consultar na hora. **Atualizar e reiniciar** baixa o pacote do seu tipo de instalação, confere a assinatura, instala e reabre o Feito. O que já foi salvo neste computador, inclusive a fila de sincronização, é mantido. No Linux, instalações por `.deb` e `.rpm` pedem a senha de administrador.
+O app consulta o GitHub em busca de uma release mais nova logo depois de abrir e, depois, a cada hora. Quando existe uma, o botão **Nova versão disponível** aparece no canto da janela, e **Ajustes → Geral → Atualizações** também mostra a versão, com **Verificar atualização** para consultar na hora. **Atualizar e reiniciar** baixa o pacote do seu tipo de instalação, com o progresso na tela, confere a assinatura, instala e reabre o Feito. Com **Continuar usando**, o download segue em segundo plano e o botão do canto vira **Reiniciar para atualizar** quando estiver pronto. O que já foi salvo neste computador, inclusive a fila de sincronização, é mantido. No Linux, instalações por `.deb` e `.rpm` pedem a senha de administrador.
 
 Em um espaço de servidor, atualize primeiro a instalação do Feito: o app só oferece a atualização quando o servidor já usa a mesma versão secundária ou uma mais nova. O espaço local não depende de servidor.
 

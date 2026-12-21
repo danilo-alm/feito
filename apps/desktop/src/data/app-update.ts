@@ -4,7 +4,10 @@ import type { DesktopStatus } from "./desktop";
 /** Comandos nativos do atualizador. O manifesto das releases diz se há uma versão mais nova. */
 export type UpdateBridge = {
   check: () => Promise<string | null>;
-  /** Baixa, confere a assinatura, instala e reinicia o app. Só volta em caso de falha. */
+  /** Baixa o pacote e confere a assinatura, sem instalar. `total` é nulo quando o tamanho é desconhecido. */
+  download: (version: string, onProgress: (received: number, total: number | null) => void) => Promise<void>;
+  cancel: () => Promise<void>;
+  /** Instala o pacote baixado e reinicia o app. Só volta em caso de falha. */
   install: (version: string) => Promise<void>;
 };
 
@@ -14,20 +17,47 @@ export type AppUpdateState = {
   checking: boolean;
   /** A última verificação falhou. */
   failed: boolean;
-  installing: boolean;
-  installFailed: boolean;
   checkedAt?: number;
+  /** `ready`: o pacote já foi baixado e espera a pessoa pedir o reinício. */
+  phase: "idle" | "downloading" | "ready" | "installing";
+  received: number;
+  total: number | null;
+  /** Etapa da última tentativa que falhou. */
+  error: "download" | "install" | null;
+  /** De onde o diálogo foi aberto. Fechado durante o download, a atualização segue em segundo plano. */
+  dialog: "notice" | "settings" | null;
 };
 
 export const updateCheckInterval = 60 * 60 * 1000;
 
+/** Porcentagem inteira do download, ou nulo enquanto o tamanho é desconhecido. */
+export const downloadPercent = ({ received, total }: Pick<AppUpdateState, "received" | "total">) =>
+  total ? Math.min(100, Math.floor((received / total) * 100)) : null;
+
 export function createAppUpdate(bridge: UpdateBridge | undefined, now = Date.now) {
-  let state: AppUpdateState = { available: null, checking: false, failed: false, installing: false, installFailed: false };
+  let state: AppUpdateState = {
+    available: null, checking: false, failed: false,
+    phase: "idle", received: 0, total: null, error: null, dialog: null,
+  };
+  // Cada download tem um número: o que foi cancelado não mexe mais no estado.
+  let run = 0;
+  let cancelling = Promise.resolve();
   const listeners = new Set<() => void>();
   const set = (next: Partial<AppUpdateState>) => {
     state = { ...state, ...next };
     for (const listener of listeners) listener();
   };
+
+  async function install() {
+    const version = state.available;
+    if (!bridge || !version || state.phase !== "ready") return;
+    set({ phase: "installing", error: null, dialog: state.dialog ?? "notice" });
+    try {
+      await bridge.install(version);
+    } catch {
+      set({ phase: "ready", error: "install" });
+    }
+  }
 
   return {
     getState: () => state,
@@ -38,26 +68,52 @@ export function createAppUpdate(bridge: UpdateBridge | undefined, now = Date.now
     /** A verificação automática espera o intervalo; a pedida pela pessoa sempre consulta. */
     due: () => state.checkedAt === undefined || now() - state.checkedAt >= updateCheckInterval,
     async check() {
-      if (!bridge || state.checking || state.installing) return;
+      // Com um pacote baixando ou pronto, a versão oferecida não muda.
+      if (!bridge || state.checking || state.phase !== "idle") return;
       set({ checking: true });
       try {
         const available = await bridge.check();
-        set({ available, checking: false, failed: false, checkedAt: now() });
+        // O download pode ter começado durante a consulta: ele segue com a versão que a pessoa viu.
+        set({ checking: false, failed: false, checkedAt: now(), ...(state.phase === "idle" && { available }) });
       } catch {
         // Mantém a versão já encontrada: uma rede instável não apaga o aviso.
         set({ checking: false, failed: true, checkedAt: now() });
       }
     },
-    async install() {
-      const version = state.available;
-      if (!bridge || !version || state.installing) return;
-      set({ installing: true, installFailed: false });
-      try {
-        await bridge.install(version);
-      } catch {
-        set({ installing: false, installFailed: true });
-      }
+    openDialog(from: "notice" | "settings") {
+      set({ dialog: from });
     },
+    closeDialog() {
+      if (state.phase !== "installing") set({ dialog: null, error: null });
+    },
+    /** Baixa e, com o diálogo ainda aberto, instala em seguida. Fechado, espera a pessoa reiniciar. */
+    async start() {
+      const version = state.available;
+      if (!bridge || !version || state.phase !== "idle") return;
+      const current = ++run;
+      set({ phase: "downloading", received: 0, total: null, error: null });
+      try {
+        await cancelling;
+        if (current !== run) return;
+        await bridge.download(version, (received, total) => {
+          if (current === run && state.phase === "downloading") set({ received, total });
+        });
+      } catch {
+        if (current === run) set({ phase: "idle", error: "download" });
+        return;
+      }
+      if (current !== run) return;
+      set({ phase: "ready" });
+      if (state.dialog) await install();
+    },
+    cancel() {
+      if (!bridge || state.phase !== "downloading") return;
+      run += 1;
+      set({ phase: "idle" });
+      // O próximo download espera o cancelamento, para não ser interrompido por ele.
+      cancelling = bridge.cancel().catch(() => undefined);
+    },
+    install,
   };
 }
 

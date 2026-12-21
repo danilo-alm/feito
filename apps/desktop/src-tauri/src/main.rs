@@ -132,6 +132,8 @@ fn main() {
             server::upload_attachment,
             server::read_attachment,
             updater::check_app_update,
+            updater::download_app_update,
+            updater::cancel_app_update,
             updater::install_app_update
         ])
         .run(context)

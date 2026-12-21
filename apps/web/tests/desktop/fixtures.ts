@@ -634,6 +634,8 @@ export async function mockDesktop(
             case "stop_product_events": return;
             // A prévia não tem releases: o app está sempre na versão mais nova.
             case "check_app_update": return null;
+            case "download_app_update":
+            case "cancel_app_update":
             case "install_app_update": return;
             case "update_focus_tray":
               document.documentElement.dataset.testFocusTray = JSON.stringify(args?.presentation ?? null);

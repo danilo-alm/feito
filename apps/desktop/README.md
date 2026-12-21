@@ -23,7 +23,7 @@ The installers are not yet signed for distribution:
 
 ### Updates
 
-The app checks GitHub for a newer release shortly after opening and then every hour. When one exists, a **New version available** button appears in the corner of the window, and **Settings → General → Updates** shows it too, with **Check for updates** for an immediate check. **Update and restart** downloads the package for your installation type, verifies its signature, installs it, and reopens Feito. Changes already saved on this computer, including the sync queue, are kept. On Linux, `.deb` and `.rpm` installations ask for the administrator password.
+The app checks GitHub for a newer release shortly after opening and then every hour. When one exists, a **New version available** button appears in the corner of the window, and **Settings → General → Updates** shows it too, with **Check for updates** for an immediate check. **Update and restart** downloads the package for your installation type, showing its progress, verifies its signature, installs it, and reopens Feito. With **Keep using Feito**, the download continues in the background and the button in the corner turns into **Restart to update** when it is ready. Changes already saved on this computer, including the sync queue, are kept. On Linux, `.deb` and `.rpm` installations ask for the administrator password.
 
 In a server workspace, update the Feito installation first: the app offers the update only when the server already runs the same minor version or a newer one. A local workspace does not depend on a server.
 

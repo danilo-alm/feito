@@ -1,14 +1,34 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useT } from "./language";
-import { IconArrowUp } from "./icons";
+import { IconArrowDown, IconArrowUp, IconRefresh } from "./icons";
 import { Dialog } from "./ui";
 
-/** Botão no canto da janela que abre o diálogo de atualização, no web e no desktop. */
-export function UpdateNoticeButton({ onClick }: { onClick: () => void }) {
+type UpdateNoticeState = {
+  /** Download em andamento; `percent` é nulo quando o tamanho é desconhecido. */
+  progress?: { percent: number | null };
+  /** O pacote já foi baixado: o botão reinicia o app. */
+  ready?: boolean;
+  /** O download parou. */
+  failed?: boolean;
+};
+
+/** Botão no canto da janela que abre o diálogo de atualização, no web e no desktop, e acompanha o download no desktop. */
+export function UpdateNoticeButton({ onClick, progress, ready, failed }: UpdateNoticeState & { onClick: () => void }) {
   const t = useT();
-  return <button type="button" className="update-notice" aria-label={t("Nova versão disponível")} aria-haspopup="dialog" onClick={onClick}>
-    <IconArrowUp />
-    <span className="sync-status-label" aria-hidden="true">{t("Nova versão disponível")}</span>
+  const label = progress ? progress.percent === null ? t("Baixando a atualização") : t("Baixando a atualização: {0}", [`${progress.percent}%`])
+    : ready ? t("Reiniciar para atualizar")
+    : failed ? t("Não foi possível atualizar")
+    : t("Nova versão disponível");
+  const state = progress ? " downloading" : ready ? " ready" : failed ? " failed" : "";
+  return <button type="button" className={`update-notice${state}`} aria-label={label} aria-haspopup={ready ? undefined : "dialog"} onClick={onClick}>
+    {progress ? <>
+      <svg className="update-ring" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <circle cx="16" cy="16" r="14" />
+        <circle cx="16" cy="16" r="14" pathLength={100} strokeDasharray={`${progress.percent ?? 25} 100`} />
+      </svg>
+      <IconArrowDown />
+    </> : ready ? <IconRefresh /> : <IconArrowUp />}
+    <span className={ready ? undefined : "sync-status-label"} aria-hidden="true">{label}</span>
   </button>;
 }
 

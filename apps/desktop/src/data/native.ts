@@ -119,6 +119,12 @@ export const openSupportPage = isTauri() ? () => invoke<void>("open_support_page
 
 export const appUpdate = createAppUpdate(isTauri() ? {
   check: () => invoke<string | null>("check_app_update"),
+  download: (version, onProgress) => {
+    const channel = new Channel<{ received: number; total: number | null }>();
+    channel.onmessage = ({ received, total }) => onProgress(received, total);
+    return invoke<void>("download_app_update", { version, onProgress: channel });
+  },
+  cancel: () => invoke<void>("cancel_app_update"),
   install: (version) => invoke<void>("install_app_update", { version }),
 } : undefined);
 
