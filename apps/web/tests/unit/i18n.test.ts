@@ -15,8 +15,9 @@ import spanish from "../../../../packages/ui/src/i18n/es.json";
 import french from "../../../../packages/ui/src/i18n/fr.json";
 import italian from "../../../../packages/ui/src/i18n/it.json";
 import portugal from "../../../../packages/ui/src/i18n/pt-PT.json";
+import chinese from "../../../../packages/ui/src/i18n/zh.json";
 
-const catalogs: Record<string, Record<string, string>> = { en: english, "pt-PT": portugal, es: spanish, fr: french, it: italian, de: german };
+const catalogs: Record<string, Record<string, string>> = { en: english, "pt-PT": portugal, es: spanish, fr: french, it: italian, de: german, zh: chinese };
 const placeholders = (text: string) => [...text.matchAll(/\{\d+\}/g)].map(([token]) => token).sort();
 
 const REF = "2026-11-19";
@@ -31,7 +32,7 @@ describe("idiomas compartilhados", () => {
 
   it.each<[string[], Locale | undefined]>([
     [["pt-BR"], "pt-BR"], [["pt"], "pt-BR"], [["pt-PT"], "pt-PT"], [["pt-AO"], "pt-PT"],
-    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["zh-Hant-TW"], undefined],
+    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["zh-CN"], "zh"], [["zh-Hant-TW"], "zh"],
     [["ca", "es"], "es"], [["fr-CA", "en"], "fr"], [["ja-JP"], undefined], [[], undefined],
   ])("reconhece %j como %s", (tags, locale) => expect(matchLocale(tags)).toBe(locale));
 
@@ -74,9 +75,9 @@ describe("idiomas compartilhados", () => {
   it("preserva preferências antigas e não acrescenta idioma a patches de outros campos", () => {
     expect(preferences.parse({ timezone: "UTC", theme: "system" })).toEqual({ timezone: "UTC", theme: "system" });
     expect(preferencesPatch.parse({ theme: "dark" })).toEqual({ theme: "dark" });
-    for (const locale of ["pt-BR", "pt-PT", "en", "es", "fr", "it", "de"]) expect(preferencesPatch.safeParse({ locale }).success).toBe(true);
+    for (const locale of ["pt-BR", "pt-PT", "en", "es", "fr", "it", "de", "zh"]) expect(preferencesPatch.safeParse({ locale }).success).toBe(true);
     for (const locale of ["es-ES", "en-US", "pt", "xx", null, ""]) expect(preferencesPatch.safeParse({ locale }).success).toBe(false);
-    expect(languages.map(({ value }) => value)).toEqual(["pt-BR", "pt-PT", "en", "es", "fr", "it", "de"]);
+    expect(languages.map(({ value }) => value)).toEqual(["pt-BR", "pt-PT", "en", "es", "fr", "it", "de", "zh"]);
   });
 
   it("interpola sem traduzir conteúdo do usuário e tem fallback em português", async () => {
@@ -91,6 +92,7 @@ describe("idiomas compartilhados", () => {
     expect(translate("Salvar", [], "pt-PT")).toBe("Guardar");
     expect(translate("Ajustes", [], "fr")).toBe("Réglages");
     expect(translate("Hoje", [], "it")).toBe("Oggi");
+    expect(translate("Hoje", [], "zh")).toBe("今天");
     for (const locale of Object.keys(catalogs) as Locale[]) expect(translate("texto futuro {0}", ["x"], locale)).toBe("texto futuro x");
     expect(translateMessage("Já existe uma etiqueta com esse nome.", "fr")).toBe("Une étiquette portant ce nom existe déjà.");
     expect(translateMessage("2 descrições foram cortadas no limite de 10 000 caracteres.", "es"))
@@ -143,6 +145,7 @@ describe("idiomas compartilhados", () => {
     ["fr", "Une seule fois", "Tous les jours", "Chaque jeudi", "Le 19 de chaque mois"],
     ["it", "Solo una volta", "Ogni giorno", "Ogni giovedì", "Il giorno 19 di ogni mese"],
     ["de", "Nur einmal", "Jeden Tag", "Jeden Donnerstag", "Am 19. jedes Monats"],
+    ["zh", "仅一次", "每天", "每周星期四", "每月 19 日"],
   ] as const)("descreve em %s quando a repetição volta a partir da data da tarefa", async (locale, none, daily, weekly, monthly) => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "pt-BR" } });

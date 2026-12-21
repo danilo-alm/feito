@@ -16,6 +16,7 @@ const loaders: Record<DeferredLocale, () => Promise<{ default: Catalog }>> = {
   fr: () => import("../i18n/fr.json"),
   it: () => import("../i18n/it.json"),
   de: () => import("../i18n/de.json"),
+  zh: () => import("../i18n/zh.json"),
 };
 const pending = new Map<Locale, Promise<void>>();
 const STORAGE_KEY = "feito:locale";

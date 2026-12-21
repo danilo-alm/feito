@@ -499,6 +499,19 @@ const LEXICONS: Record<Exclude<Locale, "pt-BR" | "pt-PT">, Lexicon> = {
         ["aug", "august"], ["sep", "sept", "september"], ["okt", "oktober"], ["nov", "november"], ["dez", "dezember"]],
     ),
   },
+  zh: {
+    phrases: {
+      "今天": "hoje", "今日": "hoje", "明天": "amanha", "明日": "amanha", "后天": "depois de amanha",
+      "周末": "fim de semana", "这周末": "fim de semana", "这个周末": "fim de semana", "下周": "proxima semana", "下个星期": "proxima semana",
+    },
+    inDays: /^(\d{1,3})\s*天(?:后|之内)?$/,
+    next: /^下\s*(周|星期|周[一二三四五六日天]|星期[一二三四五六日天])$/,
+    words: names(
+      [["周日", "星期日", "星期天", "周天"], ["周一", "星期一"], ["周二", "星期二"], ["周三", "星期三"], ["周四", "星期四"], ["周五", "星期五"], ["周六", "星期六"]],
+      [["1月", "一月"], ["2月", "二月"], ["3月", "三月"], ["4月", "四月"], ["5月", "五月"], ["6月", "六月"],
+        ["7月", "七月"], ["8月", "八月"], ["9月", "九月"], ["10月", "十月"], ["11月", "十一月"], ["12月", "十二月"]],
+    ),
+  },
 };
 
 function localizedDueInput(input: string, locale: Locale) {

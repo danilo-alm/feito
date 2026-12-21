@@ -9,4 +9,5 @@ export const languages: readonly { value: Locale; label: string }[] = [
   { value: "fr", label: "Français" },
   { value: "it", label: "Italiano" },
   { value: "de", label: "Deutsch" },
+  { value: "zh", label: "简体中文" },
 ];
