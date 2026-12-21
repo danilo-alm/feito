@@ -44,6 +44,34 @@ test.describe("organizar um projeto", () => {
     });
   });
 
+  test("leva uma tarefa pelo menu lateral a uma seção de outro projeto", async ({ page, api }) => {
+    const origin = await seedProject(api, `Origem ${Date.now()}`);
+    const target = await seedProject(api, `Destino ${Date.now()}`);
+    await page.goto(`/projects/${origin.id}`);
+    const source = (await row(page, "Kit de ferramentas").boundingBox())!;
+    const project = (await page.locator(`nav.side [data-task-drop="project:${target.id}"]`).boundingBox())!;
+    await mouseDrag(page, { x: source.x + 200, y: source.y + source.height / 2 }, { x: project.x + 80, y: project.y + project.height / 2 });
+    // Continuar segurando abre o projeto de destino com a tarefa ainda na mão.
+    await expect(page).toHaveURL(new RegExp(`/projects/${target.id}$`));
+    const electrician = row(page, "Ligar para o eletricista");
+    await expect(electrician).toBeVisible();
+    await expect(page.locator(".carry-chip")).toHaveText("Kit de ferramentas");
+    // A seção está abaixo da dobra: perto da borda de baixo, a página rola até ela.
+    await page.mouse.move(source.x + 200, page.viewportSize()!.height - 10, { steps: 8 });
+    await expect(electrician).toBeInViewport({ ratio: 1 });
+    const gap = page.getByRole("region", { name: "Resolver" }).locator(".drop-gap[data-open]");
+    // O espaço que se abre nas seções do caminho empurra as de baixo: mira de novo até chegar.
+    await expect(async () => {
+      const box = (await electrician.boundingBox())!;
+      await page.mouse.move(box.x + 200, box.y + 4, { steps: 4 });
+      await expect(gap).toHaveCount(1, { timeout: 500 });
+    }).toPass();
+    await page.mouse.up();
+    await expect.poll(async () => (await projectState(api, target.id)).order(target.sections.Resolver))
+      .toEqual(["Kit de ferramentas", "Ligar para o eletricista"]);
+    expect((await projectState(api, origin.id)).order(origin.sections.Comprar)).toEqual(["Lâmpadas para o corredor"]);
+  });
+
   test("reordena abrindo espaço e cria subtarefa arrastando para a direita na Lista", async ({ page, api }) => {
     const seed = await seedProject(api, `Lista ${Date.now()}`);
     await page.goto(`/projects/${seed.id}`);

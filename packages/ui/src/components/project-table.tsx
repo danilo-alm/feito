@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { Fragment, useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from "react";
 import type { Priority, ProjectPage, TaskItem } from "@feito/core/types";
 import { tagColor } from "../client/colors";
 import { dueLabel, dueTone } from "../client/dates";
@@ -16,6 +16,7 @@ import { useT } from "./language";
 import { PriorityMenu } from "./pickers";
 import { TaskDatePicker } from "./task-schedule";
 import { SectionCollapseButton, SectionContents } from "./section-disclosure";
+import { useCarrySource } from "./task-carry";
 import { SectionDropGap, SectionGrip, useDraggedSection, useLandingSection } from "./section-order";
 import { useTaskActions } from "./task-actions";
 import { AddTaskSlot } from "./task-editor";
@@ -135,6 +136,8 @@ export type TableGroup = {
 
 type TableArrangement = {
   sourceId?: string;
+  /** Há uma tarefa em arraste, desta tabela ou trazida de outra tela. */
+  dragging: boolean;
   moving: ReadonlySet<string>;
   dropGap: (sectionId: string | null, afterId: string | null) => ReactNode;
   onKeyArrange: (task: TaskItem) => (event: KeyboardEvent<HTMLElement>) => void;
@@ -207,7 +210,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
   const show = (column: TableColumn) => columns.includes(column);
   const span = columns.length + 1;
   const manual = sort === null ? arrangement : undefined;
-  const gap = (sectionId: string | null, afterId: string | null) => !!manual?.moving.size && (
+  const gap = (sectionId: string | null, afterId: string | null) => !!manual?.dragging && (
     <tr className="ptable-gap" aria-hidden="true"><td colSpan={span}>{manual.dropGap(sectionId, afterId)}</td></tr>
   );
   const setColumns = (next: TableColumn[]) => {
@@ -434,7 +437,9 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
   const locked = archived || done;
   const canArrange = !!arrangement && menuEnabled && !done && !collapsed;
   const { setNodeRef, listeners } = useDraggable({ id: task.id, disabled: !canArrange });
-  const dragClass = arrangement?.moving.has(task.id) ? " drag-hidden" : arrangement?.sourceId === task.id ? " drag-src" : "";
+  const portable = menuEnabled && !done && !collapsed && !canArrange;
+  const carry = useCarrySource(task, portable);
+  const dragClass = carry.carried ? " drag-src" : arrangement?.moving.has(task.id) ? " drag-hidden" : arrangement?.sourceId === task.id ? " drag-src" : "";
   const open = () => app.openTask(task.id);
   // A chave troca com o valor: o novo entra com a transição de `.ptable-val`.
   const dateValue = (
@@ -448,12 +453,15 @@ function TaskTableRow({ task, depth, actions, archived, columns, setEditing, arr
   return (
     <tr ref={setNodeRef} className={`ptable-row${done ? " done-t" : ""}${dragClass}`} data-task-id={task.id}
       data-draggable={canArrange || undefined} inert={collapsed} aria-hidden={collapsed || undefined}
-      onMouseDown={listeners && ((event) => {
-        if (event.button === 0 && !event.ctrlKey && isDragTarget(event.currentTarget, event.target)) listeners.onMouseDown?.(event);
-      })}
-      onTouchStart={listeners && ((event) => {
-        if (isDragTarget(event.currentTarget, event.target)) listeners.onTouchStart?.(event);
-      })}
+      {...carry.handlers}
+      {...listeners && {
+        onMouseDown: (event: ReactMouseEvent<HTMLElement>) => {
+          if (event.button === 0 && !event.ctrlKey && isDragTarget(event.currentTarget, event.target)) listeners.onMouseDown?.(event);
+        },
+        onTouchStart: (event: ReactTouchEvent<HTMLElement>) => {
+          if (isDragTarget(event.currentTarget, event.target)) listeners.onTouchStart?.(event);
+        },
+      }}
       onContextMenu={(event) => {
         if (isDragActive()) {
           event.preventDefault();

@@ -1967,5 +1967,7 @@
   "tarefas — vazia": "tâches — vide",
   "Dá para desfazer: exporte um backup da conta e restaure no espaço local.": "C'est réversible : exportez une sauvegarde du compte et restaurez-la dans l'espace local.",
   "Levar 1 tarefa": "Apporter 1 tâche",
-  "Juntar 1 tarefa": "Fusionner 1 tâche"
+  "Juntar 1 tarefa": "Fusionner 1 tâche",
+  "Movida para “{0}”": "Déplacée vers « {0} »",
+  "Etiqueta “{0}” adicionada": "Étiquette « {0} » ajoutée"
 }

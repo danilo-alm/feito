@@ -28,7 +28,9 @@ import { filterProjectPage } from "../client/page-filter";
 import { taskAncestors } from "@feito/core/domain/task-tree";
 import { refreshProjects, useApp } from "./app";
 import { PageHeader, useTitleAboveView } from "./chrome";
-import { groupKey, LONG_PRESS_TOLERANCE, listenPointer, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
+import { attachCarry, inSidebar, onCarryMove, registerLanding, releaseCarry, useTaskCarry } from "./task-carry";
+import { carrySteps, withCarriedTask } from "../client/task-carry";
+import { dragPointer, groupKey, LONG_PRESS_TOLERANCE, listenPointer, openTaskMenu, pointerX, pointerY, startX, startY, swallowReleaseClick, useTaskGroupDrop, useTouchScrollGuard } from "./drag-pointer";
 import { isColumnBody, markColumnScroll, revealInColumn, useColumnAutoScroll } from "./column-scroll";
 import { BoardFrame } from "./board-frame";
 import { Collapse, flipFrom, motionMs, refreshFlip, useReadReveal } from "./motion";
@@ -85,6 +87,8 @@ type DragState = {
   live: boolean;
   /** Distância vertical entre o centro da tarefa e o ponto em que ela foi pega. */
   grabY: number;
+  /** Trazida de outra tela no meio do gesto: entra sempre como tarefa principal, e quem acompanha o ponteiro é o `task-carry`. */
+  carried?: boolean;
 };
 
 export function ProjectView({ projectId, sharing }: { projectId: string; sharing?: ProjectSharing }) {
@@ -125,7 +129,13 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   const shownCollapsedSections = filter.active ? noCollapsedSections : collapsedSections;
   const focusAfter = useRef<string | null>(null);
   const lastMove = useRef<DragMoveEvent | null>(null);
-  const moveRef = useRef<(event: DragMoveEvent) => void>(() => undefined);
+  const moveRef = useRef<() => void>(() => undefined);
+  const landRef = useRef<() => boolean>(() => false);
+  const carry = useTaskCarry();
+  // Projeto aberto com a tarefa ainda na mão. No Calendário não há seções: soltar nele vale como soltar no menu lateral.
+  const carried = carry?.detached && carry.opened === projectId && page && page.project.status !== "archived"
+    && page.project.view.layout !== "calendar" ? carry.task : undefined;
+  const dragPage = useMemo(() => page && carried ? withCarriedTask(page, carried) : page, [page, carried]);
   const [importDialog, openImport] = useImportDialog();
   const [exportDialog, openExport] = useExportDialog();
   const deleteProject = useDeleteProject();
@@ -159,6 +169,22 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   useTouchScrollGuard();
   useColumnAutoScroll(drag?.startY ?? null);
   const dragging = !!drag || !!sectionOrder.context.drag;
+  const carriedId = carried?.id;
+  useEffect(() => {
+    if (!carriedId) return;
+    setDrag({
+      activeId: carriedId, depth: 0, offset: 0, startY: dragPointer()?.y ?? 0, grabY: 0, slot: null, plan: null, carried: true,
+      // O projeto já se mostra como durante o arraste: nada muda de lugar quando o ponteiro chega às seções.
+      live: true,
+      // A linha mais baixa: a de uma tarefa só com título.
+      gap: Math.min(...Array.from(projectContent.current?.querySelectorAll<HTMLElement>("[data-task-id]") ?? [], (node) => node.offsetHeight || 44), 84),
+    });
+    const leave = registerLanding(projectId, () => landRef.current());
+    return () => {
+      leave();
+      setDrag((current) => current?.carried ? null : current);
+    };
+  }, [carriedId, projectId]);
   const gapMotion = useRef({ timer: 0, changedAt: 0 });
   // Quando as linhas passam mais rápido que a animação, o espaço troca de lugar na hora.
   const skipGapMotion = useCallback(() => {
@@ -171,10 +197,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   useEffect(() => {
     if (!dragging) return;
     const content = projectContent.current;
-    const update = () => {
-      const move = lastMove.current;
-      if (move) flushSync(() => moveRef.current(move));
-    };
+    const update = () => flushSync(() => moveRef.current());
     const follow = () => {
       skipGapMotion();
       update();
@@ -202,10 +225,12 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("wheel", onWheel, { passive: false });
+    const stopCarry = carriedId ? onCarryMove(update) : undefined;
     // A biblioteca só avisa do movimento depois de desenhar a prévia; aqui o espaço muda junto com ela.
-    document.addEventListener("pointermove", update, { capture: true, passive: true });
-    document.addEventListener("touchmove", update, { capture: true, passive: true });
+    if (!carriedId) document.addEventListener("pointermove", update, { capture: true, passive: true });
+    if (!carriedId) document.addEventListener("touchmove", update, { capture: true, passive: true });
     return () => {
+      stopCarry?.();
       document.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("wheel", onWheel);
       document.removeEventListener("pointermove", update, { capture: true });
@@ -213,7 +238,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       window.clearTimeout(gapMotion.current.timer);
       content?.removeAttribute("data-drag-fast");
     };
-  }, [dragging, skipGapMotion]);
+  }, [dragging, carriedId, skipGapMotion]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } }),
@@ -322,21 +347,37 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       grabY: box ? startY(event) - (box.top + box.height / 2) : 0,
       slot: result?.slot ?? null, plan: result?.plan ?? null, live: false,
     });
+    attachCarry(task, event.activatorEvent, () => setDrag(null));
   };
+  const showPlace = (result: Pick<DragState, "slot" | "plan">) => setDrag((current) => {
+    if (!current) return current;
+    if (current.live && JSON.stringify([current.slot, current.plan]) === JSON.stringify([result.slot, result.plan])) return current;
+    return { ...current, slot: result.slot, plan: result.plan, live: true };
+  });
   const onDragMove = (event: DragMoveEvent) => {
     lastMove.current = event;
     if (event.active.data.current?.sectionId) {
       sectionOrder.update(event);
       return;
     }
-    if (!drag) return;
-    const x = pointerX(event);
-    const y = pointerY(event);
+    const overId = event.over ? String(event.over.id) : "";
+    placeAt(pointerX(event), pointerY(event), event.activatorEvent.type === "touchstart", overId.startsWith("group:") ? overId.slice(6) : undefined);
+  };
+  /** Escolhe o lugar da tarefa sob o ponteiro; `over` é a seção que a biblioteca aponta quando ele está fora de todas. */
+  const placeAt = (x: number, y: number, touch: boolean, over?: string) => {
+    if (!drag || !dragPage) return;
+    const source = dragPage;
+    const tasks = taskMap(source);
+    // Sobre o menu lateral, a tarefa não cai em seção nenhuma daqui: o espaço volta para a origem.
+    if (inSidebar(x, y)) {
+      const origin = drag.carried ? null : originSlot(source, drag.activeId, tasks, collapsedDuringDrag);
+      showPlace({ slot: origin && resolveSlot(source, drag.activeId, origin.sectionId, origin.index, origin.depth, collapsedDuringDrag)?.slot || null, plan: null });
+      return;
+    }
     // Durante a rolagem, o evento da biblioteca ainda pode apontar para a seção anterior.
     const underPointer = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop-group]");
-    const overId = event.over ? String(event.over.id) : "";
     const group = underPointer && projectContent.current?.contains(underPointer) ? underPointer
-      : overId.startsWith("group:") ? groupNode(overId.slice(6)) : null;
+      : over !== undefined ? document.querySelector<HTMLElement>(`[data-drop-group="${over}"]`) : null;
     if (!group) return;
     const raw = group.dataset.dropGroup!;
     const sectionId = raw === "none" ? null : raw;
@@ -348,33 +389,44 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       .flatMap((node) => node?.getBoundingClientRect() ?? []).filter((rect) => rect.height > 0);
     const nodes = new Map(Array.from(group.querySelectorAll<HTMLElement>("[data-task-id]"))
       .filter((node) => !node.closest("[inert]")).map((node) => [node.dataset.taskId, node]));
+    const rows = slotRows(source, sectionId, drag.activeId, tasks, collapsedDuringDrag);
     let index = 0;
-    for (const row of slotRows(page, sectionId, drag.activeId, tasks, collapsedDuringDrag)) {
+    for (const row of rows) {
       const rect = nodes.get(row.id)?.getBoundingClientRect();
       if (!rect) continue;
       const opened = spacers.reduce((sum, spacer) => spacer.top < rect.top ? sum + spacer.height : sum, 0);
       if (rect.top - opened + (rect.height + drag.gap) / 2 < y - drag.grabY) index++;
     }
+    // Entre as subtarefas de outra, a tarefa trazida de fora passa para depois delas.
+    if (drag.carried) while (rows[index]?.depth) index++;
     // Entrar no primeiro nível exige um movimento mais claro, especialmente por toque.
     const deltaX = x - group.getBoundingClientRect().left - drag.offset;
-    const nestThreshold = event.activatorEvent.type === "touchstart" ? TOUCH_NEST_THRESHOLD : MOUSE_NEST_THRESHOLD;
+    const nestThreshold = touch ? TOUCH_NEST_THRESHOLD : MOUSE_NEST_THRESHOLD;
     const shift = deltaX >= nestThreshold
       ? 1 + Math.floor((deltaX - nestThreshold) / INDENT_STEP)
       : Math.min(0, Math.round(deltaX / INDENT_STEP));
-    const result = resolveSlot(page, drag.activeId, sectionId, index, drag.depth + shift, collapsedDuringDrag);
+    const result = resolveSlot(source, drag.activeId, sectionId, index, drag.carried ? 0 : drag.depth + shift, collapsedDuringDrag);
     if (!result) return;
     if (drag.slot?.sectionId !== result.slot.sectionId || drag.slot?.afterId !== result.slot.afterId) {
       const now = performance.now();
       if (now - gapMotion.current.changedAt < motionMs("base")) skipGapMotion();
       gapMotion.current.changedAt = now;
     }
-    setDrag((current) => {
-      if (!current) return current;
-      if (current.live && JSON.stringify([current.slot, current.plan]) === JSON.stringify([result.slot, result.plan])) return current;
-      return { ...current, ...result, live: true };
-    });
+    showPlace(result);
   };
-  moveRef.current = onDragMove;
+  moveRef.current = () => {
+    const point = dragPointer();
+    if (drag?.carried) {
+      if (point) placeAt(point.x, point.y, !!carry?.touch);
+    } else if (lastMove.current) onDragMove(lastMove.current);
+  };
+  landRef.current = () => {
+    if (!drag?.carried || !drag.slot || !carried) return false;
+    const { plan } = drag;
+    if (plan?.valid) void app.run(() => moveTask(app.taskContext, carried, carrySteps(carried, plan.steps)));
+    else if (plan) toast(t("Destino inválido: {0}. A tarefa voltou ao lugar.", [plan.message.toLowerCase()]), { bad: true });
+    return true;
+  };
   const settle = () => {
     listenPointer(false);
     // Os vizinhos estão afastados para abrir espaço: a animação depois de soltar parte daí.
@@ -387,10 +439,11 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       listenPointer(false);
       return;
     }
+    const taken = releaseCarry(event.activatorEvent);
     settle();
     const state = drag;
     setDrag(null);
-    if (!state) return;
+    if (!state || taken) return;
     // Toque prolongado solto sem mover: abre o menu da tarefa em vez de arrastar.
     if (event.activatorEvent.type.startsWith("touch") && Math.hypot(event.delta.x, event.delta.y) <= LONG_PRESS_TOLERANCE) {
       swallowReleaseClick();
@@ -414,8 +467,10 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       listenPointer(false);
       return;
     }
+    const taken = releaseCarry(event.activatorEvent, false);
     settle();
     setDrag(null);
+    if (taken) return;
     toast(t("Arraste cancelado — a tarefa voltou ao lugar"));
   };
 
@@ -495,6 +550,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
       variant={variant}
       depth={depth}
       disabled={!canDrag || archived || task.status !== "active"}
+      portable={!canDrag && !archived}
       hidden={moving.has(task.id)}
       source={drag?.activeId === task.id}
       after={moving.has(task.id) ? null : dropGap(task.sectionId, task.id)}
@@ -584,7 +640,7 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
           {table ? (
             <TableLayout page={page} filtering={filter.active} filterEmpty={filter.active && filter.empty} actions={actions} archived={archived}
               collapsedSections={shownCollapsedSections} onToggleSection={filter.active ? undefined : toggleSection} arrangement={manual && !archived ? {
-              sourceId: drag?.activeId, moving, dropGap, onKeyArrange, onArrange: arrange,
+              sourceId: drag?.activeId, dragging: drag?.live ?? false, moving, dropGap, onKeyArrange, onArrange: arrange,
               menuItems: (task) => menuActions(page, task.id, tasks),
             } : undefined} />
           ) : board
@@ -612,14 +668,6 @@ export function ProjectView({ projectId, sharing }: { projectId: string; sharing
   );
 }
 
-/** Abre o menu ⋯ da tarefa depois que a prévia do arraste sai da tela. */
-function openTaskMenu(taskId: string) {
-  window.setTimeout(() => {
-    document.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`)
-      ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-  }, 0);
-}
-
 /** Selo "Público" ao lado da contagem enquanto o link de compartilhamento está ativo. */
 function PublicBadge({ projectId, origin }: { projectId: string; origin?: string }) {
   const t = useT();
@@ -642,12 +690,14 @@ function BelowSlot({ task, depth }: { task: TaskItem; depth: number }) {
 }
 
 function DraggableTask({
-  task, variant, depth, disabled, hidden, source, after, actions, arrange, onArrange, onKeyArrange, insert, grip, subtasks,
+  task, variant, depth, disabled, portable, hidden, source, after, actions, arrange, onArrange, onKeyArrange, insert, grip, subtasks,
 }: {
   task: TaskItem;
   variant: "row" | "card";
   depth: number;
   disabled: boolean;
+  /** Sem arraste na ordenação automática, a tarefa ainda pode ir para o menu lateral. */
+  portable: boolean;
   /** Linha do ramo em arraste: sai do fluxo enquanto o espaço aberto mostra onde vai cair. */
   hidden: boolean;
   /** Linha que começou o arraste: esmaecida até sair do fluxo no primeiro movimento. */
@@ -684,6 +734,7 @@ function DraggableTask({
         grip={grip && !editing}
         subtasks={subtasks}
         longPressMenu={disabled || editing || temporary}
+        carry={portable && !editing}
         {...draggable.attributes}
         {...draggable.listeners}
         role={undefined}

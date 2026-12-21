@@ -25,6 +25,7 @@ import { useLabelMenu } from "./label-actions";
 import { useFlip } from "./motion";
 import { ReorderList, type ReorderHandle } from "./reorder";
 import { ReadFallback, MenuButton, useContextMenu, type MenuItem } from "./ui";
+import { carryKey, type CarryTarget } from "../client/task-carry";
 import { MENU_KEYS } from "../client/menu-keys";
 import { SidebarName, useSidebarResize, useSidebarSplit } from "./sidebar-resize";
 import { SidebarToggle } from "./sidebar-toggle";
@@ -90,11 +91,14 @@ function orderMenu<T extends { id: string }>(
   ];
 }
 
-function NavLink({ href, icon, label, count, active }: {
+function NavLink({ href, icon, label, count, active, drop }: {
   href: string; icon: ReactNode; label: string; count?: number; active: boolean;
+  /** O que acontece com uma tarefa solta aqui. */
+  drop?: CarryTarget;
 }) {
   return (
-    <Link href={href} className={`nav${active ? " on" : ""}`} aria-current={active ? "page" : undefined}>
+    <Link href={href} className={`nav${active ? " on" : ""}`} aria-current={active ? "page" : undefined}
+      data-task-drop={drop && carryKey(drop)} draggable={false}>
       {icon}<SidebarName>{label}</SidebarName>
       {count ? <span className="count">{count}</span> : null}
     </Link>
@@ -131,10 +135,13 @@ export function Sidebar({ nav }: { nav: Navigation | undefined }) {
           <button type="button" className="nav nav-button" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={app.openSearch}>
             <IconSearch /><SidebarName>{t("Buscar")}</SidebarName><span className="kbd nav-shortcut" aria-hidden="true">/</span>
           </button>
-          <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")} />
-          <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")} />
+          <NavLink href="/inbox" icon={<IconInbox />} label={t("Entrada")} count={nav?.inbox.activeCount} active={is("/inbox")}
+            drop={{ kind: "project", id: app.me.inboxProjectId }} />
+          <NavLink href="/today" icon={<IconToday />} label={t("Hoje")} count={nav?.todayCount} active={is("/today")}
+            drop={{ kind: "today" }} />
           <NavLink href="/upcoming" icon={<IconUpcoming />} label={t("Em breve")} active={is("/upcoming")} />
-          <NavLink href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} active={is("/completed")} />
+          <NavLink href="/completed" icon={<IconCheckCircle />} label={t("Concluídas")} active={is("/completed")}
+            drop={{ kind: "completed" }} />
           <FocusNavItem active={is("/focus")} />
         </div>
       </div>
@@ -209,6 +216,7 @@ function LabelRow({ label, active, reorder, orderMenu }: {
 
   return (
     <div className={`nav proj-row${active ? " on" : ""}${reorder?.dragging ? " drag-src" : ""}`}
+      data-task-drop={reorder && carryKey({ kind: "label", id: label.id })}
       {...rowProps(reorder, contextMenu.onContextMenu)}>
       <Link href={`/labels/${label.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}
         aria-keyshortcuts={reorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}>
@@ -253,6 +261,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
 
   return (
     <div className={`nav proj-row tree-row${active ? " on" : ""}${reorder?.dragging ? " drag-src" : ""}`}
+      data-task-drop={reorder && carryKey({ kind: "project", id: project.id })}
       style={{ ...reorder?.depth ? { "--depth": reorder.depth } : {}, "--proj": projectStyle(project.id).color } as CSSProperties}
       {...rowProps(reorder, contextMenu.onContextMenu)}>
       <Link href={`/projects/${project.id}`} className="proj-link" aria-current={active ? "page" : undefined} draggable={false}

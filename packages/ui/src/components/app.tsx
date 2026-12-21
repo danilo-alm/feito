@@ -16,6 +16,7 @@ import { UploadNotices } from "./attachments";
 import { SyncStatus } from "./sync-status";
 import { watchAmbience } from "../client/ambience";
 import { deviceOnboarded, markDeviceOnboarded } from "../client/onboarding";
+import { TaskCarryLayer } from "./task-carry";
 import { AmbienceLayer } from "./ambience-layer";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
@@ -432,6 +433,7 @@ export function AppShell({
         <Main pageEntrance={pageEntrance}>{children}</Main>
       </div>
       {renderOverlays(overlay, close)}
+      <TaskCarryLayer />
       <SyncStatus />
       <Dialog open={searchOpen} onClose={closeSearch} title={t("Buscar")} className="search-dialog" hideHeader width={740} panelRef={searchPanel} initialFocus={searchPanel}>
         {searchOpen && <SearchPanel panel={searchPanel} onClose={closeSearch} />}

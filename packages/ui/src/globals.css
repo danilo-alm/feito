@@ -798,6 +798,16 @@ button.t-origin:hover{background:var(--hover)}
 /* Projetos e etiquetas reordenáveis: o toque prolongado inicia o arraste, sem a prévia do link do sistema. */
 [data-reorder-item]{-webkit-touch-callout:none}
 .reorder-overlay>.nav{background:var(--surface);border:1px solid var(--accent);box-shadow:var(--lift);cursor:grabbing}
+/* Tarefa levada ao menu lateral ou a um projeto aberto no meio do gesto: a prévia fica ao lado do ponteiro, sem cobrir o destino. */
+.carry-overlay{position:fixed;inset:0 auto auto 0;z-index:1000}
+.carry-chip{display:flex;align-items:center;gap:8px;max-width:260px;padding:7px 12px 7px 9px;margin:10px 0 0 12px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);box-shadow:var(--lift);font-size:.875rem}
+.carry-overlay[data-touch] .carry-chip{margin:-58px 0 0 -24px}
+.carry-chip>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-carry-sidebar] :is(.drag-overlay:not(.carry-overlay),.tl-ghost){opacity:0;transition:none}
+.side .nav[data-carry-over]{background-color:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+/* Enquanto o preenchimento avança, continuar segurando abre o projeto. A duração é a de HOLD_MS em task-carry.tsx. */
+.side .nav[data-carry-over="hold"]{background-image:linear-gradient(color-mix(in srgb,var(--accent) 22%,transparent) 0 0);background-repeat:no-repeat;background-size:0 100%;animation:carry-hold 700ms linear forwards}
+@keyframes carry-hold{to{background-size:100% 100%}}
 .reorder-overlay>.b-group{border-color:var(--accent);box-shadow:var(--lift)}
 .task[draggable="true"],.card[draggable="true"]{cursor:grab}
 .slot{border:1.5px dashed var(--line-strong);border-radius:10px;background:var(--surface-sunken)}

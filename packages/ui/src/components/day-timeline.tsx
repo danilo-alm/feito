@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { TaskItem } from "@feito/core/types";
 import { projectStyle } from "../client/colors";
+import { isTemporaryTask } from "../client/task-mutations";
 import { clockNow, formatTime, recurrenceLabel } from "../client/dates";
 import { useApp } from "./app";
 import { swallowNextClick } from "./drag-pointer";
+import { attachCarry, releaseCarry, useCarrySource } from "./task-carry";
 import { FlatGroup } from "./flat-list";
 import { IconFlag, IconRepeat } from "./icons";
 import { useT } from "./language";
@@ -122,6 +124,7 @@ function useScheduleDrag({ tasks, reference, grid, untimedZone, range, mobile, o
     if (!task || task.status !== "active") return;
     const start = { x: event.clientX, y: event.clientY };
     const pointerId = event.pointerId;
+    const gesture = event.nativeEvent;
     const rect = grid.current?.getBoundingClientRect();
     if (!rect) return;
     // Mantém o ponto de pega do bloco em relação à linha do horário original. Linhas da lista lateral não têm essa linha.
@@ -156,6 +159,7 @@ function useScheduleDrag({ tasks, reference, grid, untimedZone, range, mobile, o
         document.documentElement.classList.add("tl-dragging");
         row.classList.add("tl-source");
         getSelection()?.removeAllRanges();
+        attachCarry(task, gesture, () => finish(false));
       }
       moveEvent.preventDefault();
       update();
@@ -176,7 +180,9 @@ function useScheduleDrag({ tasks, reference, grid, untimedZone, range, mobile, o
       window.removeEventListener("keydown", key, true);
       if (active || cancelled) swallowNextClick();
       if (!active) return;
+      const carried = releaseCarry(gesture, drop);
       clearPreview();
+      if (carried) return;
       const target = drop ? dropTarget() : null;
       if (target === null) return;
       const time = target === "untimed" ? null : clock(target);
@@ -196,6 +202,7 @@ function useScheduleDrag({ tasks, reference, grid, untimedZone, range, mobile, o
       keyEvent.preventDefault();
       keyEvent.stopPropagation();
       cancelled = true;
+      releaseCarry(gesture, false);
       clearPreview();
     };
     window.addEventListener("pointermove", move);
@@ -211,10 +218,11 @@ function useScheduleDrag({ tasks, reference, grid, untimedZone, range, mobile, o
 function TimelineBlock({ task, actions, style, compact }: { task: TaskItem; actions: TaskActions; style?: CSSProperties; compact?: boolean }) {
   const t = useT();
   const app = useApp();
+  const source = useCarrySource(task, task.status === "active" && !isTemporaryTask(task.id) && "touch");
   const color = projectStyle(task.origin?.isInbox ? null : task.projectId).color ?? "var(--text-2)";
   const project = task.origin ? (task.origin.isInbox ? t("Entrada") : task.origin.projectName) : null;
   return (
-    <div className={`tl-block${task.status === "completed" ? " done-t" : ""}`} data-task-id={task.id} style={{ "--proj": color, ...style } as CSSProperties}>
+    <div className={`tl-block${task.status === "completed" ? " done-t" : ""}${source.carried ? " drag-src" : ""}`} {...source.handlers} data-task-id={task.id} style={{ "--proj": color, ...style } as CSSProperties}>
       <Checkbox task={task} onToggle={() => actions.toggle(task)} />
       <span className="tl-time">{task.dueTime && formatTime(task.dueTime, app.timeFormat)}</span>
       <button type="button" className="tl-title" onClick={() => app.openTask(task.id)}>{task.title}</button>
@@ -273,11 +281,11 @@ export function DayTimeline({ reference, timed, untimed, overdue, actions, mobil
     <>
       {overdue.length > 0 && (
         <div className="tl-overdue" onPointerDown={onPointerDown}>
-          <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} rescheduleAll collapsible />
+          <FlatGroup title={t("Atrasadas")} late count={overdue.length} tasks={overdue} actions={actions} rescheduleAll collapsible carry={mobile || "touch"} />
         </div>
       )}
       <div ref={untimedZone} className={`tl-untimed${overUntimed ? " drag-over" : ""}`} onPointerDown={onPointerDown}>
-        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible
+        <FlatGroup title={t("Sem horário")} count={untimed.length} tasks={untimed} actions={actions} collapsible carry={mobile || "touch"}
           empty={empty ?? <p className="hint tl-empty">{t("Nada sem horário hoje.")}</p>} footer={addTask} />
       </div>
     </>

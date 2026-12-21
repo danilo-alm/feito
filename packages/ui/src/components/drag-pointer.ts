@@ -13,7 +13,7 @@ export function useTaskGroupDrop(sectionId: string | null, disabled = false) {
 // Posição real do ponteiro durante o arraste (o delta da biblioteca inclui a rolagem automática).
 let lastPointerY: number | null = null;
 let lastPointerX: number | null = null;
-const trackPointer = (event: PointerEvent | TouchEvent) => {
+export const trackPointer = (event: PointerEvent | TouchEvent) => {
   lastPointerY = "touches" in event ? event.touches[0]?.clientY ?? lastPointerY : event.clientY;
   lastPointerX = "touches" in event ? event.touches[0]?.clientX ?? lastPointerX : event.clientX;
 };
@@ -74,7 +74,15 @@ export function useTouchScrollGuard() {
   }, []);
 }
 
+// Uma tarefa levada de uma tela para outra: a tela que sai não encerra o acompanhamento do ponteiro.
+let held = false;
+export function holdPointer(on: boolean) {
+  held = on;
+  listenPointer(on);
+}
+
 export function listenPointer(on: boolean) {
+  if (!on && held) return;
   dragActive = on;
   const method = on ? "addEventListener" : "removeEventListener";
   window[method]("pointermove", trackPointer as EventListener, { capture: true, passive: true } as AddEventListenerOptions);
@@ -109,6 +117,14 @@ export function swallowReleaseClick() {
   window.addEventListener("click", swallow, true);
   // Um novo toque ou clique já pertence a outro gesto, mesmo se a soltura não gerou clique.
   window.addEventListener("pointerdown", release, true);
+}
+
+/** Abre o menu ⋯ da tarefa depois que a prévia do arraste sai da tela. */
+export function openTaskMenu(taskId: string) {
+  window.setTimeout(() => {
+    document.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`)
+      ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  }, 0);
 }
 
 /** Depois de soltar um arraste, descarta o clique que o navegador gera sobre o link ou botão de origem. */

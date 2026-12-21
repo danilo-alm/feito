@@ -18,6 +18,7 @@ import { DatePicker, PRIORITY_NAMES } from "./pickers";
 import { taskSchedule } from "./task-schedule";
 import { isDragActive, LONG_PRESS_MS, LONG_PRESS_TOLERANCE, swallowReleaseClick } from "./drag-pointer";
 import type { useTaskActions } from "./task-actions";
+import { useCarrySource } from "./task-carry";
 import { TaskAttachmentCount, TaskContent } from "./task-content";
 import { InlineEdit } from "./task-editor";
 import { MenuButton, Popover, useContextMenu, useIsMobile, type MenuItem } from "./ui";
@@ -225,11 +226,13 @@ type RowProps = HTMLAttributes<HTMLDivElement> & {
   timeOnly?: boolean;
   /** Toque prolongado abre o menu. Desligado nas linhas arrastáveis: lá o próprio arraste, solto sem mover, abre o menu. */
   longPressMenu?: boolean;
+  /** Linha de uma lista sem arraste próprio: pode ser levada até o menu lateral (com `"touch"`, só pelo toque). */
+  carry?: boolean | "touch";
 };
 
 export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
   task, actions, showOrigin, grip, tag, arrange, onArrange, onKeyArrange, insert, variant = "row",
-  depth = task.parentId && !showOrigin ? 1 : 0, subtasks, showMoreSubtasks, extraClass = "", noMenu, timeOnly, longPressMenu = true, style, onContextMenu, ...rest
+  depth = task.parentId && !showOrigin ? 1 : 0, subtasks, showMoreSubtasks, extraClass = "", noMenu, timeOnly, longPressMenu = true, carry = false, style, onContextMenu, ...rest
 }, ref) {
   const t = useT();
   const app = useApp();
@@ -239,7 +242,9 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
   const editing = useEditorOpen(editKey(task)) && !noMenu && !temporary;
   const [dateOpen, setDateOpen] = useState(false);
   const [acts, setActs] = useState<HTMLDivElement | null>(null);
-  const longPress = useLongPress(longPressMenu && !noMenu && !temporary, contextMenu.open);
+  const portable = carry && !noMenu && !temporary && !mobile && task.status === "active";
+  const source = useCarrySource(task, portable && carry);
+  const longPress = useLongPress(longPressMenu && !portable && !noMenu && !temporary, contextMenu.open);
   // Em edição, o editor rápido ocupa o lugar da tarefa (sem os atributos de arraste da linha).
   const indent = { "--task-depth": depth } as CSSProperties;
   if (editing) return depth
@@ -253,7 +258,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
   const sub = depth > 0;
   const card = variant === "card";
   const classes = [card ? "card" : "task", sub ? "sub" : "", subtasks ? "has-sub" : "", subtasks?.collapsed ? "sub-collapsed" : "",
-    task.status === "completed" ? "done-t" : "", extraClass]
+    task.status === "completed" ? "done-t" : "", source.carried ? "drag-src" : "", extraClass]
     .filter(Boolean).join(" ");
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
   const handleContextMenu: MouseEventHandler<HTMLDivElement> = (event) => {
@@ -300,7 +305,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
   );
   return (
     <div ref={ref} className={classes} data-task-id={noMenu ? undefined : task.id} onKeyDown={onKeyArrange} style={{ ...indent, ...style }}
-      onContextMenu={handleContextMenu} {...longPress} {...rest}>
+      onContextMenu={handleContextMenu} {...longPress} {...source.handlers} {...rest}>
       {grip && !temporary && variant === "row" && <span className="grip" aria-hidden="true"><IconGrip /></span>}
       {subtasks && <SubtaskToggleButton task={task} subtasks={subtasks} />}
       <Checkbox task={task} disabled={temporary} onToggle={() => actions.toggle(task)} />

@@ -1967,5 +1967,7 @@
   "tarefas — vazia": "tasks — empty",
   "Dá para desfazer: exporte um backup da conta e restaure no espaço local.": "You can undo it: export a backup of the account and restore it in the local space.",
   "Levar 1 tarefa": "Bring 1 task",
-  "Juntar 1 tarefa": "Merge 1 task"
+  "Juntar 1 tarefa": "Merge 1 task",
+  "Movida para “{0}”": "Moved to “{0}”",
+  "Etiqueta “{0}” adicionada": "Label “{0}” added"
 }

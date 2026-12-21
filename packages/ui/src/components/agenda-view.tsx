@@ -86,7 +86,7 @@ function AgendaBoard({ groups, actions }: { groups: AgendaGroup[]; actions: Acti
               {group.title}<span className="count">{active.length}</span>
               {group.late && <RescheduleGroupAction tasks={group.tasks} actions={actions} />}</div>
             <div className="col-body" onScroll={markColumnScroll}>
-              {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" showOrigin={!group.project}
+              {group.tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} variant="card" carry showOrigin={!group.project}
                 timeOnly={!!group.date && task.dueDate === group.date} />)}
               {!group.tasks.length && (group.empty ?? <p className="hint agenda-empty">{t("Nada planejado.")}</p>)}
               {group.date && (

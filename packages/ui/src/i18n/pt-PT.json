@@ -1967,5 +1967,7 @@
   "tarefas — vazia": "tarefas — vazia",
   "Dá para desfazer: exporte um backup da conta e restaure no espaço local.": "Pode desfazer: exporte um backup da conta e restaure-o no espaço local.",
   "Levar 1 tarefa": "Levar 1 tarefa",
-  "Juntar 1 tarefa": "Juntar 1 tarefa"
+  "Juntar 1 tarefa": "Juntar 1 tarefa",
+  "Movida para “{0}”": "Movida para “{0}”",
+  "Etiqueta “{0}” adicionada": "Etiqueta “{0}” adicionada"
 }
