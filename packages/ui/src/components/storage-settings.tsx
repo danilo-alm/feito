@@ -3,10 +3,11 @@ import {
   ATTACHMENT_RETENTION_DAYS, type AttachmentRemovalPreview, type AttachmentRetentionDays, type AttachmentStorage, type StoredAttachment,
 } from "@feito/core/types";
 import { api } from "../client/api";
+import { NEAR_LIMIT, usedPercent } from "../client/admin";
 import { formatBytes } from "../client/attachments";
 import { cacheScope } from "../client/store";
 import { refreshProjects, useApp } from "./app";
-import { IconCheck, IconChevronDown, IconClock, IconFile, IconTrash } from "./icons";
+import { IconCheck, IconChevronDown, IconAlert, IconClock, IconFile, IconPaperclip, IconTrash } from "./icons";
 import { useT } from "./language";
 import { SettingsGroup, SettingsRow } from "./settings";
 import { Dialog, MenuButton, ReadFallback, useToast } from "./ui";
@@ -77,12 +78,19 @@ export function StorageSettings() {
     }
   };
 
+  // Um servidor de antes dos limites não informa nenhum dos dois.
+  const off = data?.allowed === false;
+  const limited = !off && data?.limitBytes != null;
+  if (off && !data.count) return (
+    <SettingsGroup id="armazenamento" title={t("Armazenamento")}><div className="set-card"><AttachmentsOff /></div></SettingsGroup>
+  );
   return (
     <SettingsGroup id="armazenamento" title={t("Armazenamento")}
-      footer={t("Tarefas recorrentes e projetos arquivados ficam de fora. Anexos removidos não voltam: exporte um backup antes, se quiser guardar.")}>
+      footer={(limited ? `${t("O limite é definido por quem administra esta instalação.")} ` : "") + t("Tarefas recorrentes e projetos arquivados ficam de fora. Anexos removidos não voltam: exporte um backup antes, se quiser guardar.")}>
       {!data ? <div className="set-card"><ReadFallback error={error} loading={loading} onRetry={() => void reload()} skeleton={
         <div className="set-row" aria-busy="true"><span className="hint">{t("Medindo os anexos…")}</span></div>} /></div> : (
         <div className="set-card">
+          {off && <AttachmentsOff />}
           <Summary storage={data} />
           {data.count > 0 && (
             <SettingsRow icon={<IconTrash />} label={t("Liberar espaço")}
@@ -113,9 +121,20 @@ export function StorageSettings() {
   );
 }
 
+function AttachmentsOff() {
+  const t = useT();
+  return <SettingsRow icon={<IconPaperclip />} label={t("Anexos desligados")}
+    hint={t("Quem administra esta instalação desligou o envio de anexos nesta conta. O botão de anexar some das tarefas.")}
+    control={<span className="adm-off">{t("Desligado")}</span>} />;
+}
+
 function Summary({ storage }: { storage: AttachmentStorage }) {
   const t = useT();
   const { bytes, count, taskCount, open, completed, archived, measuring } = storage;
+  const limit = storage.allowed === false ? null : storage.limitBytes ?? null;
+  const percent = usedPercent(bytes, limit);
+  const near = percent !== undefined && percent >= NEAR_LIMIT;
+  const whole = Math.max(limit ?? 0, bytes);
   const parts = [
     { key: "open", label: t("Tarefas abertas"), bytes: open },
     { key: "completed", label: t("Tarefas concluídas"), bytes: completed },
@@ -126,12 +145,12 @@ function Summary({ storage }: { storage: AttachmentStorage }) {
     <div className="stor-summary">
       <p className="stor-total">
         <strong>{formatBytes(bytes)}</strong>
-        <span className="hint">{count ? t("{0} em {1}", [attachmentsLabel(t, count), tasksLabel(t, taskCount)]) : t("Nenhum anexo nesta conta.")}</span>
+        <span className="hint">{limit !== null ? t("de {0}, em {1}", [formatBytes(limit), attachmentsLabel(t, count)]) : count ? t("{0} em {1}", [attachmentsLabel(t, count), tasksLabel(t, taskCount)]) : t("Nenhum anexo nesta conta.")}</span>
       </p>
       {bytes > 0 && (
         <>
           <div className="stor-bar" role="img" aria-label={description}>
-            {parts.map(({ key, bytes: value }) => value > 0 && <span key={key} className={`stor-${key}`} style={{ width: `${value / bytes * 100}%` }} />)}
+            {parts.map(({ key, bytes: value }) => value > 0 && <span key={key} className={`stor-${key}`} style={{ width: `${value / whole * 100}%` }} />)}
           </div>
           <ul className="stor-legend">
             {parts.map(({ key, label, bytes: value }) => (
@@ -140,6 +159,9 @@ function Summary({ storage }: { storage: AttachmentStorage }) {
           </ul>
         </>
       )}
+      {near && <div className="mcp-warn" role="status"><IconAlert /><span>{bytes >= limit!
+        ? t("O espaço acabou. Novos anexos não são enviados. Os que já existem continuam aqui.")
+        : t("Restam {0}. Quando acabar, novos anexos não são enviados. Os que já existem continuam aqui.", [formatBytes(limit! - bytes)])}</span></div>}
       {measuring > 0 && <p className="hint" role="status">{t("Ainda medindo {0}. Os totais mudam em alguns minutos.", [attachmentsLabel(t, measuring)])}</p>}
     </div>
   );

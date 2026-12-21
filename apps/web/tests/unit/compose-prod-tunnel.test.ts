@@ -123,6 +123,7 @@ describe("compose.prod.tunnel.yaml", () => {
     expect(migrate.environment.MIGRATION_DATABASE_URL).toBe("postgresql://feito_migrator:senha-migrator@postgres:5432/feito");
     expect(app.environment.DOMAIN_DATABASE_URL).toBe("postgresql://feito_app:senha-app@postgres:5432/feito");
     expect(app.environment.AUTH_DATABASE_URL).toBe("postgresql://feito_auth:senha-auth@postgres:5432/feito");
+    expect(app.environment.IDENTITY_ADMIN_DATABASE_URL).toBe(cli.environment.IDENTITY_ADMIN_DATABASE_URL);
     expect(cli.environment.IDENTITY_ADMIN_DATABASE_URL).toBe(
       "postgresql://feito_identity_admin:senha-admin@postgres:5432/feito",
     );

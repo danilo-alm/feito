@@ -16,6 +16,7 @@ export const Browse = lazyScreen(() => import("./browse"), () => <DeferredRouteS
 export const Label = lazyScreen(() => import("./label"), () => <DeferredRouteSkeleton path="/labels" />);
 export const ProfilePage = lazyScreen(async () => ({ default: (await import("../components/account-pages")).ProfilePage }), () => <DeferredRouteSkeleton path="/profile" />);
 export const ArchivedPage = lazyScreen(async () => ({ default: (await import("../components/account-pages")).ArchivedPage }), () => <DeferredRouteSkeleton path="/archived" />);
+export const AdminScreen = lazyScreen(async () => ({ default: (await import("./admin")).AdminScreen }), () => <DeferredRouteSkeleton path="/admin" />);
 export const ProjectView = lazyScreen(async () => ({ default: (await import("../components/project-view")).ProjectView }), () => <DeferredRouteSkeleton path="/projects" />);
 
 function TodaySkeleton() {

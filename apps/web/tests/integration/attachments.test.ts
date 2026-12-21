@@ -15,6 +15,7 @@ import { getRuntime } from "@/server/runtime";
 import { accountFixture, failure, getTaskById, newProject, newTask, payload, productAccess, send, type Client } from "./product-client";
 
 // PostgreSQL e Garage descartáveis, dados sintéticos.
+const unlimited = { attachments: true, storageBytes: null, fileBytes: null, mcp: true, publicLinks: true };
 const storage = () => getRuntime().attachments;
 
 type Upload = {
@@ -338,7 +339,7 @@ test("a limpeza preserva envios em andamento e vence os abandonados", async () =
   const access = productAccess(client);
   const task = await newTask(client, "Corrida");
   const id = randomUUID();
-  const started = await startUpload(access, task.id, id);
+  const started = await startUpload(access, task.id, id, unlimited, 1);
   if ("existing" in started) throw new Error("Envio inesperado.");
   await cleanUp();
   expect(await queue(client)).toMatchObject([{ objectKey: started.objectKey, attempts: 0 }]);
@@ -356,7 +357,7 @@ test("a limpeza preserva envios em andamento e vence os abandonados", async () =
       name: "a", contentType: "text/plain", size: 1, durationMs: null, thumbnail: null, createdAt: new Date().toISOString(),
       key: randomBytes(32).toString("base64"),
     },
-  })).rejects.toMatchObject({ status: 503, code: "ATTACHMENTS_UNAVAILABLE" });
+  }, unlimited)).rejects.toMatchObject({ status: 503, code: "ATTACHMENTS_UNAVAILABLE" });
   expect(await rows(client)).toEqual([]);
 
   await makeDue(client);

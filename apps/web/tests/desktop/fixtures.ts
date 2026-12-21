@@ -36,6 +36,12 @@ export type MockProfile = {
   };
 };
 
+export type ServerRequest = { method: string; path: string; body?: unknown };
+
+/** Responde a pedidos ao servidor antes das respostas fixas de `mockDesktop`. Sem resposta, valem as fixas. */
+export const answerServer = (page: Page, answer: (request: ServerRequest) => { status: number; body: unknown } | undefined) =>
+  page.exposeFunction("testServer", answer);
+
 /** Simula a fronteira nativa, mantendo a detecção do Tauri e a barra de título reais. */
 export async function mockDesktop(
   page: Page,
@@ -602,6 +608,8 @@ export async function mockDesktop(
             }
             case "server_request": {
               if (!simulateServer) throw new Error("Servidor indisponível na prévia");
+              const answer = await (window as { testServer?: (request: unknown) => Promise<unknown> }).testServer?.(args);
+              if (answer) return answer;
               if (args?.path === "/api/health/live") return { status: 200, body: { status: "ok", version: initial?.serverVersion ?? appVersion, protocol: initial?.serverProtocol ?? { oldest: 1, current: 1 } } };
               const remote = meta?.remotes.find((r) => r.id === meta!.currentServerId) ?? meta?.remotes[0];
               const fresh = initial?.newAccount;
@@ -614,7 +622,7 @@ export async function mockDesktop(
                 return { status: 200, body: {
                   bytes: 0, count: 0, taskCount: 0,
                   open: 0, completed: 0, archived: 0, measuring: 0,
-                  largest: [], retentionDays: null,
+                  largest: [], retentionDays: null, limitBytes: null, allowed: true,
                 } satisfies AttachmentStorage };
               }
               if (args?.path === "/api/v1/auth/logout") return { status: 204, body: null };

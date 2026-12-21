@@ -33,6 +33,9 @@ const IMPORT_PATH: &str = "/api/v1/import/";
 const TASKS_PATH: &str = "/api/v1/tasks/";
 const ATTACHMENTS_PATH: &str = "/api/v1/attachments/";
 const MCP_KEYS_PATH: &str = "/api/v1/mcp-keys";
+const STORAGE_PATH: &str = "/api/v1/storage";
+const PASSWORD_NOTICE_PATH: &str = "/api/v1/auth/password-notice";
+const ADMIN_PATH: &str = "/api/v1/admin/";
 const SESSION_COOKIE: &str = "__Secure-feito.session_token";
 const SESSION_VAULT_ERROR: &str = "Não foi possível acessar a sessão do Feito no cofre do sistema.";
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
@@ -208,6 +211,51 @@ fn attachment_method(route: &str) -> Option<Method> {
     is_uuid(item).then_some(Method::DELETE)
 }
 
+/// The administration checks the account and its password on the server for every request.
+fn is_admin_request(method: &Method, route: &str, query: Option<&str>) -> bool {
+    let Some(path) = route.strip_prefix(ADMIN_PATH) else {
+        return false;
+    };
+    let parts: Vec<&str> = path.split('/').collect();
+    if let ["accounts", id, "events"] = parts[..] {
+        return *method == Method::GET
+            && is_uuid(id)
+            && query
+                .and_then(|query| query.strip_prefix("page="))
+                .is_some_and(|page| page.parse::<u32>().is_ok());
+    }
+    query.is_none()
+        && match parts[..] {
+            ["overview" | "installation"] => *method == Method::GET,
+            ["unlock" | "events" | "groups" | "invites"] => *method == Method::POST,
+            ["accounts", id] => {
+                matches!(*method, Method::GET | Method::PATCH | Method::DELETE) && is_uuid(id)
+            }
+            ["accounts", id, "password-link" | "sign-out"] | ["invites", id, "renew"] => {
+                *method == Method::POST && is_uuid(id)
+            }
+            ["groups", id] => matches!(*method, Method::PATCH | Method::DELETE) && is_uuid(id),
+            ["invites", id] => *method == Method::DELETE && is_uuid(id),
+            _ => false,
+        }
+}
+
+/// The space of the attachments, its cleanup and the rule that cleans it up by itself.
+fn is_storage_request(method: &Method, route: &str, query: Option<&str>) -> bool {
+    match route.strip_prefix(STORAGE_PATH) {
+        Some("") => *method == Method::GET && query.is_none(),
+        Some("/removal") => match *method {
+            Method::GET => query
+                .and_then(|query| query.strip_prefix("olderThanDays="))
+                .is_some_and(|days| days.parse::<u16>().is_ok()),
+            Method::POST => query.is_none(),
+            _ => false,
+        },
+        Some("/retention") => *method == Method::PUT && query.is_none(),
+        _ => false,
+    }
+}
+
 fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'static str> {
     let (route, query) = match path.split_once('?') {
         Some((route, query)) => (route, Some(query)),
@@ -217,7 +265,10 @@ fn request_url(mut url: Url, method: &Method, path: &str) -> Result<Url, &'stati
         LOGIN_PATH | LOGOUT_PATH | PASSWORD_PATH => method == Method::POST && query.is_none(),
         HEALTH_PATH | SESSION_PATH => method == Method::GET && query.is_none(),
         SYNC_PATH => method == Method::GET || (method == Method::POST && query.is_none()),
+        PASSWORD_NOTICE_PATH => method == Method::DELETE && query.is_none(),
         MCP_KEYS_PATH => matches!(*method, Method::GET | Method::POST) && query.is_none(),
+        _ if route.starts_with(ADMIN_PATH) => is_admin_request(method, route, query),
+        _ if route.starts_with(STORAGE_PATH) => is_storage_request(method, route, query),
         _ => {
             query.is_none()
                 && ((matches!(*method, Method::GET | Method::PUT | Method::DELETE)
@@ -670,6 +721,30 @@ pub async fn open_public_project(origin: String, token: String) -> Result<(), St
         .ok_or_else(|| "Não foi possível abrir a página pública no navegador.".into())
 }
 
+/// Changing the password happens on the server's own site.
+#[tauri::command]
+pub async fn open_password_page(origin: String) -> Result<(), String> {
+    let mut url = server_origin(&origin)?;
+    url.set_path("/change-password");
+    open_in_browser(url.into())
+        .await
+        .then_some(())
+        .ok_or_else(|| "Não foi possível abrir a página no navegador.".into())
+}
+
+#[tauri::command]
+pub async fn open_feito_page(page: String) -> Result<(), String> {
+    let url = match page.as_str() {
+        "releases" => "https://github.com/danilo-alm/feito/releases",
+        "guide" => "https://github.com/danilo-alm/feito/blob/main/docs/03-operations.md",
+        _ => return Err("A página solicitada não existe.".into()),
+    };
+    open_in_browser(url.into())
+        .await
+        .then_some(())
+        .ok_or_else(|| "Não foi possível abrir a página no navegador.".into())
+}
+
 #[tauri::command]
 pub async fn open_support_page() -> Result<(), String> {
     open_in_browser("https://buymeacoffee.com/daniloalm".into())
@@ -845,6 +920,63 @@ mod tests {
         ] {
             assert_eq!(
                 request_url(origin.clone(), &method, path).is_ok(),
+                allowed,
+                "{method} {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn limits_administration_and_storage_routes() {
+        let origin = server_origin("https://feito.example").unwrap();
+        let id = "019c82aa-0000-7000-8000-000000000001";
+        for (method, path, allowed) in [
+            (Method::GET, "admin/overview".to_owned(), true),
+            (Method::GET, "admin/installation".to_owned(), true),
+            (Method::POST, "admin/unlock".to_owned(), true),
+            (Method::POST, "admin/events".to_owned(), true),
+            (Method::GET, format!("admin/accounts/{id}"), true),
+            (Method::PATCH, format!("admin/accounts/{id}"), true),
+            (Method::DELETE, format!("admin/accounts/{id}"), true),
+            (
+                Method::GET,
+                format!("admin/accounts/{id}/events?page=2"),
+                true,
+            ),
+            (
+                Method::POST,
+                format!("admin/accounts/{id}/password-link"),
+                true,
+            ),
+            (Method::POST, format!("admin/accounts/{id}/sign-out"), true),
+            (Method::POST, "admin/groups".to_owned(), true),
+            (Method::PATCH, format!("admin/groups/{id}"), true),
+            (Method::POST, format!("admin/invites/{id}/renew"), true),
+            (Method::DELETE, format!("admin/invites/{id}"), true),
+            (Method::DELETE, "auth/password-notice".to_owned(), true),
+            (Method::GET, "storage".to_owned(), true),
+            (
+                Method::GET,
+                "storage/removal?olderThanDays=90".to_owned(),
+                true,
+            ),
+            (Method::POST, "storage/removal".to_owned(), true),
+            (Method::PUT, "storage/retention".to_owned(), true),
+            (Method::GET, "admin/accounts/current".to_owned(), false),
+            (Method::PUT, format!("admin/accounts/{id}"), false),
+            (
+                Method::GET,
+                format!("admin/accounts/{id}/events?page=x"),
+                false,
+            ),
+            (Method::GET, "admin/overview?all=1".to_owned(), false),
+            (Method::GET, "admin/other".to_owned(), false),
+            (Method::GET, "storages".to_owned(), false),
+            (Method::GET, "auth/password-notice".to_owned(), false),
+        ] {
+            let path = format!("/api/v1/{path}");
+            assert_eq!(
+                request_url(origin.clone(), &method, &path).is_ok(),
                 allowed,
                 "{method} {path}"
             );

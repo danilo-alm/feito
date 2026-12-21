@@ -100,16 +100,25 @@ A resposta com as alterações confirmadas atualiza registros e ordem sem exigir
 5. No acesso ao domínio, abrir uma transação e definir o tenant autenticado com `set_config` restrito à própria transação. Todas as consultas usam essa conexão e a role de execução, inclusive quando há pool. Aplicar RLS com `USING` e `WITH CHECK` em todas as tabelas do domínio e de DEKs. Sem contexto válido, a política nega. A role de execução tem apenas permissões necessárias, sem propriedade das tabelas, `BYPASSRLS`, privilégios de migração ou de cópia de segurança. Usar `FORCE ROW LEVEL SECURITY` e separar roles administrativas. O bootstrap autenticado cria tenant, DEK ativa, preferências e Caixa de entrada de forma idempotente. FKs com `tenant_id` reforçam os limites mesmo em uma transação de escrita com erros de aplicação. [RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [escopo transacional de set_config](https://www.postgresql.org/docs/current/functions-admin.html), [node-postgres Transactions](https://node-postgres.com/features/transactions).
 6. RLS protege contra omissões no escopo da query. O banco confia no contexto definido pelo processo da aplicação. Autorização por caso de uso, queries parametrizadas, credenciais com privilégios mínimos e isolamento do runtime continuam essenciais. O backup administrativo é um fluxo separado e auditado.
 
-### Administração de contas no piloto
+### Administração de contas
 
 | Opção | Benefício e custo |
 | --- | --- |
 | Comandos locais da aplicação | O responsável já tem acesso ao servidor e pode atender pedidos esporádicos. Os comandos usam o módulo de identidade da aplicação e as permissões da operação. O atendimento requer acesso ao host. |
 | Conta administrativa com painel web | Facilita listar contas, atender pedidos recorrentes e delegar suporte sem dar acesso ao servidor. Exige autenticar o operador, autorizar cada ação no servidor, auditar alterações e testar uma superfície web privilegiada. |
 
-**Decisão para o MVP.** Usar comandos locais para listar e criar contas, redefinir senhas, revogar sessões, desativar e reativar contas. O operador confirma a identidade do conhecido por um canal já estabelecido antes de redefinir a senha. A redefinição usa uma senha provisória exclusiva, entregue individualmente, e revoga as sessões anteriores. No próximo acesso, a pessoa troca a senha antes de entrar nas telas de tarefas. Registrar quem executou a ação, a conta afetada, o momento e o resultado. Os comandos reutilizam um serviço de identidade que pode servir ao painel no futuro.
+**Decisão inicial.** Usar comandos locais para listar e criar contas, redefinir senhas, revogar sessões, desativar e reativar contas. O operador confirma a identidade do conhecido por um canal já estabelecido antes de redefinir a senha. A redefinição usa uma senha provisória exclusiva, entregue individualmente, e revoga as sessões anteriores. No próximo acesso, a pessoa troca a senha antes de entrar nas telas de tarefas. Registrar quem executou a ação, a conta afetada, o momento e o resultado.
 
-**Quando adotar o painel.** Em uma instalação self-hosted, reavaliar quando o atendimento passar a ser frequente ou outra pessoa precisar cuidar de contas sem acesso ao host. Restringir a conta administrativa a operações de identidade, como provisionar, suspender, reativar e iniciar a recuperação de acesso. A autorização administrativa não concede acesso a tarefas, projetos, exportações ou chaves dos tenants.
+**Painel em `/admin`.** Hoje as duas opções convivem, no site e no desktop, sobre os mesmos serviços. O app do celular não tem o painel.
+
+- Quem administra é uma conta comum com `is_admin`. A primeira é promovida no terminal (`account:grant-admin`), e a última não pode sair, ser desativada nem excluída.
+- Abrir o painel pede a senha e libera a sessão por 15 minutos (`session.admin_until`). As tentativas contam no limite de login.
+- O servidor web usa `IDENTITY_ADMIN_DATABASE_URL` só nas rotas de administração e nos links de convite e de senha. Sem essa variável, o painel não aparece e as rotas respondem `503 ADMIN_UNAVAILABLE`.
+- O painel mostra e-mail, uso de espaço, último acesso (com precisão de 5 minutos) e quantidades. Nunca mostra tarefas, projetos, nomes de arquivo ou chaves.
+- Convites e links de senha funcionam uma vez. O banco guarda só o hash do token, e o endereço o leva depois do `#`, que o navegador não envia ao servidor. O link passa por quem administra: por isso, depois de uma troca por link, a pessoa vê no acesso seguinte quem o criou.
+- Cada conta segue um grupo de limites (anexos, espaço total, tamanho por arquivo, MCP e links públicos) e pode ter exceções. Os limites são conferidos no servidor. Reduzir ou desligar não apaga nada.
+- O histórico (`identity.admin_event`) guarda quem fez, em qual conta e quando.
+- A página Instalação consulta as versões publicadas no GitHub só quando alguém a abre, no máximo duas vezes por dia, sem enviar dados da instalação.
 
 ### Dados protegidos e metadados
 

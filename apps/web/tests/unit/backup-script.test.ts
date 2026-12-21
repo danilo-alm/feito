@@ -26,6 +26,7 @@ describe("feito-backup run", () => {
     };
     stub("restic", "exit 0");
     stub("pg_dump", "exit 0");
+    stub("psql", `printf '%s\\n' "$*" >> "${join(directory, "psql")}"; exit "\${PSQL_STATUS:-0}"`);
     stub("rclone", 'exit "${RCLONE_STATUS:-0}"');
     stub("curl", `for last; do :; done; echo "$last" >> "${pings}"; exit "\${CURL_STATUS:-0}"`);
   });
@@ -58,6 +59,7 @@ describe("feito-backup run", () => {
       output: result.stdout + result.stderr,
       pings: existsSync(pings) ? readFileSync(pings, "utf8").trim().split("\n") : [],
       succeeded: existsSync(join(state, "last-success")),
+      recorded: existsSync(join(directory, "psql")) && readFileSync(join(directory, "psql"), "utf8").includes("identity.backup_status"),
     };
   }
 
@@ -67,6 +69,15 @@ describe("feito-backup run", () => {
     expect(result.status).toBe(0);
     expect(result.succeeded).toBe(true);
     expect(result.pings).toEqual([]);
+  });
+
+  it("registra no banco quando terminou, só depois de dar certo, e não falha por causa do registro", () => {
+    expect(run().recorded).toBe(true);
+    rmSync(join(directory, "psql"));
+    expect(run({ RCLONE_STATUS: "1" }).recorded).toBe(false);
+    const result = run({ PSQL_STATUS: "1" });
+    expect(result.status).toBe(0);
+    expect(result.output).toContain("Could not record the backup");
   });
 
   it("avisa o início e o sucesso no formato do healthchecks.io, sem a URL no log", () => {

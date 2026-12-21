@@ -14,7 +14,7 @@ test("edita o acesso num diálogo e abre outra instalação sem enviar credencia
       return route.fulfill({ json: {
         bytes: 0, count: 0, taskCount: 0,
         open: 0, completed: 0, archived: 0, measuring: 0,
-        largest: [], retentionDays: null,
+        largest: [], retentionDays: null, limitBytes: null, allowed: true,
       } satisfies AttachmentStorage });
     }
     if (path === "/api/v1/auth/login") logins.push(route.request().postDataJSON());

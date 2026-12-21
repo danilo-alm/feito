@@ -18,7 +18,7 @@ const logoutPath = apiPrefix + "/auth/logout";
 const sessionPath = apiPrefix + "/auth/session";
 const passwordPath = apiPrefix + "/auth/password";
 const attachmentRoute = /^(?:\/tasks\/([^/]+)\/attachments|\/attachments\/[^/]+(?:\/(?:content|thumbnail))?)$/;
-const remoteProduct = new RegExp(`^(?:/import/|/mcp-keys(?:/|$)|/storage(?:/|$)|/projects/[^/]+/share$)|${attachmentRoute.source}`);
+const remoteProduct = new RegExp(`^(?:/import/|/mcp-keys(?:/|$)|/storage(?:/|$)|/admin/|/auth/password-notice$|/projects/[^/]+/share$)|${attachmentRoute.source}`);
 // Cobre o prazo do servidor para receber um arquivo.
 const FILE_TIMEOUT = 300_000;
 
@@ -483,7 +483,8 @@ export function createProfileWorkspace({
   async function fetch(input: string, init: ApiInit) {
     const { epoch } = status;
     try {
-      if (input.startsWith(apiPrefix + "/public/")) return await request(input, init);
+      // Página pública e links de convite ou de senha valem sem conta aberta, ou com outra.
+      if (input.startsWith(apiPrefix + "/public/") || input.startsWith(apiPrefix + "/auth/link/")) return await request(input, init);
       if (input === loginPath) return await login(init, epoch);
       if (input === sessionPath) return await accountRequest(epoch, input, init);
       if (input === passwordPath) {

@@ -4,9 +4,9 @@ import { usePathname, useRouter } from "../navigation";
 import { greetingName } from "../client/greeting";
 import { moveFocus } from "../client/focus-modality";
 import { MENU_KEYS, type MenuKey } from "../client/menu-keys";
-import { useApp, useSyncIndicator, type SyncIndicator } from "./app";
+import { useAccountSession, useApp, useSyncIndicator, type SyncIndicator } from "./app";
 import { AvatarImage, DEFAULT_AVATAR } from "./avatar";
-import { IconArchive, IconChevronRight, IconChevronsUpDown, IconGear, IconLogout, IconMail, IconMonitor, IconUser } from "./icons";
+import { IconArchive, IconChevronRight, IconChevronsUpDown, IconGear, IconKey, IconLogout, IconMail, IconMonitor, IconUser } from "./icons";
 import { useT } from "./language";
 import { Popover, useToast } from "./ui";
 
@@ -24,6 +24,7 @@ function useEntries(close: () => void): { status: Item[]; entries: Entry[] } {
   const { account } = app;
   const signOut = account.signOut;
   const sync = useSyncIndicator();
+  const admin = useAccountSession().data?.admin;
   const place: Item = { id: account.kind, href: account.href, label: account.label, icon: account.kind === "spaces" ? <IconMonitor /> : <IconMail />, hint: account.hint };
   const status: Item[] = [
     ...sync ? [{
@@ -41,6 +42,7 @@ function useEntries(close: () => void): { status: Item[]; entries: Entry[] } {
     ...place.hint ? [] : [place],
     { id: "settings", href: "/settings", label: t("Ajustes"), icon: <IconGear />, accelerator: MENU_KEYS.settings },
   ];
+  if (admin) entries.push("separator", { id: "admin", href: "/admin", label: t("Administração"), icon: <IconKey /> });
   if (signOut) entries.push("separator", {
     id: "sign-out", label: t("Sair"), icon: <IconLogout />, danger: true,
     onSelect: () => {

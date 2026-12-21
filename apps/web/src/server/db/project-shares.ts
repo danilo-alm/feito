@@ -51,6 +51,15 @@ export function disableProjectShare({ db, tenantId }: ProductAccess, projectId: 
   });
 }
 
+/** Account of a public link, or nothing when the link does not exist. */
+export function sharedProjectTenant(db: ProductAccess["db"], token: string) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('feito.project_share_token', ${token}, true)`);
+    const [share] = await tx.select({ tenantId: projectShares.tenantId }).from(projectShares).where(eq(projectShares.token, token));
+    return share?.tenantId;
+  }, { accessMode: "read only" });
+}
+
 export function readSharedProject({ db, keys }: Omit<ProductAccess, "tenantId">, token: string) {
   // Resolve the link and read the project from the same read-only snapshot.
   return db.transaction(async (tx) => {

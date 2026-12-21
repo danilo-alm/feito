@@ -6,6 +6,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { ImportCounts } from "@/validation/portability";
+import type { AdminAction, AdminActorKind, AdminEventDetails, LimitOverrides } from "@feito/core/admin";
+import type { PasswordNotice } from "@feito/core/types";
 import type { DesktopJournalReferences } from "./desktop-journal";
 import type { PreferenceClocks, TaskFieldClocks } from "./desktop-sync";
 
@@ -14,6 +16,27 @@ export const domain = pgSchema("domain");
 
 const timestampUtc = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * What a set of accounts may use. A null size has no limit of its own; a file never passes the
+ * maximum of the server configuration. The group of the installation starts without a name, and the
+ * interface shows it translated.
+ */
+export const limitGroup = identity.table("limit_group", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name"),
+  isDefault: boolean("is_default").notNull().default(false),
+  attachments: boolean("attachments").notNull().default(true),
+  storageBytes: bigint("storage_bytes", { mode: "number" }),
+  fileBytes: bigint("file_bytes", { mode: "number" }),
+  mcp: boolean("mcp").notNull().default(true),
+  publicLinks: boolean("public_links").notNull().default(true),
+  createdAt: timestampUtc("created_at").notNull().defaultNow(),
+}, (row) => [
+  uniqueIndex("limit_group_name").on(sql`lower(${row.name})`),
+  uniqueIndex("limit_group_default").on(row.isDefault).where(sql`${row.isDefault}`),
+  check("limit_group_sizes", sql`${row.storageBytes} > 0 AND ${row.fileBytes} > 0`),
+]);
 
 export const user = identity.table("user", {
   id: uuid("id").primaryKey(),
@@ -26,6 +49,15 @@ export const user = identity.table("user", {
   mustChangePassword: boolean("must_change_password").notNull().default(true),
   /** Preferences of the workspace created on first access. Later changes live in the encrypted preferences. */
   credentialRevision: integer("credential_revision").notNull().default(1),
+  isAdmin: boolean("is_admin").notNull().default(false),
+  /** Null follows the group for new accounts. */
+  groupId: uuid("group_id").references(() => limitGroup.id),
+  /** Only the limits this account does not take from its group. */
+  limitOverrides: jsonb("limit_overrides").$type<LimitOverrides>().notNull().default({}),
+  /** E-mail of who invited the account. */
+  createdBy: text("created_by"),
+  /** Set when a link from an administrator changed the password, until the person sees the notice. */
+  passwordNotice: jsonb("password_notice").$type<PasswordNotice>(),
   createdAt: timestampUtc("created_at").notNull(),
   updatedAt: timestampUtc("updated_at").notNull(),
 }, (row) => [check("canonical_email", sql`${row.email} = lower(btrim(${row.email}))`)]);
@@ -55,7 +87,60 @@ export const session = identity.table("session", {
   userAgent: text("user_agent"),
   createdAt: timestampUtc("created_at").notNull(),
   updatedAt: timestampUtc("updated_at").notNull(),
+  /** Until when this session may use the administration, after confirming the password. */
+  adminUntil: timestampUtc("admin_until"),
 }, (row) => [index("session_user_idx").on(row.userId)]);
+
+/** Kept apart from the account so that recording an access never waits for its lock. */
+export const accountActivity = identity.table("account_activity", {
+  userId: uuid("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  lastSeenAt: timestampUtc("last_seen_at").notNull(),
+});
+
+/** Invitations and new-password links. Only the hash of the token is stored, and using a link removes it. */
+export const accountLink = identity.table("account_link", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").$type<"invite" | "password">().notNull(),
+  tokenHash: bytea("token_hash").notNull().unique(),
+  /** Account of a password link. */
+  userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+  /** E-mail of an invitation, or null when the person chooses it. */
+  email: text("email"),
+  groupId: uuid("group_id").references(() => limitGroup.id),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestampUtc("created_at").notNull().defaultNow(),
+  expiresAt: timestampUtc("expires_at").notNull(),
+  expiryRecorded: boolean("expiry_recorded").notNull().default(false),
+}, (row) => [
+  uniqueIndex("account_link_invite_email").on(row.email).where(sql`${row.kind} = 'invite'`),
+  uniqueIndex("account_link_password_user").on(row.userId).where(sql`${row.kind} = 'password'`),
+  check("account_link_kind", sql`(${row.kind} = 'invite' AND ${row.userId} IS NULL) OR (${row.kind} = 'password' AND ${row.userId} IS NOT NULL)`),
+  check("account_link_hash_size", sql`octet_length(${row.tokenHash}) = 32`),
+]);
+
+/** What was done in the administration. Has no foreign keys: the record outlives the account. */
+export const adminEvent = identity.table("admin_event", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  at: timestampUtc("at").notNull().defaultNow(),
+  actorKind: text("actor_kind").$type<AdminActorKind>().notNull(),
+  actor: text("actor"),
+  action: text("action").$type<AdminAction>().notNull(),
+  targetId: uuid("target_id"),
+  target: text("target"),
+  /** Link of the event, to give an invitation to the account it creates. */
+  linkId: uuid("link_id"),
+  details: jsonb("details").$type<AdminEventDetails>().notNull().default({}),
+}, (row) => [
+  index("admin_event_at_idx").on(row.at.desc(), row.id.desc()),
+  index("admin_event_target_idx").on(row.targetId, row.at.desc()),
+  check("admin_event_actor", sql`${row.actorKind} IN ('account', 'terminal', 'automatic')`),
+]);
+
+/** One row, written by the backup service when it finishes. */
+export const backupStatus = identity.table("backup_status", {
+  id: boolean("id").primaryKey().default(true),
+  finishedAt: timestampUtc("finished_at").notNull(),
+}, (row) => [check("backup_status_single", sql`${row.id}`)]);
 
 /** Keys that let an assistant use the account over MCP. Only the hash of the secret is stored. */
 export const mcpKey = identity.table("mcp_key", {
@@ -98,6 +183,8 @@ export const tenants = domain.table("tenants", {
   productRevision: integer("product_revision").notNull().default(0),
   /** Days after completion when the attachments of a task leave. Null keeps them. Not content, so in the clear. */
   attachmentRetentionDays: smallint("attachment_retention_days"),
+  /** The account was deleted, and the tenant only waits for the storage to drop its last objects. */
+  closedAt: timestamp("closed_at", { withTimezone: true }),
 }, (row) => [
   tenantPolicy(row.id),
   check("tenant_attachment_retention", sql`${row.attachmentRetentionDays} IN (30, 90, 180, 365)`),
@@ -174,6 +261,8 @@ export const projectShares = domain.table("project_shares", {
     for: "select", to: "feito_app",
     using: sql`domain.current_tenant() IS NULL AND ${row.token}::text = current_setting('feito.project_share_token', true)`,
   }),
+  // The table owner runs the function that counts the public links of each account.
+  pgPolicy("usage_owner", { for: "select", to: "feito_migrator", using: sql`true` }),
 ]).enableRLS();
 
 export const sections = domain.table("sections", {

@@ -7,6 +7,7 @@ import { api, ApiFailure, errorMessage } from "../client/api";
 import { useQuery } from "../client/store";
 import type { ProjectShare } from "@feito/core/types";
 import { IconCheck, IconDuplicate, IconExternal, IconEye, IconGlobe, IconLink, IconShare } from "./icons";
+import { useAccountSession } from "./app";
 import { Dialog, Popover, useIsMobile, useToast } from "./ui";
 
 /** Rota pública do front para um projeto compartilhado (docs/02-backend-endpoints.md, compartilhamento). */
@@ -43,7 +44,8 @@ export function ShareMenu({ projectId, archived, sharing }: {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const mobile = useIsMobile();
-  const unavailable = sharing?.unavailable;
+  const blocked = useAccountSession().data?.limits?.publicLinks === false;
+  const unavailable = sharing?.unavailable ?? (blocked ? t("Quem administra esta instalação desligou os links públicos nesta conta.") : undefined);
   const share = useProjectShare(projectId, !unavailable, sharing?.origin);
   const shared = !archived && !!share.data?.enabled;
   const close = () => setOpen(false);

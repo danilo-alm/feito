@@ -11,7 +11,7 @@ import {
   addMissingThumbnail, attachFiles, attachmentLimits, copyImage, discardUpload, dragAttachment, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, preloadAttachment, removeAttachment,
   retryUpload, useAttachmentContent, useAttachments, useUploads, type PendingFile, type Upload,
 } from "../client/attachments";
-import { useApp } from "./app";
+import { useAccountSession, useApp } from "./app";
 import { AudioPlayer } from "./audio-player";
 import { AudioRecorderDialog } from "./audio-recorder";
 import {
@@ -33,6 +33,11 @@ const pendingFiles = (files: Iterable<File>): PendingFile[] =>
 
 /** Contas têm anexos. O espaço sem conta, que não tem e-mail, só quando o app guarda arquivos. */
 export const useAttachmentsEnabled = () => !!useApp().me.user.email || hasLocalAttachments();
+/** A administração pode desligar os envios de uma conta. Os anexos que já existem continuam abrindo. */
+export function useAttachingAllowed() {
+  const allowed = useAccountSession().data?.limits?.attachments !== false;
+  return useAttachmentsEnabled() && allowed;
+}
 
 /** Avisa quando um envio falha com a tarefa fechada e antes de sair com envios em andamento. */
 export function UploadNotices() {

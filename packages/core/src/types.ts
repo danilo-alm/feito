@@ -143,6 +143,8 @@ export type TaskAttachment = {
 /** Attachments of one task, oldest first, with the limits of this installation. */
 export type TaskAttachments = {
   attachments: TaskAttachment[]; maxBytes: number; maxPerTask: number;
+  /** The administration turned off new attachments for this account. */
+  disabled?: boolean;
   /** Only in the desktop app: the server did not answer and the list is what this computer knows. */
   offline?: boolean;
 };
@@ -165,6 +167,10 @@ export type AttachmentStorage = {
   open: number; completed: number; archived: number; measuring: number;
   largest: StoredAttachment[];
   retentionDays: AttachmentRetentionDays | null;
+  /** Space the account may use, or null without a limit. */
+  limitBytes: number | null;
+  /** False when the administration turned off new attachments. */
+  allowed: boolean;
 };
 
 /**
@@ -227,7 +233,19 @@ export type User = { id: string; email: string };
 export type McpKey = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
 export type CreatedMcpKey = McpKey & { secret: string };
 
-export type Session = { user: User; mustChangePassword: boolean };
+/** What the account may use, already combined from its group and its exceptions. A null size has no limit. */
+export type AccountLimits = {
+  attachments: boolean; storageBytes: number | null; fileBytes: number | null; mcp: boolean; publicLinks: boolean;
+};
+/** Someone chose a new password with a link created by `by`. */
+export type PasswordNotice = { by: string; at: string };
+
+/** Local spaces have no administration, limits or notice. */
+export type Session = {
+  user: User; mustChangePassword: boolean;
+  /** The account may open the administration of this server. */
+  admin?: boolean; limits?: AccountLimits; passwordNotice?: PasswordNotice | null;
+};
 export type Me = Session & { preferences: Preferences; inboxProjectId: string; referenceDate: string };
 
 export type Navigation = {

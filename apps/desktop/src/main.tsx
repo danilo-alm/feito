@@ -15,11 +15,13 @@ import { QuickAdd } from "@feito/ui/components/quick-add";
 import { LastPage } from "@feito/ui/components/last-page";
 import { markRestored, readRoute } from "@feito/ui/client/last-route";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
+import { PasswordNoticeDialog } from "@feito/ui/components/password-notice";
+import { isAdminPath } from "@feito/ui/client/admin";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
-import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { AdminScreen, ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { openFailure, type DesktopStatus, type OpenFailure } from "./data/desktop";
-import { desktop, dragFile, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
+import { desktop, dragFile, openFeitoPage, openPasswordPage, openPublicProject, saveDownload, saveOpenBackup, watchServer } from "./data/native";
 import { usePathname, useRoute, useRouter } from "./platform/navigation";
 import { historySwipeEntrance, listenForHistorySwipe } from "./platform/history-swipe";
 import Link from "./platform/link";
@@ -97,7 +99,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
   const initializeWorkspace = () => openStorage(desktop.initialize);
   const id = /^\/(projects|labels)\/([0-9a-f-]+)$/i.exec(route.pathname);
   const linked = route.searchParams.get("task");
-  let page = routes[route.pathname];
+  let page = isAdminPath(route.pathname) ? <AdminScreen openExternal={openFeitoPage} /> : routes[route.pathname];
   if (id?.[1] === "projects") page = <ProjectView key={id[2]} projectId={id[2]} sharing={remoteOrigin
     ? { origin: remoteOrigin, openPublicPage: (token) => openPublicProject(remoteOrigin, token) }
     : { unavailable: status.active === "server"
@@ -165,6 +167,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
     <AppShell key={status.active === "server" ? status.server?.origin : "local"} browserTools={false} pageEntrance={historySwipeEntrance}
       account={{
         href: "/spaces", label: t("Espaços de trabalho"), kind: "spaces",
+        server: remoteOrigin ? { origin: remoteOrigin, here: "computer", changePassword: () => void openPasswordPage(remoteOrigin).catch(() => undefined) } : undefined,
         hint: status.active === "server" && status.server ? serverName(status.server.origin) : t("Espaço local"),
         sync: status.active === "server" ? openSpaceSync(status, () => setQueueOpen(true)) : undefined,
       }}
@@ -182,6 +185,7 @@ function WorkspaceScreen({ status }: { status: DesktopStatus }) {
             }
             close("task");
           }} />
+          <PasswordNoticeDialog />
           {status.active === "server" && (
             <OpenSpaceQueue status={status} open={queueOpen} onClose={() => setQueueOpen(false)} />
           )}
