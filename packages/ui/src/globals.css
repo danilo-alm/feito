@@ -1441,6 +1441,85 @@ body[data-carry-sidebar] :is(.drag-overlay:not(.carry-overlay),.tl-ghost){opacit
 .seg.compact .seg-o{flex-direction:row;gap:6px;min-height:34px;padding:0 12px;border-radius:7px;font-weight:600}
 .seg.compact .seg-o svg{width:15px;height:15px;stroke-width:2}
 
+/* Administração */
+.adm-title{display:flex;align-items:center;flex-wrap:wrap;gap:12px;overflow-wrap:anywhere}
+.adm-title .set-pill,.adm-title .adm-off{font-family:var(--font-inter),Inter,sans-serif;letter-spacing:0}
+.adm-stack{display:flex;flex-direction:column;gap:28px}
+.adm-h2{padding:0 4px;font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-2);margin:0}
+.set-panel.adm-keep>.set-group:first-child>h2{position:static;width:auto;height:auto;clip:auto;overflow:visible}
+.adm-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.adm-bar .btn{height:40px}
+.search-field.adm-search{height:40px;border-radius:10px;background:var(--surface);flex:1 1 220px}
+.search-field.adm-search>svg{width:17px;height:17px}
+.search-field.adm-search input{font-size:.875rem}
+.adm-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;overflow:clip;background:var(--surface);border:1px solid var(--line);border-radius:12px;text-align:left}
+.adm-table th,.adm-table td{padding:12px 16px;vertical-align:middle;font-weight:400;border-top:1px solid var(--line)}
+.adm-table thead th{padding-block:9px;border-top:0;font-size:.75rem;font-weight:600;color:var(--text-2)}
+.adm-table td{color:var(--text-2);font-size:.8125rem}
+.adm-acc{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600;text-decoration:none;color:var(--text)}
+.adm-acc:hover .adm-mail{text-decoration:underline;text-underline-offset:3px}
+.adm-mail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-use{display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums}
+.adm-use b{color:var(--text);font-weight:600}
+.adm-meter{display:block;height:4px;border-radius:999px;background:var(--hover);overflow:hidden}
+.adm-meter>span{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.adm-meter.warn>span{background:var(--warn)}
+.adm-meter.big{height:8px}
+.adm-off,.adm-warn{flex:none;font-size:.75rem;font-weight:600;line-height:1.125rem;padding:1px 8px;border-radius:999px;background:var(--surface-sunken);color:var(--text-2)}
+.adm-warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.adm-time{color:var(--text-2);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.adm-lims{border:1px solid var(--line);border-radius:12px}
+.adm-lim{display:flex;align-items:center;gap:14px;padding:10px 14px;border-top:1px solid var(--line)}
+.adm-lim:first-child{border-top:0}
+.adm-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.adm-two .select{min-width:0}
+.adm-checks{display:flex;flex-direction:column;gap:10px}
+.adm-name{width:240px;height:36px;border-radius:8px;font-size:.875rem}
+.adm-top{display:grid;gap:10px;margin:0;padding:0;list-style:none;font-size:.8125rem;color:var(--text-2)}
+.adm-top li{display:grid;grid-template-columns:180px 1fr 64px;align-items:center;gap:14px}
+.adm-top b{color:var(--text);text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.adm-wide{width:100%;justify-content:center}
+.adm-logo{color:var(--accent-text)}
+.adm-logo svg{width:48px;height:48px}
+.adm-center{text-align:center;line-height:1.5;margin:0}
+.switch[disabled]{opacity:.5}
+.mcp-warn b{font-weight:600}
+.stor-summary .mcp-warn{background:color-mix(in srgb,var(--warn) 12%,var(--surface))}
+.nav.adm-back{color:var(--text-2);text-decoration:none}
+.adm-side-h{display:flex;flex-direction:column;gap:2px;padding:14px 10px 10px;margin-top:8px;border-top:1px solid var(--line)}
+.adm-side-t{font-family:"Literata",Georgia,serif;font-size:1.125rem;font-weight:600;letter-spacing:-.01em}
+.adm-side-s{font-size:.75rem;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-dot{width:8px;height:8px;border-radius:50%;background:var(--warn);margin-left:auto;margin-right:6px}
+.adm-bar .select{height:40px;min-width:160px;border-radius:10px}
+.adm-cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-field .select{width:100%;height:44px;min-width:0;border-radius:10px}
+.adm-dialog p{margin:0}
+.adm-event{flex-wrap:nowrap}
+.adm-events{min-height:484px}
+.adm-events .set-row{flex-wrap:nowrap;padding-block:9px}
+.adm-range{align-self:center;margin-right:auto}
+.adm-more{align-self:center}
+/* A confirmação da senha ocupa o lugar do app inteiro, sem o menu lateral. */
+.adm-auth{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-height:100%;padding:72px 24px 24px}
+.adm-auth-in{width:100%;max-width:400px;display:flex;flex-direction:column;gap:28px}
+.adm-auth-h{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.adm-auth-h h1{font-size:26px;font-weight:700;letter-spacing:-.015em}
+.adm-auth-h .sub{font-size:14px}
+.adm-form{width:100%;padding:24px}
+.adm-unlock{display:flex;flex-direction:column;gap:16px}
+.adm-leave{position:absolute;top:16px;left:16px}
+.desktop-overlay .adm-leave{top:56px}
+@media (max-width:599px),(pointer:coarse) and (max-height:499px){
+  .adm-auth{min-height:calc(100dvh - 96px)}
+  .adm-two{grid-template-columns:1fr}
+  .adm-events{min-height:0}
+  .adm-keep .set-control .select{min-width:130px}
+  .adm-lim{flex-wrap:wrap}
+  .adm-name{width:160px}
+  .adm-top li{grid-template-columns:minmax(0,1fr) 64px}
+  .adm-top .adm-meter{grid-column:1 / -1;grid-row:2}
+}
+
 /* ===== Aplicação ===== */
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
 /* Oculta as barras de rolagem por padrão. */

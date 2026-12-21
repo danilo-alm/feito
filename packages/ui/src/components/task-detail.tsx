@@ -17,7 +17,7 @@ import { useTaskDraft } from "../client/task-drafts";
 import type { EditTask, Label, TaskDetail as Detail } from "@feito/core/types";
 import { attachFiles } from "../client/attachments";
 import { useApp, type TaskSelection } from "./app";
-import { AttachButton, DropOverlay, TaskAttachments, useAttachmentsEnabled, useFileDrop } from "./attachments";
+import { AttachButton, DropOverlay, TaskAttachments, useAttachingAllowed, useAttachmentsEnabled, useFileDrop } from "./attachments";
 import {
   DueIcon, IconCalendar, IconCheck, IconChevronDown, IconChevronRight, IconChevronUp, IconClock, IconCopy, IconDeadline, IconExternal, IconFocus, IconFlag, IconInbox, IconLink,
   IconMenu, IconMore, IconPaperclip, IconPlus, IconRepeat, IconTag, IconTrash, IconX,
@@ -131,7 +131,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   }, [query.error, onClose, toast, t]);
 
   const hasAttachments = useAttachmentsEnabled();
-  const canAttach = !!loadedTask && hasAttachments;
+  const canAttach = useAttachingAllowed() && !!loadedTask;
   const fileDrop = useFileDrop(canAttach, (files) => { if (loadedTask) attachFiles(loadedTask.id, files); });
 
   const completed = task?.status === "completed";

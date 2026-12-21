@@ -62,7 +62,7 @@ async function acceptedPackage() {
 
 function isWorkspace({ pathname }) {
   const path = pathname === "/" ? "/" : pathname.replace(/\/$/, "");
-  return workspacePaths.has(path) || /^\/(projects|labels)\/[^/]+$/.test(path);
+  return workspacePaths.has(path) || /^\/admin(\/[^/]+){0,2}$/.test(path) || /^\/(projects|labels)\/[^/]+$/.test(path);
 }
 
 async function checkVersion(running, source) {

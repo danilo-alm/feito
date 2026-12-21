@@ -4,7 +4,7 @@ import { useQuery, invalidate } from "@feito/ui/client/store";
 import { IconGlobe, IconKey, IconLink, IconMonitor, IconRefresh } from "@feito/ui/components/icons";
 import { useT } from "@feito/ui/components/language";
 import {
-  AgentMark, agentName, CopyButton, CreateKeyDialog, McpKeyList, mcpErrorMessage, mcpKeysQuery, useMcpKeys, type McpAgentId,
+  AgentMark, agentName, CopyButton, CreateKeyDialog, McpBlocked, McpKeyList, mcpErrorMessage, mcpKeysQuery, useMcpBlocked, useMcpKeys, type McpAgentId,
 } from "@feito/ui/components/mcp-keys";
 import { ListSkeleton } from "@feito/ui/components/skeleton";
 import { SettingsGroup, SettingsRow } from "@feito/ui/components/settings";
@@ -191,6 +191,7 @@ export function McpSettings() {
   const refresh = clientsQuery.reload;
   const usesServer = clients && Object.values(clients).some(({ state }) => state === "server");
   const mode = chosen ?? (usesServer ? "server" : "app");
+  const blocked = useMcpBlocked() && mode === "server" && !!server;
   const modes: { id: Mode; label: string }[] = [{ id: "app", label: t("Este computador") }, { id: "server", label: t("Servidor") }];
   const rescan = async () => {
     setScanning(true);
@@ -236,11 +237,11 @@ export function McpSettings() {
           <SettingsRow icon={<IconGlobe />} label={t("Nenhum servidor aberto")}
             hint={t("Abra um espaço conectado a um servidor Feito para usar esta opção.")} />
         </div>
-      ) : clients
+      ) : blocked ? <McpBlocked /> : clients
         ? <Assistants key={mode} clients={clients} mode={mode} server={server} scanning={scanning}
             onRescan={() => void rescan()} onChange={onChange} />
         : clientsQuery.error ? <ReadFallback {...clientsQuery} onRetry={refresh} skeleton={null} /> : <ScanSkeleton />)}
-      {enabled && mode === "server" && server && <ServerKeys key={server} server={server} />}
+      {enabled && mode === "server" && server && !blocked && <ServerKeys key={server} server={server} />}
     </SettingsGroup>
   );
 }

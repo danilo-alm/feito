@@ -8,16 +8,36 @@ import { hashPassword, verifyPassword } from "@/server/auth/password";
 import type { Database, Transaction } from "@/server/db/client";
 import { account, mcpKey, session, user } from "@/server/db/schema";
 import { ApiError, invalidCredentials, unauthenticated, weakPassword } from "@/server/errors";
+import type { Session } from "@feito/core/types";
 import { validNewPassword } from "@/validation/account";
+import { recordActivity } from "./activity";
+import { accountLimits } from "./limits";
 
-type IdentityUser = Pick<typeof user.$inferSelect, "id" | "email" | "tenantId" | "mustChangePassword">;
+type IdentityUser = Pick<typeof user.$inferSelect, "id" | "email" | "tenantId" | "mustChangePassword" | "isAdmin">;
 export type IdentitySession = IdentityUser & { sessionId: string };
-export type IdentityStore = { db: Database; config: AuthConfig };
+export type IdentityStore = {
+  db: Database; config: AuthConfig;
+  /** This server has the credential of the administration. */
+  administration?: boolean;
+  /** Largest file of the server configuration. */
+  maxFileBytes?: number;
+};
 
-export function publicIdentity(identity: IdentityUser) {
+export function publicIdentity(identity: Pick<IdentityUser, "id" | "email" | "mustChangePassword">) {
   return {
     user: { id: identity.id, email: identity.email },
     mustChangePassword: identity.mustChangePassword,
+  };
+}
+
+/** The identity with what the interface shows around it: administration, limits and a pending notice. */
+export async function sessionState(tx: Transaction, store: IdentityStore, identity: IdentityUser): Promise<Session> {
+  const [current] = await tx.select({ notice: user.passwordNotice }).from(user).where(eq(user.id, identity.id));
+  return {
+    ...publicIdentity(identity),
+    admin: identity.isAdmin && !!store.administration,
+    limits: await accountLimits(tx, identity.id, store.maxFileBytes),
+    passwordNotice: current?.notice ?? null,
   };
 }
 
@@ -28,9 +48,8 @@ function authHeaders(headers: Headers, origin: string) {
   return allowed;
 }
 
-export async function login(
-  { db, config }: IdentityStore, input: { email: string; password: string }, headers: Headers,
-) {
+export async function login(store: IdentityStore, input: { email: string; password: string }, headers: Headers) {
+  const { db, config } = store;
   return withLoginAttempt(db, config, input.email, headers, () => db.transaction(async (tx) => {
     const [snapshot] = await tx.select({ id: user.id, revision: user.credentialRevision })
       .from(user).where(eq(user.email, input.email));
@@ -51,7 +70,7 @@ export async function login(
         body: input, headers: new Headers({ origin: config.origin }), returnHeaders: true,
       });
       if (!authorized) throw invalidCredentials();
-      return { identity: publicIdentity(authorized), cookies: result.headers.getSetCookie() };
+      return { identity: await sessionState(tx, store, authorized), cookies: result.headers.getSetCookie() };
     } catch (error) {
       if (error instanceof BetterAuthError && error.statusCode === 401) throw invalidCredentials();
       throw error;
@@ -68,7 +87,11 @@ export async function lockedIdentity(tx: Transaction, userId: string, lock: "sha
 export async function withSession<T>(
   { db, config }: IdentityStore,
   headers: Headers,
-  options: { allowProvisional: boolean; lock?: "share" | "update" },
+  options: {
+    allowProvisional: boolean; lock?: "share" | "update";
+    /** Runs before any account is locked. */
+    begin?: (tx: Transaction) => Promise<unknown>;
+  },
   run: (identity: IdentitySession, tx: Transaction) => Promise<T>,
 ) {
   const active = await createAuth(db, config).api.getSession({
@@ -77,7 +100,8 @@ export async function withSession<T>(
   });
   if (!active) throw unauthenticated();
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    await options.begin?.(tx);
     const current = await lockedIdentity(tx, active.user.id, options.lock ?? "share");
     if (!current) throw unauthenticated();
     // Recheck the already authenticated session under the same lock used
@@ -93,9 +117,11 @@ export async function withSession<T>(
     if (current.mustChangePassword && !options.allowProvisional) {
       throw new ApiError(403, "PASSWORD_CHANGE_REQUIRED", "Altere a senha para continuar.");
     }
-    const { id, email, tenantId, mustChangePassword } = current;
-    return run({ id, email, tenantId, mustChangePassword, sessionId: valid.id }, tx);
+    const { id, email, tenantId, mustChangePassword, isAdmin } = current;
+    return run({ id, email, tenantId, mustChangePassword, isAdmin, sessionId: valid.id }, tx);
   });
+  await recordActivity(db, active.user.id);
+  return result;
 }
 
 export function logout(store: IdentityStore, headers: Headers) {
@@ -119,6 +145,8 @@ export async function replacePassword(
   if (updated.length !== 1) throw new Error("Credencial indisponível.");
   await tx.update(user).set({
     mustChangePassword: provisional,
+    // The person has just chosen a password, or an operator has: an older notice says nothing now.
+    passwordNotice: null,
     credentialRevision: sql`${user.credentialRevision} + 1`,
     updatedAt: now,
   }).where(eq(user.id, userId));

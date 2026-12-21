@@ -41,7 +41,7 @@ pnpm db:migrate
 pnpm admin account:create --email pessoa@example.org
 ```
 
-O comando de criação pede a senha provisória em um terminal interativo, com eco desativado. A conta é ativada com troca obrigatória no primeiro acesso. Idioma, fuso e nome são escolhidos no app, no primeiro acesso. Lista, redefinição, revogação, desativação e reativação usam a mesma CLI. `account:list` escreve os dados solicitados no terminal. A auditoria fica na saída de erro, com usuário do sistema, operação, UUID da conta ou referência pseudonimizada, horário e resultado.
+O comando de criação pede a senha provisória em um terminal interativo, com eco desativado. A conta é ativada com troca obrigatória no primeiro acesso. Idioma, fuso e nome são escolhidos no app, no primeiro acesso. Lista, redefinição, revogação, desativação, reativação e a permissão de administrar (`account:grant-admin` e `account:revoke-admin`) usam a mesma CLI. `account:list` escreve os dados solicitados no terminal. A auditoria fica na saída de erro, com usuário do sistema, operação, UUID da conta ou referência pseudonimizada, horário e resultado.
 
 Gere um certificado local, mantenha sua chave no diretório privado e suba o Next.js em HTTPS:
 
@@ -52,7 +52,7 @@ Gere um certificado local, mantenha sua chave no diretório privado e suba o Nex
    -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' \
    -keyout "$FEITO_LOCAL/tls.key" -out "$FEITO_LOCAL/tls.crt")
 (
-  unset MIGRATION_DATABASE_URL IDENTITY_ADMIN_DATABASE_URL KEY_MAINTENANCE_DATABASE_URL
+  unset MIGRATION_DATABASE_URL KEY_MAINTENANCE_DATABASE_URL
   unset POSTGRES_BOOTSTRAP_PASSWORD POSTGRES_MIGRATOR_PASSWORD POSTGRES_IDENTITY_ADMIN_PASSWORD
   unset POSTGRES_APP_PASSWORD POSTGRES_AUTH_PASSWORD
   pnpm dev --port 3000 \
@@ -247,6 +247,10 @@ A portabilidade exporta um JSON legível com os dados de uma conta, sem os anexo
 
 O [`scripts/postgres-maintenance.sql`](../scripts/postgres-maintenance.sql) concede as operações de manutenção cifrada a `feito_keys`. Execute-o com `psql` como DBA depois das migrações, crie um login membro de `feito_keys` com senha definida pelo prompt `\password` do `psql` e use-o somente em `KEY_MAINTENANCE_DATABASE_URL`.
 
+### Credencial da administração no app
+
+O serviço `app` recebe `IDENTITY_ADMIN_DATABASE_URL`, da role `feito_identity_admin`, para o painel em `/admin` e os links de convite e de senha. Essa role lê e escreve contas, limites e o histórico da administração, sem acesso ao conteúdo das tarefas. Para administrar só pelo terminal, retire a variável do serviço `app` no Compose: o painel some, e o resto continua igual.
+
 ### Backup no Cloudflare R2
 
 O serviço `backup` do `compose.prod.yaml` (e do `compose.prod.tunnel.yaml`) é opcional e fica no perfil `backup`. Uma vez por dia, no horário de `BACKUP_TIME`:
@@ -255,8 +259,9 @@ O serviço `backup` do `compose.prod.yaml` (e do `compose.prod.tunnel.yaml`) é 
 2. Envia o `pg_dump` do banco inteiro para um repositório [Restic](https://restic.readthedocs.io/) cifrado em `restic/`. O dump é um snapshot consistente, e o app continua no ar. Ele sai sem compressão para o Restic comprimir e guardar uma vez só os trechos iguais aos de dias anteriores. A economia depende de quantas linhas mudaram e de quão espalhadas estão: um dump quase igual ao anterior quase não ocupa espaço, e mudanças espalhadas pelo banco inteiro fazem o dia ocupar o dump todo.
 3. Espelha o Garage em `attachments/current/`. Um objeto que saiu do Garage, porque o anexo foi excluído, vai para `attachments/deleted/AAAA-MM-DD/`, com a data UTC da execução, em vez de ser apagado.
 4. Aplica a retenção do Restic. Aos domingos, também remove os dados sem uso (`prune`) e lê 5% do repositório para conferir a integridade (`check`).
+5. Grava em `identity.backup_status` quando terminou, que a página Instalação da administração mostra. É a única escrita do serviço no banco.
 
-Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no banco, e por isso vão ao bucket como estão. O bucket expõe o mesmo que o Garage: a quantidade, o tamanho e a data dos objetos. O serviço lê o banco como `feito_backup`, que tem `BYPASSRLS` e só leitura, e o Garage com uma chave própria, só de leitura. Ele não recebe as KEKs nem a chave de escrita do app.
+Os anexos já chegam ao Garage cifrados com uma chave por arquivo, guardada no banco, e por isso vão ao bucket como estão. O bucket expõe o mesmo que o Garage: a quantidade, o tamanho e a data dos objetos. O serviço lê o banco como `feito_backup`, que tem `BYPASSRLS` e só leitura (fora `identity.backup_status`), e o Garage com uma chave própria, só de leitura. Ele não recebe as KEKs nem a chave de escrita do app.
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |

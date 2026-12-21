@@ -1,10 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, count, eq, sql } from "drizzle-orm";
-import type { TaskAttachment } from "@feito/core/types";
+import type { AccountLimits, TaskAttachment } from "@feito/core/types";
 import { requireRevision, writableProject } from "@feito/core/product/product-rules";
 import { attachmentKind, maxAttachmentsPerTask } from "@feito/core/domain/attachments";
 import { ApiError, notFound } from "@/server/errors";
+import { attachmentsDisabled, storageFull } from "@/server/services/limits";
 import type { Attachment } from "@/validation/attachment";
 import type { Transaction } from "./client";
 import { writeDesktopRevision } from "./desktop-journal";
@@ -54,6 +55,14 @@ async function requireRoom(tx: Transaction, taskId: string) {
   }
 }
 
+/** Limits of the account for a new attachment. Under the lock of `finishUpload`, parallel uploads cannot pass them together. */
+async function requireSpace(tx: Transaction, limits: AccountLimits, size: number) {
+  if (!limits.attachments) throw attachmentsDisabled();
+  if (limits.storageBytes === null) return;
+  const [{ used }] = await tx.select({ used: sql<string>`coalesce(sum(${taskAttachments.sizeBytes}), 0)` }).from(taskAttachments);
+  if (Number(used) + size > limits.storageBytes) throw storageFull(limits.storageBytes);
+}
+
 /** `countOf` names the task whose attachment count changed, which replicas receive with the revision. */
 async function advanceRevision(tx: Transaction, tenant: typeof tenants.$inferSelect, countOf?: string) {
   await writeDesktopRevision(tx, tenant.id, tenant.productRevision + 1, countOf ? { attachmentCounts: [countOf] } : {});
@@ -83,7 +92,7 @@ export async function readAttachment({ db, keys, tenantId }: ProductAccess, id: 
 
 /** Checks the rules before any byte is stored and registers the object that the upload will create. */
 export async function startUpload(
-  { db, keys, tenantId }: ProductAccess, taskId: string, id: string,
+  { db, keys, tenantId }: ProductAccess, taskId: string, id: string, limits: AccountLimits, size: number,
 ): Promise<{ existing: Attachment } | { objectKey: string }> {
   await ensureWorkspace({ db, keys, tenantId });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
@@ -91,6 +100,7 @@ export async function startUpload(
     if (existing) return { existing: sameTask(existing, taskId) };
     await requireWritableTask(tx, reader, taskId);
     await requireRoom(tx, taskId);
+    await requireSpace(tx, limits, size);
     const objectKey = randomUUID();
     await tx.insert(attachmentObjects).values({ tenantId, objectKey, notBefore: uploadLease });
     return { objectKey };
@@ -98,7 +108,7 @@ export async function startUpload(
 }
 
 /** Turns a stored object into an attachment. Checks the rules again: the upload ran without holding any lock. */
-export async function finishUpload({ db, keys, tenantId }: ProductAccess, attachment: Attachment) {
+export async function finishUpload({ db, keys, tenantId }: ProductAccess, attachment: Attachment, limits: AccountLimits) {
   const { id, taskId, objectKey } = attachment;
   return withDekWrite(db, keys, tenantId, 1, (tx, version, dek, tenant) =>
     withProductReader(tx, keys, tenantId, async (reader) => {
@@ -111,6 +121,7 @@ export async function finishUpload({ db, keys, tenantId }: ProductAccess, attach
       }
       await requireWritableTask(tx, reader, taskId);
       await requireRoom(tx, taskId);
+      await requireSpace(tx, limits, attachment.data.size);
       const reserved = await tx.delete(attachmentObjects)
         .where(and(eq(attachmentObjects.objectKey, objectKey), eq(attachmentObjects.attempts, 0)))
         .returning({ key: attachmentObjects.objectKey });

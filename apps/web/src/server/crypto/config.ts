@@ -1,5 +1,5 @@
 import "server-only";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -23,6 +23,11 @@ export function secret(name: string, env: Environment = process.env): string {
   }
   if (!value) throw new ConfigurationError(name);
   return value;
+}
+
+/** Whether an optional secret was given. `secret` still refuses an invalid or duplicated one. */
+export function hasSecret(name: string, env: Environment = process.env) {
+  return !!env[name] || (!!env.APP_SECRETS_DIR && existsSync(join(env.APP_SECRETS_DIR, name)));
 }
 
 export function databaseUrl(name: string, env: Environment = process.env) {

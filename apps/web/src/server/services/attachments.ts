@@ -8,6 +8,7 @@ import { openAttachment, sealAttachment, sealedRange, sealedSize } from "@/serve
 import {
   abandonUpload, attachmentDto, finishUpload, listAttachments, readAttachment, startUpload,
 } from "@/server/db/attachments";
+import type { AttachmentAccess } from "@/server/http/attachment-route";
 import type { ProductAccess } from "@/server/db/product";
 import { ApiError } from "@/server/errors";
 import { errorDiagnostics } from "@/server/error-diagnostics";
@@ -88,11 +89,12 @@ export type UploadInput = { id: string; name: string; durationMs: number | null 
  * No transaction stays open during the transfer. `reauthorize` checks the session again before the write.
  */
 export async function uploadAttachment(
-  request: Request, access: ProductAccess, attachments: Attachments, taskId: string, input: UploadInput,
-  reauthorize: () => Promise<ProductAccess>,
+  request: Request, access: AttachmentAccess, attachments: Attachments, taskId: string, input: UploadInput,
+  reauthorize: () => Promise<AttachmentAccess>,
 ) {
-  const size = declaredSize(request, attachments.maxBytes);
-  const upload = await startUpload(access, taskId, input.id);
+  const maxBytes = access.limits.fileBytes ?? attachments.maxBytes;
+  const size = declaredSize(request, maxBytes);
+  const upload = await startUpload(access, taskId, input.id, access.limits, size);
   if ("existing" in upload) {
     void request.body?.cancel().catch(() => {});
     return attachmentDto(upload.existing);
@@ -103,17 +105,18 @@ export async function uploadAttachment(
   try {
     const cipher = { key, tenantId: access.tenantId, attachmentId: input.id, size };
     await withStorage("attachment_put", () => attachments.store.put(
-      objectKey, sealedSize(size), sealAttachment(cipher, readUpload(request, size, attachments.maxBytes)),
+      objectKey, sealedSize(size), sealAttachment(cipher, readUpload(request, size, maxBytes)),
     ));
     const contentType = normalizeContentType(request.headers.get("content-type"), input.name);
     const playable = ["audio", "video"].includes(attachmentKind(contentType));
-    return attachmentDto(await finishUpload(await reauthorize(), {
+    const current = await reauthorize();
+    return attachmentDto(await finishUpload(current, {
       id: input.id, taskId, objectKey, revision: 1,
       data: {
         name: input.name, contentType, size, durationMs: playable ? input.durationMs : null, thumbnail: null,
         createdAt: new Date().toISOString(), key: key.toString("base64"),
       },
-    }));
+    }, current.limits));
   } catch (error) {
     // Without this, the cleanup still takes the object when the upload lease ends.
     await abandonUpload(access, objectKey).catch(() => {});

@@ -57,6 +57,13 @@
       "when": 1797468426297,
       "tag": "0007_import_task_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797889834930,
+      "tag": "0008_account_administration",
+      "breakpoints": true
     }
   ]
 }

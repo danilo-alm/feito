@@ -9,6 +9,10 @@ import type {
   TaskDetail, TaskHistory, TaskMutation,
   TodayView, UndoCompletionInput, UndoCompletionResponse, UpcomingView,
 } from "@feito/core/types";
+import type {
+  AccountLinkInfo, AdminAccountDetail, AdminEventFilter, AdminEventPage, AdminHistory, AdminInstallation, AdminLink, AdminOverview, LimitGroup,
+  LimitOverrides,
+} from "@feito/core/admin";
 import type { EditFocusInput, StartFocusInput } from "@feito/core/validation/focus";
 
 import { cacheScope } from "./store";
@@ -162,6 +166,32 @@ export const api = {
     session: () => request<Session>("GET", "/auth/session"),
     changePassword: (currentPassword: string, newPassword: string) =>
       request<void>("POST", "/auth/password", { currentPassword, newPassword }),
+    dismissPasswordNotice: () => request<void>("DELETE", "/auth/password-notice"),
+    /** The invitation or password link a person received. The token goes in the body, never in the address. */
+    readLink: (token: string) => request<AccountLinkInfo>("POST", "/auth/link/read", { token }),
+    acceptLink: (input: { token: string; email?: string; password: string }) =>
+      request<{ email: string }>("POST", "/auth/link/accept", input),
+  },
+  /** Administration of the installation, for accounts that manage it. Always asks the server. */
+  admin: {
+    unlock: (password: string) => request<{ until: string }>("POST", "/admin/unlock", { password }),
+    overview: () => request<AdminOverview>("GET", "/admin/overview"),
+    account: (id: string) => request<AdminAccountDetail>("GET", `/admin/accounts/${enc(id)}`),
+    accountEvents: (id: string, page: number) => request<AdminEventPage>("GET", `/admin/accounts/${enc(id)}/events${query({ page })}`),
+    editAccount: (id: string, patch: { groupId: string } | { admin: boolean } | { enabled: boolean } | { overrides: LimitOverrides }) =>
+      request<void>("PATCH", `/admin/accounts/${enc(id)}`, patch),
+    signOutAccount: (id: string) => request<void>("POST", `/admin/accounts/${enc(id)}/sign-out`),
+    createPasswordLink: (id: string) => request<AdminLink>("POST", `/admin/accounts/${enc(id)}/password-link`),
+    removeAccount: (id: string) => request<void>("DELETE", `/admin/accounts/${enc(id)}`),
+    createGroup: (input: Omit<LimitGroup, "id" | "name" | "isDefault"> & { name: string }) => request<{ id: string }>("POST", "/admin/groups", input),
+    editGroup: (id: string, patch: Partial<Omit<LimitGroup, "id" | "name" | "isDefault">> & { name?: string; isDefault?: true }) =>
+      request<void>("PATCH", `/admin/groups/${enc(id)}`, patch),
+    removeGroup: (id: string) => request<void>("DELETE", `/admin/groups/${enc(id)}`),
+    createInvite: (input: { email: string | null; groupId: string; days: 1 | 7 | 30 }) => request<AdminLink>("POST", "/admin/invites", input),
+    renewInvite: (id: string) => request<AdminLink>("POST", `/admin/invites/${enc(id)}/renew`),
+    cancelInvite: (id: string) => request<void>("DELETE", `/admin/invites/${enc(id)}`),
+    history: (search: { account?: string; filter?: AdminEventFilter; cursor?: string }) => request<AdminHistory>("POST", "/admin/events", search),
+    installation: () => request<AdminInstallation>("GET", "/admin/installation"),
   },
   me: () => request<Me>("GET", "/me"),
   /** Leitura sem sessão de um projeto compartilhado por link. */

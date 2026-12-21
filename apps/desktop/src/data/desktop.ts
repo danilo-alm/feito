@@ -233,6 +233,8 @@ const shareRoute = /^\/projects\/([^/]+)\/share$/;
 const attachmentRoute = /^\/(tasks|attachments)\/([^/?]+)(?:\/(attachments|content|thumbnail))?(?:\?download=1)?$/;
 const mcpKeysRoute = /^\/mcp-keys(?:\/([^/?]+))?$/;
 const storageRoute = /^\/storage(?:\/(?:removal|retention))?(?:\?olderThanDays=\d+)?$/;
+/** Só o servidor responde: administração, sessão com os limites da conta e aviso de senha trocada. */
+const serverOnlyRoute = /^\/(?:admin\/[a-z0-9/-]+(?:\?page=\d+)?|auth\/(?:session|password-notice))$/;
 const importRoute = /^\/import\/(?:preview|confirm|operations\/[^/?]+|sources\/[^/?]+\/(?:preview|confirm))$/;
 const backupRoute = /^\/import\/(preview|confirm)$/;
 
@@ -1294,7 +1296,7 @@ export function createDesktop(
         return await trackRemote(requestRemote(server, "Entre novamente no servidor para usar esta opção.",
           () => bridge.request(server.origin, method, input, body)));
       }
-      if (storageRoute.test(path)) {
+      if (storageRoute.test(path) || serverOnlyRoute.test(path)) {
         const meta = await locked(init);
         if (startedIn !== undefined && startedIn !== activeIdentity(meta)) {
           return apiError(409, "O espaço de trabalho mudou durante a ação.", "WORKSPACE_CHANGED");
@@ -1304,7 +1306,7 @@ export function createDesktop(
         const reply = await trackRemote(requestRemote(server, "Entre novamente no servidor para usar esta opção.",
           () => bridge.request(server.origin, method, input, body)));
         // The removal changes attachment counts, which arrive with the next pull.
-        if (reply.ok && method === "POST") void sync();
+        if (reply.ok && method === "POST" && path === "/storage/removal") void sync();
         return reply;
       }
       if (importRoute.test(path)) {

@@ -33,6 +33,8 @@ import { TabBar } from "./tab-bar";
 import { FocusBrowseRow, FocusButton, FocusNavItem } from "./focus";
 import { AccountCard, AccountMenuButton } from "./account-menu";
 import { SyncStatusTop } from "./sync-status";
+import { AdminSidebar } from "./admin-sidebar";
+import { isAdminPath } from "../client/admin";
 
 const refreshOrder = (key: string) => key === "nav" || key === "labels";
 
@@ -105,7 +107,12 @@ function NavLink({ href, icon, label, count, active, drop }: {
   );
 }
 
+/** O menu lateral das tarefas ou, dentro da administração, o dela. */
 export function Sidebar({ nav }: { nav: Navigation | undefined }) {
+  return isAdminPath(usePathname()) ? <AdminSidebar /> : <TaskSidebar nav={nav} />;
+}
+
+function TaskSidebar({ nav }: { nav: Navigation | undefined }) {
   const t = useT();
   const app = useApp();
   const pathname = usePathname();
@@ -280,7 +287,7 @@ function ProjectRow({ project, active, shortcut, onEdit, reorder, orderMenu }: {
 }
 
 /** Rotas que pertencem à aba Navegar no celular. */
-const BROWSE_ROUTES = ["/browse", "/completed", "/focus", "/search", "/projects", "/labels", "/settings", "/profile", "/archived", "/account", "/spaces"];
+const BROWSE_ROUTES = ["/browse", "/completed", "/focus", "/search", "/projects", "/labels", "/settings", "/profile", "/archived", "/account", "/spaces", "/admin"];
 
 export function MobileChrome() {
   const t = useT();
@@ -289,7 +296,7 @@ export function MobileChrome() {
   const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return (
     <>
-      <button type="button" className="fab" aria-label={t("Adicionar tarefa")} onClick={() => app.openQuickAdd()}><IconPlus /></button>
+      {!isAdminPath(pathname) && <button type="button" className="fab" aria-label={t("Adicionar tarefa")} onClick={() => app.openQuickAdd()}><IconPlus /></button>}
       <TabBar label={t("Navegação")} tabs={[
         { href: "/inbox", label: t("Entrada"), icon: <IconInbox />, active: under("/inbox") },
         { href: "/today", label: t("Hoje"), icon: <IconToday />, active: under("/today") },
@@ -418,7 +425,7 @@ function BackButton({ to, label }: { to: string; label?: string }) {
 
 /** Cabeçalho da página: barra superior no desktop e barra fixa no celular. */
 export function PageHeader({
-  crumb, tools, mobileTools, mobileTitle, compactTitle, back, backLabel, title, sidebar = true,
+  crumb, tools, mobileTools, mobileTitle, compactTitle, back, backLabel, title, sidebar = true, focus = sidebar,
 }: {
   crumb?: ReactNode;
   tools?: ReactNode;
@@ -432,6 +439,8 @@ export function PageHeader({
   title?: string;
   /** Falso na página pública, que não tem menu lateral. */
   sidebar?: boolean;
+  /** O botão Focar, que a administração não mostra. */
+  focus?: boolean;
 }) {
   const titlebar = useTitlebar();
   const [scrolled, setScrolled] = useState(false);
@@ -462,7 +471,7 @@ export function PageHeader({
         {sidebar && <SidebarToggle place="page" />}
         <div className="crumb">{crumb}</div>
         {compactTitle}
-        <div className="tools">{sidebar && <FocusButton />}{tools}</div>
+        <div className="tools">{focus && <FocusButton />}{tools}</div>
       </div>
       <div className={`m-top${scrolled ? " scrolled" : ""}${back ? "" : " no-back"}`}>
         {/* Voltar e bolinha ficam juntos: na grade do título compacto, ocupam só a primeira coluna. */}

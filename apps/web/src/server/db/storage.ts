@@ -2,7 +2,7 @@ import "server-only";
 import { Temporal } from "@js-temporal/polyfill";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type {
-  AttachmentRemoval, AttachmentRemovalPreview, AttachmentRetentionDays, AttachmentStorage, StoredAttachment,
+  AccountLimits, AttachmentRemoval, AttachmentRemovalPreview, AttachmentRetentionDays, AttachmentStorage, StoredAttachment,
 } from "@feito/core/types";
 import type { Project, Task } from "@feito/core/domain/product";
 import type { KeyConfig } from "@/server/crypto/config";
@@ -76,7 +76,9 @@ async function largest(tx: Transaction, reader: ProductReader, rows: Row[], owne
 
 const sum = (rows: Row[]) => rows.reduce((total, { sizeBytes }) => total + (sizeBytes ?? 0), 0);
 
-export async function readAttachmentStorage({ db, keys, tenantId }: ProductAccess): Promise<AttachmentStorage> {
+export async function readAttachmentStorage(
+  { db, keys, tenantId }: ProductAccess, limits: AccountLimits,
+): Promise<AttachmentStorage> {
   await ensureWorkspace({ db, keys, tenantId });
   return withTenant(db, tenantId, (tx) => withProductReader(tx, keys, tenantId, async (reader) => {
     const [tenant] = await tx.select({ days: tenants.attachmentRetentionDays }).from(tenants);
@@ -92,6 +94,7 @@ export async function readAttachmentStorage({ db, keys, tenantId }: ProductAcces
       measuring: rows.filter(({ sizeBytes }) => sizeBytes === null).length,
       largest: await largest(tx, reader, rows, owners),
       retentionDays: (tenant?.days ?? null) as AttachmentRetentionDays | null,
+      limitBytes: limits.storageBytes, allowed: limits.attachments,
     };
   }), { isolationLevel: "repeatable read", accessMode: "read only" });
 }

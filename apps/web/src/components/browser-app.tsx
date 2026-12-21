@@ -9,14 +9,16 @@ import { lazyScreen } from "@feito/ui/components/lazy-screen";
 import { QuickAdd } from "@feito/ui/components/quick-add";
 import { LastPage } from "@feito/ui/components/last-page";
 import { markRestored, readRoute } from "@feito/ui/client/last-route";
+import { PasswordNoticeDialog } from "@feito/ui/components/password-notice";
+import { isAdminPath } from "@feito/ui/client/admin";
 import { TaskDetailDialog } from "@feito/ui/components/task-detail";
 import { RouteSkeleton, WorkspaceSkeleton } from "@feito/ui/screens/skeletons";
 import { Skeleton, SkeletonBlock } from "@feito/ui/components/skeleton";
 import { EmptyState, type EmptyArt } from "@feito/ui/components/empty-state";
-import { ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
+import { AdminScreen, ArchivedPage, Browse, Completed, DeferredRouteSkeleton, Focus, Inbox, Label, ProfilePage, ProjectView, Search, Today, Upcoming } from "@feito/ui/screens/deferred";
 import { openLocalSpace, startBrowserWorkspace, useWorkspaceStatus, workspace } from "@/browser/client";
 import { BrowserLink, browserRouter, safeNext, useBrowserRoute } from "@/browser/navigation";
-import { ChangePasswordForm, LoginForm } from "./auth-forms";
+import { AccountLinkForm, ChangePasswordForm, LoginForm } from "./auth-forms";
 import { LocalNotice } from "./local-notice";
 import { UpdateNotice } from "./offline-status";
 import { syncLabels } from "./sync-labels";
@@ -43,10 +45,11 @@ const routes: Record<string, ReactNode> = {
 const titles: Partial<Record<string, string>> = {
   "/today": "Hoje", "/inbox": "Entrada", "/upcoming": "Em breve", "/completed": "Concluídas", "/focus": "Foco", "/search": "Busca",
   "/browse": "Navegar", "/settings": "Ajustes", "/profile": "Perfil", "/archived": "Projetos arquivados", "/account": "Conta", "/sign-in": "Entrar", "/change-password": "Senha",
+  "/invite": "Convite", "/reset-password": "Nova senha",
 };
 
 function LoadingWorkspace({ children, path, image }: { children?: ReactNode; path?: string; image?: EmptyArt }) {
-  if (path === "/sign-in" || path === "/change-password") return (
+  if (path === "/sign-in" || path === "/change-password" || path === "/invite" || path === "/reset-password") return (
     <main id="conteudo" className="sk-auth">
       <Skeleton>
         <SkeletonBlock width={148} height={31} />
@@ -84,6 +87,8 @@ function BrowserContent() {
   useEffect(startBrowserWorkspace, []);
   const login = pathname === "/sign-in";
   const password = pathname === "/change-password";
+  // Convite ou link de senha: vale com qualquer conta aberta neste navegador, ou com nenhuma.
+  const link = pathname === "/invite" || pathname === "/reset-password";
   const home = pathname === "/" || pathname === "/browser";
   // Entrada direta no espaço sem conta (o link "Usar no navegador" da landing). Quem já tem um espaço aberto segue para ele.
   const local = pathname === "/local";
@@ -93,7 +98,7 @@ function BrowserContent() {
   const replayLogin = route.searchParams.get("reauthenticate") === "1";
 
   let destination: string | undefined;
-  if (status.ready && !status.discovering && !status.storageError) {
+  if (!link && status.ready && !status.discovering && !status.storageError) {
     if (status.provisional && !password) destination = "/change-password";
     else if (status.space.kind === "none" && !login && !local) {
       destination = password || home ? "/sign-in" : `/sign-in?next=${encodeURIComponent(pathname + route.search + route.hash)}`;
@@ -117,7 +122,7 @@ function BrowserContent() {
   }, [destination]);
 
   useEffect(() => {
-    const title = titles[pathname];
+    const title = isAdminPath(pathname) ? "Administração" : titles[pathname];
     document.title = title ? `${t(title)} · Feito` : "Feito";
   }, [pathname, t]);
 
@@ -135,6 +140,8 @@ function BrowserContent() {
     </LoadingWorkspace>;
   } else if (!status.ready || status.discovering || destination || openingLocal) {
     page = <LoadingWorkspace path={pathname} />;
+  } else if (link) {
+    page = <AccountLinkForm key={route.hash} token={route.hash.slice(1)} />;
   } else if (login) {
     page = <LoginForm />;
   } else if (password) {
@@ -150,7 +157,7 @@ function BrowserContent() {
   } else {
     const id = /^\/(projects|labels)\/([0-9a-f-]+)$/i.exec(pathname);
     const linked = route.searchParams.get("task");
-    let screen = routes[pathname] ?? routes["/today"];
+    let screen = isAdminPath(pathname) ? <AdminScreen /> : routes[pathname] ?? routes["/today"];
     const sharing = status.space.kind === "local" ? { unavailable: t("Entre em uma conta para compartilhar este projeto.") }
       : status.sync === "offline" ? { unavailable: t("Reconecte-se para compartilhar este projeto.") }
       : status.sync === "login" ? { unavailable: t("Entre novamente para compartilhar este projeto.") }
@@ -160,6 +167,8 @@ function BrowserContent() {
     page = <AppShell manageAuthentication={false}
       account={{
         href: "/account", label: t("Conta"), kind: "account",
+        server: status.space.kind === "account" && status.sync !== "login"
+          ? { origin: location.origin, here: "browser", changePassword: () => browserRouter.push("/change-password") } : undefined,
         hint: status.space.kind === "local" ? t("Espaço sem conta") : undefined,
         signOut: status.space.kind === "account" ? browserSignOut(status.epoch) : undefined,
         sync: status.space.kind === "account" ? {
@@ -183,6 +192,7 @@ function BrowserContent() {
               close("task");
             }} />
           {status.space.kind === "local" && <LocalNotice />}
+          <PasswordNoticeDialog />
           {status.space.kind === "account" && <AccountQueue open={queueOpen} onClose={() => setQueueOpen(false)} />}
         </>
       )}

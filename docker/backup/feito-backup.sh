@@ -141,6 +141,10 @@ run() {
   fi
 
   date +%s > "$state_dir/last-success"
+  # A página Instalação da administração mostra este instante. Uma falha aqui não invalida o backup.
+  psql -XAtq -c 'INSERT INTO identity.backup_status (finished_at) VALUES (now())
+    ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at' >/dev/null 2>&1 ||
+    log 'Could not record the backup in the database.'
   log 'Backup finished.'
 }
 

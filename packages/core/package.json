@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./admin": "./src/admin.ts",
     "./domain/*": "./src/domain/*.ts",
     "./mcp/*": "./src/mcp/*.ts",
     "./portability/*": "./src/portability/*.ts",

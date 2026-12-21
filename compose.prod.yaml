@@ -95,6 +95,8 @@ services:
       FEITO_METRICS_PORT: "9464"
       DOMAIN_DATABASE_URL: postgresql://feito_app:${POSTGRES_APP_PASSWORD:-}@postgres:5432/feito
       AUTH_DATABASE_URL: postgresql://feito_auth:${POSTGRES_AUTH_PASSWORD:-}@postgres:5432/feito
+      # A administração em /admin e os links de convite e de senha. Sem ela, só o terminal administra.
+      IDENTITY_ADMIN_DATABASE_URL: postgresql://feito_identity_admin:${POSTGRES_IDENTITY_ADMIN_PASSWORD:-}@postgres:5432/feito
     read_only: true
     tmpfs:
       - /app/apps/web/.next/cache:uid=1000,gid=1000

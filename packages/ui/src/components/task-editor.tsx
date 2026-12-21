@@ -20,7 +20,7 @@ import { createTask, editTask, type MutationContext } from "../client/task-mutat
 import type { EditTask, Label, Priority, ProjectPage, TaskDetail, TaskItem } from "@feito/core/types";
 import { useApp } from "./app";
 import { usePathname } from "../navigation";
-import { AttachButton, AttachmentTray, DropOverlay, useAcceptFiles, useAttachmentsEnabled, useFileDrop } from "./attachments";
+import { AttachButton, AttachmentTray, DropOverlay, useAcceptFiles, useAttachingAllowed, useFileDrop } from "./attachments";
 import { revealInColumn } from "./column-scroll";
 import {
   DueIcon, IconArrowUp, IconCalendar, IconCheck, IconChevronDown, IconClock, IconDeadline, IconFlag, IconInbox, IconPaperclip, IconPlus, IconRepeat, IconSub, IconTag, IconText, IconX,
@@ -191,7 +191,7 @@ export function TaskEditor({
   // A descrição entra pelo +, como no app; quem já tem texto a mostra desde o início.
   const compact = useIsMobile() && !inline;
   const [describing, setDescribing] = useState(!!initial.description);
-  const attachable = useAttachmentsEnabled() && resetOnSubmit;
+  const attachable = useAttachingAllowed() && resetOnSubmit;
   const addFiles = useAcceptFiles((files) => setDraft((current) => ({ ...current, files: [...current.files ?? [], ...files] })));
   const files = draft.files ?? [];
   const fileDrop = useFileDrop(attachable, addFiles);

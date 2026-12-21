@@ -23,14 +23,15 @@ export function useSidebarResize() {
       if (Number.isFinite(saved) && saved > 0) setPreferred(saved);
     } catch { /* A navegação continua disponível sem armazenamento. */ }
     const nav = sidebar.current!;
-    const button = nav.querySelector<HTMLElement>(".side-add")!;
-    const label = button.querySelector<HTMLElement>(".side-add-label")!;
+    // O menu da administração não tem o botão de adicionar, que define a largura mínima.
+    const button = nav.querySelector<HTMLElement>(".side-add");
+    const label = button?.querySelector<HTMLElement>(".side-add-label");
     const measure = () => {
       if (!nav.getBoundingClientRect().width) return;
       const navStyle = getComputedStyle(nav);
-      const buttonStyle = getComputedStyle(button);
-      const children = Array.from(button.children, (child) => (child as HTMLElement).scrollWidth);
-      const min = Math.max(224, Math.ceil(
+      const buttonStyle = button && getComputedStyle(button);
+      const children = button ? Array.from(button.children, (child) => (child as HTMLElement).scrollWidth) : [];
+      const min = !buttonStyle ? 224 : Math.max(224, Math.ceil(
         children.reduce((sum, size) => sum + size, 0)
         + parseFloat(buttonStyle.columnGap) * (children.length - 1)
         + parseFloat(buttonStyle.paddingLeft) + parseFloat(buttonStyle.paddingRight)
@@ -42,7 +43,7 @@ export function useSidebarResize() {
     };
     const observer = new ResizeObserver(measure);
     observer.observe(nav);
-    observer.observe(label);
+    if (label) observer.observe(label);
     window.addEventListener("resize", measure);
     measure();
     return () => {

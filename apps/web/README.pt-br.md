@@ -45,6 +45,22 @@ Os outros comandos de conta rodam do mesmo jeito: `account:list` não recebe op�
 
 Depois, abra o endereço configurado no navegador.
 
+## Administrar pelo app
+
+Para cuidar das contas sem o terminal, permita que a sua conta administre a instalação:
+
+```sh
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:grant-admin --email voce@example.org
+```
+
+Depois, escolha **Administração** no menu do seu nome, no site ou no app de computador. Ela pede a sua senha e fica aberta por 15 minutos. Lá você pode:
+
+- convidar pessoas com um link de uso único e criar links para redefinir senhas. O Feito não envia e-mail: você entrega o link;
+- limitar anexos, espaço, MCP e links públicos, por grupo ou em uma conta;
+- desativar ou excluir contas, e ver o que foi feito e o estado do servidor.
+
+Você vê o e-mail, o último acesso e o espaço usado de cada conta, nunca as tarefas. `account:revoke-admin` retira a permissão.
+
 ## Anexos
 
 Os anexos ficam guardados, cifrados, em um contêiner do [Garage](https://garagehq.deuxfleurs.fr/) que só a rede interna alcança. O `new-env.sh` já grava as credenciais. Cada arquivo pode ter até 50 MiB por padrão (`ATTACHMENT_MAX_BYTES`, em bytes, até 200 MiB).
