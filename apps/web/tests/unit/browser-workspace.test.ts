@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { handleLocal, newWorkspace } from "@feito/core/product/local-executor";
+import { readServerVersion, syncProtocol } from "@feito/core/domain/protocol";
 import type { Operation } from "@feito/core/product/replica";
 import type { Session } from "@feito/core/types";
 import { createProfileWorkspace } from "@feito/ui/client/workspace";
@@ -170,6 +171,32 @@ describe("espaços no navegador", () => {
     await vi.waitFor(() => expect(uploads).toHaveLength(2));
     controller.abort();
     expect((await sending).status).toBe(503);
+  });
+
+  it("espera um servidor compatível para enviar a fila, sem perder nada dela", async () => {
+    const remote = server();
+    let protocol: unknown = syncProtocol;
+    const checkServer = vi.fn(async () => readServerVersion("1.1.0", { version: "9.0.0", protocol }));
+    const client = createProfileWorkspace({ storage: memoryStorage().storage, network: remote.network, checkServer });
+    await login(client);
+    await client.sync();
+    expect(client.getStatus()).toMatchObject({ sync: "current", server: { server: "9.0.0", compatibility: { status: "compatible" } } });
+
+    protocol = { oldest: 998, current: 999 };
+    await add(client, "Na fila");
+    await client.sync({ force: true });
+    expect(client.getStatus()).toMatchObject({ sync: "error", pending: 1, server: { compatibility: { status: "incompatible", update: "app" } } });
+    expect(client.getStatus().error).toContain("Atualize este app");
+    expect(remote.pushes).toEqual([]);
+
+    checkServer.mockRejectedValueOnce(new TypeError("Offline"));
+    await client.sync({ force: true });
+    expect(client.getStatus()).toMatchObject({ sync: "offline", pending: 1 });
+
+    protocol = syncProtocol;
+    await client.sync({ force: true });
+    expect(client.getStatus()).toMatchObject({ sync: "current", pending: 0 });
+    expect(remote.pushes).toHaveLength(1);
   });
 
   it("não envia anexos do espaço sem conta", async () => {

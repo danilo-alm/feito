@@ -5,7 +5,7 @@ import { IconChevronRight, IconDownload } from "@feito/ui/components/icons";
 import { SettingsGroup, SettingsRow } from "@feito/ui/components/settings";
 import { Dialog } from "@feito/ui/components/ui";
 import { UpdateNoticeButton, useUpdateDismissed, useUpdateLater } from "@feito/ui/components/update-notice";
-import { parseVersion, versionChange } from "@feito/core/domain/version";
+import { versionChange } from "@feito/core/domain/version";
 import { version } from "../src-tauri/tauri.conf.json";
 import { downloadPercent, serverFirst, updateCheckInterval, type AppUpdateState } from "./data/app-update";
 import { appUpdate, desktop } from "./data/native";
@@ -29,9 +29,10 @@ export function AppUpdateWatcher() {
   return null;
 }
 
-function useBlockingServer(available: string | null) {
+function useBlockingServer() {
+  const { available, protocol } = useAppUpdate();
   const status = useSyncExternalStore(desktop.subscribe, desktop.getStatus);
-  return { status, blocked: available ? serverFirst(available, status) : undefined };
+  return { status, blocked: available ? serverFirst(protocol, status) : undefined };
 }
 
 /** Barra do download. Sem porcentagem, ela só mostra que o trabalho continua. */
@@ -55,10 +56,8 @@ function DownloadFigures({ update, failed }: { update: AppUpdateState; failed?: 
 
 function UpdateOffer({ available }: { available: string }) {
   const t = useT();
-  const { status, blocked } = useBlockingServer(available);
+  const { status, blocked } = useBlockingServer();
   const change = versionChange(version, available);
-  const target = parseVersion(available);
-  const line = target ? `${target.major}.${target.minor}` : "";
   const server = status.active === "server" && status.server ? { name: serverName(status.server.origin), version: status.version?.server } : undefined;
   return <>
     <div className="update-versions">
@@ -67,11 +66,11 @@ function UpdateOffer({ available }: { available: string }) {
       <p className="new"><span>{t("Nova versão")}</span><strong>{available}</strong></p>
     </div>
     {server && <p className="hint">{t("Servidor {0}", [server.name])}: {server.version ?? t("Versão desconhecida")}</p>}
-    {change === "patch" && <p>{t("Só correções. Um servidor Feito próprio na versão {0} continua compatível sem atualizar.", [line])}</p>}
-    {change === "minor" && <p>{t("Traz recursos novos. Se você sincroniza com um servidor Feito próprio, ele precisa estar na versão {0} ou mais recente.", [line])}</p>}
-    {change === "major" && <p>{t("Muda a versão principal: app e servidor só sincronizam na mesma versão principal. Se você usa um servidor Feito próprio, atualize-o para a {0} ou mais recente.", [line])}</p>}
+    {change === "patch" && <p>{t("Só correções.")}</p>}
+    {change === "minor" && <p>{t("Traz recursos novos.")}</p>}
+    {change === "major" && <p>{t("Traz mudanças grandes.")}</p>}
     {blocked
-      ? <p role="status">{t("Atualize o Feito no servidor {0} para a versão {1} ou mais recente antes de atualizar este app.", [serverName(blocked.origin), blocked.minimum])}</p>
+      ? <p role="status">{t("Atualize primeiro o Feito no servidor {0}: esta versão usa recursos que ele ainda não tem.", [serverName(blocked.origin)])}</p>
       : <p className="hint">{t("O Feito será reiniciado no fim. O que você já fez continua salvo neste computador.")}</p>}
   </>;
 }
@@ -81,7 +80,7 @@ function UpdateDialog({ onLater }: { onLater: (version: string) => void }) {
   const t = useT();
   const update = useAppUpdate();
   const { available, phase, error } = update;
-  const { blocked } = useBlockingServer(available);
+  const { blocked } = useBlockingServer();
   const panel = useRef<HTMLDivElement>(null);
   const open = update.dialog !== null && available !== null;
   const installing = phase === "installing";
@@ -141,7 +140,7 @@ export function AppUpdateNotice() {
   const t = useT();
   const update = useAppUpdate();
   const { available, phase, error } = update;
-  const { blocked } = useBlockingServer(available);
+  const { blocked } = useBlockingServer();
   const dismissed = useUpdateDismissed(available);
   const [tip, later] = useUpdateLater([t("Ajustes"), t("Geral"), t("Atualizações")].join(" › "));
   const active = phase !== "idle" || error !== null;
@@ -160,7 +159,7 @@ export function AppUpdateSettings() {
   const t = useT();
   const update = useAppUpdate();
   const { available, checking, failed, checkedAt, phase } = update;
-  const { blocked } = useBlockingServer(available);
+  const { blocked } = useBlockingServer();
   const percent = downloadPercent(update);
   const openDialog = () => appUpdate.openDialog("settings");
   const hint = checking ? t("Verificando…")

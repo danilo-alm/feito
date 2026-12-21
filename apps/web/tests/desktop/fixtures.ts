@@ -23,6 +23,7 @@ export const test = base.extend({
 export type MockProfile = {
   generation: number;
   serverVersion?: string;
+  serverProtocol?: { oldest: number; current: number };
   /** The account a new connection signs in to, before this computer keeps any. */
   newAccount?: { user: { id: string; email: string }; workspace: Workspace };
   value: {
@@ -601,7 +602,7 @@ export async function mockDesktop(
             }
             case "server_request": {
               if (!simulateServer) throw new Error("Servidor indisponível na prévia");
-              if (args?.path === "/api/health/live") return { status: 200, body: { status: "ok", version: initial?.serverVersion ?? appVersion } };
+              if (args?.path === "/api/health/live") return { status: 200, body: { status: "ok", version: initial?.serverVersion ?? appVersion, protocol: initial?.serverProtocol ?? { oldest: 1, current: 1 } } };
               const remote = meta?.remotes.find((r) => r.id === meta!.currentServerId) ?? meta?.remotes[0];
               const fresh = initial?.newAccount;
               if (!remote && fresh) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error O script do CI é JavaScript puro, sem declarações de tipo.
 import { updaterManifest } from "../../../scripts/updater-manifest.mjs";
+import { syncProtocol } from "@feito/core/domain/protocol";
 
 const signed = (file: string) => ({ file, signature: `sig:${file}\n` });
 const targets = {
@@ -17,7 +18,7 @@ const url = (file: string) => `https://github.com/owner/feito/releases/download/
 describe("manifesto do atualizador", () => {
   it("aponta cada tipo de instalação para o pacote assinado da release", () => {
     const manifest = updaterManifest(input);
-    expect(manifest).toMatchObject({ version: "1.2.0-beta", notes: "## What's New", pub_date: input.date });
+    expect(manifest).toMatchObject({ version: "1.2.0-beta", notes: "## What's New", pub_date: input.date, protocol: syncProtocol.current });
     expect(manifest.platforms["linux-x86_64-deb"]).toEqual({ url: url("feito_1.2.0-beta_amd64.deb"), signature: "sig:feito_1.2.0-beta_amd64.deb" });
     expect(manifest.platforms["linux-aarch64-rpm"].url).toBe(url("feito-1.2.0-beta-1.aarch64.rpm"));
     expect(manifest.platforms["windows-x86_64-msi"].url).toBe(url("Feito-1.2.0-beta-windows-x64.msi"));

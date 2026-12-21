@@ -17,7 +17,7 @@ import { configureDrafts, flushDrafts, type DraftStore } from "@feito/ui/client/
 import { createProfileWorkspace } from "@feito/ui/client/workspace";
 import { sqliteMigrations, sqliteQueries } from "../sql";
 import { expoDatabase } from "./expo-database";
-import { getServerSession, serverOrigin, serverRequest, sessionCookie, setServerSession, workspaceNetwork } from "./server";
+import { checkServer, getServerSession, probeServer, serverOrigin, serverRequest, sessionCookie, setServerSession, workspaceNetwork } from "./server";
 
 const DATABASE = "feito.sqlite3";
 const KEY_ITEM = "feito.database-key";
@@ -109,6 +109,10 @@ export const storedAccounts = () => profile.accounts();
 export const workspace = createProfileWorkspace({
   storage,
   network: workspaceNetwork,
+  checkServer: async () => {
+    const session = getServerSession();
+    return session && checkServer(session.origin);
+  },
   onData: () => { void invalidate(undefined, { retainInactive: true }); },
   onSwitch: () => {
     clearCache();
@@ -153,6 +157,8 @@ export async function connectServer(address: string, email: string, password: st
       ({ selection } = await storage.read());
     }
 
+    // The server may have changed since the address was checked: the password only goes to a compatible one.
+    await probeServer(origin);
     const reply = await serverRequest(origin, "/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

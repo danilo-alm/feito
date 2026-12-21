@@ -7,6 +7,7 @@ import {
   canSync, claimOperation, downloadReplica, executeQueued, reconcileReplica, ReplicaSyncError, synchronizeReplica,
   type Operation, type ReplicaUpdate,
 } from "@feito/core/product/replica";
+import { incompatibleServer, type ServerVersion } from "@feito/core/domain/protocol";
 import type { Locale, Session } from "@feito/core/types";
 import { ApiFailure, type ApiInit } from "./api";
 import { accountReplica, localSpace, type ProfileRecord, type ProfileSummary, type ProfileStore, type ProfileUpdate } from "@feito/core/sqlite/profile";
@@ -37,6 +38,8 @@ export type WorkspaceStatus = {
   /** Operações enviadas nesta rodada e ainda não confirmadas. */
   sending?: readonly string[];
   notice?: string;
+  /** Última verificação de versão do servidor da conta, nos apps que a fazem. */
+  server?: ServerVersion;
 };
 /** O que a aba que sincroniza conta às outras, que só leem a fila. */
 export type SyncReport = Pick<WorkspaceStatus, "epoch" | "sync" | "error" | "blocked" | "sending">;
@@ -44,6 +47,11 @@ export type SyncReport = Pick<WorkspaceStatus, "epoch" | "sync" | "error" | "blo
 type Options = {
   storage: ProfileStore;
   network?: (url: string, init: ApiInit) => Promise<Response>;
+  /**
+   * Confere a versão do servidor antes de cada sincronização; sem sessão, não há o que conferir.
+   * O site não precisa: ele vem do próprio servidor.
+   */
+  checkServer?: () => Promise<ServerVersion | undefined>;
   exclusive?: <T>(name: string, run: () => Promise<T>) => Promise<T>;
   changed?: () => void;
   report?: (report: SyncReport) => void;
@@ -72,7 +80,7 @@ function matches(record: ProfileRecord, epoch: string) {
 }
 
 export function createProfileWorkspace({
-  storage, network = (url, init) => globalThis.fetch(url, init),
+  storage, network = (url, init) => globalThis.fetch(url, init), checkServer,
   exclusive = (_name, run) => run(), changed = () => {}, report = () => {}, onData = () => {}, onSwitch = () => {}, onForget = () => {},
 }: Options) {
   let status = initialStatus;
@@ -270,6 +278,15 @@ export function createProfileWorkspace({
     publishSync({ sync: "syncing" });
     const transport = syncTransport(epoch);
     try {
+      if (checkServer) {
+        const server = await checkServer().catch(() => {
+          throw new ReplicaSyncError("offline", "Não foi possível alcançar o servidor.");
+        });
+        if (status.epoch !== epoch) return;
+        publish({ ...status, server });
+        const incompatible = server && incompatibleServer(server);
+        if (incompatible) throw new ReplicaSyncError("error", incompatible);
+      }
       if (replica) {
         await synchronizeReplica(replica, {
           request: transport,

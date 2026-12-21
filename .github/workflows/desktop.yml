@@ -267,8 +267,16 @@ jobs:
               --verify-tag --title "Feito $RELEASE_TAG" --generate-notes "${release_flags[@]}"
           fi
 
+      # O manifesto traz o protocolo de sincronização, lido do código TypeScript direto no Node.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+
       # O app consulta um endereço fixo, porque /releases/latest ignora as versões beta. A release
-      # "updater" guarda só o manifesto da versão mais recente; o da própria tag fica como registro.
+      # "desktop-updater" guarda só o manifesto da versão mais recente; o da própria tag fica como registro.
+      # "updater" é o endereço dos apps até a 1.0, que comparam a versão do app com a do servidor. Ele para
+      # na última versão compartilhada pelos dois, que já consulta o endereço novo e compara o protocolo.
       - name: Publish the updater manifest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -278,9 +286,11 @@ jobs:
           mkdir -p manifest
           node scripts/updater-manifest.mjs installers "$RELEASE_TAG" "$GITHUB_REPOSITORY" manifest/latest.json notes.md
           gh release upload "$RELEASE_TAG" manifest/latest.json --repo "$GITHUB_REPOSITORY" --clobber
-          if ! gh release view updater --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create updater --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-              --title "Atualizador do Feito desktop" \
-              --notes "Manifesto lido pelo app desktop para encontrar a versão mais recente. Não é uma versão do Feito."
-          fi
-          gh release upload updater manifest/latest.json --repo "$GITHUB_REPOSITORY" --clobber
+          for channel in desktop-updater updater; do
+            if ! gh release view "$channel" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              gh release create "$channel" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+                --title "Atualizador do Feito desktop" \
+                --notes "Manifesto lido pelo app desktop para encontrar a versão mais recente. Não é uma versão do Feito."
+            fi
+            gh release upload "$channel" manifest/latest.json --repo "$GITHUB_REPOSITORY" --clobber
+          done
