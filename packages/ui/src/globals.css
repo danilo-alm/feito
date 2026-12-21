@@ -2138,6 +2138,8 @@ textarea.project-heading-input{resize:none;overflow:hidden}
 /* Na coluna estreita do Painel, as opções do editor ficam só nos ícones (o nome segue no tooltip e no aria-label). */
 .column .te-inline .pill-text,.column .te-inline .te-dest,.column .te-inline .pill .sm{display:none}
 .column .te-inline .chips .pill{padding:0 8px}
+/* Ao criar, a coluna já diz o projeto: sem o ícone dele, as opções cabem em uma linha. */
+.column .te-new .chips .te-move{display:none}
 .te-ok{width:40px;height:32px;border-radius:8px;border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
 .te-ok:hover{background:var(--accent-hover)}
 .te-ok:disabled{opacity:.45;cursor:not-allowed}
