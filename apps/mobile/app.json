@@ -37,6 +37,12 @@
       ],
       "expo-secure-store",
       "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
       "expo-font",
       [
         "expo-audio",
