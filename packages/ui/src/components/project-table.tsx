@@ -380,7 +380,7 @@ export function TaskTable({ groups, tasks: list, actions, archived, label, empty
       </div>
       {empty}
       <Popover anchor={editing?.anchor ?? null} open={!!editing && !!editingTask} onClose={() => setEditing(null)}
-        label={editing?.field === "priority" ? t("Prioridade") : t("Agendar")}>
+        label={editing?.field === "priority" ? t("Prioridade") : t("Data")}>
         {actions && editing && editingTask && (editing.field === "date"
           ? <TaskDatePicker task={editingTask} onClose={() => setEditing(null)} allowClear={!editingTask.recurrence}
             onPick={(date) => void actions.reschedule(editingTask, date)} />

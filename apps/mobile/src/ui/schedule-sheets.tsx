@@ -140,7 +140,7 @@ export function RepeatSheet({ value, date, deadline, onSave, inline, back = "che
         </View>
         <Text style={[styles.legend, { color: colors.text2 }]}>{t("Conta a partir da")}</Text>
         <Choice label={t("Conta a partir da")} value={basis} onChange={setBasis}
-          options={[{ value: "scheduled", label: t("Data agendada") }, { value: "completion", label: t("Conclusão") }]} />
+          options={[{ value: "scheduled", label: t("Data") }, { value: "completion", label: t("Conclusão") }]} />
         <Text style={[styles.legend, { color: colors.text2 }]}>{t("Termina")}</Text>
         <Choice label={t("Termina")} value={deadline ? ends : "never"} onChange={setEnds} off={!deadline}
           options={[{ value: "never", label: t("Nunca") }, { value: "deadline", label: t("No prazo") }]} />

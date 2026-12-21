@@ -61,7 +61,7 @@ for (const [name, viewport] of [["deitado", { width: 1180, height: 820 }], ["em 
           await expect(task.locator(".t-acts")).toHaveCSS("opacity", "1");
           await expect(task.getByRole("button", { name: `Ações de “${title}”` })).toBeVisible();
           await expect(task.getByRole("button", { name: `Editar “${title}”` })).toBeHidden();
-          await expect(task.getByRole("button", { name: `Agendar “${title}”` })).toBeHidden();
+          await expect(task.getByRole("button", { name: `Data de “${title}”` })).toBeHidden();
           await expect(task.locator(".grip")).toBeHidden();
         }
         await page.screenshot({ path: test.info().outputPath(`tarefas-${path.slice(3)}.png`) });
@@ -99,5 +99,5 @@ test("com mouse, as ações continuam aparecendo ao passar sobre a tarefa", asyn
   await task.hover();
   await expect(task.locator(".t-acts")).toHaveCSS("opacity", "1");
   await expect(task.getByRole("button", { name: `Editar “${titles[0]}”` })).toBeVisible();
-  await expect(task.getByRole("button", { name: `Agendar “${titles[0]}”` })).toBeVisible();
+  await expect(task.getByRole("button", { name: `Data de “${titles[0]}”` })).toBeVisible();
 });

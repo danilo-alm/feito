@@ -38,7 +38,7 @@ export function TaskMenuItems({ task, onOpen, onChooseDate, onRemoved }: {
       </Section>
       {!done && (
         <Section>
-          <Menu label={t("Agendar")} systemImage="calendar">
+          <Menu label={t("Data")} systemImage="calendar">
             {dates.map((item) => (
               <Button key={item.label} label={item.label} systemImage={item.icon} onPress={() => app.reschedule(task, item.date)} />
             ))}
@@ -87,7 +87,7 @@ export function useTaskRowMenu(task: TaskItem, onChooseDate: () => void, onOpen?
       ...onOpen ? [{ id: "open", title: t("Abrir"), image: "arrow.up.left.and.arrow.down.right" }] : [],
     ] },
     ...done ? [] : [{ inline: true, children: [
-      { title: t("Agendar"), image: "calendar", children: [
+      { title: t("Data"), image: "calendar", children: [
         ...dates.map((item, index) => ({ id: `date:${index}`, title: item.label, image: item.icon })),
         { id: "date:choose", title: t("Escolher data…"), image: "calendar" },
         ...task.dueDate && !task.recurrence ? [{ id: "date:none", title: t("Sem data"), image: "calendar.badge.minus" }] : [],

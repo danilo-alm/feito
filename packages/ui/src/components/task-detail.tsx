@@ -611,7 +611,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
             <Popover key={key} anchor={anchors.current[key] ?? null} open={pop === key} onClose={closePop} label={t("Data")} side="beside" sheet>
               <DatePicker value={task.dueDate} reference={app.reference} onClose={closePop} allowClear={!task.recurrence}
                 schedule={taskSchedule(app, task)}
-                onPick={(date) => void save({ dueDate: date }, date ? t("Agendada para {0}", [dateInSentence(dateLabel(date, app.reference))]) : t("Data removida"))} />
+                onPick={(date) => void save({ dueDate: date }, date ? t("Data: {0}", [dateInSentence(dateLabel(date, app.reference))]) : t("Data removida"))} />
             </Popover>
           ))}
           <Popover anchor={anchors.current.deadline ?? null} open={pop === "deadline"} onClose={closePop} label={t("Prazo")} side="beside" sheet>

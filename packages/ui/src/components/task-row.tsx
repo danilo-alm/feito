@@ -273,7 +273,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
             onPointerDown={stop} onClick={(event) => { stop(event); edit(); }}>
             <IconEdit />
           </button>
-          <button type="button" className="icon-btn desktop-only" aria-label={t("Agendar “{0}”", [task.title])} data-tooltip={t("Data")}
+          <button type="button" className="icon-btn desktop-only" aria-label={t("Data de “{0}”", [task.title])} data-tooltip={t("Data")}
             aria-haspopup="dialog" aria-expanded={dateOpen}
             onPointerDown={stop} onClick={(event) => { stop(event); setDateOpen((value) => !value); }}>
             <IconCalendar />
@@ -291,7 +291,7 @@ export const TaskRow = forwardRef<HTMLDivElement, RowProps>(function TaskRow({
         <IconMore />
       </MenuButton>
       {showShortcuts && (
-        <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Agendar")} align="end" sheet>
+        <Popover anchor={acts} open={dateOpen} onClose={() => setDateOpen(false)} label={t("Data")} align="end" sheet>
           <DatePicker value={task.dueDate} reference={app.reference} onClose={() => setDateOpen(false)} schedule={taskSchedule(app, task)}
             allowClear={!task.recurrence} onPick={(date) => void actions.reschedule(task, date)} />
         </Popover>
