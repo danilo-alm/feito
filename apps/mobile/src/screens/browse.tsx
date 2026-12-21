@@ -23,6 +23,7 @@ export function BrowseScreen() {
   const colors = useColors();
   const projectColor = useProjectColor();
   const stack = useStack();
+  const card = useCard();
   const nav = app.nav;
 
   useLayoutEffect(() => {
@@ -55,23 +56,26 @@ export function BrowseScreen() {
             <FocusRow onPress={() => stack.navigate("Focus")} />
           </Group>
           <Heading title={t("Meus projetos")} onAdd={() => void addProject()} addLabel={t("Novo projeto")} />
-          <Group>
-            {projects.length === 0 && <Row icon="plus" tint={colors.text2} label={t("Criar o primeiro projeto")} onPress={() => void addProject()} />}
-            {/* Holding a project picks it up to move it among its siblings, with its subprojects, as on the web. */}
-            <ReorderRows onMove={moveProject} items={projects.map(({ project, depth }, index) => ({
+          {projects.length === 0 ? (
+            <Group>
+              <Row icon="plus" tint={colors.text2} label={t("Criar o primeiro projeto")} onPress={() => void addProject()} />
+            </Group>
+          ) : (
+            // Holding a project picks it up to move it among its siblings, with its subprojects, as on the web.
+            <ReorderRows style={card} onMove={moveProject} items={projects.map(({ project, depth }, index) => ({
               id: project.id, depth, parentId: depth ? project.parentId : null,
               content: <Row depth={depth} icon={{ project: project.icon }} tint={projectColor(project.color, index)} label={project.name}
                 count={project.activeCount} onPress={() => stack.navigate("Project", { id: project.id, name: project.name })} />,
             }))} />
-          </Group>
+          )}
           {nav.labels.length > 0 && <Heading title={t("Etiquetas")} />}
-          {nav.labels.length > 0 && <Group>
-            <ReorderRows onMove={moveLabel} items={nav.labels.map((label, index) => ({
+          {nav.labels.length > 0 && (
+            <ReorderRows style={card} onMove={moveLabel} items={nav.labels.map((label, index) => ({
               id: label.id, depth: 0, parentId: null,
               content: <Row icon="tag" tint={projectColor(null, index)} label={label.name} count={label.activeCount}
                 onPress={() => stack.navigate("Label", { id: label.id, name: label.name })} />,
             }))} />
-          </Group>}
+          )}
         </>
       )}
     </Page>
@@ -106,8 +110,13 @@ function Heading({ title, onAdd, addLabel }: { title: string; onAdd?: () => void
 }
 
 function Group({ children }: { children: ReactNode }) {
+  return <View style={useCard()}>{children}</View>;
+}
+
+/** The card around a group of rows. */
+function useCard() {
   const colors = useColors();
-  return <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.line }]}>{children}</View>;
+  return [styles.group, { backgroundColor: colors.surface, borderColor: colors.line }];
 }
 
 function Row({ icon, tint, label, count, aside, depth = 0, onPress }: {

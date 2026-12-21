@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -25,8 +25,11 @@ type Plan = { targets: number[]; placements: (TreePlacement | null)[]; start: nu
  * its siblings, with its subprojects. The block follows the finger on the UI thread and the rows it passes
  * slide aside to open its space, as the tasks do; `.ins`, the accent line, marks where it lands; letting go
  * calls `onMove` with the placement of `manual-order.ts`. Elsewhere the same moves stay in the item's menu.
+ * `style` is the card around the rows: it clips them to its corners, except while one is dragged, which may leave it.
  */
-export function ReorderRows({ items, onMove }: { items: ReorderItem[]; onMove: (id: string, placement: TreePlacement) => void }) {
+export function ReorderRows({ items, onMove, style }: {
+  items: ReorderItem[]; onMove: (id: string, placement: TreePlacement) => void; style?: StyleProp<ViewStyle>;
+}) {
   const colors = useColors();
   const page = usePageScroll();
   const plans = useMemo(() => planMoves(items), [items]);
@@ -41,8 +44,13 @@ export function ReorderRows({ items, onMove }: { items: ReorderItem[]; onMove: (
     const top = line.value > start ? line.value - length : line.value;
     return { opacity: line.value < 0 ? 0 : 1, transform: [{ translateY: Math.max(top, 0) * REORDER_ROW - 1 }] };
   });
+  // Over what follows the card on the page too, or the next card would cover the dragged row.
+  const cardStyle = useAnimatedStyle(() => {
+    const dragging = active.value.start >= 0;
+    return { overflow: dragging ? "visible" : "hidden", zIndex: dragging ? 2 : 0 };
+  });
   return (
-    <View>
+    <Animated.View style={[style, cardStyle]}>
       {items.map((item, index) => (
         <DragRow key={item.id} index={index} item={item} plan={plans.get(item.id)!} active={active} offset={offset} line={line}
           onLift={() => { page?.setScrollEnabled(false); void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }}
@@ -59,7 +67,7 @@ export function ReorderRows({ items, onMove }: { items: ReorderItem[]; onMove: (
       <Animated.View pointerEvents="none" style={[styles.ins, { backgroundColor: colors.accent }, lineStyle]}>
         <View style={[styles.ring, { borderColor: colors.accent, backgroundColor: colors.bg }]} />
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -68,7 +76,7 @@ function DragRow({ index, item, plan, active, offset, line, onLift, onTarget, on
   active: SharedValue<{ start: number; length: number }>; offset: SharedValue<number>; line: SharedValue<number>;
   onLift: () => void; onTarget: () => void; onDrop: (target: number) => void;
 }) {
-  const colors = useColors();
+  const { surface } = useColors();
   const chosen = useSharedValue(-1);
   const pan = usePanGesture({
     activateAfterLongPress: HOLD_MS,
@@ -114,13 +122,15 @@ function DragRow({ index, item, plan, active, offset, line, onLift, onTarget, on
       : to < start && index >= to && index < start ? length * REORDER_ROW : 0;
     return {
       zIndex: lifted ? 2 : 0,
+      // Only the lifted rows need their own background; at rest it would cover the corners of the unclipped card.
+      backgroundColor: lifted ? surface : "transparent",
       shadowOpacity: lifted ? 0.18 : 0,
       transform: [{ translateY: lifted ? offset.value : start < 0 ? 0 : withTiming(shift, GAP_MOTION) }, { scale: lifted ? 1.02 : 1 }],
     };
   });
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.row, { backgroundColor: colors.surface, shadowColor: "#000" }, style]}>{item.content}</Animated.View>
+      <Animated.View style={[styles.row, { shadowColor: "#000" }, style]}>{item.content}</Animated.View>
     </GestureDetector>
   );
 }
