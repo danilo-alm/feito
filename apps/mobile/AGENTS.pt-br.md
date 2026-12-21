@@ -16,7 +16,7 @@ Ele compartilha [@feito/core](../../packages/core) e os módulos sem DOM de [@fe
 | Telas | [src/screens/](src/screens/) |
 | Primitivas nativas de UI, sheets e tema | [src/ui/](src/ui/) |
 | Espaço, sincronização, ajustes e adaptadores de armazenamento | [src/data/](src/data/) |
-| Scripts de geração de tokens e assets | [scripts/themes.mjs](scripts/themes.mjs), [scripts/sounds.mjs](scripts/sounds.mjs), [scripts/time-zones.mjs](scripts/time-zones.mjs) |
+| Scripts de geração de tokens e assets | [scripts/themes.mjs](scripts/themes.mjs), [scripts/sounds.mjs](scripts/sounds.mjs), [scripts/time-zones.mjs](scripts/time-zones.mjs), [app-icons.mjs](../../scripts/app-icons.mjs) |
 
 ## Reuso com web e desktop
 
