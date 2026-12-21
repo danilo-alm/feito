@@ -3795,7 +3795,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .onb-avatars{--onb-rest:508px}
 }
 @media (max-width:599px){
-  .onb-screen{padding:96px 12px calc(16px + env(safe-area-inset-bottom,0px));align-items:end}
+  .onb-screen{padding:96px 12px calc(16px + env(safe-area-inset-bottom,0px))}
   .onb-brand{top:16px;left:18px}
   .onb-card{width:100%;padding:24px 18px 18px;border-radius:24px}
   .onb-h h1{font-size:1.5rem}
@@ -3803,11 +3803,6 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
   .onb-pets .pet-none{grid-column:1/-1;padding:8px}
   .onb-pets .pet-none .opt-empty{width:28px;height:28px}
   .onb-sum-k{width:84px}
-  /* Sem largura para três colunas: os pontos sobem para uma linha própria, e os botões dividem a de baixo. */
-  .onb-nav{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:14px}
-  .onb-dots{grid-column:1/-1;grid-row:1}
-  .onb-back,.onb-next{grid-row:2}
-  .onb-next{grid-column:2}
 }
 
 .week-header-range{font-size:.8125rem;font-weight:600;padding-inline:6px;white-space:nowrap}
