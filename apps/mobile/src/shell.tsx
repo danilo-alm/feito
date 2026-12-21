@@ -174,7 +174,7 @@ export function Shell({ fallback }: { fallback: (retry: () => void, detail?: str
           return;
         }
         void run(() => editTask(taskContext, task, { dueDate, ...(dueTime !== undefined ? { dueTime } : {}) }),
-          { success: dueDate ? t("Agendada para {0}", [sentence(dueDate)]) : t("Data removida") });
+          { success: dueDate ? t("Data: {0}", [sentence(dueDate)]) : t("Data removida") });
       },
       setPriority: (task, priority) => {
         if (priority === task.priority) return;

@@ -110,7 +110,7 @@ function CustomRepeat({ value, deadline, onSave, onCancel }: {
       {!sheet && <h3 className="repeat-form-title">{t("Repetição personalizada")}</h3>}
       <fieldset>
         <legend>{t("Com base na:")}</legend>
-        {radio("basis", basis, "scheduled", t("Data agendada"), setBasis)}
+        {radio("basis", basis, "scheduled", t("Data"), setBasis)}
         {radio("basis", basis, "completion", t("Data de conclusão"), setBasis)}
       </fieldset>
       <fieldset>

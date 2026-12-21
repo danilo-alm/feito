@@ -7,7 +7,7 @@ import type { Layout, ProjectView, SortMode } from "@feito/core/types";
 import { IconBoard, IconCalendar, IconCheck, IconChevronDown, IconClock, IconHelp, IconList, IconTable } from "./icons";
 import { Dialog, Popover, SegmentedControl, useIsMobile, useIsPhone } from "./ui";
 
-export const SORT_LABEL: Record<SortMode, string> = { manual: "Manual", date: "Data planejada", priority: "Prioridade" };
+export const SORT_LABEL: Record<SortMode, string> = { manual: "Manual", date: "Data", priority: "Prioridade" };
 export const LAYOUT_LABEL: Record<Layout, string> = { list: "Lista", board: "Painel", calendar: "Calendário", table: "Tabela" };
 const LAYOUT_HELP = "Lista, Painel e Tabela mostram as mesmas tarefas e seções. O Calendário distribui as tarefas pela data planejada.";
 const LAYOUT_ICON: Record<Layout, typeof IconList> = { list: IconList, board: IconBoard, calendar: IconCalendar, table: IconTable };

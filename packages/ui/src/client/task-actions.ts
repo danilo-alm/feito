@@ -90,7 +90,7 @@ export function taskActions({ t, taskContext, run, confirm, toast }: TaskActionH
       return;
     }
     await run(() => editTask(taskContext, task, { dueDate, ...(dueTime !== undefined ? { dueTime } : {}) }),
-      { success: dueDate ? t("Agendada para {0}", [sentence(dueDate)]) : t("Data removida") });
+      { success: dueDate ? t("Data: {0}", [sentence(dueDate)]) : t("Data removida") });
   };
 
   const rescheduleMany = async (tasks: TaskItem[], dueDate: string) => {
