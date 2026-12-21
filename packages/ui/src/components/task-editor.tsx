@@ -350,7 +350,7 @@ export function TaskEditor({
       {draft.projectId === inboxId ? <IconInbox /> : <ProjectGlyph id={draft.projectId} className="te-hash" />}
       <span className="te-dest">{destinationLabel(app, draft.projectId, sectionNameOf(draft.projectId, draft.sectionId))}</span>
       <IconChevronDown className="sm" />
-    </>, false, t("Projeto"))
+    </>, false, t("Projeto"), "te-move")
   );
 
   const chips = (
@@ -380,7 +380,7 @@ export function TaskEditor({
   );
 
   return (
-    <form className={`t-editor te-${variant}`} data-flip={flipKey} aria-label={submitLabel}
+    <form className={`t-editor te-${variant}${inline && resetOnSubmit ? " te-new" : ""}`} data-flip={flipKey} aria-label={submitLabel}
       onSubmit={(event) => { event.preventDefault(); void submit(); }}
       {...fileDrop.dropProps}
       onPaste={(event) => {
