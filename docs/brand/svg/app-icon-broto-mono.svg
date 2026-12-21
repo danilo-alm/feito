@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g id="desenho">
+  <defs>
+  <mask id="corpo" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#fff"/>
+  <g transform="translate(8 14) scale(12.6)">
+  <ellipse cx="32" cy="42" rx="3.6" ry="4.2" fill="#000"/>
+  <ellipse cx="48" cy="42" rx="3.6" ry="4.2" fill="#000"/>
+  <path d="M36.6 48.3 Q40 52.2 43.4 48.3" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <rect x="54" y="686" width="916" height="460" rx="104" fill="#000"/>
+  </mask>
+  <mask id="cartao" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1700">
+  <rect width="1024" height="1700" fill="#fff"/>
+  <path d="M206 882 L228 906 L268 856" fill="none" stroke="#000" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="344" y="854" width="440" height="52" rx="26" fill="#000"/>
+  </mask>
+  </defs>
+  <g transform="translate(8 14) scale(12.6)">
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M40 20 C40 17 41 14 42.5 10.5" fill="none" stroke-width="2.6"/>
+  <path d="M41 13 C34 5 25.5 7 25 12.5 C31 16.5 37 15.5 41 13Z" stroke-width="1"/>
+  <path d="M42.5 11 C47 2 56 2.5 57.5 8 C52.5 13 46.5 13.5 42.5 11Z" stroke-width="1"/>
+  </g>
+  </g>
+  <g mask="url(#corpo)">
+  <g transform="translate(8 14) scale(12.6)">
+  <path d="M14 50 C14 31 26 21 40 21 C54 21 66 31 66 50 C66 64 56 71 40 71 C24 71 14 64 14 50Z" fill="#FFFFFF"/>
+  </g>
+  </g>
+  <rect x="84" y="716" width="856" height="900" rx="80" fill="#FFFFFF" mask="url(#cartao)"/>
+  </g>
+</svg>

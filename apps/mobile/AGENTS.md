@@ -16,7 +16,7 @@ It shares [@feito/core](../../packages/core) and the DOM-free modules of [@feito
 | Screens | [src/screens/](src/screens/) |
 | Native UI primitives, sheets, and theme | [src/ui/](src/ui/) |
 | Workspace, server sync, device settings, and storage adapters | [src/data/](src/data/) |
-| Asset and token generation scripts | [scripts/themes.mjs](scripts/themes.mjs), [scripts/sounds.mjs](scripts/sounds.mjs), [scripts/time-zones.mjs](scripts/time-zones.mjs) |
+| Asset and token generation scripts | [scripts/themes.mjs](scripts/themes.mjs), [scripts/sounds.mjs](scripts/sounds.mjs), [scripts/time-zones.mjs](scripts/time-zones.mjs), [app-icons.mjs](../../scripts/app-icons.mjs) |
 
 ## Reuse with web and desktop
 
