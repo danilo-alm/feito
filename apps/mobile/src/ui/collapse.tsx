@@ -38,7 +38,7 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
   );
 }
 
-function useReduceMotion() {
+export function useReduceMotion() {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduce);

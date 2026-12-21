@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from "react";
 import { continueMarkdownBlock, formatDescription, indentDescription, type DescriptionFormat, type TextSelection } from "../client/description-formatting";
+import { DESCRIPTION_LONG } from "../client/description-collapse";
 import { selectedSource } from "../client/description-selection";
 import { lastInputModality } from "../client/focus-modality";
 import { IconBold, IconBulletList, IconCode, IconHeading, IconItalic, IconLink, IconNumberList, IconQuote, IconStrike, IconTaskList } from "./icons";
 import { useT } from "./language";
 import { useSpellcheck } from "../client/device-preferences";
-import { Collapse } from "./motion";
+import { Collapse, motionEasing, motionMs } from "./motion";
 import { TaskMarkdown } from "./task-markdown";
 import { useAutoGrow, useIsTouch } from "./ui";
 
@@ -16,6 +17,8 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "childr
   defaultPreview?: boolean;
   /** Mostra a barra de formatação; só o popup de detalhes a usa. */
   toolbar?: boolean;
+  /** Recolhe a prévia longa atrás de "Ver mais"; só o popup de detalhes a usa. */
+  collapsible?: boolean;
   onValueChange: (value: string) => void;
   onCommit?: () => void;
   onEdit?: () => void;
@@ -29,7 +32,7 @@ const formats = [
   ["quote", "Citação", IconQuote], ["code", "Código", IconCode],
 ] as const;
 
-export function TaskDescription({ value, defaultPreview = false, toolbar = false, readOnly, onValueChange, onCommit, onEdit, editing = false, ...props }: Props) {
+export function TaskDescription({ value, defaultPreview = false, toolbar = false, collapsible = false, readOnly, onValueChange, onCommit, onEdit, editing = false, ...props }: Props) {
   const t = useT();
   const spellCheck = useSpellcheck();
   const generatedId = useId();
@@ -46,6 +49,41 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
   const previewPending = useRef(false);
   const pressedPreview = useRef(false);
   const touch = useIsTouch();
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const clip = useRef<HTMLDivElement | null>(null);
+  const content = useRef<HTMLDivElement | null>(null);
+  const more = useRef<HTMLButtonElement | null>(null);
+  /** Altura de onde a animação de abrir ou recolher parte. */
+  const resizeFrom = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (!collapsible || !showingPreview || !element) return;
+    const measure = () => setLong(element.offsetHeight > DESCRIPTION_LONG);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [collapsible, showingPreview, value]);
+
+  useLayoutEffect(() => {
+    const element = clip.current;
+    const from = resizeFrom.current;
+    resizeFrom.current = null;
+    if (!element || from === null) return;
+    const duration = motionMs("slow");
+    // Recolher de muito longe deixaria o botão fora da tela.
+    if (!expanded) more.current?.scrollIntoView?.({ block: "nearest" });
+    if (duration) element.animate([{ maxHeight: `${from}px` }, { maxHeight: `${element.offsetHeight}px` }],
+      { duration, easing: motionEasing("in-out") });
+  }, [expanded]);
+
+  const toggleExpanded = () => {
+    resizeFrom.current = clip.current?.offsetHeight ?? null;
+    setExpanded((current) => !current);
+  };
 
   useEffect(() => {
     if (showingPreview) return;
@@ -180,7 +218,13 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
           focusEditor.current = true;
           openEditor();
         }}>
-        {value ? <TaskMarkdown>{value}</TaskMarkdown> : <p className="hint">{t(readOnly ? "Sem descrição." : "Descrição")}</p>}
+        {value ? <div ref={clip} id={`${id}-text`} className="desc-clip" data-clipped={long && !expanded || undefined}
+          onFocus={(event) => {
+            // Um link abaixo do corte que recebe o foco pelo teclado precisa aparecer.
+            if (long && !expanded && event.target.getBoundingClientRect().bottom > event.currentTarget.getBoundingClientRect().bottom) setExpanded(true);
+          }}>
+          <div ref={content}><TaskMarkdown>{value}</TaskMarkdown></div>
+        </div> : <p className="hint">{t(readOnly ? "Sem descrição." : "Descrição")}</p>}
       </div> : <>
         <label htmlFor={id} className="sr-only">{t("Descrição")}</label>
         <textarea {...props} id={id} spellCheck={spellCheck} ref={(element) => { editor.current = element; input(element); }} value={value} rows={1} maxLength={10_000}
@@ -221,6 +265,8 @@ export function TaskDescription({ value, defaultPreview = false, toolbar = false
           }} />
         {limitError && <p className="hint" role="status">{t("A descrição atingiu o limite de {0} caracteres.", [props.maxLength ?? 10_000])}</p>}
       </>}
+      {showingPreview && long && !!value && <button ref={more} type="button" className="desc-more"
+        aria-expanded={expanded} aria-controls={`${id}-text`} onClick={toggleExpanded}>{t(expanded ? "Ver menos" : "Ver mais")}</button>}
       <Collapse open={toolbar && !showingPreview} appear={false}>
         <div className="description-formatting" role="group" aria-label={t("Formatação da descrição")} aria-keyshortcuts="Alt+F10">
           {formats.map(([kind, label, Icon]) => <button key={kind} type="button" className="icon-btn"
