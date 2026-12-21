@@ -42,6 +42,8 @@ fn main() {
             "mcp_clients",
             "set_mcp_client",
             "check_app_update",
+            "download_app_update",
+            "cancel_app_update",
             "install_app_update",
         ]),
     ))
