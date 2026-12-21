@@ -35,6 +35,18 @@ impl PendingUpdate {
     }
 }
 
+#[derive(Serialize)]
+pub struct AvailableUpdate {
+    version: String,
+    /// O protocolo de sincronização da versão nova: o servidor precisa conhecê-lo antes do app.
+    protocol: Option<u64>,
+}
+
+/// O manifesto traz o protocolo num campo próprio do Feito, que o plugin ignora.
+fn sync_protocol(manifest: &serde_json::Value) -> Option<u64> {
+    manifest.get("protocol")?.as_u64()
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct DownloadProgress {
     received: u64,
@@ -71,7 +83,7 @@ impl ProgressMeter {
 pub async fn check_app_update(
     app: AppHandle,
     pending: State<'_, PendingUpdate>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<AvailableUpdate>, String> {
     // O build de desenvolvimento não se compara às releases.
     if cfg!(dev) {
         return Ok(None);
@@ -82,7 +94,10 @@ pub async fn check_app_update(
         .check()
         .await
         .map_err(|error| error.to_string())?;
-    let available = update.as_ref().map(|update| update.version.clone());
+    let available = update.as_ref().map(|update| AvailableUpdate {
+        version: update.version.clone(),
+        protocol: sync_protocol(&update.raw_json),
+    });
     *pending.found.lock().await = update;
     Ok(available)
 }
@@ -152,6 +167,16 @@ pub async fn install_app_update(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_manifest_may_carry_the_sync_protocol() {
+        let manifest = serde_json::json!({ "version": "1.2.0", "protocol": 2 });
+        assert_eq!(sync_protocol(&manifest), Some(2));
+        assert_eq!(
+            sync_protocol(&serde_json::json!({ "version": "1.2.0" })),
+            None
+        );
+    }
 
     #[test]
     fn progress_is_throttled_but_always_reports_the_end() {

@@ -1,9 +1,11 @@
-import { parseVersion, versionCompatibility } from "@feito/core/domain/version";
 import type { DesktopStatus } from "./desktop";
+
+/** `protocol` é o protocolo de sincronização da versão nova, ou nulo se o manifesto não informa. */
+export type AvailableUpdate = { version: string; protocol: number | null };
 
 /** Comandos nativos do atualizador. O manifesto das releases diz se há uma versão mais nova. */
 export type UpdateBridge = {
-  check: () => Promise<string | null>;
+  check: () => Promise<AvailableUpdate | null>;
   /** Baixa o pacote e confere a assinatura, sem instalar. `total` é nulo quando o tamanho é desconhecido. */
   download: (version: string, onProgress: (received: number, total: number | null) => void) => Promise<void>;
   cancel: () => Promise<void>;
@@ -14,6 +16,7 @@ export type UpdateBridge = {
 export type AppUpdateState = {
   /** Versão mais nova publicada, se houver. */
   available: string | null;
+  protocol: number | null;
   checking: boolean;
   /** A última verificação falhou. */
   failed: boolean;
@@ -36,7 +39,7 @@ export const downloadPercent = ({ received, total }: Pick<AppUpdateState, "recei
 
 export function createAppUpdate(bridge: UpdateBridge | undefined, now = Date.now) {
   let state: AppUpdateState = {
-    available: null, checking: false, failed: false,
+    available: null, protocol: null, checking: false, failed: false,
     phase: "idle", received: 0, total: null, error: null, dialog: null,
   };
   // Cada download tem um número: o que foi cancelado não mexe mais no estado.
@@ -72,9 +75,9 @@ export function createAppUpdate(bridge: UpdateBridge | undefined, now = Date.now
       if (!bridge || state.checking || state.phase !== "idle") return;
       set({ checking: true });
       try {
-        const available = await bridge.check();
+        const found = await bridge.check();
         // O download pode ter começado durante a consulta: ele segue com a versão que a pessoa viu.
-        set({ checking: false, failed: false, checkedAt: now(), ...(state.phase === "idle" && { available }) });
+        set({ checking: false, failed: false, checkedAt: now(), ...(state.phase === "idle" && { available: found?.version ?? null, protocol: found?.protocol ?? null }) });
       } catch {
         // Mantém a versão já encontrada: uma rede instável não apaga o aviso.
         set({ checking: false, failed: true, checkedAt: now() });
@@ -120,16 +123,11 @@ export function createAppUpdate(bridge: UpdateBridge | undefined, now = Date.now
 export type AppUpdate = ReturnType<typeof createAppUpdate>;
 
 /**
- * Num espaço sincronizado, o servidor precisa chegar primeiro à versão nova: um app à frente
- * pode enviar o que o servidor ainda não entende. O espaço local não depende de servidor.
+ * Num espaço sincronizado, o servidor precisa chegar primeiro ao protocolo da versão nova: um app à
+ * frente pode enviar o que o servidor ainda não entende. O espaço local não depende de servidor.
  */
-export function serverFirst(next: string, status: DesktopStatus): { origin: string; minimum: string } | undefined {
-  const server = status.active === "server" ? status.version?.server : undefined;
+export function serverFirst(protocol: number | null, status: DesktopStatus): { origin: string } | undefined {
+  const server = status.active === "server" ? status.version?.protocol : undefined;
   const origin = status.server?.origin;
-  const target = parseVersion(next);
-  if (!server || !origin || !target) return undefined;
-  const compatibility = versionCompatibility(next, server);
-  if (compatibility.status === "compatible") return undefined;
-  if (compatibility.status === "incompatible" && compatibility.update === "app") return undefined;
-  return { origin, minimum: `${target.major}.${target.minor}` };
+  return server && origin && protocol !== null && protocol > server.current ? { origin } : undefined;
 }

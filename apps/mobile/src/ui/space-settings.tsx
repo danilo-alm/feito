@@ -3,6 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { ApiFailure, errorMessage } from "@feito/ui/client/api";
+import { incompatibleServer } from "@feito/core/domain/protocol";
 import { translateMessage } from "@feito/ui/client/locale";
 import { pendingLabel } from "@feito/ui/client/queue-labels";
 import { serverAddress, serverHost } from "@feito/ui/client/server-address";
@@ -132,6 +133,8 @@ export function ServerScreen({ route, navigation }: NativeStackScreenProps<Setti
   if (!account) return <Page withoutAmbience><View style={styles.page} /></Page>;
   const active = account.user.id === open;
   const host = serverHost(account.origin);
+  const outdated = status.server?.compatibility.status === "compatible" ? undefined : status.server;
+  const incompatible = outdated && incompatibleServer(outdated);
   const edit = () => settings.push("Connect", { origin: account.origin, email: account.user.email, account: account.user.id });
 
   const run = async (action: () => Promise<void>) => {
@@ -175,6 +178,20 @@ export function ServerScreen({ route, navigation }: NativeStackScreenProps<Setti
               <PillButton label={t("Trocar endereço")} onPress={edit} />
               <PillButton label={t("Tentar de novo")} onPress={() => void workspace.sync({ force: true })} />
             </View>
+          </View>
+        )}
+
+        {active && outdated && (
+          <View style={[styles.notice, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={styles.noticeHead}>
+              <View style={[styles.dot, { backgroundColor: incompatible ? colors.late : colors.warn }]} />
+              <Text style={[styles.noticeTitle, { color: colors.text }]}>{incompatible ? t("Versão incompatível") : t("Servidor desatualizado")}</Text>
+            </View>
+            <Text style={[styles.hint, { color: colors.text2 }]}>
+              {incompatible ? translateMessage(incompatible)
+                : t("O servidor ainda não tem tudo o que este app usa. Alguns recursos podem não funcionar até você atualizar o Feito no servidor.")}
+            </Text>
+            <Text style={[styles.hint, { color: colors.text2 }]}>{t("Servidor {0} · este app {1}", [outdated.server ?? t("versão desconhecida"), outdated.app])}</Text>
           </View>
         )}
 

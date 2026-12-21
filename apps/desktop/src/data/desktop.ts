@@ -30,7 +30,7 @@ import {
   type AttachmentFiles, type StoredAttachment,
 } from "./attachments";
 import { queueEntries } from "@feito/core/product/queue-entries";
-import { versionCompatibility, type VersionCompatibility } from "@feito/core/domain/version";
+import { incompatibleServer, readServerVersion, type ServerVersion } from "@feito/core/domain/protocol";
 import { version as appVersion } from "../../package.json";
 import {
   amendedRecord, canSync, claimOperation, downloadReplica, planQueueUpdate, ReplicaSyncError, synchronizeReplica,
@@ -116,9 +116,6 @@ function serverStatus(server: RemoteSpaceMeta): ServerStatus {
     syncPaused: server.syncPaused === true, notice: server.notice ?? undefined,
   };
 }
-
-/** Versões do app e do servidor aberto. `server` é nulo quando o servidor não informa a dele. */
-export type ServerVersion = { app: string; server: string | null; compatibility: VersionCompatibility };
 
 export type DesktopStatus = {
   ready: boolean;
@@ -259,20 +256,6 @@ function response(reply: ServerReply) {
 function errorMessage(reply: SyncReply, fallback: string) {
   const error = (reply.body as { error?: { message?: unknown } } | null)?.error?.message;
   return typeof error === "string" ? error : fallback;
-}
-
-/** Motivo para não sincronizar com esta versão do servidor. */
-function versionBlock({ app, server, compatibility }: ServerVersion) {
-  if (compatibility.status !== "incompatible") return undefined;
-  const updateServer = compatibility.update === "server";
-  if (server === null) {
-    return updateServer
-      ? "O servidor usa uma versão do Feito incompatível com este app. Atualize o Feito no servidor para sincronizar."
-      : "O servidor usa uma versão do Feito incompatível com este app. Atualize este app para sincronizar.";
-  }
-  return updateServer
-    ? `O servidor usa o Feito ${server}, incompatível com a versão ${app} deste app. Atualize o Feito no servidor para sincronizar.`
-    : `O servidor usa o Feito ${server}, incompatível com a versão ${app} deste app. Atualize este app para sincronizar.`;
 }
 
 function activeKind(meta: SpaceMeta | undefined): Space | "none" {
@@ -547,9 +530,7 @@ export function createDesktop(
     if (reply.status !== 200 && reply.status !== 404) {
       throw new Error(errorMessage(reply, "Não foi possível alcançar o servidor."));
     }
-    const reported = (reply.body as { version?: unknown } | null)?.version;
-    const server = reply.status === 200 && typeof reported === "string" ? reported : null;
-    return { origin, app: appVersion, server, compatibility: versionCompatibility(appVersion, server) };
+    return { origin, ...readServerVersion(appVersion, reply.status === 200 ? reply.body : null) };
   }
 
   /** Checks that a Feito answers at the address before the password is asked for. */
@@ -575,7 +556,7 @@ export function createDesktop(
       });
       if (!isOpen(server) || currentServer(saved)?.syncPaused || signingIn) return;
       serverVersion = checked;
-      const incompatible = versionBlock(checked);
+      const incompatible = incompatibleServer(checked);
       if (incompatible) throw new ReplicaSyncError("error", incompatible);
       await synchronizeReplica(server, {
         request: (method, path, body) => bridge.request(server.origin, method, path, body),
@@ -661,7 +642,7 @@ export function createDesktop(
       }
       const wasCurrentOrigin = currentServer(meta)?.origin === origin;
       const checked = await checkVersion(origin);
-      const incompatible = versionBlock(checked);
+      const incompatible = incompatibleServer(checked);
       if (incompatible) {
         if (wasCurrentOrigin) {
           serverVersion = checked;

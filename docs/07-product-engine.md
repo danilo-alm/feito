@@ -50,6 +50,14 @@ O [teste diferencial](../apps/web/tests/unit/scoped-mutations.test.ts) roda cada
 - Cada registro tem `revision`. Formulários e ações enviam a revisão que viram, e `requireRevision` responde `409` com o estado atual quando ela está velha. Operações da fila não exigem revisão de tarefa (`requiresTaskRevision` é falso para `desktopOperation`), porque o servidor resolve por relógio de campo.
 - `productRevision`, por tenant, avança em toda escrita que muda projeções. O cache de leitura do servidor e `/api/v1/product-events` dependem disso. Uma escrita que não avance `productRevision` deixa leituras velhas em cache.
 
+## Protocolo de sincronização
+
+O servidor, o desktop e o mobile são atualizados em momentos diferentes. O que diz se eles se entendem é o par `oldest` e `current` de [protocol.ts](../packages/core/src/domain/protocol.ts), não a versão de cada um.
+
+- **Suba `current`** quando a sincronização ganhar algo que o outro lado pode não conhecer: um campo, um comando ou uma tabela em `/api/v1/desktop-sync`. Um servidor anterior sincroniza com aviso, e o desktop só oferece a atualização depois que o servidor chega ao protocolo novo.
+- **Suba `oldest`** só ao retirar do código a leitura de um protocolo antigo. Quem ficou nele para de sincronizar até atualizar. As lojas demoram a aprovar e as pessoas demoram a atualizar, então confirme antes.
+- Correções, mudanças de tela e rotas usadas só pelo site não mudam o protocolo.
+
 ## Acrescentar um campo à tarefa
 
 Exemplo real: a duração (`durationMinutes`), no commit `581e198`. O PostgreSQL guarda os dados da tarefa num payload cifrado, então um campo de tarefa **não** precisa de migração Drizzle. O SQLite local guarda colunas, então precisa.
@@ -57,7 +65,7 @@ Exemplo real: a duração (`durationMinutes`), no commit `581e198`. O PostgreSQL
 1. **Domínio e contrato.** Tipo em [domain/product.ts](../packages/core/src/domain/product.ts) e nos DTOs de [types.ts](../packages/core/src/types.ts). Valor em `taskItem` e `taskDetail` de [product-dto.ts](../packages/core/src/product/product-dto.ts). Entrada em `createTaskInput` e `editTaskInput` de [validation/product.ts](../packages/core/src/validation/product.ts), com as invariantes (por exemplo, duração só com horário).
 2. **Regras.** Criação, edição, cópia e conclusão de recorrente em [tasks.ts](../packages/core/src/product/tasks.ts). Se o campo for de agenda, confira [recurrence.ts](../packages/core/src/domain/recurrence.ts) e [history.ts](../packages/core/src/domain/history.ts).
 3. **SQLite.** Nova migração `packages/core/sqlite/migrations/NNN-nome.sql` com `ALTER TABLE ... ADD COLUMN` e `CHECK`. Acrescente o `include_str!` em `MIGRATIONS` de [relational.rs](../apps/desktop/src-tauri/src/workspace/relational.rs). Inclua a coluna em todas as consultas que listam colunas de tarefa: `apply-changes.sql`, `apply-snapshot.sql`, `copy-touched.sql`, `load-scope.sql`, `task.sql`, `task-context.sql`, `project-context.sql`, `project-tasks.sql`, `children.sql`, `comment-context.sql`, `read-task-view.sql`, `read-history.sql` e `read-layer.sql`. Use `git grep due_time packages/core/sqlite/queries` para achar todas.
-4. **Sincronização.** Se o campo puder ser editado de forma independente, inclua-o em `editableFields` de [merge-operations.ts](../packages/core/src/product/merge-operations.ts) e no relógio de campo certo em `writeDesktopTaskClocks` ([desktop-sync.ts](../apps/web/src/server/db/desktop-sync.ts)). Campos de agenda usam o relógio `schedule`.
+4. **Sincronização.** Se o campo puder ser editado de forma independente, inclua-o em `editableFields` de [merge-operations.ts](../packages/core/src/product/merge-operations.ts) e no relógio de campo certo em `writeDesktopTaskClocks` ([desktop-sync.ts](../apps/web/src/server/db/desktop-sync.ts)). Campos de agenda usam o relógio `schedule`. Suba o [protocolo](#protocolo-de-sincronização).
 5. **Portabilidade.** Documento, validação, exportação e remapeamento em [portability](../packages/core/src/portability) (`document.ts`, `validate.ts`, `export.ts`, `remap.ts`). Importação de outros apps em `source-import.ts`, quando houver correspondência. O backup lê só o formato atual.
 6. **Projeto público.** Se o campo aparecer no compartilhamento, acrescente-o ao DTO público em [project-sharing.ts](../apps/web/src/server/services/project-sharing.ts) e a [public-project.tsx](../apps/web/src/components/public-project.tsx).
 7. **MCP.** Ferramentas em [mcp/tools.ts](../packages/core/src/mcp/tools.ts). Depois, rode `pnpm --filter @feito/desktop test -u` para atualizar `apps/desktop/src/mcp/tools.json`, que entra no executável.

@@ -3,7 +3,7 @@ import { ApiFailure } from "@feito/ui/client/api";
 import { DEFAULT_LOCALE, knownLocale } from "@feito/ui/client/locale";
 import { clearCache, invalidate } from "@feito/ui/client/store";
 import { memoryCopies } from "./attachment-copies";
-import { createAppUpdate } from "./app-update";
+import { createAppUpdate, type AvailableUpdate } from "./app-update";
 import { createDesktop, type Bridge } from "./desktop";
 import { memoryDesktopBridge } from "./memory-bridge";
 
@@ -118,7 +118,7 @@ export const openPublicProject = (origin: string, token: string) =>
 export const openSupportPage = isTauri() ? () => invoke<void>("open_support_page") : undefined;
 
 export const appUpdate = createAppUpdate(isTauri() ? {
-  check: () => invoke<string | null>("check_app_update"),
+  check: () => invoke<AvailableUpdate | null>("check_app_update"),
   download: (version, onProgress) => {
     const channel = new Channel<{ received: number; total: number | null }>();
     channel.onmessage = ({ received, total }) => onProgress(received, total);

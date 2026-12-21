@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { versionCompatibility } from "@feito/core/domain/version";
 import { createAppUpdate, downloadPercent, serverFirst, updateCheckInterval, type UpdateBridge } from "./app-update";
 import type { DesktopStatus } from "./desktop";
 
 const origin = "https://feito.example";
-function remote(server: string | null): DesktopStatus {
+const found = { version: "0.12.0-beta", protocol: 2 };
+function remote(current: number): DesktopStatus {
   return {
     ready: true, active: "server", hasLocal: false, servers: [], sync: "current",
     server: { origin } as DesktopStatus["server"],
-    version: { app: "0.11.0-beta", server, compatibility: versionCompatibility("0.11.0-beta", server) },
+    version: { app: "1.4.0", server: "1.2.0", protocol: { oldest: 1, current }, compatibility: { status: "compatible" } },
   };
 }
 
@@ -16,7 +16,7 @@ function remote(server: string | null): DesktopStatus {
 function controlledBridge() {
   const downloads: { finish: () => void; fail: () => void; progress: (received: number, total: number | null) => void }[] = [];
   const bridge = {
-    check: vi.fn<UpdateBridge["check"]>(async () => "0.12.0-beta"),
+    check: vi.fn<UpdateBridge["check"]>(async () => found),
     download: vi.fn<UpdateBridge["download"]>((_version, progress) => new Promise<void>((finish, reject) => {
       downloads.push({ finish, fail: () => reject(new Error("rede")), progress });
     })),
@@ -81,7 +81,7 @@ describe("atualização do app", () => {
     await started;
     expect(update.getState()).toMatchObject({ phase: "ready", dialog: null });
     expect(bridge.install).not.toHaveBeenCalled();
-    bridge.check.mockResolvedValue("0.13.0-beta");
+    bridge.check.mockResolvedValue({ version: "0.13.0-beta", protocol: 3 });
     await update.check();
     expect(update.getState().available).toBe("0.12.0-beta");
     await update.install();
@@ -139,19 +139,18 @@ describe("atualização do app", () => {
 });
 
 describe("servidor antes do app", () => {
-  it("pede o servidor na versão secundária nova antes de atualizar", () => {
-    expect(serverFirst("0.12.0-beta", remote("0.11.0-beta"))).toEqual({ origin, minimum: "0.12" });
-    expect(serverFirst("1.0.0", remote("0.12.0"))).toEqual({ origin, minimum: "1.0" });
+  it("espera o servidor conhecer o protocolo da versão nova", () => {
+    expect(serverFirst(3, remote(2))).toEqual({ origin });
   });
 
-  it("libera quando o servidor já chegou à versão ou está à frente", () => {
-    expect(serverFirst("0.12.0-beta", remote("0.12.0-beta"))).toBeUndefined();
-    expect(serverFirst("0.12.1", remote("0.12.0"))).toBeUndefined();
-    expect(serverFirst("0.12.0", remote("1.0.0"))).toBeUndefined();
+  it("libera quando o servidor já conhece o protocolo, seja qual for a versão dele", () => {
+    expect(serverFirst(2, remote(2))).toBeUndefined();
+    expect(serverFirst(2, remote(5))).toBeUndefined();
   });
 
-  it("não depende de servidor no espaço local nem sem versão conhecida", () => {
-    expect(serverFirst("0.12.0", { ...remote("0.11.0"), active: "local" })).toBeUndefined();
-    expect(serverFirst("0.12.0", { ...remote("0.11.0"), version: undefined })).toBeUndefined();
+  it("não depende de servidor no espaço local nem sem protocolo conhecido", () => {
+    expect(serverFirst(3, { ...remote(2), active: "local" })).toBeUndefined();
+    expect(serverFirst(3, { ...remote(2), version: undefined })).toBeUndefined();
+    expect(serverFirst(null, remote(2))).toBeUndefined();
   });
 });

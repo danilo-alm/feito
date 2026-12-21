@@ -23,7 +23,7 @@ async function openWithUpdate(page: Page) {
     const updater: Updater = { progress: () => {}, finish: () => {}, fail: () => {}, failInstall: () => {}, calls: [] };
     target.updater = updater;
     target.__TAURI_INTERNALS__.invoke = async (command, args) => {
-      if (command === "check_app_update") return "99.0.0";
+      if (command === "check_app_update") return { version: "99.0.0", protocol: 1 };
       if (!command.endsWith("_app_update")) return invoke(command, args);
       updater.calls.push(command);
       if (command === "cancel_app_update") return;

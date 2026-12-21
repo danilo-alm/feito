@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { syncProtocol } from "../packages/core/src/domain/protocol.ts";
 
 const platforms = {
   "x86_64-unknown-linux-gnu": "linux-x86_64",
@@ -58,6 +59,8 @@ export function updaterManifest({ tag, repo, notes, date, targets }) {
     version: tag.replace(/^v/, ""),
     ...(notes?.trim() ? { notes: notes.trim() } : {}),
     pub_date: date,
+    // Campo próprio do Feito: o app só instala a versão nova depois que o servidor conhece este protocolo.
+    protocol: syncProtocol.current,
     platforms: Object.fromEntries(Object.entries(result).sort(([a], [b]) => a.localeCompare(b))),
   };
 }

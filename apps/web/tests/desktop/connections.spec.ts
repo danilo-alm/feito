@@ -6,7 +6,7 @@ import { syncIndicator } from "../e2e/sync-indicator";
 test("orienta a atualizar o app quando a versão do servidor é incompatível", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const workspace = newPortugueseWorkspace();
-  await mockDesktop(page, { generation: 1, serverVersion: "999.0.0", value: { version: 1, active: "server", server: {
+  await mockDesktop(page, { generation: 1, serverVersion: "999.0.0", serverProtocol: { oldest: 999, current: 999 }, value: { version: 1, active: "server", server: {
     origin: "https://feito.example", user: { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "ana@example.test" },
     confirmed: workspace, working: workspace, pending: [], cursor: 0,
   } } }, true);

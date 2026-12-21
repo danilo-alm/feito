@@ -9,7 +9,7 @@ import { memoryDesktopBridge } from "./memory-bridge";
 import { restoreLocalWorkspace } from "@feito/core/portability/local";
 import type { PortableDocument } from "@feito/core/portability/document";
 import type { RestoreOptions } from "@feito/core/types";
-import { version as appVersion } from "../../package.json";
+import { syncProtocol } from "@feito/core/domain/protocol";
 
 const origin = "https://feito.example";
 const owner = { id: "b1fa8244-3300-4383-abb7-80fd5216a6fb", email: "feito@example.test" };
@@ -20,7 +20,7 @@ function testBridge(serverOrigin = origin) {
   let cursor = 0;
   let connectedUser: typeof owner | undefined;
   let online = true;
-  let reportedVersion = appVersion;
+  let health: { version: string; protocol?: unknown } = { version: "1.4.0", protocol: syncProtocol };
   let loseNextResponse = false;
   const loginEmails: string[] = [];
   let blockedWrites = false;
@@ -42,7 +42,7 @@ function testBridge(serverOrigin = origin) {
     expect(remoteOrigin).toBe(serverOrigin);
     if (!online) throw new Error("Sem internet");
     if (method === "GET" && path === "/api/health/live") {
-      return { status: 200, body: { status: "ok", version: reportedVersion } };
+      return { status: 200, body: { status: "ok", ...health } };
     }
     if (method === "POST" && path === "/api/v1/auth/login") {
       const { email } = body as { email: string };
@@ -105,7 +105,7 @@ function testBridge(serverOrigin = origin) {
     bridge: memory.bridge, getMeta: memory.getMeta, getLayer: memory.getLayer, files: memory.files,
     changeServer, attempts, receipts, loginEmails,
     setOnline: (value: boolean) => { online = value; },
-    setVersion: (value: string) => { reportedVersion = value; },
+    setHealth: (value: typeof health) => { health = value; },
     rejectTask: (title: string) => { rejectedTaskTitle = title; },
     setBlockedWrites: (value: boolean) => { blockedWrites = value; },
     incrementally: (changes: unknown) => { incremental = { from: cursor, changes }; },
@@ -127,9 +127,9 @@ function readTask(client: ReturnType<typeof createDesktop>, id: string) {
 }
 
 describe("compatibilidade com o servidor", () => {
-  it("bloqueia o login antes de enviar as credenciais a um servidor de outra série", async () => {
+  it("bloqueia o login antes de enviar as credenciais a um servidor de protocolo incompatível", async () => {
     const server = testBridge();
-    server.setVersion("999.0.0");
+    server.setHealth({ version: "999.0.0", protocol: { oldest: 999, current: 999 } });
     const client = createDesktop(server.bridge, vi.fn());
     await expect(client.connect(origin, owner.email, "senha de teste")).rejects.toThrow("O servidor usa o Feito 999.0.0, incompatível com a versão");
     await expect(client.connect(origin, owner.email, "senha de teste")).rejects.toThrow("Atualize este app");
@@ -141,7 +141,7 @@ describe("compatibilidade com o servidor", () => {
     const client = createDesktop(server.bridge, vi.fn());
     await client.connect(origin, owner.email, "senha de teste");
     await client.sync();
-    server.setVersion("999.0.0");
+    server.setHealth({ version: "999.0.0", protocol: { oldest: 999, current: 999 } });
     await createTask(client, "Tarefa na fila");
     await client.sync();
     expect(client.getStatus()).toMatchObject({
@@ -149,7 +149,7 @@ describe("compatibilidade com o servidor", () => {
       version: { compatibility: { status: "incompatible", update: "app" } },
     });
     expect(server.attempts).toEqual([]);
-    server.setVersion(appVersion);
+    server.setHealth({ version: "999.0.0", protocol: syncProtocol });
     await client.sync();
     expect(client.getStatus()).toMatchObject({ sync: "current", server: { pending: 0 } });
     expect(server.attempts).toHaveLength(1);
