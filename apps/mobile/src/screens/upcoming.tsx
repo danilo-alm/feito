@@ -2,12 +2,12 @@ import { SymbolView } from "expo-symbols";
 import { Button, Text as NativeText } from "@expo/ui/swift-ui";
 import { accessibilityLabel, buttonBorderShape, buttonStyle, disabled, font, tint } from "@expo/ui/swift-ui/modifiers";
 import { useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../ui/text";
 import type { UpcomingView } from "@feito/core/types";
 import { api } from "@feito/ui/client/api";
-import { addDays, dayOfMonth, dayParts, rangeLabel, shortDate, weekday, weekHead } from "@feito/ui/client/dates";
+import { addDays, dayOfMonth, rangeLabel, shortDate, weekday, weekHead } from "@feito/ui/client/dates";
 import { useQuery } from "@feito/ui/client/store";
 import { upcomingDayLabel, upcomingDayTitle, upcomingScrollTarget } from "@feito/ui/client/upcoming";
 import { useApp } from "../app-context";
@@ -57,7 +57,7 @@ export function UpcomingScreen() {
         onPick={(date) => { setPicked(date); if (data) scroll(blocks.current.get(upcomingScrollTarget(data.days, date) ?? date)); }} />
       {!data ? <ActivityIndicator style={{ marginTop: 32 }} color={colors.text2} />
         : data.days.every((day) => !day.tasks.length)
-          ? <FreeWeek dates={data.days.map((day) => day.date)} inbox={app.nav?.inbox.activeCount} onAdd={create} onInbox={() => app.openTab("inbox")} />
+          ? <FreeWeek inbox={app.nav?.inbox.activeCount} onAdd={() => create(selected)} onInbox={() => app.openTab("inbox")} />
           : data.days.filter((day) => day.tasks.length).map((day) => (
               <View key={day.date} ref={(node) => { node ? blocks.current.set(day.date, node) : blocks.current.delete(day.date); }}>
                 <TaskGroup title={dayTitle(day.date)} tasks={day.tasks} reference={data.referenceDate} showOrigin timeOnly
@@ -104,40 +104,25 @@ function WeekStrip({ dates, selected, label, onPick }: {
   );
 }
 
-/** A button for each free day, which opens the new task on that date, as the web's `FreeDayButtons`. */
-function FreeDayButtons({ dates, onAdd }: { dates: string[]; onAdd: (date: string) => void }) {
-  const t = useT();
-  const colors = useColors();
-  return (
-    <View style={styles.freeGrid}>
-      {dates.map((date) => {
-        const { weekday, day } = dayParts(date);
-        return (
-          <Pressable key={date} onPress={() => onAdd(date)} accessibilityRole="button" accessibilityLabel={t("Adicionar tarefa em {0}", [shortDate(date)])}
-            style={({ pressed }) => [styles.freeDay, { borderColor: colors.line, backgroundColor: pressed ? colors.hover : colors.surface }]}>
-            <SymbolView name="plus" size={11} weight="bold" tintColor={colors.accentText} />
-            <Text style={[styles.freeWeekday, { color: colors.text2 }]}>{weekday}</Text>
-            <Text style={[styles.freeNumber, { color: colors.text }]}>{day}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
+/** What the page shows above the free week, under the status bar: the large title, the range and the seven days. */
+const ABOVE_FREE_WEEK = 180;
 
-/** The whole week with nothing planned, as the web's `FreeWeek`. */
-function FreeWeek({ dates, inbox, onAdd, onInbox }: { dates: string[]; inbox?: number; onAdd: (date: string) => void; onInbox: () => void }) {
+/** The whole week with nothing planned, as the web's `FreeWeek`; the new task goes to the day chosen in the week above. */
+function FreeWeek({ inbox, onAdd, onInbox }: { inbox?: number; onAdd: () => void; onInbox: () => void }) {
   const t = useT();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  // As much room below as above puts the message in the middle of the screen from the first frame, with nothing to measure.
+  const { height } = useWindowDimensions();
   return (
-    <View style={styles.freeWeek}>
+    <View style={[styles.freeWeek, { minHeight: height - 2 * (insets.top + ABOVE_FREE_WEEK) }]}>
       <View style={[styles.freeWeekIcon, { backgroundColor: colors.accentSoft }]}>
         <SymbolView name="calendar" size={26} tintColor={colors.accentText} />
       </View>
       <Text style={[styles.freeWeekTitle, { color: colors.text }]} accessibilityRole="header">{t("Semana livre por enquanto")}</Text>
       <Text style={[styles.freeWeekText, { color: colors.text2 }]}>{t("Nada planejado para estes sete dias. Planeje algo ou aproveite o respiro.")}</Text>
       <View style={styles.freeWeekActions}>
-        <Pressable onPress={() => onAdd(dates[0]!)} accessibilityRole="button"
+        <Pressable onPress={onAdd} accessibilityRole="button"
           style={({ pressed }) => [styles.bigButton, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
           <Text style={[styles.bigButtonText, { color: colors.onAccent }]}>{t("Planejar uma tarefa")}</Text>
         </Pressable>
@@ -148,7 +133,6 @@ function FreeWeek({ dates, inbox, onAdd, onInbox }: { dates: string[]; inbox?: n
           </Pressable>
         )}
       </View>
-      <FreeDayButtons dates={dates} onAdd={onAdd} />
     </View>
   );
 }
@@ -211,11 +195,7 @@ const styles = StyleSheet.create({
   day: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 14, borderWidth: 1, gap: 2 },
   weekday: { fontFamily: fonts.medium, fontSize: 11, textTransform: "uppercase" },
   dayNumber: { fontFamily: fonts.semibold, fontSize: 17 },
-  freeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  freeDay: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1 },
-  freeWeekday: { fontFamily: fonts.medium, fontSize: 12, textTransform: "uppercase" },
-  freeNumber: { fontFamily: fonts.semibold, fontSize: 15 },
-  freeWeek: { alignItems: "center", gap: 10, paddingTop: 36, paddingHorizontal: 8 },
+  freeWeek: { alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 24, paddingHorizontal: 8 },
   freeWeekIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", marginBottom: 4 },
   freeWeekTitle: { fontFamily: fonts.semibold, fontSize: 18, textAlign: "center" },
   freeWeekText: { fontFamily: fonts.text, fontSize: 14, lineHeight: 20, textAlign: "center" },
