@@ -28,6 +28,7 @@ import { DetailSheet, type DetailSheetControls } from "../ui/detail-sheet";
 import { NativeHost } from "../ui/native-host";
 import { useT } from "../ui/i18n";
 import { useListContinuation } from "../ui/list-continuation";
+import { LongText } from "../ui/long-text";
 import { Markdown } from "../ui/markdown";
 import { prompt } from "../ui/prompt";
 import { PRIORITIES, TaskMenuItems, usePriorityLabel } from "../ui/task-menu";
@@ -263,9 +264,13 @@ function Detail({ task }: { task: TaskDetail }) {
             {!!task.description.trim() && (
               <View style={styles.descRow}>
                 <SymbolView name="text.alignleft" size={18} tintColor={colors.text2} style={styles.rowIcon} />
-                <Pressable onPress={() => setEditing("description")} disabled={done} style={styles.grow} accessibilityRole="button" accessibilityHint={t("Editar descrição")}>
-                  <Markdown>{task.description}</Markdown>
-                </Pressable>
+                <View style={styles.grow}>
+                  <LongText background={colors.surfaceRaised}>
+                    <Pressable onPress={() => setEditing("description")} disabled={done} accessibilityRole="button" accessibilityHint={t("Editar descrição")}>
+                      <Markdown>{task.description}</Markdown>
+                    </Pressable>
+                  </LongText>
+                </View>
               </View>
             )}
 

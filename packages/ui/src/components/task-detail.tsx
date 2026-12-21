@@ -302,7 +302,7 @@ export function TaskDetailDialog({ selection, onClose }: { selection: TaskSelect
   );
 
   const descriptionField = (current: Detail) => (
-    <TaskDescription key={current.id} defaultPreview toolbar id="detail-desc" className="desc-input" value={description} readOnly={completed} rows={1}
+    <TaskDescription key={current.id} defaultPreview toolbar collapsible id="detail-desc" className="desc-input" value={description} readOnly={completed} rows={1}
       placeholder={t("Descrição")} maxLength={10_000} style={{ color: description ? "var(--text)" : undefined }}
       editing={mobileEditing} onEdit={mobile ? enterEdit : undefined} disabled={mobileEditing && savingEdit}
       onValueChange={(value) => updateText("description", value)} onCommit={mobile ? undefined : () => commitText("description")} />
