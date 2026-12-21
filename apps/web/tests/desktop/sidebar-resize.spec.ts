@@ -148,3 +148,36 @@ for (const titlebar of [false, true]) {
     await expect(sidebar).toHaveCSS("flex-basis", "440px");
   });
 }
+
+test("recolher menu e as setas ficam no mesmo lugar com o menu aberto ou fechado", { tag: "@platform" }, async ({ page }, info) => {
+  await mockDesktop(page, { generation: 1, value: { version: 1, active: "local", local: newPortugueseWorkspace() } });
+  await page.goto("/#/today");
+  const bar = page.locator(".tb");
+  const back = bar.getByRole("button", { name: "Voltar", exact: true });
+  const forward = bar.getByRole("button", { name: "Avançar", exact: true });
+  const hide = bar.getByRole("button", { name: "Recolher menu lateral" });
+  const show = bar.getByRole("button", { name: "Mostrar menu lateral" });
+  const places = async (toggle: typeof hide) => Promise.all([toggle, back, forward].map(async (button) => (await button.boundingBox())!));
+
+  await expect(hide).toBeVisible();
+  const open = await places(hide);
+  expect(open[0].x).toBeLessThan(open[1].x);
+  expect(open[1].x).toBeLessThan(open[2].x);
+  await page.screenshot({ path: info.outputPath("menu-aberto.png") });
+
+  // Na largura mínima do menu, os três ainda cabem na parte dele.
+  const separator = page.getByRole("separator", { name: "Redimensionar menu lateral" });
+  await separator.focus();
+  await separator.press("Home");
+  await expect(separator).toHaveAttribute("aria-valuenow", (await separator.getAttribute("aria-valuemin"))!);
+  expect(await places(hide)).toEqual(open);
+  expect(open[2].x + open[2].width).toBeLessThan(Number(await separator.getAttribute("aria-valuemin")));
+
+  await hide.click();
+  await expect(separator).toBeHidden();
+  expect(await places(show)).toEqual(open);
+  await page.screenshot({ path: info.outputPath("menu-fechado.png") });
+  await show.click();
+  await expect(separator).toBeVisible();
+  expect(await places(hide)).toEqual(open);
+});

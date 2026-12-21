@@ -193,8 +193,8 @@ function useCompactTools(tools: HTMLElement | null, title: HTMLElement | null) {
 }
 
 /**
- * Faixa de título do desktop: setas de histórico, ferramentas e título da tela,
- * busca e recolhimento do menu lateral, e os botões da janela no Windows e no Linux.
+ * Faixa de título do desktop: recolhimento do menu lateral e setas de histórico, sempre no mesmo lugar
+ * com o menu aberto ou fechado, ferramentas e título da tela, e os botões da janela no Windows e no Linux.
  */
 export function Titlebar({ platform, children }: { platform: TitlebarPlatform; children: ReactNode }) {
   const t = useT();
@@ -300,10 +300,8 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
   });
 
   const sidebarLabel = collapsed ? t("Mostrar menu lateral") : t("Recolher menu lateral");
-  // Sem botões da janela no começo da faixa, com o menu aberto, as setas sobem para o canto do menu.
-  // O CSS mostra uma das duas cópias conforme a largura e o menu.
-  const nav = (place: string) => (
-    <div className={`tb-nav ${place} tb-app`}>
+  const nav = (
+    <div className="tb-nav">
       <button type="button" className="tb-btn" aria-label={t("Voltar")} data-tooltip={t("Voltar ({0})", [backKey])} aria-disabled={!history.canGoBack}
         aria-keyshortcuts={mac ? "Meta+[" : "Alt+ArrowLeft"} onClick={() => history.back()}><IconChevronLeft /></button>
       <button type="button" className="tb-btn" aria-label={t("Avançar")} data-tooltip={t("Avançar ({0})", [forwardKey])} aria-disabled={!history.canGoForward}
@@ -326,10 +324,9 @@ export function Titlebar({ platform, children }: { platform: TitlebarPlatform; c
                 <IconSidebar />
               </button>
             )}
-            {workspace && !controlsStart && nav("tb-nav-lead")}
+            {!onboarding && nav}
           </div>
           <div className="tb-main">
-            {!onboarding && nav("tb-nav-main")}
             <div className="tb-title" ref={setTitle} />
             <div className="tb-end">
               <div className="tb-tools tb-app" ref={setTools} />
