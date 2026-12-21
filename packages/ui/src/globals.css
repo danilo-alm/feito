@@ -3723,6 +3723,8 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 @starting-style{.onb-pet[data-state=entering]{opacity:0;translate:0 10px}}
 .onb-pet[data-state=exiting]{opacity:0;translate:0 10px;transition-duration:var(--dur-fast);transition-timing-function:var(--ease-in)}
 .onb-pet-btn{display:block;padding:0;margin:0;border:0;background:none;line-height:0;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+/* No cartão, a comemoração não para: o fim da apresentação fica em festa. */
+.onb-pet .mascot.mc-party .mc-body,.onb-pet .mascot.mc-party .mc-sprout,.onb-pet .mascot.mc-party .mc-confetti *{animation-iteration-count:infinite}
 .onb-h{display:flex;flex-direction:column;gap:6px;padding-top:26px;text-align:center;transition:padding-top var(--dur-base) var(--ease-out)}
 /* Sem o mascote, o título sobe para o lugar dele: o espaço reservado para o mascote fecha junto com a saída. */
 .onb-card.no-pet .onb-h{padding-top:0}
@@ -3769,7 +3771,7 @@ svg.avatar-icon{position:absolute;inset:0;margin:auto;fill:none;stroke:none}
 /* Os botões acompanham a borda de baixo da tela quando o passo é mais alto que ela: o conteúdo rola por cima, e o rodapé não some atrás da barra do navegador. */
 .onb-actions{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:16px;margin-bottom:-12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface)}
 .onb-actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:16px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
-.onb-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding-top:4px}
+.onb-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding-top:4px}
 .onb-back{grid-column:1;justify-self:start}
 .onb-dots{grid-column:2}
 .onb-next{grid-column:3;justify-self:end}
