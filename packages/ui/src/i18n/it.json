@@ -1966,5 +1966,7 @@
   "tarefas — vazia": "attività — vuoto",
   "Dá para desfazer: exporte um backup da conta e restaure no espaço local.": "Si può annullare: esporta un backup dell'account e ripristinalo nello spazio locale.",
   "Levar 1 tarefa": "Porta 1 attività",
-  "Juntar 1 tarefa": "Unisci 1 attività"
+  "Juntar 1 tarefa": "Unisci 1 attività",
+  "Movida para “{0}”": "Spostata in “{0}”",
+  "Etiqueta “{0}” adicionada": "Etichetta “{0}” aggiunta"
 }

@@ -11,7 +11,7 @@ import { useT } from "./language";
 import { IconChevronDown } from "./icons";
 
 /** Grupo de tarefas sem hierarquia (agenda, busca, etiqueta), com origem de cada item. */
-export function FlatGroup({ title, count, tasks, actions, aside, muted, late, empty, footer, showOrigin = true, timeOnly, rescheduleAll, collapsible }: {
+export function FlatGroup({ title, count, tasks, actions, aside, muted, late, empty, footer, showOrigin = true, timeOnly, rescheduleAll, collapsible, carry = true }: {
   title?: ReactNode;
   count?: number;
   tasks: TaskItem[];
@@ -27,13 +27,15 @@ export function FlatGroup({ title, count, tasks, actions, aside, muted, late, em
   timeOnly?: boolean;
   rescheduleAll?: boolean;
   collapsible?: boolean;
+  /** `"touch"` quando a tela em volta já arrasta as linhas com o mouse. */
+  carry?: boolean | "touch";
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(true);
   const content = <>
     {!tasks.length && empty}
     {(tasks.length > 0 || footer) && <div className="task-card">
-      {tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} showOrigin={showOrigin} timeOnly={timeOnly} />)}
+      {tasks.map((task) => <TaskRow key={task.id} task={task} actions={actions} showOrigin={showOrigin} timeOnly={timeOnly} carry={carry} />)}
       {footer}
     </div>}
   </>;

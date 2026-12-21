@@ -2,7 +2,7 @@
 
 import {
   DndContext, DragOverlay, MouseSensor, useDraggable, useDroppable, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent, type DragStartEvent,
+  type CollisionDetection, type DragCancelEvent, type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -19,6 +19,7 @@ import { exitingProps, flipFrom, usePresence, useSticky } from "./motion";
 import { IconChevronLeft, IconChevronRight, IconClock, IconPanelRight, IconPlus, IconRepeat, IconX } from "./icons";
 import { useT } from "./language";
 import { useTaskActions } from "./task-actions";
+import { attachCarry, releaseCarry } from "./task-carry";
 import { TaskRow } from "./task-row";
 import { SkeletonBlock } from "./skeleton";
 import { Popover } from "./ui";
@@ -175,7 +176,7 @@ function useCalendarDrag(tasks: TaskItem[], flipKey: (id: string) => string, onD
     setPreview(null);
   };
   return {
-    dragging, preview, reset, scroll,
+    dragging, preview, scroll,
     autoScroll: {
       layoutShiftCompensation: false,
       // A faixa fixa fica na borda da grade, mas soltar nela não deve fazer as horas rolarem.
@@ -183,16 +184,24 @@ function useCalendarDrag(tasks: TaskItem[], flipKey: (id: string) => string, onD
         && !calendarTargetAt(pointer.current)?.closest(".pcal-wtop"),
     },
     onDragStart: (event: DragStartEvent) => {
-      setDragging(taskOf(event.active.id) ?? null);
+      const dragged = taskOf(event.active.id);
+      setDragging(dragged ?? null);
+      if (dragged) attachCarry(dragged, event.activatorEvent, reset);
       const { clientX, clientY } = event.activatorEvent as MouseEvent;
       pointer.current = { x: clientX, y: clientY };
       const top = event.active.rect.current.initial?.top;
       grab.current = event.active.data.current?.timed && top !== undefined ? clientY - top : 8;
     },
+    onDragCancel: (event: DragCancelEvent) => {
+      releaseCarry(event.activatorEvent, false);
+      reset();
+    },
     onDragEnd: (event: DragEndEvent) => {
       const task = taskOf(event.active.id);
       const drop = targetAtPointer();
+      const carried = releaseCarry(event.activatorEvent);
       reset();
+      if (carried) return;
       if (!task || !drop) return;
       const change = calendarDrop(task, drop);
       if (!change) return;
@@ -779,7 +788,7 @@ export function CalendarView({
   );
   return (
     <DndContext sensors={sensors} collisionDetection={calendarCollision} autoScroll={drag.autoScroll} onDragStart={drag.onDragStart}
-      onDragEnd={drag.onDragEnd} onDragCancel={drag.reset}
+      onDragEnd={drag.onDragEnd} onDragCancel={drag.onDragCancel}
       accessibility={{ screenReaderInstructions: { draggable: t("Para mudar a data sem arrastar, abra a tarefa e use o campo de data.") } }}>
       <div className="content pcal">
         {toolbar}

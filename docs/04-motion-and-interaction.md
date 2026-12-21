@@ -118,6 +118,19 @@ function Painel({ open, children }: { open: boolean; children: ReactNode }) {
 
 Ao arrastar uma seção pelo puxador, suas tarefas se recolhem e o espaço no destino acompanha o tamanho da prévia do título. O arraste é vertical na Lista e na Tabela e horizontal no Painel. A origem se recolhe no mesmo ritmo em que o espaço se abre. Ao soltar, a seção toma o lugar do espaço no mesmo quadro e cresce a partir do tamanho dele, por Web Animations (que resistem à troca de lugar no DOM), enquanto as vizinhas acompanham pelo fluxo normal; o FLIP fica pausado durante esse pouso. O puxador também abre o menu de movimento por clique ou teclado.
 
+### Tarefa levada ao menu lateral
+
+No web e no desktop, uma tarefa ativa pode ser arrastada de qualquer lista, painel, tabela ou calendário até o menu lateral (`task-carry.tsx`; as regras de cada destino ficam em `client/task-carry.ts`). O destino sob o ponteiro ganha contorno e uma etiqueta pequena com o título substitui a prévia, para não cobri-lo.
+
+| Destino | Ao soltar |
+| --- | --- |
+| Projeto ou Entrada | Vai para o fim dele, sem seção. Subtarefas vão junto; uma subtarefa vira tarefa principal. |
+| Hoje | Passa a ter a data de hoje. |
+| Etiqueta | Recebe a etiqueta. |
+| Concluídas | É concluída, com a mesma pergunta sobre subtarefas abertas e o mesmo Desfazer. |
+
+Buscar, Em breve e Foco não recebem tarefas. Continuar parado sobre um projeto ou a Entrada por 700 ms abre a página com a tarefa ainda na mão; o preenchimento da linha mostra o tempo. No conteúdo, o espaço de destino abre como no arraste comum e a tarefa entra sempre como principal. Solta fora de uma seção, no Calendário ou antes de o projeto carregar, ela vai para o projeto sem seção. Esc cancela. A alternativa sem arrastar é “Mover para…”, no menu da tarefa. Coberto por `tests/desktop/drag-to-sidebar.spec.ts`.
+
 ## 5. Acessibilidade e robustez
 
 - **Movimento reduzido:** com `prefers-reduced-motion: reduce`, nenhuma animação roda. O CSS desliga transições e animações; `motionMs` devolve 0, então a presença desmonta na hora e o `useFlip` não anima. Nada depende de `transitionend`.

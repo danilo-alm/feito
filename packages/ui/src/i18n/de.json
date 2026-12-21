@@ -1966,5 +1966,7 @@
   "tarefas — vazia": "Aufgaben — leer",
   "Dá para desfazer: exporte um backup da conta e restaure no espaço local.": "Rückgängig machen geht: exportiere ein Backup des Kontos und stelle es im lokalen Bereich wieder her.",
   "Levar 1 tarefa": "1 Aufgabe mitnehmen",
-  "Juntar 1 tarefa": "1 Aufgabe übernehmen"
+  "Juntar 1 tarefa": "1 Aufgabe übernehmen",
+  "Movida para “{0}”": "Verschoben nach „{0}“",
+  "Etiqueta “{0}” adicionada": "Label „{0}“ hinzugefügt"
 }
