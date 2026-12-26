@@ -15,7 +15,7 @@ test.describe("sistema em espanhol", () => {
 });
 
 test.describe("sistema em idioma não oferecido", () => {
-  test.use({ locale: "ja-JP" });
+  test.use({ locale: "sv-SE" });
 
   test("o primeiro acesso permite escolher o idioma quando o sistema não é compatível", async ({ page }) => {
     await mockDesktop(page, null);
@@ -24,7 +24,7 @@ test.describe("sistema em idioma não oferecido", () => {
     const language = page.locator("#onb-locale");
     await expect(language).toHaveText("English");
     await language.click();
-    await expect(page.getByRole("option")).toHaveCount(7);
+    await expect(page.getByRole("option")).toHaveCount(8);
     await page.keyboard.press("Escape");
     await expect(language).toHaveText("English");
     await language.click();
