@@ -155,7 +155,7 @@ export function AmbienceSettings() {
 
       <SettingsGroup id="papel-de-parede" title={t("Papel de parede")}>
         <div className="set-card">
-          <SettingsRow icon={<IconImage />} label={t("Padrão")} hint={t("Aparece atrás das listas. As tarefas ficam sobre o fundo liso, para a leitura não mudar.")}
+          <SettingsRow icon={<IconImage />} label={t("Padrão de fundo")} hint={t("Aparece atrás das listas. As tarefas ficam sobre o fundo liso, para a leitura não mudar.")}
             extra={<>
               <div className="opt-grid wallpapers" role="group" aria-label={t("Papel de parede")}>
                 {WALLPAPERS.map((wallpaper) => (
