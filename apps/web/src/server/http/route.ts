@@ -1,4 +1,5 @@
 import "server-only";
+import { renewal } from "@/server/auth/session-tokens";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CipherError } from "@/server/crypto/envelope";
@@ -105,8 +106,9 @@ export function route<Context extends unknown[]>(
     const start = performance.now();
     let response: Response;
     let code: string | undefined;
+    const outgoing: { cookie?: string } = {};
     try {
-      response = await handle(request, ...context);
+      response = await renewal.run(outgoing, () => handle(request, ...context));
     } catch (error) {
       const known = error instanceof ApiError;
       const failure = known ? error : new ApiError(500, "INTERNAL_ERROR", "Não foi possível concluir a operação.");
@@ -123,6 +125,9 @@ export function route<Context extends unknown[]>(
       }
     }
 
+    if (outgoing.cookie && !response.headers.has("set-cookie")) {
+      response.headers.append("Set-Cookie", outgoing.cookie);
+    }
     response.headers.set("Cache-Control", CACHE);
     const durationMs = performance.now() - start;
     observeRequest(path, operation, response.status, durationMs / 1000);
