@@ -125,6 +125,16 @@ Em vez de `latest`, você pode informar o ID de um snapshot da lista. O comando 
 
 Um anexo criado e excluído nos poucos segundos entre o dump do banco e a cópia dos arquivos fica na lista sem o arquivo.
 
+## Acesso ao banco
+
+O PostgreSQL é publicado só no loopback do servidor, em `127.0.0.1:5434`: dá para acessá-lo de dentro do servidor, ou de outra máquina por um túnel SSH, nunca direto pela rede. Defina `POSTGRES_HOST_PORT` no arquivo de ambiente se a 5434 estiver em uso.
+
+```sh
+ssh -N -L 5434:127.0.0.1:5434 usuario@servidor
+```
+
+Depois, conecte o cliente em `127.0.0.1:5434`, banco `feito`, usuário `postgres`, com a `POSTGRES_BOOTSTRAP_PASSWORD` do arquivo de ambiente. É um superusuário; o conteúdo das tarefas continua cifrado no banco.
+
 ## Métricas
 
 Para coletar métricas com um Prometheus no mesmo host:

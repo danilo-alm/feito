@@ -6,7 +6,8 @@
 # obtém certificado via ACME nas portas 80/443; localhost ou IP usa a CA interna.
 # Atrás de outro proxy na mesma máquina, que termina o TLS: FEITO_PROXY_PORT=3000 publica
 # só HTTP em 127.0.0.1:3000.
-# O Next.js e o PostgreSQL não publicam portas no host.
+# O Next.js não publica portas no host. O PostgreSQL publica só em 127.0.0.1:5434, para quem está
+# no próprio servidor (ou num túnel SSH); POSTGRES_HOST_PORT muda o número, nunca o endereço.
 # O compose.prod.tunnel.yaml estende estes serviços e troca o Caddy pelo cloudflared.
 # O backup no R2 é opcional: COMPOSE_PROFILES=backup no arquivo de ambiente sobe o serviço `backup`.
 # Métricas para um Prometheus no mesmo host: COMPOSE_PROFILES=metrics (apps/web/README.md#metrics).
@@ -57,7 +58,9 @@ services:
     extends:
       file: compose.yaml
       service: postgres
-    ports: !reset []
+    # Só no loopback do host: nada de fora do servidor alcança o banco.
+    ports: !override
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5434}:5432"
     restart: unless-stopped
 
   garage:

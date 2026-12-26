@@ -125,6 +125,16 @@ Instead of `latest`, you can give the ID of a snapshot from the list. The comman
 
 An attachment created and deleted in the few seconds between the database dump and the file copy stays listed without its file.
 
+## Database access
+
+PostgreSQL is published only on the server's loopback, at `127.0.0.1:5434`: you can reach it from inside the server, or from another machine through an SSH tunnel, never directly from the network. Set `POSTGRES_HOST_PORT` in the environment file if 5434 is taken.
+
+```sh
+ssh -N -L 5434:127.0.0.1:5434 user@server
+```
+
+Then connect your client to `127.0.0.1:5434`, database `feito`, user `postgres`, with the `POSTGRES_BOOTSTRAP_PASSWORD` from the environment file. This is a superuser; task content stays encrypted in the database.
+
 ## Metrics
 
 To collect metrics with a Prometheus on the same host:
