@@ -485,6 +485,25 @@ const LEXICONS: Record<Exclude<Locale, "pt-BR" | "pt-PT">, Lexicon> = {
         ["ago", "agosto"], ["set", "sett", "settembre"], ["ott", "ottobre"], ["nov", "novembre"], ["dic", "dicembre"]],
     ),
   },
+  ja: {
+    phrases: { "今日": "hoje", "明日": "amanha", "明後日": "depois de amanha", "週末": "fim de semana", "来週": "proxima semana" },
+    inDays: /^(\d{1,3})日後$/,
+    next: /^来週の?(.+)$/,
+    words: names(
+      [["日曜", "日曜日"], ["月曜", "月曜日"], ["火曜", "火曜日"], ["水曜", "水曜日"], ["木曜", "木曜日"], ["金曜", "金曜日"], ["土曜", "土曜日"]],
+      Array.from({ length: 12 }, (_, index) => [`${index + 1}月`]),
+    ),
+  },
+  pl: {
+    phrases: { dzis: "hoje", dzisiaj: "hoje", jutro: "amanha", pojutrze: "depois de amanha", weekend: "fim de semana", "przyszły tydzien": "proxima semana" },
+    inDays: /^za (\d{1,3}) (?:dzien|dni)$/,
+    next: /^(?:nastepn[ay]|przyszł[ay]) (\S+)$/,
+    words: names(
+      [["niedziela", "niedziele"], ["poniedziałek"], ["wtorek"], ["sroda", "srode"], ["czwartek"], ["piatek"], ["sobota", "sobote"]],
+      [["styczen", "stycznia"], ["luty", "lutego"], ["marzec", "marca"], ["kwiecien", "kwietnia"], ["maj", "maja"], ["czerwiec", "czerwca"],
+        ["lipiec", "lipca"], ["sierpien", "sierpnia"], ["wrzesien", "wrzesnia"], ["pazdziernik", "pazdziernika"], ["listopad", "listopada"], ["grudzien", "grudnia"]],
+    ),
+  },
   de: {
     phrases: {
       heute: "hoje", morgen: "amanha", ubermorgen: "depois de amanha",
@@ -509,10 +528,15 @@ function localizedDueInput(input: string, locale: Locale) {
     // "25th", "1er", "25." e "1º" viram só o número; datas numéricas como "25.12." perdem o ponto final.
     .replace(/\b(\d{1,2})(?:st|nd|rd|th|er|e)\b/g, "$1").replace(/^(\d{1,2})\. (?=\D)/, "$1 ").replace(/(\d)\.$/, "$1");
   if (lexicon.phrases[text]) return lexicon.phrases[text];
+  if (locale === "ja") {
+    if (Object.hasOwn(lexicon.words, text)) return lexicon.words[text];
+    const date = /^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日?$/.exec(text);
+    if (date) return [date[3], Number(date[2]), date[1]].filter(Boolean).join("/");
+  }
   const days = lexicon.inDays.exec(text);
   if (days) return `em ${days[1]} dias`;
   const next = lexicon.next?.exec(text);
   if (next && lexicon.words[next[1]] && WEEKDAY_PT.includes(lexicon.words[next[1]])) return `proxima ${lexicon.words[next[1]]}`;
-  text = text.replace(/[a-z]+/g, (word) => Object.hasOwn(lexicon.words, word) ? lexicon.words[word] : word);
+  text = text.replace(/[a-zł]+/g, (word) => Object.hasOwn(lexicon.words, word) ? lexicon.words[word] : word);
   return text.replace(/^(\d{1,2}) (?:de|di) /, "$1 ").replace(/ (?:de|di) (\d{4})$/, " $1");
 }

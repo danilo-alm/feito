@@ -43,7 +43,7 @@ export const useOnboardingShowing = () => useSyncExternalStore(subscribe, () => 
  * (o WebKit do desktop devolve 12 horas para o português num Mac em 12 horas), não o costume do idioma.
  * Só o inglês fica com 12 horas, como nos Estados Unidos; os demais usam 24.
  */
-const LIKELY_TIME_FORMAT: Record<Locale, TimeFormat> = { "pt-BR": "24h", "pt-PT": "24h", en: "12h", es: "24h", fr: "24h", it: "24h", de: "24h" };
+const LIKELY_TIME_FORMAT: Record<Locale, TimeFormat> = { "pt-BR": "24h", "pt-PT": "24h", en: "12h", es: "24h", fr: "24h", it: "24h", de: "24h", ja: "24h", pl: "24h" };
 
 export function likelyTimeFormat(locale: Locale): TimeFormat {
   return LIKELY_TIME_FORMAT[locale];

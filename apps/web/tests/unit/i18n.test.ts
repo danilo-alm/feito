@@ -9,6 +9,8 @@ import {
   completedLabel, dateInSentence, dateLabel, longDate, monthShort, monthTitle, parseDueInput, rangeLabel, repeatHint, weekdayShort, weekHead,
 } from "@feito/ui/client/dates";
 import type { Locale } from "@feito/core/types";
+import japanese from "../../../../packages/ui/src/i18n/ja.json";
+import polish from "../../../../packages/ui/src/i18n/pl.json";
 import german from "../../../../packages/ui/src/i18n/de.json";
 import english from "../../../../packages/ui/src/i18n/en.json";
 import spanish from "../../../../packages/ui/src/i18n/es.json";
@@ -16,7 +18,7 @@ import french from "../../../../packages/ui/src/i18n/fr.json";
 import italian from "../../../../packages/ui/src/i18n/it.json";
 import portugal from "../../../../packages/ui/src/i18n/pt-PT.json";
 
-const catalogs: Record<string, Record<string, string>> = { en: english, "pt-PT": portugal, es: spanish, fr: french, it: italian, de: german };
+const catalogs: Record<string, Record<string, string>> = { en: english, "pt-PT": portugal, es: spanish, fr: french, it: italian, de: german, ja: japanese, pl: polish };
 const placeholders = (text: string) => [...text.matchAll(/\{\d+\}/g)].map(([token]) => token).sort();
 
 const REF = "2026-11-19";
@@ -31,8 +33,8 @@ describe("idiomas compartilhados", () => {
 
   it.each<[string[], Locale | undefined]>([
     [["pt-BR"], "pt-BR"], [["pt"], "pt-BR"], [["pt-PT"], "pt-PT"], [["pt-AO"], "pt-PT"],
-    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["zh-Hant-TW"], undefined],
-    [["ca", "es"], "es"], [["fr-CA", "en"], "fr"], [["ja-JP"], undefined], [[], undefined],
+    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["ja-JP"], "ja"], [["pl-PL"], "pl"], [["zh-Hant-TW"], undefined],
+    [["ca", "es"], "es"], [["fr-CA", "en"], "fr"], [["ko-KR"], undefined], [[], undefined],
   ])("reconhece %j como %s", (tags, locale) => expect(matchLocale(tags)).toBe(locale));
 
   it("prefere o idioma já usado no aparelho ao do navegador", async () => {
@@ -56,7 +58,7 @@ describe("idiomas compartilhados", () => {
     vi.stubGlobal("window", {});
     vi.stubGlobal("document", { documentElement: { lang: "en" } });
     vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
-    vi.stubGlobal("navigator", { languages: ["ja-JP"] });
+    vi.stubGlobal("navigator", { languages: ["ko-KR"] });
     await restoreLocale();
     expect(getLocale()).toBe("en");
     // O padrão não é uma escolha: a criação do espaço ainda pergunta o idioma.
@@ -74,9 +76,9 @@ describe("idiomas compartilhados", () => {
   it("preserva preferências antigas e não acrescenta idioma a patches de outros campos", () => {
     expect(preferences.parse({ timezone: "UTC", theme: "system" })).toEqual({ timezone: "UTC", theme: "system" });
     expect(preferencesPatch.parse({ theme: "dark" })).toEqual({ theme: "dark" });
-    for (const locale of ["pt-BR", "pt-PT", "en", "es", "fr", "it", "de"]) expect(preferencesPatch.safeParse({ locale }).success).toBe(true);
+    for (const locale of ["pt-BR", "pt-PT", "en", "es", "fr", "it", "de", "ja", "pl"]) expect(preferencesPatch.safeParse({ locale }).success).toBe(true);
     for (const locale of ["es-ES", "en-US", "pt", "xx", null, ""]) expect(preferencesPatch.safeParse({ locale }).success).toBe(false);
-    expect(languages.map(({ value }) => value)).toEqual(["pt-BR", "pt-PT", "en", "es", "fr", "it", "de"]);
+    expect(languages.map(({ value }) => value)).toEqual(["pt-BR", "pt-PT", "en", "es", "fr", "it", "de", "ja", "pl"]);
   });
 
   it("interpola sem traduzir conteúdo do usuário e tem fallback em português", async () => {
@@ -142,6 +144,8 @@ describe("idiomas compartilhados", () => {
     ["es", "Solo una vez", "Todos los días", "Cada jueves", "El día 19 de cada mes"],
     ["fr", "Une seule fois", "Tous les jours", "Chaque jeudi", "Le 19 de chaque mois"],
     ["it", "Solo una volta", "Ogni giorno", "Ogni giovedì", "Il giorno 19 di ogni mese"],
+    ["ja", "1回のみ", "毎日", "毎週木曜日", "毎月19日"],
+    ["pl", "Tylko raz", "Codziennie", "Co czwartek", "19. dnia każdego miesiąca"],
     ["de", "Nur einmal", "Jeden Tag", "Jeden Donnerstag", "Am 19. jedes Monats"],
   ] as const)("descreve em %s quando a repetição volta a partir da data da tarefa", async (locale, none, daily, weekly, monthly) => {
     vi.stubGlobal("window", {});
@@ -197,6 +201,8 @@ describe("idiomas compartilhados", () => {
   });
 
   it.each([
+    ["ja", "月曜日", "2026-11-23"], ["ja", "来週の月曜", "2026-11-23"], ["ja", "2027年1月5日", "2027-01-05"],
+    ["pl", "poniedziałek", "2026-11-23"], ["pl", "25 grudnia", "2026-12-25"], ["pl", "za 3 dni", "2026-11-22"],
     ["es", "hoy", REF], ["es", "mañana", "2026-11-20"], ["es", "pasado mañana", "2026-11-21"], ["es", "en 3 días", "2026-11-22"],
     ["es", "próximo viernes", "2026-11-20"], ["es", "25 de diciembre", "2026-12-25"], ["es", "25 mar", "2027-03-25"],
     ["es", "la semana que viene", "2026-11-23"],
