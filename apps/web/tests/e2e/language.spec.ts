@@ -52,6 +52,12 @@ test.describe("rolagem do menu de idiomas", () => {
     await page.setViewportSize({ width: 390, height: 300 });
     const dialog = await openLanguageDialog(page);
     await expect(dialog).toBeVisible();
+    // A abertura pode terminar de rolar a página até o botão de idioma.
+    await expect.poll(async () => {
+      const start = await scrollY(page);
+      await page.waitForTimeout(150);
+      return (await scrollY(page)) - start;
+    }).toBe(0);
     const dialogBox = (await dialog.boundingBox())!;
     const listBox = (await dialog.getByRole("listbox").boundingBox())!;
     const x = listBox.x + listBox.width / 2;

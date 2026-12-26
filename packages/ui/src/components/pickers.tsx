@@ -707,7 +707,7 @@ export function DatePicker({ value, reference, onPick, onClose, allowClear = tru
             typed
               ? <button type="submit" className={`due-typed tone-${dueTone(typed, reference)}`} aria-label={longDate(typed)}>
                   <DueIcon tone={dueTone(typed, reference)} day={dayOfMonth(typed)} />
-                  <span>{`${shortDate(typed)} ${typed.slice(0, 4)}`}</span>
+                  <span>{shortDate(typed, true)}</span>
                   {Math.abs(daysBetween(reference, typed)) <= 1 && <span className="sub">{dateLabel(typed, reference)}</span>}</button>
               : <p className="due-typed none">{t("Não reconheci essa data")}</p>
           )}

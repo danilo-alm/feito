@@ -35,7 +35,7 @@ for (const narrow of [false, true]) {
     await page.getByRole("button", { name: "Language", exact: true }).click();
     // Todos os idiomas aparecem com o próprio nome, na mesma lista.
     await expect(page.getByRole("option")).toHaveText([
-      "Português (Brasil)", "Português (Portugal)", "English", "Español", "Français", "Italiano", "Deutsch", "简体中文",
+      "Português (Brasil)", "Português (Portugal)", "English", "Español", "Français", "Italiano", "Deutsch", "日本語", "Polski", "简体中文",
     ]);
     await page.getByRole("option", { name: "Deutsch", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "de");

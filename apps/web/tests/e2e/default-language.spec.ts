@@ -30,7 +30,7 @@ test.describe("browser in an unsupported language", () => {
     const language = page.locator("#onb-locale");
     await expect(language).toHaveText("English");
     await language.click();
-    await expect(page.getByRole("option")).toHaveCount(8);
+    await expect(page.getByRole("option")).toHaveCount(10);
     await page.getByRole("option", { name: "Français", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
     await finishOnboarding(page, { name: french.Nome, next: french.Continuar, classic: french.Clássica, finish: french["Abrir o Hoje"] });

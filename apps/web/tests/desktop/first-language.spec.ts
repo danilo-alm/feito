@@ -24,7 +24,7 @@ test.describe("sistema em idioma não oferecido", () => {
     const language = page.locator("#onb-locale");
     await expect(language).toHaveText("English");
     await language.click();
-    await expect(page.getByRole("option")).toHaveCount(8);
+    await expect(page.getByRole("option")).toHaveCount(10);
     await page.keyboard.press("Escape");
     await expect(language).toHaveText("English");
     await language.click();
