@@ -6,7 +6,7 @@ import { defaultLocale, defaultPreferences } from "@feito/core/domain/preference
 import { preferences, preferencesPatch } from "@feito/core/validation/preferences";
 import { getLocale, serverLocale, inSentence, knownLocale, languages, loadLocale, matchLocale, restoreLocale, setLocale, translate, translateMessage } from "@feito/ui/client/locale";
 import {
-  completedLabel, dateInSentence, dateLabel, longDate, monthShort, monthTitle, parseDueInput, rangeLabel, repeatHint, weekdayShort, weekHead,
+  shortDate, completedLabel, dateInSentence, dateLabel, longDate, monthShort, monthTitle, parseDueInput, rangeLabel, repeatHint, weekdayShort, weekHead,
 } from "@feito/ui/client/dates";
 import type { Locale } from "@feito/core/types";
 import japanese from "../../../../packages/ui/src/i18n/ja.json";
@@ -135,6 +135,15 @@ describe("idiomas compartilhados", () => {
     expect(dateLabel(REF, REF)).toBe("Hoje");
     expect(longDate(REF)).toBe("Quinta, 19 de novembro");
     expect(weekHead()).toEqual(["D", "S", "T", "Q", "Q", "S", "S"]);
+  });
+
+  it("mostra o ano antes do mês e o dia da semana no fim em japonês", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("document", { documentElement: { lang: "en" } });
+    await setLocale("ja");
+    expect(shortDate("2026-12-28", true)).toBe("2026年12月28日（月）");
+    expect(shortDate("2026-12-28")).toBe("12月28日（月）");
+    expect(monthShort("2026-12-28", true)).toBe("2026年12月");
   });
 
   it.each([

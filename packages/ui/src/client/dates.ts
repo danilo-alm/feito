@@ -64,11 +64,7 @@ export function dateLabel(date: string, reference: string) {
   if (diff === 0) return t("Hoje");
   if (diff === 1) return t("Amanhã");
   if (diff === -1) return t("Ontem");
-  const { year, month, day } = parts(date);
-  const base = portuguese()
-    ? `${WEEKDAYS[weekday(date)]} ${day} ${MONTHS[month - 1]}`
-    : `${weekdayShort(date)} ${day} ${localMonth(date)}`;
-  return year === parts(reference).year ? base : `${base} ${year}`;
+  return shortDate(date, parts(date).year !== parts(reference).year);
 }
 
 /** Formata HH:mm sem converter a hora civil para outro fuso. */
@@ -138,9 +134,12 @@ export function longDate(date: string) {
 }
 
 /** "Qua 18 nov" */
-export function shortDate(date: string) {
-  const { month, day } = parts(date);
-  return portuguese() ? `${WEEKDAYS[weekday(date)]} ${day} ${MONTHS[month - 1]}` : `${weekdayShort(date)} ${day} ${localMonth(date)}`;
+export function shortDate(date: string, withYear = false) {
+  const { year, month, day } = parts(date);
+  const label = weekdayShort(date);
+  if (getLocale() === "ja") return `${withYear ? year + "年" : ""}${month}月${day}日（${label}）`;
+  const base = `${label} ${day} ${portuguese() ? MONTHS[month - 1] : localMonth(date)}`;
+  return withYear ? `${base} ${year}` : base;
 }
 
 export function dayParts(date: string) {
@@ -149,12 +148,14 @@ export function dayParts(date: string) {
 
 export function monthTitle(date: string) {
   const { year, month } = parts(date);
+  if (getLocale() === "ja") return formats().monthTitle.format(utc(date));
   if (!portuguese()) return capitalize(formats().monthTitle.format(utc(date)));
   return `${MONTHS_LONG[month - 1][0].toUpperCase()}${MONTHS_LONG[month - 1].slice(1)} de ${year}`;
 }
 
 /** "Dezembro 2026" ou só "Dezembro": cabeçalho do calendário na folha. */
 export function monthHeading(date: string, withYear = true) {
+  if (getLocale() === "ja" && withYear) return monthTitle(date);
   const { year, month } = parts(date);
   const name = portuguese() ? capitalize(MONTHS_LONG[month - 1]) : capitalize(formats().monthLong.format(utc(date)));
   return withYear ? `${name} ${year}` : name;
@@ -353,6 +354,7 @@ export function periodRange(mode: "week" | "month", date: string): { from: strin
 
 /** "Nov 2026" */
 export function monthShort(date: string, withYear = true) {
+  if (getLocale() === "ja" && withYear) return monthTitle(date);
   const { year, month } = parts(date);
   const name = portuguese() ? `${MONTHS[month - 1][0].toUpperCase()}${MONTHS[month - 1].slice(1)}` : capitalize(localMonth(date));
   return withYear ? `${name} ${year}` : name;
