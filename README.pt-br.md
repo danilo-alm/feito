@@ -4,6 +4,8 @@
 
 Feito é um app de tarefas pessoais que você hospeda na sua máquina ou no seu servidor. Conheça em [getfeito.app](https://getfeito.app).
 
+![Feito em tema escuro com o projeto New home na visualização em quadro](docs/feito-board.png)
+
 ## Recursos
 
 - **Planeje o dia**: capture tarefas na Caixa de entrada e trabalhe a partir de Hoje e Em breve.

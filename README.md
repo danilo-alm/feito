@@ -4,6 +4,8 @@
 
 Feito is a personal task app you host on your own computer or server. See it at [getfeito.app](https://getfeito.app).
 
+![Feito in dark mode showing the New home project in Board view](docs/feito-board.png)
+
 ## Features
 
 - **Plan your day**: capture tasks in Inbox, then work from Today and Upcoming.
