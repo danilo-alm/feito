@@ -522,6 +522,15 @@ function localizedDueInput(input: string, locale: Locale) {
     // "25th", "1er", "25." e "1º" viram só o número; datas numéricas como "25.12." perdem o ponto final.
     .replace(/\b(\d{1,2})(?:st|nd|rd|th|er|e)\b/g, "$1").replace(/^(\d{1,2})\. (?=\D)/, "$1 ").replace(/(\d)\.$/, "$1");
   if (lexicon.phrases[text]) return lexicon.phrases[text];
+  if (locale === "zh") {
+    if (Object.hasOwn(lexicon.words, text)) return lexicon.words[text];
+    const date = /^(?:(\d{4})年)?(\d{1,2}|[一二三四五六七八九十]{1,2})月(\d{1,2})[日号]?$/.exec(text);
+    if (date) {
+      const [, year, month, day] = date;
+      const name = lexicon.words[month + "月"];
+      if (name) return [day, name, year].filter(Boolean).join(" ");
+    }
+  }
   const days = lexicon.inDays.exec(text);
   if (days) return `em ${days[1]} dias`;
   const next = lexicon.next?.exec(text);

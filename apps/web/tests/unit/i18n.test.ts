@@ -32,7 +32,7 @@ describe("idiomas compartilhados", () => {
 
   it.each<[string[], Locale | undefined]>([
     [["pt-BR"], "pt-BR"], [["pt"], "pt-BR"], [["pt-PT"], "pt-PT"], [["pt-AO"], "pt-PT"],
-    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["zh-CN"], "zh"], [["zh-Hant-TW"], "zh"],
+    [["en-US"], "en"], [["es-MX"], "es"], [["DE-at"], "de"], [["zh-CN"], "zh"], [["zh-Hant-TW"], undefined], [["zh-HK", "fr"], "fr"], [["zh-Hans"], "zh"],
     [["ca", "es"], "es"], [["fr-CA", "en"], "fr"], [["ja-JP"], undefined], [[], undefined],
   ])("reconhece %j como %s", (tags, locale) => expect(matchLocale(tags)).toBe(locale));
 
@@ -200,6 +200,8 @@ describe("idiomas compartilhados", () => {
   });
 
   it.each([
+    ["zh", "周一", "2026-11-23"], ["zh", "下周一", "2026-11-23"], ["zh", "1月5日", "2027-01-05"],
+    ["zh", "2027年十二月25日", "2027-12-25"], ["zh", "3天后", "2026-11-22"],
     ["es", "hoy", REF], ["es", "mañana", "2026-11-20"], ["es", "pasado mañana", "2026-11-21"], ["es", "en 3 días", "2026-11-22"],
     ["es", "próximo viernes", "2026-11-20"], ["es", "25 de diciembre", "2026-12-25"], ["es", "25 mar", "2027-03-25"],
     ["es", "la semana que viene", "2026-11-23"],

@@ -69,6 +69,7 @@ export function matchLocale(tags: readonly string[]): Locale | undefined {
     const [language, ...subtags] = tag.toLowerCase().split("-");
     // Fora do Brasil, as variantes regionais do português seguem a norma europeia.
     if (language === "pt") return subtags.some((subtag) => subtag.length === 2 && subtag !== "br") ? "pt-PT" : "pt-BR";
+    if (language === "zh" && !subtags.includes("hans") && subtags.some((tag) => ["hant", "tw", "hk", "mo"].includes(tag))) continue;
     const locale = locales.find((value) => value === language);
     if (locale) return locale;
   }
