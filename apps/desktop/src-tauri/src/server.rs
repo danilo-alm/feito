@@ -541,13 +541,20 @@ pub async fn server_request(
     }
     let response = request.send().await.map_err(|_| CONNECTION_ERROR)?;
     let status = response.status();
-    let login_cookie = if is_login && status == StatusCode::OK {
+    let replacement = if is_login && status == StatusCode::OK {
+        Some(received_session(response.headers())?)
+    } else if !is_public
+        && !is_login
+        && !is_logout
+        && status != StatusCode::UNAUTHORIZED
+        && response.headers().contains_key(SET_COOKIE)
+    {
         Some(received_session(response.headers())?)
     } else {
         None
     };
     let result = read_response(response).await?;
-    if let Some(cookie) = login_cookie {
+    if let Some(cookie) = replacement {
         sessions
             .update_cookie(&mut state, origin, Some(cookie))
             .await?;

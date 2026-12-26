@@ -230,6 +230,25 @@ describe("Phase 1 HTTP contract", () => {
     await expectError(await signIn(identity.email, identity.password), 401, "INVALID_CREDENTIALS");
   });
 
+  it("rotates once across tabs and revokes the renewed session immediately", async () => {
+    const identity = await fixture();
+    const signed = await signIn(identity.email, identity.password);
+    expect(signed.headers.getSetCookie().join(" ")).toContain("Max-Age=1209600");
+    const cookie = cookieFrom(signed);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 901_000);
+    try {
+      const tabs = await Promise.all([readMe(cookie), readMe(cookie)]);
+      const renewed = tabs.map(cookieFrom);
+      expect(renewed[0]).not.toEqual(cookie);
+      expect(renewed[0].split("~")[1]).toEqual(renewed[1].split("~")[1]);
+      expect((await readMe(renewed[0])).status).toBe(200);
+      expect((await logout(request("/api/v1/auth/logout", { method: "POST", cookie: renewed[1] }))).status).toBe(204);
+      expect((await readMe(renewed[0])).status).toBe(401);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("revokes only the current session on logout, including for provisional passwords", async () => {
     const identity = await fixture();
     const one = cookieFrom(await signIn(identity.email, identity.password));

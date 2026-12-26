@@ -64,6 +64,13 @@
       "when": 1797889834930,
       "tag": "0008_account_administration",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798246132156,
+      "tag": "0009_session_renewal",
+      "breakpoints": true
     }
   ]
 }
