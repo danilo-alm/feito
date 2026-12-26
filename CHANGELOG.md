@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/danilo-alm/feito/compare/v1.1.0...v1.2.0) (2026-12-26)
+
+
+### What's New
+
+* **i18n:** add Simplified Chinese and recognize Chinese task dates ([#80](https://github.com/danilo-alm/feito/issues/80)) ([2d0a979](https://github.com/danilo-alm/feito/commit/2d0a9797abbb950cb6ff1d14eb3df463f096b4ed))
+
+
+### Fixes
+
+* **i18n:** clarify task, account and sync messages across six locales ([#82](https://github.com/danilo-alm/feito/issues/82)) ([087fb11](https://github.com/danilo-alm/feito/commit/087fb118f61af5795bbfa9444d37086a48cbb4ed))
+
 ## [1.1.0](https://github.com/danilo-alm/feito/compare/v1.0.0...v1.1.0) (2026-12-26)
 
 
