@@ -35,7 +35,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["json", { outputFile: "test-results/web-report.json" }]] : [["list"]],
   webServer: key ? {
     command: [
-      "unset MIGRATION_DATABASE_URL IDENTITY_ADMIN_DATABASE_URL KEY_MAINTENANCE_DATABASE_URL",
+      "unset MIGRATION_DATABASE_URL KEY_MAINTENANCE_DATABASE_URL",
       "unset POSTGRES_BOOTSTRAP_PASSWORD POSTGRES_MIGRATOR_PASSWORD POSTGRES_IDENTITY_ADMIN_PASSWORD POSTGRES_APP_PASSWORD POSTGRES_AUTH_PASSWORD",
       "exec node tests/e2e/serve.mjs",
     ].join("\n"),

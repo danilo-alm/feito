@@ -3,6 +3,7 @@ import { pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { getCalendars } from "expo-localization";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AVATARS, type Avatar, type Locale, type Preferences, type TimeFormat } from "@feito/core/types";
 import { starterIdCount } from "@feito/core/product/starter";
@@ -23,6 +24,7 @@ import { setDeviceSettings, useDeviceSettings } from "../data/device-settings";
 import { FaceOption, SoundsControl, Tile } from "../ui/ambience-settings";
 import { Field as Input } from "../ui/field";
 import { useT } from "../ui/i18n";
+import { useWide } from "../ui/layout";
 import { MascotFigure } from "../ui/mascot";
 import { NativeHost } from "../ui/native-host";
 import { Carousel, Segmented } from "../ui/settings-rows";
@@ -50,6 +52,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const app = useApp();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const wide = useWide();
+  const reduceMotion = useReducedMotion();
   const save = useSavePreferences();
   const ambience = useAmbience();
   const device = useDeviceSettings();
@@ -71,6 +75,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [current, setCurrent] = useState<Step>(steps[0]!);
   const step = steps.includes(current) ? current : "pronto";
   const index = steps.indexOf(step);
+  // The last button has the longest label: on a phone, the sides size to their labels so it is not cut.
+  const fitSlots = !wide && step === "pronto";
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
 
@@ -155,22 +161,19 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
-      {/* `.onb-screen` on a phone: the wallpaper over the whole screen, the brand in the corner and the card at the bottom. */}
+      {/* `.onb-screen`: the wallpaper over the whole screen, the brand in the corner and the card in the middle. */}
       {cozy && <View pointerEvents="none" style={StyleSheet.absoluteFill}><WallpaperLayer fade={false} /></View>}
-      <Text style={[styles.brand, { color: colors.text, top: insets.top + 16 }]}>Feito</Text>
+      <Text style={[styles.brand, wide && styles.brandWide, { color: colors.text, top: insets.top + (wide ? 22 : 16) }]}>Feito</Text>
       <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-        <View style={[styles.screen, styles.stage, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 8 }]}>
-        <View style={[styles.card, cozy ? styles.cardCozy : styles.cardClassic, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={[styles.screen, styles.stage, wide && styles.stageWide,
+          { paddingTop: insets.top + (topMascot ? 88 : 56), paddingBottom: insets.bottom + (wide ? 56 : 8) }]}>
+        <View style={[styles.card, cozy ? styles.cardCozy : styles.cardClassic,
+          { backgroundColor: colors.surface, borderColor: colors.line }]}>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.cardScroll}
-          contentContainerStyle={styles.content}>
-            {topMascot && (
-              <Pressable onPress={pet.poke} accessible={false} style={styles.pet}>
-                <MascotFigure key={pet.play?.key} species={topMascot} mood={pet.play?.mood ?? stepMood} size={96} animate />
-              </Pressable>
-            )}
-            <View style={[styles.head, cozy && styles.headCozy]}>
+          contentContainerStyle={[styles.content, wide && styles.contentWide]}>
+            <View style={[styles.head, topMascot && styles.headPet]}>
               {!cozy && <Text style={[styles.stepNo, { color: colors.text2 }]}>{t("Passo {0} de {1}", [index + 1, steps.length])}</Text>}
-              <Text style={[styles.title, { color: colors.text, fontFamily: cozy ? fonts.title : fonts.semibold }, cozy && styles.centered]}
+              <Text style={[styles.title, { color: colors.text, fontFamily: cozy ? fonts.title : fonts.semibold }, cozy && styles.centered, cozy && wide && styles.titleWide]}
                 accessibilityRole="header">
                 {texts[step][0]}
               </Text>
@@ -280,16 +283,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </>}
         </ScrollView>
 
-        {/* `.onb-nav` on a phone: the dots on their own line, Back and Continue sharing the one below, in the card. */}
-        <View style={styles.nav}>
-          {cozy && (
-            <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {steps.map((item) => <View key={item} style={[styles.dot, item === step
-                ? { width: 18, backgroundColor: colors.accent } : { backgroundColor: colors.lineStrong }]} />)}
-            </View>
-          )}
+        {/* `.onb-nav`: one line with Back on the left, the dots in the middle and Continue on the right, each button as wide
+            as its label. */}
+        <View style={[styles.nav, wide && styles.navWide]}>
           <View style={styles.buttons}>
-            <View style={styles.buttonSlot}>
+            <View style={[styles.buttonSlot, styles.backSlot, fitSlots && styles.slotFit]}>
               {index > 0 && (
                 <Pressable onPress={() => { setTried(false); setCurrent(steps[index - 1]!); }} disabled={finishing} accessibilityRole="button"
                   style={({ pressed }) => [styles.button, !cozy && styles.buttonClassic, pressed && { backgroundColor: colors.hover }]}>
@@ -297,7 +295,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 </Pressable>
               )}
             </View>
-            <View style={styles.buttonSlot}>
+            {cozy && (
+              <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {steps.map((item) => <View key={item} style={[styles.dot, item === step
+                  ? { width: 18, backgroundColor: colors.accent } : { backgroundColor: colors.lineStrong }]} />)}
+              </View>
+            )}
+            <View style={[styles.buttonSlot, styles.nextSlot, fitSlots && styles.slotFit]}>
               <Pressable onPress={next} disabled={finishing} accessibilityRole="button" accessibilityState={{ disabled: finishing || blocked, busy: finishing }}
                 style={({ pressed }) => [styles.button, !cozy && styles.buttonClassic,
                   { backgroundColor: colors.accent, opacity: blocked ? 0.5 : pressed ? 0.8 : 1 }]}>
@@ -306,6 +310,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </View>
           </View>
         </View>
+        {/* `.onb-pet`: over the card's top edge and out of the scrolled area, so a hop is never cut. */}
+        {topMascot && (
+          <View pointerEvents="box-none" style={styles.pet}>
+            <Pressable onPress={pet.poke} accessible={false}>
+              <MascotFigure key={pet.play?.key} species={topMascot} mood={pet.play?.mood ?? stepMood} size={wide ? 110 : 92}
+                animate={!reduceMotion} keepCheering />
+            </Pressable>
+          </View>
+        )}
         </View>
         </View>
       </KeyboardAvoidingView>
@@ -360,21 +373,25 @@ function usePetPlay() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  stage: { justifyContent: "flex-end", paddingHorizontal: 12 },
+  stage: { justifyContent: "center", alignItems: "center", paddingHorizontal: 12 },
+  stageWide: { paddingHorizontal: 24 },
   brand: { position: "absolute", left: 18, fontFamily: fonts.semibold, fontSize: 15 },
-  card: { borderWidth: 1, flexShrink: 1, overflow: "visible",
+  brandWide: { left: 28 },
+  card: { width: 540, maxWidth: "100%", borderWidth: 1, flexShrink: 1, overflow: "visible",
     shadowColor: "#14140F", shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } },
   cardCozy: { borderRadius: 24 },
   cardClassic: { borderRadius: 14 },
   cardScroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: 18, paddingTop: 24, paddingBottom: 16, gap: 16 },
-  pet: { alignSelf: "center", marginTop: -4, marginBottom: -26 },
+  contentWide: { paddingHorizontal: 32, paddingTop: 30 },
+  pet: { position: "absolute", top: -64, left: 0, right: 0, alignItems: "center" },
   petFigure: { marginBottom: -6 },
   head: { gap: 6 },
-  headCozy: { paddingTop: 26 },
+  headPet: { paddingTop: 26 },
   centered: { textAlign: "center" },
   stepNo: { fontFamily: fonts.medium, fontSize: 13 },
   title: { fontSize: 24, lineHeight: 29 },
+  titleWide: { fontSize: 28, lineHeight: 34 },
   lead: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21 },
   field: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 36 },
@@ -392,11 +409,16 @@ const styles = StyleSheet.create({
   preview: { borderRadius: 14, padding: 14, gap: 4 },
   previewLabel: { fontFamily: fonts.medium, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },
   greet: { fontSize: 20 },
-  nav: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 18, gap: 14 },
+  nav: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 18 },
+  navWide: { paddingHorizontal: 32, paddingBottom: 22 },
   dots: { flexDirection: "row", gap: 6, justifyContent: "center" },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  buttons: { flexDirection: "row", gap: 8 },
-  buttonSlot: { flex: 1 },
+  buttons: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // Not the `flex` shorthand: with it, Yoga keeps the basis at zero and `slotFit` does nothing.
+  buttonSlot: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  backSlot: { alignItems: "flex-start" },
+  nextSlot: { alignItems: "flex-end" },
+  slotFit: { flexBasis: "auto" },
   button: { height: 44, paddingHorizontal: 22, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   buttonClassic: { borderRadius: 10 },
   buttonText: { fontFamily: fonts.semibold, fontSize: 15 },

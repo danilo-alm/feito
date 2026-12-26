@@ -194,7 +194,9 @@ describe("Phase 1 HTTP contract", () => {
     const identity = await fixture();
     const first = await signIn(` ${identity.email.toUpperCase()} `, identity.password);
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ user: { id: identity.id, email: identity.email }, mustChangePassword: true });
+    expect(await first.json()).toEqual({
+      user: { id: identity.id, email: identity.email }, mustChangePassword: true, admin: false, limits: expect.any(Object), passwordNotice: null,
+    });
     const cookie = cookieFrom(first);
     const other = cookieFrom(await signIn(identity.email, identity.password));
     const authState = await session(request("/api/v1/auth/session", { cookie }));
@@ -226,6 +228,25 @@ describe("Phase 1 HTTP contract", () => {
     const current = await session(request("/api/v1/auth/session", { cookie }));
     expect(await current.json()).toMatchObject({ mustChangePassword: false });
     await expectError(await signIn(identity.email, identity.password), 401, "INVALID_CREDENTIALS");
+  });
+
+  it("rotates once across tabs and revokes the renewed session immediately", async () => {
+    const identity = await fixture();
+    const signed = await signIn(identity.email, identity.password);
+    expect(signed.headers.getSetCookie().join(" ")).toContain("Max-Age=1209600");
+    const cookie = cookieFrom(signed);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 901_000);
+    try {
+      const tabs = await Promise.all([readMe(cookie), readMe(cookie)]);
+      const renewed = tabs.map(cookieFrom);
+      expect(renewed[0]).not.toEqual(cookie);
+      expect(renewed[0].split("~")[1]).toEqual(renewed[1].split("~")[1]);
+      expect((await readMe(renewed[0])).status).toBe(200);
+      expect((await logout(request("/api/v1/auth/logout", { method: "POST", cookie: renewed[1] }))).status).toBe(204);
+      expect((await readMe(renewed[0])).status).toBe(401);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("revokes only the current session on logout, including for provisional passwords", async () => {
@@ -266,7 +287,7 @@ describe("Phase 1 HTTP contract", () => {
     await expectError(await signIn(identity.email, identity.password), 401, "INVALID_CREDENTIALS");
     await expectError(await readMe(identity.cookie), 401, "UNAUTHENTICATED");
     expect(await listAccounts(store)).toContainEqual({
-      email: identity.email, enabled: false, createdAt: expect.any(Date),
+      email: identity.email, enabled: false, admin: false, createdAt: expect.any(Date),
     });
     await administerAccount(store, "account:enable", identity.email);
     const fresh = cookieFrom(await signIn(identity.email, identity.password));

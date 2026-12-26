@@ -127,6 +127,8 @@ fn main() {
             server::stop_product_events,
             server::open_public_project,
             server::open_support_page,
+            server::open_password_page,
+            server::open_feito_page,
             focus_tray::update_focus_tray,
             server::server_request,
             server::upload_attachment,

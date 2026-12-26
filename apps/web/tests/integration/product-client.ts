@@ -63,6 +63,23 @@ import * as confirm from "@/app/api/v1/import/confirm/route";
 import * as operation from "@/app/api/v1/import/operations/[id]/route";
 import * as sourcePreview from "@/app/api/v1/import/sources/[source]/preview/route";
 import * as sourceConfirm from "@/app/api/v1/import/sources/[source]/confirm/route";
+import * as session from "@/app/api/v1/auth/session/route";
+import * as readLink from "@/app/api/v1/auth/link/read/route";
+import * as acceptLink from "@/app/api/v1/auth/link/accept/route";
+import * as passwordNotice from "@/app/api/v1/auth/password-notice/route";
+import * as adminUnlock from "@/app/api/v1/admin/unlock/route";
+import * as adminOverview from "@/app/api/v1/admin/overview/route";
+import * as adminAccount from "@/app/api/v1/admin/accounts/[id]/route";
+import * as adminPasswordLink from "@/app/api/v1/admin/accounts/[id]/password-link/route";
+import * as adminSignOut from "@/app/api/v1/admin/accounts/[id]/sign-out/route";
+import * as adminAccountEvents from "@/app/api/v1/admin/accounts/[id]/events/route";
+import * as adminGroups from "@/app/api/v1/admin/groups/route";
+import * as adminGroup from "@/app/api/v1/admin/groups/[id]/route";
+import * as adminInvites from "@/app/api/v1/admin/invites/route";
+import * as adminInvite from "@/app/api/v1/admin/invites/[id]/route";
+import * as adminRenewInvite from "@/app/api/v1/admin/invites/[id]/renew/route";
+import * as adminEvents from "@/app/api/v1/admin/events/route";
+import * as adminInstallation from "@/app/api/v1/admin/installation/route";
 import { connectDatabase } from "@/server/db/client";
 import { user } from "@/server/db/schema";
 import { bootstrapWorkspace } from "@/server/db/workspace";
@@ -82,6 +99,23 @@ const routes: Record<string, Partial<Record<Method, Handler>>> = {
   "/auth/login": { POST: login },
   "/auth/logout": { POST: logout },
   "/auth/password": { POST: changePassword },
+  "/auth/session": session,
+  "/auth/link/read": readLink,
+  "/auth/link/accept": acceptLink,
+  "/auth/password-notice": passwordNotice,
+  "/admin/unlock": adminUnlock,
+  "/admin/overview": adminOverview,
+  "/admin/accounts/:id": adminAccount,
+  "/admin/accounts/:id/password-link": adminPasswordLink,
+  "/admin/accounts/:id/sign-out": adminSignOut,
+  "/admin/accounts/:id/events": adminAccountEvents,
+  "/admin/groups": adminGroups,
+  "/admin/groups/:id": adminGroup,
+  "/admin/invites": adminInvites,
+  "/admin/invites/:id": adminInvite,
+  "/admin/invites/:id/renew": adminRenewInvite,
+  "/admin/events": adminEvents,
+  "/admin/installation": adminInstallation,
   "/desktop-sync": desktopSync,
   "/product-events": productEvents,
   "/navigation": navigation,
@@ -171,6 +205,8 @@ export function send(
   const [pathname] = path.split("?");
   const shared = /^\/public\/projects\/([^/]+)$/.exec(pathname);
   if (shared && method === "GET") return publicProject.GET(request, { params: Promise.resolve({ token: shared[1] }) });
+  const managed = /^(\/admin\/(?:accounts|groups|invites))\/([^/]+)(.*)$/.exec(pathname);
+  if (managed) return routes[`${managed[1]}/:id${managed[3]}`][method]!(request, { params: Promise.resolve({ id: managed[2] }) });
   const id = pathname.startsWith("/import/operations/") ? pathname.split("/").at(-1)! : pathname.split("/")[2] ?? "";
   const pattern = ["/projects/", "/sections/", "/tasks/", "/labels/", "/comments/", "/attachments/", "/mcp-keys/", "/import/operations/"].some((prefix) => pathname.startsWith(prefix))
     ? pathname.replace(`/${id}`, "/:id") : pathname;

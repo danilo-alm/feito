@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, lte, sql } from "drizzle-orm";
 import type { Database } from "@/server/db/client";
 import { attachmentObjects } from "@/server/db/schema";
+import { dropClosedTenant } from "@/server/db/account-removal";
 import { withTenant } from "@/server/db/tenant";
 import type { ObjectStore } from "./object-store";
 
@@ -35,8 +36,11 @@ export async function removeDueObjects(db: Database, store: ObjectStore) {
     for (const { tenant_id: tenantId } of rows) {
       for (let key = await claimObject(db, tenantId); key; key = await claimObject(db, tenantId)) {
         await store.remove(key);
-        await withTenant(db, tenantId, (tx) => tx.delete(attachmentObjects)
-          .where(and(eq(attachmentObjects.tenantId, tenantId), eq(attachmentObjects.objectKey, key!))));
+        await withTenant(db, tenantId, async (tx) => {
+          await tx.delete(attachmentObjects)
+            .where(and(eq(attachmentObjects.tenantId, tenantId), eq(attachmentObjects.objectKey, key!)));
+          await dropClosedTenant(tx, tenantId);
+        });
         removed++;
       }
     }

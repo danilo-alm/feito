@@ -31,6 +31,8 @@ fn main() {
             "stop_product_events",
             "open_public_project",
             "open_support_page",
+            "open_password_page",
+            "open_feito_page",
             "update_focus_tray",
             "save_download",
             "drag_attachment",

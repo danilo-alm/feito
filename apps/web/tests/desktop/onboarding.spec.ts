@@ -36,6 +36,9 @@ for (const { width, height, colorScheme } of [
     await expect(next).toBeInViewport({ ratio: 1 });
     await next.click();
     await expect(page.getByRole("button", { name: "Abrir o Hoje" })).toBeInViewport({ ratio: 1 });
+    // Com movimento reduzido não há animação nenhuma; o loop vale para quem vê o mascote se mexer.
+    await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
+    await expect(mascot.locator(".mc-body")).toHaveCSS("animation-iteration-count", "infinite");
   });
 }
 

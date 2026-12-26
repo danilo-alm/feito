@@ -13,7 +13,7 @@ import { administerAccount, createAccount, listAccounts, type AccountAction } fr
 
 const commands = [
   "account:create", "account:list", "account:reset-password", "account:revoke-sessions",
-  "account:disable", "account:enable",
+  "account:disable", "account:enable", "account:grant-admin", "account:revoke-admin",
 ] as const;
 type Command = typeof commands[number];
 const audit = pino({ base: null }, process.stderr);
@@ -24,6 +24,7 @@ const messages: Record<string, string> = {
   WEAK_PASSWORD: "The password must have 5 to 128 characters.",
   TTY_REQUIRED: "Run the command in an interactive terminal.",
   CANCELLED: "Operation cancelled.",
+  ACCOUNT_DISABLED: "Enable the account first.",
 };
 
 function usage() {
@@ -91,7 +92,7 @@ async function runCommand(action: Command, email?: string) {
     if (action === "account:list") {
       // Explicit CLI output for the operator. Pino audit entries contain no email.
       for (const row of await listAccounts(store)) {
-        process.stdout.write(`${row.email}\t${row.enabled ? "enabled" : "disabled"}\t${row.createdAt.toISOString()}\n`);
+        process.stdout.write(`${row.email}\t${row.enabled ? "enabled" : "disabled"}\t${row.createdAt.toISOString()}${row.admin ? "\tadmin" : ""}\n`);
       }
     } else if (action === "account:create") {
       // Language, time zone, and name are chosen in the app on first sign-in.

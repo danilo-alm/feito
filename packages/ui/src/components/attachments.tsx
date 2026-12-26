@@ -11,7 +11,7 @@ import {
   addMissingThumbnail, attachFiles, attachmentLimits, copyImage, discardUpload, dragAttachment, formatBytes, formatDuration, hasActiveUploads, onUploadFailure, preloadAttachment, removeAttachment,
   retryUpload, useAttachmentContent, useAttachments, useUploads, type PendingFile, type Upload,
 } from "../client/attachments";
-import { useApp } from "./app";
+import { useAccountSession, useApp } from "./app";
 import { AudioPlayer } from "./audio-player";
 import { AudioRecorderDialog } from "./audio-recorder";
 import {
@@ -33,6 +33,19 @@ const pendingFiles = (files: Iterable<File>): PendingFile[] =>
 
 /** Contas têm anexos. O espaço sem conta, que não tem e-mail, só quando o app guarda arquivos. */
 export const useAttachmentsEnabled = () => !!useApp().me.user.email || hasLocalAttachments();
+/** A administração pode desligar os envios de uma conta. Os anexos que já existem continuam abrindo. */
+export function useAttachingAllowed() {
+  const allowed = useAccountSession().data?.limits?.attachments !== false;
+  return useAttachmentsEnabled() && allowed;
+}
+
+/** A sessão já traz o limite da conta, mesmo antes de abrir uma tarefa com anexos. */
+function useAttachmentMaxBytes() {
+  const { account, me } = useApp();
+  const session = useAccountSession().data;
+  if (account.sync && !session?.limits) return undefined;
+  return (session ?? me).limits?.fileBytes ?? attachmentLimits().maxBytes;
+}
 
 /** Avisa quando um envio falha com a tarefa fechada e antes de sair com envios em andamento. */
 export function UploadNotices() {
@@ -63,7 +76,7 @@ export function AttachButton({ onFiles, className, label, children }: {
   const file = useRef<HTMLInputElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const { maxBytes } = attachmentLimits();
+  const maxBytes = useAttachmentMaxBytes();
   const record: MenuItem = { label: t("Gravar áudio"), icon: <IconMic />, onSelect: () => setRecording(true) };
   const input = (ref: typeof file, options: { accept?: string; capture?: "environment" }) => (
     <input ref={ref} type="file" hidden multiple={!options.capture} {...options}
@@ -76,7 +89,7 @@ export function AttachButton({ onFiles, className, label, children }: {
   );
   return (
     <>
-      <MenuButton className={className} label={label} title={t("Anexar")} note={t("Até {0} por arquivo.", [formatBytes(maxBytes)])}
+      <MenuButton className={className} label={label} title={t("Anexar")} note={maxBytes === undefined ? undefined : t("Até {0} por arquivo.", [formatBytes(maxBytes)])}
         items={() => mobile ? [
           { label: t("Tirar foto"), icon: <IconCamera />, onSelect: () => camera.current?.click() },
           { label: t("Escolher da galeria"), icon: <IconImage />, onSelect: () => photo.current?.click() },
@@ -90,7 +103,7 @@ export function AttachButton({ onFiles, className, label, children }: {
       {input(file, {})}
       {input(photo, { accept: "image/*" })}
       {input(camera, { accept: "image/*", capture: "environment" })}
-      <AudioRecorderDialog open={recording} maxBytes={maxBytes} onClose={() => setRecording(false)}
+      <AudioRecorderDialog open={recording} maxBytes={maxBytes ?? attachmentLimits().maxBytes} onClose={() => setRecording(false)}
         onRecorded={(recorded) => onFiles([recorded])} onPickFile={() => file.current?.click()} />
     </>
   );
@@ -362,6 +375,7 @@ function FileItem({ attachment, offline }: { attachment: TaskAttachment; offline
 
 function UploadItem({ upload }: { upload: Upload }) {
   const t = useT();
+  const maxBytes = useAttachmentMaxBytes();
   const { file, status, progress } = upload;
   const bad = status === "failed" || status === "rejected";
   const percent = progress === undefined ? undefined : Math.round(progress * 100);
@@ -371,7 +385,7 @@ function UploadItem({ upload }: { upload: Upload }) {
       <span className="at-ic" aria-hidden="true">{file.type.startsWith("image/") ? <IconImage /> : file.type.startsWith("audio/") ? <IconMic /> : <IconFile />}</span>
       <span className="at-text">
         <strong title={file.name}>{file.name}</strong>
-        <span>{tooLarge ? t("Tem {0}. O limite é {1} por arquivo.", [formatBytes(file.size), formatBytes(attachmentLimits().maxBytes)])
+        <span>{tooLarge ? t("Tem {0}. O limite é {1} por arquivo.", [formatBytes(file.size), formatBytes(maxBytes ?? attachmentLimits().maxBytes)])
           : bad ? errorMessage(upload.error)
             : status === "waiting" ? t("Na fila") : percent === undefined ? t("Enviando…") : t("Enviando, {0}%", [percent])}</span>
         {status === "sending" && (
@@ -547,8 +561,9 @@ function TrayItem({ pending: { file, durationMs }, onRemove }: { pending: Pendin
 export function useAcceptFiles(onAccept: (files: PendingFile[]) => void) {
   const t = useT();
   const toast = useToast();
+  const accountMaxBytes = useAttachmentMaxBytes();
   return (files: PendingFile[]) => {
-    const { maxBytes } = attachmentLimits();
+    const maxBytes = accountMaxBytes ?? attachmentLimits().maxBytes;
     const accepted = files.filter(({ file }) => file.size <= maxBytes);
     const large = files.find(({ file }) => file.size > maxBytes);
     if (large) toast(t("“{0}” passa do limite de {1} por arquivo.", [large.file.name, formatBytes(maxBytes)]), { bad: true });

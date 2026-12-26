@@ -20,7 +20,7 @@ import { TaskCarryLayer } from "./task-carry";
 import { AmbienceLayer } from "./ambience-layer";
 import { watchAppearance } from "../client/appearance";
 import { isTemporaryTask, type MutationContext } from "../client/task-mutations";
-import type { Me, Navigation, TimeFormat } from "@feito/core/types";
+import type { Me, Navigation, Session, TimeFormat } from "@feito/core/types";
 import { motionEasing, motionMs, useFlip, useReadReveal } from "./motion";
 import { lazyScreen } from "./lazy-screen";
 import { TooltipLayer } from "./tooltip";
@@ -51,6 +51,8 @@ export type AccountMenu = {
   hint?: string;
   /** Estado da sincronização, quando o espaço sincroniza com um servidor. */
   sync?: SyncIndicator;
+  /** O servidor da conta aberta, quando dá para falar com ele. `here` diz onde o app está. */
+  server?: { origin: string; here: "browser" | "computer"; changePassword: () => void };
   signOut?: (tools: { confirm: AppContextValue["confirm"] }) => Promise<void>;
 };
 
@@ -97,6 +99,11 @@ type AppContextValue = {
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+/** A sessão no servidor: quem administra, os limites da conta e o aviso de senha trocada. Vazia fora do app ou sem servidor. */
+export function useAccountSession() {
+  return useQuery<Session>(useContext(AppContext)?.account.server ? "session" : null, api.auth.session);
+}
 
 export function useApp() {
   const value = useContext(AppContext);

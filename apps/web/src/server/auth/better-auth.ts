@@ -1,4 +1,5 @@
 import "server-only";
+import { lifetime } from "./session-tokens";
 import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -33,7 +34,7 @@ export function createAuth(
       },
     },
     session: {
-      expiresIn: 7 * 24 * 60 * 60,
+      expiresIn: lifetime,
       cookieCache: { enabled: false },
       disableSessionRefresh: true,
       deferSessionRefresh: true,

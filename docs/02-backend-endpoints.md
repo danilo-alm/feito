@@ -9,7 +9,7 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | Tema | Regra |
 | --- | --- |
 | Base e formato | Prefixo `/api/v1`. Corpo e resposta em JSON UTF-8 com chaves em `camelCase`. Exceções: download da exportação e corpo bruto da importação. |
-| Autenticação | Cookie de sessão opaco emitido pelo login (`HttpOnly`, `Secure`, `SameSite=Lax`). Exigem sessão válida e conta ativa as rotas privadas. `POST /auth/login`, `GET /api/health`, `GET /api/health/live` e `GET /api/v1/public/projects/{token}` aceitam acesso sem sessão. Rotas privadas sem sessão devolvem `401 UNAUTHENTICATED`. |
+| Autenticação | Cookie de sessão com JWT de 15 minutos e token de renovação rotativo de 14 dias, atualizado por Set-Cookie nas respostas privadas (`HttpOnly`, `Secure`, `SameSite=Lax`). Exigem sessão válida e conta ativa as rotas privadas. `POST /auth/login`, `GET /api/health`, `GET /api/health/live` e `GET /api/v1/public/projects/{token}` aceitam acesso sem sessão. Rotas privadas sem sessão devolvem `401 UNAUTHENTICATED`. |
 | Identidade vinculada | Em requisições com sessão, o cabeçalho opcional `X-Feito-Account` informa o ID esperado da conta. Se o cookie autenticar uma conta diferente, a requisição recebe `409 DESKTOP_ACCOUNT_CHANGED`. |
 | Senha provisória | Enquanto a conta tiver `mustChangePassword`, só respondem `GET /auth/session`, `GET /me`, `POST /auth/password` e `POST /auth/logout`. As demais devolvem `403 PASSWORD_CHANGE_REQUIRED`. |
 | Origem | Métodos que alteram estado (`POST`, `PATCH`, `PUT`, `DELETE`) exigem `Origin` igual à origem configurada da instalação. Caso contrário: `403 FORBIDDEN_ORIGIN`. |
@@ -42,7 +42,10 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 400 | `MALFORMED_REQUEST` | JSON inválido ou corpo ausente. |
 | 401 | `UNAUTHENTICATED` | Sessão ausente, expirada ou revogada. |
 | 401 | `INVALID_CREDENTIALS` | Login recusado, inclusive conta desativada. Mensagem sempre genérica. |
+| 403 | `INVALID_CREDENTIALS` | Senha errada ao abrir a administração. Não é `401`, que os clientes tratam como fim da sessão. |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | Conta com senha provisória. |
+| 403 | `ADMIN_REQUIRED` / `ADMIN_LOCKED` | A conta não administra a instalação, ou precisa confirmar a senha de novo. |
+| 403 | `ATTACHMENTS_DISABLED` / `PUBLIC_LINKS_DISABLED` / `MCP_DISABLED` | Recurso desligado nos [limites da conta](#316-administração). |
 | 403 | `FORBIDDEN_ORIGIN` | Mutação sem a origem esperada. |
 | 404 | `NOT_FOUND` | Entidade inexistente ou de outro tenant. |
 | 409 | `REVISION_CONFLICT` | Revisão desatualizada. |
@@ -54,6 +57,10 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 409 | `SORT_NOT_MANUAL` | Reordenação por posição com o projeto em ordenação automática. |
 | 409 | `OCCURRENCE_STALE` | Conclusão recorrente com `occurrenceId` que não é o aberto e não foi registrado. |
 | 409 | `LABEL_EXISTS` | Nome de etiqueta já usado na conta. |
+| 409 | `LAST_ADMIN` | A ação deixaria a instalação sem ninguém que administre. |
+| 409 | `EMAIL_TAKEN` / `INVITE_EXISTS` / `GROUP_NAME_TAKEN` | Já existe conta, convite ou grupo com esse valor. |
+| 409 | `ACCOUNT_DISABLED` / `DEFAULT_GROUP` | Link de senha para conta desativada, ou exclusão do grupo das contas novas. |
+| 410 | `LINK_EXPIRED` | Convite ou link de senha usado, cancelado, vencido ou inexistente. |
 | 410 | `PREVIEW_EXPIRED` | Token de prévia da importação vencido. |
 | 413 | `PAYLOAD_TOO_LARGE` | Arquivo ou corpo acima do limite configurado. |
 | 422 | `VALIDATION_FAILED` | Campos inválidos. `details.fieldErrors` traz `{ campo: mensagem }`. |
@@ -69,9 +76,11 @@ Contrato HTTP proposto em 17 de novembro de 2026 para o MVP descrito em [Arquite
 | 409 | `ATTACHMENT_ID_CONFLICT` | `X-Attachment-Id` já usado em outra tarefa. |
 | 411 | `LENGTH_REQUIRED` | Envio de anexo sem `Content-Length`. |
 | 413 | `ATTACHMENT_TOO_LARGE` | Anexo acima do limite. `details.maxBytes` traz o limite. |
+| 413 | `ATTACHMENT_STORAGE_FULL` | O anexo não cabe no espaço da conta. |
 | 416 | `RANGE_NOT_SATISFIABLE` | Intervalo fora do anexo. |
 | 422 | `ATTACHMENT_LIMIT` | A tarefa já tem 50 anexos. |
 | 500 | `INTERNAL_ERROR` | Falha inesperada. Mensagem genérica, sem detalhes internos. |
+| 503 | `ADMIN_UNAVAILABLE` | O servidor não tem a credencial da administração. |
 | 503 | `ATTACHMENTS_UNAVAILABLE` | O storage de anexos não responde. |
 | 503 | `SERVICE_UNAVAILABLE` | O banco de identidade ou de domínio está indisponível na checagem de saúde. |
 
@@ -186,9 +195,12 @@ A coluna Fase segue o [plano de implementação](01-architecture-and-stack.md#10
 | --- | --- | --- | --- |
 | `GET /api/health` | 1 | Sem autenticação. | `200 { "status": "ok" }` com os dois acessos ao banco disponíveis. Caso contrário, `503 SERVICE_UNAVAILABLE`. Sem detalhes internos. |
 | `GET /api/health/live` | 1 | Sem autenticação. | `200 { "status": "ok", "version": "1.1.0", "protocol": { "oldest": 1, "current": 1 } }` se o servidor HTTP responder. `version` informa a versão da instalação, e `protocol`, os [protocolos de sincronização](#312-sincronização-desktop-e-navegador) que ela aceita. Sem acesso ao banco. Usado pelo healthcheck do Docker a cada 30 segundos. |
-| `POST /api/v1/auth/login` | 1 | `{ email, password }` | `200 { user: { id, email }, mustChangePassword }` e cookie de sessão. `401 INVALID_CREDENTIALS`, `429 RATE_LIMITED`. |
+| `POST /api/v1/auth/login` | 1 | `{ email, password }` | `200 Session`, como em `GET /auth/session`, e cookie de sessão. `401 INVALID_CREDENTIALS`, `429 RATE_LIMITED`. |
 | `POST /api/v1/auth/logout` | 1 | Vazio. | `204`. Revoga só a sessão atual. |
-| `GET /api/v1/auth/session` | 1 | Vazio. | `200 { user, mustChangePassword }` ou `401`. |
+| `GET /api/v1/auth/session` | 1 | Vazio. | `200 { user: { id, email }, mustChangePassword, admin, limits, passwordNotice }` ou `401`. `limits` traz os limites em vigor, e `passwordNotice`, `{ by, at }` depois de uma senha trocada por link. |
+| `DELETE /api/v1/auth/password-notice` | | Vazio. | `204`. Dispensa o aviso. |
+| `POST /api/v1/auth/link/read` | | `{ token }`, sem sessão. | `200 { kind: "invite" \| "password", email, createdBy }` ou `410 LINK_EXPIRED`. `email` é nulo em um convite sem e-mail. |
+| `POST /api/v1/auth/link/accept` | | `{ token, password, email? }`, sem sessão. `email` só no convite sem e-mail. | `200 { email }`. Cria a conta ou troca a senha e gasta o link. Não inicia sessão. Conta no limite de tentativas. |
 | `POST /api/v1/auth/password` | 1 | `{ currentPassword, newPassword }` | `204`. Limpa `mustChangePassword` e revoga as outras sessões. `401 INVALID_CREDENTIALS` se a senha atual falhar, `422 WEAK_PASSWORD` fora da política e `422 VALIDATION_FAILED` se a nova senha for igual à atual. |
 
 - Normalizar o e-mail com `trim` e caixa baixa antes de consultar.
@@ -398,7 +410,7 @@ type TaskAttachment = {
 | `PUT /api/v1/attachments/{id}/thumbnail` | `{ thumbnail }` | `200 TaskAttachment`. A primeira miniatura fica; repetir não muda a revisão. |
 | `DELETE /api/v1/attachments/{id}` | Vazio. | `204`. |
 | `GET /api/v1/attachments/{id}/content` | `Range` opcional com um intervalo. `?download=1` força o download. | `200` ou `206` com o arquivo. |
-| `GET /api/v1/storage` | Vazio. | `200 AttachmentStorage`: total, quantidade, bytes em tarefas abertas, concluídas e de projetos arquivados, os 5 maiores anexos, `measuring` e `retentionDays`. |
+| `GET /api/v1/storage` | Vazio. | `200 AttachmentStorage`: total, quantidade, bytes em tarefas abertas, concluídas e de projetos arquivados, os 5 maiores anexos, `measuring`, `retentionDays`, `limitBytes` (nulo sem limite) e `allowed`, falso com os anexos desligados. |
 | `GET /api/v1/storage/removal?olderThanDays=` | `30`, `90`, `180` ou `365`. | `200 AttachmentRemovalPreview` com quantidade, bytes, tarefas e os maiores anexos que sairiam. |
 | `POST /api/v1/storage/removal` | `{ olderThanDays }` | `200 { count, bytes }`. Remove o que está no prazo quando a requisição roda. Sem nada no prazo, a revisão não muda. |
 | `PUT /api/v1/storage/retention` | `{ days }`, um dos prazos ou `null`. | `200 { retentionDays }`. O app remove sozinho, uma vez por hora, o que passar do prazo. |
@@ -738,9 +750,32 @@ type FocusHistory = { referenceDate: string; timezone: string; from: string; to:
 
 O servidor guarda as sessões em `domain.focus_sessions`, com a carga cifrada, RLS e revisão. A coluna `active` fica em claro para que começar uma sessão encontre a que está em andamento sem decifrar o histórico. Gravar uma sessão avança `productRevision`, entra no diário de sincronização e participa da rotação de chaves, da exportação e da importação.
 
+### 3.16 Administração
+
+Todas exigem a sessão de uma conta que administra, e, fora `unlock`, a senha confirmada nos últimos 15 minutos. Os tipos estão em [`packages/core/src/admin.ts`](../packages/core/src/admin.ts). [Regras do painel](01-architecture-and-stack.md#administração-de-contas)
+
+| Rota | Entrada | Resposta |
+| --- | --- | --- |
+| `POST /api/v1/admin/unlock` | `{ password }` | `200 { until }`. `403 INVALID_CREDENTIALS`, `429 RATE_LIMITED`. |
+| `GET /api/v1/admin/overview` | Vazio. | `200 AdminOverview`: contas, grupos, convites pendentes, `maxFileBytes` e versão. |
+| `GET /api/v1/admin/accounts/{id}` | Vazio. | `200 AdminAccountDetail`: sessões, chaves MCP e a atividade recente. |
+| `GET /api/v1/admin/accounts/{id}/events?page=` | Página a partir de 1. | `200 { events, total }`, com 8 por página. |
+| `PATCH /api/v1/admin/accounts/{id}` | Um só entre `{ groupId }`, `{ overrides }`, `{ admin }` e `{ enabled }`. | `204`. `overrides` substitui o conjunto inteiro: um limite ausente volta ao grupo. Desativar encerra sessões e chaves. |
+| `DELETE /api/v1/admin/accounts/{id}` | Vazio. | `204`. Apaga a conta e os dados dela. Os arquivos saem do storage pela fila de limpeza. |
+| `POST /api/v1/admin/accounts/{id}/password-link` | Vazio. | `201 AdminLink`, válido por 24 horas. O `token` só aparece aqui. |
+| `POST /api/v1/admin/accounts/{id}/sign-out` | Vazio. | `204`. Encerra sessões e chaves MCP. |
+| `POST /api/v1/admin/invites` | `{ email, groupId, days }`. `email` pode ser nulo, e `days` é 1, 7 ou 30. | `201 AdminLink`. |
+| `POST /api/v1/admin/invites/{id}/renew` | Vazio. | `201 AdminLink`. O link anterior deixa de valer. |
+| `DELETE /api/v1/admin/invites/{id}` | Vazio. | `204`. |
+| `POST /api/v1/admin/groups` | `{ name, attachments, storageBytes, fileBytes, mcp, publicLinks }`. Tamanho nulo é sem limite próprio. | `201 { id }`. |
+| `PATCH /api/v1/admin/groups/{id}` | Qualquer campo acima ou `{ isDefault: true }`. | `204`. |
+| `DELETE /api/v1/admin/groups/{id}` | Vazio. | `204`. As contas do grupo passam ao grupo das contas novas. |
+| `POST /api/v1/admin/events` | `{ account?, filter?, cursor? }`. É `POST` para o e-mail buscado não ir na URL. | `200 { events, next }`, com 30 por página. |
+| `GET /api/v1/admin/installation` | Vazio. | `200 AdminInstallation`: versão, banco, storage e último backup. |
+
 ## 4. Comandos administrativos
 
-A administração de contas não tem rota HTTP no MVP. Implementar como comandos locais (por exemplo, `pnpm admin <comando>`) que usam o mesmo serviço de identidade e registram quem executou, a conta, o momento e o resultado.
+Os comandos locais (`pnpm admin <comando>`) usam os mesmos serviços do painel e registram quem executou, a conta, o momento e o resultado.
 
 | Comando | Efeito |
 | --- | --- |
@@ -748,6 +783,7 @@ A administração de contas não tem rota HTTP no MVP. Implementar como comandos
 | `account:list` | Lista e-mail, estado e criação, sem conteúdo de produto. |
 | `account:reset-password --email` | Define senha provisória por prompt, marca `mustChangePassword` e revoga todas as sessões e chaves de acesso na mesma transação. |
 | `account:revoke-sessions --email` | Revoga todas as sessões e chaves de acesso. |
+| `account:grant-admin --email` e `account:revoke-admin --email` | Dá ou retira a administração da instalação. A primeira conta que administra só pode ser definida aqui. |
 | `account:disable --email` e `account:enable --email` | Bloqueia ou libera o login e revoga as sessões e as chaves de acesso ao desativar. |
 
 `pnpm attachments cleanup` remove do storage os objetos sem anexo que já venceram, de todas as contas. O app faz o mesmo a cada 5 minutos.
@@ -770,6 +806,8 @@ Senhas nunca entram em argumentos, histórico de shell, logs ou arquivos.
 | Detalhe da tarefa | `GET /tasks/{id}`, `GET /labels`, `GET /tasks/{id}/comments`, `GET /tasks/{id}/history` nas recorrentes | `PATCH /tasks/{id}`, `recurrence`, `move`, `POST /tasks` com `parentId`, `DELETE`, `POST /tasks/{id}/comments`, `PATCH` e `DELETE /comments/{id}` |
 | Criação rápida | `GET /navigation`, `GET /labels` | `POST /tasks` |
 | Busca e filtros | `GET /navigation` para os seletores | `POST /search` |
+| Administração | `GET /admin/overview`, `GET /admin/accounts/{id}`, `GET /admin/installation`, `POST /admin/events` | `POST /admin/unlock` e as demais [rotas da administração](#316-administração) |
+| Convite e nova senha por link | `POST /auth/link/read` | `POST /auth/link/accept`, `POST /auth/login` |
 | Ajustes e dados | `GET /me`, `GET /projects?status=archived` | `PATCH /preferences`, `unarchive`, `GET /export`, `import/preview`, `import/confirm`, `POST /auth/password`, `POST /auth/logout` |
 
 Ajuste de design: o botão “Reagendar” do grupo Atrasadas sugere adiamento em lote, que fica fora do MVP. A interface vai oferecer o reagendamento por tarefa, com `PATCH /tasks/{id}`.
@@ -787,4 +825,4 @@ Entregar por fase, com testes de integração em PostgreSQL real e a role de exe
 
 ## 7. Fora do MVP
 
-Não criar rotas para: prazo final, filtros salvos, lixeira ou restauração de excluídas, desfazer conclusão recorrente, adiamento em lote, arraste entre dias de Em breve, calendário, tabela, agrupamento por etiqueta ou prioridade, reordenação de projetos, cor e favoritos, lembretes, colaboração, painel administrativo web e fusão de importações. Quando entrarem, acrescentar ao contrato `v1` sem quebrar campos existentes ou abrir `/api/v2`.
+Não criar rotas para: prazo final, filtros salvos, lixeira ou restauração de excluídas, desfazer conclusão recorrente, adiamento em lote, arraste entre dias de Em breve, calendário, tabela, agrupamento por etiqueta ou prioridade, reordenação de projetos, cor e favoritos, lembretes, colaboração e fusão de importações. Quando entrarem, acrescentar ao contrato `v1` sem quebrar campos existentes ou abrir `/api/v2`.

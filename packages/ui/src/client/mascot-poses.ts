@@ -100,12 +100,16 @@ const MOODS: Partial<Record<MascotMood, Record<string, Motion>>> = {
 
 const BLINK = travel(5200, [[0], [.93], [.95, { sy: .12 }], [.97], [1]], loop);
 
-export function mascotMotions(species: Mascot, mood: MascotMood): Record<string, Motion> {
+export function mascotMotions(species: Mascot, mood: MascotMood, keepCheering = false): Record<string, Motion> {
   const motions: Record<string, Motion> = { "mc-blink": BLINK, ...MOODS[mood] };
   if (mood === "look" && species === "tux") {
     delete motions["mc-face"];
     delete motions["mc-eyes"];
     motions["mc-gaze"] = still({ x: 2, y: -1.5 });
+  }
+  // The end of the first launch goes on celebrating, as the `.onb-pet` rule on the web.
+  if (keepCheering && mood === "party") {
+    for (const part of ["mc-body", "mc-sprout", "mc-confetti-piece"]) motions[part] = { ...motions[part]!, repeats: loop };
   }
   if (mood === "yawn") {
     const drop = species === "picole" ? 1.4 : species === "pipoca" ? 2 : 3;

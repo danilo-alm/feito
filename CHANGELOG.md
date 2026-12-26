@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.1.0](https://github.com/danilo-alm/feito/compare/v1.0.0...v1.1.0) (2026-12-26)
+
+
+### What's New
+
+* add an administration panel for accounts and limits ([#73](https://github.com/danilo-alm/feito/issues/73)) ([e07ed79](https://github.com/danilo-alm/feito/commit/e07ed79e9dcaee78209e574d1a9f136707b455ab))
+* **auth:** renew active sessions on web, desktop and mobile ([#78](https://github.com/danilo-alm/feito/issues/78)) ([20d98ba](https://github.com/danilo-alm/feito/commit/20d98ba81c2d9ddc472e585af8bdf01d0b895b32))
+* **board:** hide the project icon when adding a task to a column ([#64](https://github.com/danilo-alm/feito/issues/64)) ([c406431](https://github.com/danilo-alm/feito/commit/c4064313de2f8c8fbe0eb471c6f86213bd45dc98))
+* check server compatibility by sync protocol instead of app version ([#71](https://github.com/danilo-alm/feito/issues/71)) ([0ba2872](https://github.com/danilo-alm/feito/commit/0ba28727147c504a3b168af32acd68b4ed2cd474))
+* **desktop:** keep the sidebar toggle and history arrows in a fixed place ([#61](https://github.com/danilo-alm/feito/issues/61)) ([5f455a3](https://github.com/danilo-alm/feito/commit/5f455a35583e50ade2904fc5c7afcc655d1a0ed0))
+* **desktop:** show update progress and keep downloading in the background ([#69](https://github.com/danilo-alm/feito/issues/69)) ([2f73c6b](https://github.com/danilo-alm/feito/commit/2f73c6be03470e170689e57beb12fbcb8c1faf96))
+* drag tasks to the sidebar to move them ([#68](https://github.com/danilo-alm/feito/issues/68)) ([aa35a26](https://github.com/danilo-alm/feito/commit/aa35a26f3c10c5e3049c7426fe5d709a6a46b7a5))
+* **tasks:** collapse long descriptions behind "Ver mais" ([#66](https://github.com/danilo-alm/feito/issues/66)) ([2237b7d](https://github.com/danilo-alm/feito/commit/2237b7dd7ccd3a77d18b75871a5251a3eaf8b968))
+* use Broto as the desktop and mobile app icon ([#67](https://github.com/danilo-alm/feito/issues/67)) ([10b0ef8](https://github.com/danilo-alm/feito/commit/10b0ef8d145de3c1c8143f950a7920a04fd62821))
+
+
+### Fixes
+
+* **admin:** distinguish the default group from the background pattern ([#77](https://github.com/danilo-alm/feito/issues/77)) ([53c85b5](https://github.com/danilo-alm/feito/commit/53c85b5dfd03dd1a2eb762047556d1c6ae46f126))
+* **attachments:** show the account file limit before the first upload ([#79](https://github.com/danilo-alm/feito/issues/79)) ([e5e001b](https://github.com/danilo-alm/feito/commit/e5e001bd94685b0b51d492494138f743b42675fe))
+* call the task date "Data" everywhere ([#63](https://github.com/danilo-alm/feito/issues/63)) ([6d6c386](https://github.com/danilo-alm/feito/commit/6d6c38672ca321eae0e245ad0534b61a353a2e02))
+* match the onboarding layout on every screen and keep the last step celebrating ([#74](https://github.com/danilo-alm/feito/issues/74)) ([52f8cd1](https://github.com/danilo-alm/feito/commit/52f8cd1d8ffd6b7c9f9e5153a795672299c23a41))
+* **mobile:** center the free week message and drop its day buttons ([#65](https://github.com/danilo-alm/feito/issues/65)) ([275f41e](https://github.com/danilo-alm/feito/commit/275f41e0ca8e74c0b444e740ae1d1dee974f1b20))
+* **mobile:** keep a dragged project visible past the end of its list ([#62](https://github.com/danilo-alm/feito/issues/62)) ([878f00a](https://github.com/danilo-alm/feito/commit/878f00a665952dd1e81f34436a1d6250d583f3f9))
+
 ## [1.0.0](https://github.com/danilo-alm/feito/compare/v0.17.0-beta...v1.0.0) (2026-12-19)
 
 

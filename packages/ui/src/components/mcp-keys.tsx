@@ -6,7 +6,7 @@ import type { CreatedMcpKey, McpKey } from "@feito/core/types";
 import { api } from "../client/api";
 import { commentTimeLabel } from "../client/dates";
 import { invalidate, useQuery } from "../client/store";
-import { useApp } from "./app";
+import { useAccountSession, useApp } from "./app";
 import { AGENTS, agentName, KEY_AGENTS, keyAgent, mcpErrorMessage, mcpKeysQuery, recipe, type KeyAgent, type McpAgentId } from "../client/mcp-agents";
 import { IconAlert, IconGlobe, IconPlus } from "./icons";
 import { useT } from "./language";
@@ -177,8 +177,22 @@ export function McpKeyList({ title, action, children }: { title: string; action?
   );
 }
 
+/** A administração pode desligar o MCP de uma conta. As chaves param de funcionar, e voltam se ele for religado. */
+export const useMcpBlocked = () => useAccountSession().data?.limits?.mcp === false;
+
+export function McpBlocked() {
+  const t = useT();
+  return <div className="set-card"><SettingsRow icon={<IconGlobe />} label={t("MCP desligado")}
+    hint={t("Quem administra esta instalação desligou o MCP nesta conta. As chaves que já existem não funcionam enquanto isso.")}
+    control={<span className="adm-off">{t("Desligado")}</span>} /></div>;
+}
+
 /** Endereço do servidor e chaves da conta, para assistentes em qualquer computador. */
 export function McpKeys({ origin }: { origin: string }) {
+  return useMcpBlocked() ? <McpBlocked /> : <OpenMcpKeys origin={origin} />;
+}
+
+function OpenMcpKeys({ origin }: { origin: string }) {
   const t = useT();
   const keys = useMcpKeys();
   const [creating, setCreating] = useState(false);

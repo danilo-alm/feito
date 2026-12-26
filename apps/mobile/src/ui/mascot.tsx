@@ -140,14 +140,16 @@ function attachMotion(node: XmlAST, motions: ReturnType<typeof mascotMotions>, p
   };
 }
 
-function FigureArt({ species, mood, accessory, size }: { species: Mascot; mood: MascotMood; accessory: string; size: number }) {
+function FigureArt({ species, mood, accessory, size, keepCheering }: {
+  species: Mascot; mood: MascotMood; accessory: string; size: number; keepCheering: boolean;
+}) {
   const ast = useMemo(() => {
-    const motions = mascotMotions(species, mood);
+    const motions = mascotMotions(species, mood, keepCheering);
     return parse(mascotXml(species, mood, accessory), (svg) => {
       attachMotion(svg, motions);
       return svg;
     });
-  }, [species, mood, accessory]);
+  }, [species, mood, accessory, keepCheering]);
   // The hats and the party effects go past the 80×80 box, which the web leaves visible: the native SVG clips at its
   // frame, so the drawing gets a margin around the box and spills out of the figure's place by the same amount.
   const margin = (size * PAD) / 80;
@@ -183,8 +185,8 @@ function MotionClock({ running, children }: { running: boolean; children: React.
 }
 
 /** A mascot in the shared drawing, with motion on the screen and still previews in settings. */
-export function MascotFigure({ species, mood = "idle", facing = "right", size = 64, animate = false }: {
-  species: Mascot; mood?: MascotMood; facing?: "left" | "right"; size?: number; animate?: boolean;
+export function MascotFigure({ species, mood = "idle", facing = "right", size = 64, animate = false, keepCheering = false }: {
+  species: Mascot; mood?: MascotMood; facing?: "left" | "right"; size?: number; animate?: boolean; keepCheering?: boolean;
 }) {
   const accessory = useMascotAccessory(species);
   const direction = facing === "left" ? -1 : 1;
@@ -199,7 +201,7 @@ export function MascotFigure({ species, mood = "idle", facing = "right", size = 
   return (
     <Animated.View style={{ width: size, height: size, transform: [{ scaleX }] }}>
       <MotionClock key={mood} running={animate}>
-        <FigureArt species={species} mood={mood} accessory={accessory} size={size} />
+        <FigureArt species={species} mood={mood} accessory={accessory} size={size} keepCheering={keepCheering} />
       </MotionClock>
     </Animated.View>
   );

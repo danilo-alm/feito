@@ -21,6 +21,14 @@ describe("animações do desenho do mascote", () => {
     expect(mascotPose(land["mc-body"]!, null)).toEqual(REST);
   });
 
+  it("comemora duas vezes e, no fim do primeiro acesso, sem parar", () => {
+    const party = mascotMotions("broto", "party");
+    expect(mascotPose(party["mc-body"]!, 3 * 950 + 323)).toEqual(REST);
+    const endless = mascotMotions("broto", "party", true);
+    expect(mascotPose(endless["mc-body"]!, 3 * 950 + 323)).toMatchObject({ y: -24 });
+    expect(mascotPose(endless["mc-confetti-piece"]!, 3 * 950 + 380)).toMatchObject({ opacity: 1 });
+  });
+
   it("escalona os sinais de sono", () => {
     const sleep = mascotMotions("tux", "sleep");
     expect(mascotPose(sleep["mc-z1"]!, 810)).toMatchObject({ opacity: 1 });

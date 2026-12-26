@@ -115,6 +115,11 @@ export const saveOpenBackup = async () => desktop.getStatus().active === "local"
 export const openPublicProject = (origin: string, token: string) =>
   invoke<void>("open_public_project", { origin, token });
 
+/** A senha é trocada no site do servidor, no navegador do sistema. */
+export const openPasswordPage = (origin: string) => invoke<void>("open_password_page", { origin });
+/** Novidades das versões ou guia de operação, no navegador do sistema. */
+export const openFeitoPage = (page: "releases" | "guide") => invoke<void>("open_feito_page", { page });
+
 export const openSupportPage = isTauri() ? () => invoke<void>("open_support_page") : undefined;
 
 export const appUpdate = createAppUpdate(isTauri() ? {

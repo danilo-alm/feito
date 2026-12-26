@@ -174,7 +174,7 @@ async function send(taskId: string, id: string) {
     dropUpload(taskId, id);
   } catch (error) {
     if (controller.signal.aborted) return;
-    const rejected = error instanceof ApiFailure && ["ATTACHMENT_TOO_LARGE", "ATTACHMENT_LIMIT", "VALIDATION_FAILED"].includes(error.code);
+    const rejected = error instanceof ApiFailure && ["ATTACHMENT_TOO_LARGE", "ATTACHMENT_LIMIT", "ATTACHMENTS_DISABLED", "ATTACHMENT_STORAGE_FULL", "VALIDATION_FAILED"].includes(error.code);
     const failed: Upload = { ...upload, status: rejected ? "rejected" : "failed", progress: undefined, error };
     patchUpload(taskId, id, failed);
     if (!watched.get(taskId)) failureListener?.(failed);

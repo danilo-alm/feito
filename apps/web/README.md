@@ -45,6 +45,22 @@ The other account commands run the same way: `account:list` takes no option, and
 
 Then open the configured address in your browser.
 
+## Administer from the app
+
+To manage accounts without the terminal, let your account administer the installation:
+
+```sh
+docker compose -f compose.prod.yaml --env-file ~/.config/feito/feito.env run --rm cli pnpm admin account:grant-admin --email you@example.org
+```
+
+Then choose **Administration** in the menu under your name, on the web or in the desktop app. It asks for your password and stays open for 15 minutes. There you can:
+
+- invite people with a single-use link and create links to reset a password. Feito doesn't send email: you deliver the link yourself;
+- limit attachments, storage, MCP, and public links, by group or for one account;
+- disable or delete accounts, and see what was done and the state of the server.
+
+You see each account's email, last access, and storage used, never its tasks. `account:revoke-admin` removes the permission.
+
 ## Attachments
 
 Attachments are stored encrypted in a [Garage](https://garagehq.deuxfleurs.fr/) container reachable only from the internal network. `new-env.sh` already writes its credentials. Each file can have up to 50 MiB by default (`ATTACHMENT_MAX_BYTES`, in bytes, up to 200 MiB).
