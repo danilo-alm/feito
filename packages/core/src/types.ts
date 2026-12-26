@@ -211,7 +211,7 @@ export type ProjectPage = {
 };
 
 export type Label = { id: string; revision: number; name: string; activeCount: number };
-export type Locale = "pt-BR" | "pt-PT" | "en" | "es" | "fr" | "it" | "de";
+export type Locale = "pt-BR" | "pt-PT" | "en" | "es" | "fr" | "it" | "de" | "zh";
 export type TimeFormat = "12h" | "24h";
 /** Avatares pré-feitos do perfil: os mascotes e os ícones. */
 export const AVATARS = ["broto", "novelo", "castanha", "pipoca", "picole", "tux", "livros", "codigo", "computador", "terminal", "cafe", "planta", "musica", "camera", "lua"] as const;

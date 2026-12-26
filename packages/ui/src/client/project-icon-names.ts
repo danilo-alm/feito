@@ -437,6 +437,23 @@ const PORTUGAL: Record<string, string> = {
   lamp: "Candeeiro", "glass-cocktail": "Cocktail", "thumb-up": "Gosto", mailbox: "Caixa do correio", "pig-money": "Mealheiro",
 };
 
+// Nomes em chinês para os ícones mais comuns; os demais usam o inglês como reserva.
+const CHINESE: Record<string, string> = {
+  hash: "井号", folder: "文件夹", star: "星标", heart: "心形", flag: "旗帜", bookmark: "书签",
+  target: "目标", bulb: "灯泡", rocket: "火箭", trophy: "奖杯", bolt: "闪电", fire: "火焰",
+  calendar: "日历", clock: "时钟", hourglass: "沙漏", alarm: "闹钟", bell: "铃铛", checklist: "清单",
+  "list-check": "待办", inbox: "收件箱", archive: "归档", box: "盒子", circle: "圆形", square: "方形",
+  triangle: "三角形", hexagon: "六边形", asterisk: "星号", spiral: "螺旋", briefcase: "公文包",
+  users: "用户", "credit-card": "银行卡", "toilet-paper": "卫生纸", fridge: "冰箱", database: "数据库",
+  "address-book": "通讯录", shirt: "衬衫", headphones: "耳机", magnet: "磁铁", lamp: "台灯",
+  "glass-cocktail": "鸡尾酒", "thumb-up": "点赞", mailbox: "邮箱", "pig-money": "存钱罐",
+  bus: "公交车", train: "火车", truck: "卡车", tent: "帐篷", ticket: "票",
+  "gas-station": "加油站", mouse: "鼠标", key: "钥匙", lock: "锁", home: "家", "map-pin": "位置",
+  camera: "相机", music: "音乐", book: "书", "device-mobile": "手机", "device-laptop": "笔记本",
+  sun: "太阳", moon: "月亮", cloud: "云", umbrella: "雨伞", "ice-cream": "冰淇淋", coffee: "咖啡",
+  "ball-tennis": "网球", "ball-basketball": "篮球", dumbbell: "哑铃", stopwatch: "秒表",
+};
+
 export type ProjectIconEntry = { value: ProjectIcon; tabler: string; names: Record<Locale, string>; search: string };
 export type ProjectIconGroup = { label: string; icons: ProjectIconEntry[] };
 
@@ -448,7 +465,7 @@ export const PROJECT_ICON_GROUPS: ProjectIconGroup[] = SOURCE.map(({ label, rows
   icons: rows.trim().split("\n").map((row) => {
     const [key, pt, en, es, fr, it, de, terms] = row.split("|");
     const [value, tabler = value] = key.split("=");
-    const names = { "pt-BR": pt, "pt-PT": PORTUGAL[value] ?? pt, en, es, fr, it, de };
+    const names = { "pt-BR": pt, "pt-PT": PORTUGAL[value] ?? pt, en, es, fr, it, de, zh: CHINESE[value] ?? en };
     return { value: value as ProjectIcon, tabler, names, search: fold(` ${[value, ...Object.values(names), terms].join(" ")}`) };
   }),
 }));

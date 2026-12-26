@@ -12,7 +12,7 @@ const timezone = z.string().min(1).max(128).refine((value) => {
 });
 
 // Novos idiomas entram só no fim da lista; documentos sem `locale` usam o idioma padrão.
-export const locales = ["pt-BR", "pt-PT", "en", "es", "fr", "it", "de"] as const satisfies readonly Locale[];
+export const locales = ["pt-BR", "pt-PT", "en", "es", "fr", "it", "de", "zh"] as const satisfies readonly Locale[];
 // Layout das agendas Hoje e Em breve; ausente, vale a Lista.
 const agendaLayout = z.enum(["list", "board", "calendar", "table"]).optional();
 const accent = z.union([z.enum(ACCENTS), z.custom<HexAccent>(isHexAccent).transform((value) => value.toLowerCase() as HexAccent)]);
