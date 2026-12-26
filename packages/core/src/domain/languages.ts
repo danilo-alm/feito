@@ -11,4 +11,5 @@ export const languages: readonly { value: Locale; label: string }[] = [
   { value: "de", label: "Deutsch" },
   { value: "ja", label: "日本語" },
   { value: "pl", label: "Polski" },
+  { value: "zh", label: "简体中文" },
 ];

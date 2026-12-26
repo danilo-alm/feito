@@ -18,6 +18,7 @@ const loaders: Record<DeferredLocale, () => Promise<{ default: Catalog }>> = {
   de: () => import("../i18n/de.json"),
   ja: () => import("../i18n/ja.json"),
   pl: () => import("../i18n/pl.json"),
+  zh: () => import("../i18n/zh.json"),
 };
 const pending = new Map<Locale, Promise<void>>();
 const STORAGE_KEY = "feito:locale";
@@ -70,6 +71,7 @@ export function matchLocale(tags: readonly string[]): Locale | undefined {
     const [language, ...subtags] = tag.toLowerCase().split("-");
     // Fora do Brasil, as variantes regionais do português seguem a norma europeia.
     if (language === "pt") return subtags.some((subtag) => subtag.length === 2 && subtag !== "br") ? "pt-PT" : "pt-BR";
+    if (language === "zh" && !subtags.includes("hans") && subtags.some((tag) => ["hant", "tw", "hk", "mo"].includes(tag))) continue;
     const locale = locales.find((value) => value === language);
     if (locale) return locale;
   }
