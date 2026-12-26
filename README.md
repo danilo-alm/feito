@@ -40,4 +40,4 @@ Run `pnpm dev:landing` from the repository root to open the landing page at [htt
 
 ## License
 
-[GNU General Public License v3.0](LICENSE).
+[GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE).
