@@ -64,11 +64,7 @@ export function dateLabel(date: string, reference: string) {
   if (diff === 0) return t("Hoje");
   if (diff === 1) return t("Amanhã");
   if (diff === -1) return t("Ontem");
-  const { year, month, day } = parts(date);
-  const base = portuguese()
-    ? `${WEEKDAYS[weekday(date)]} ${day} ${MONTHS[month - 1]}`
-    : `${weekdayShort(date)} ${day} ${localMonth(date)}`;
-  return year === parts(reference).year ? base : `${base} ${year}`;
+  return shortDate(date, parts(date).year !== parts(reference).year);
 }
 
 /** Formata HH:mm sem converter a hora civil para outro fuso. */
@@ -138,9 +134,12 @@ export function longDate(date: string) {
 }
 
 /** "Qua 18 nov" */
-export function shortDate(date: string) {
-  const { month, day } = parts(date);
-  return portuguese() ? `${WEEKDAYS[weekday(date)]} ${day} ${MONTHS[month - 1]}` : `${weekdayShort(date)} ${day} ${localMonth(date)}`;
+export function shortDate(date: string, withYear = false) {
+  const { year, month, day } = parts(date);
+  const label = weekdayShort(date);
+  if (getLocale() === "ja") return `${withYear ? year + "年" : ""}${month}月${day}日（${label}）`;
+  const base = `${label} ${day} ${portuguese() ? MONTHS[month - 1] : localMonth(date)}`;
+  return withYear ? `${base} ${year}` : base;
 }
 
 export function dayParts(date: string) {
@@ -149,12 +148,14 @@ export function dayParts(date: string) {
 
 export function monthTitle(date: string) {
   const { year, month } = parts(date);
+  if (getLocale() === "ja") return formats().monthTitle.format(utc(date));
   if (!portuguese()) return capitalize(formats().monthTitle.format(utc(date)));
   return `${MONTHS_LONG[month - 1][0].toUpperCase()}${MONTHS_LONG[month - 1].slice(1)} de ${year}`;
 }
 
 /** "Dezembro 2026" ou só "Dezembro": cabeçalho do calendário na folha. */
 export function monthHeading(date: string, withYear = true) {
+  if (getLocale() === "ja" && withYear) return monthTitle(date);
   const { year, month } = parts(date);
   const name = portuguese() ? capitalize(MONTHS_LONG[month - 1]) : capitalize(formats().monthLong.format(utc(date)));
   return withYear ? `${name} ${year}` : name;
@@ -353,6 +354,7 @@ export function periodRange(mode: "week" | "month", date: string): { from: strin
 
 /** "Nov 2026" */
 export function monthShort(date: string, withYear = true) {
+  if (getLocale() === "ja" && withYear) return monthTitle(date);
   const { year, month } = parts(date);
   const name = portuguese() ? `${MONTHS[month - 1][0].toUpperCase()}${MONTHS[month - 1].slice(1)}` : capitalize(localMonth(date));
   return withYear ? `${name} ${year}` : name;
@@ -485,6 +487,25 @@ const LEXICONS: Record<Exclude<Locale, "pt-BR" | "pt-PT">, Lexicon> = {
         ["ago", "agosto"], ["set", "sett", "settembre"], ["ott", "ottobre"], ["nov", "novembre"], ["dic", "dicembre"]],
     ),
   },
+  ja: {
+    phrases: { "今日": "hoje", "明日": "amanha", "明後日": "depois de amanha", "週末": "fim de semana", "来週": "proxima semana" },
+    inDays: /^(\d{1,3})日後$/,
+    next: /^来週の?(.+)$/,
+    words: names(
+      [["日曜", "日曜日"], ["月曜", "月曜日"], ["火曜", "火曜日"], ["水曜", "水曜日"], ["木曜", "木曜日"], ["金曜", "金曜日"], ["土曜", "土曜日"]],
+      Array.from({ length: 12 }, (_, index) => [`${index + 1}月`]),
+    ),
+  },
+  pl: {
+    phrases: { dzis: "hoje", dzisiaj: "hoje", jutro: "amanha", pojutrze: "depois de amanha", weekend: "fim de semana", "przyszły tydzien": "proxima semana" },
+    inDays: /^za (\d{1,3}) (?:dzien|dni)$/,
+    next: /^(?:nastepn[ay]|przyszł[ay]) (\S+)$/,
+    words: names(
+      [["niedziela", "niedziele"], ["poniedziałek"], ["wtorek"], ["sroda", "srode"], ["czwartek"], ["piatek"], ["sobota", "sobote"]],
+      [["styczen", "stycznia"], ["luty", "lutego"], ["marzec", "marca"], ["kwiecien", "kwietnia"], ["maj", "maja"], ["czerwiec", "czerwca"],
+        ["lipiec", "lipca"], ["sierpien", "sierpnia"], ["wrzesien", "wrzesnia"], ["pazdziernik", "pazdziernika"], ["listopad", "listopada"], ["grudzien", "grudnia"]],
+    ),
+  },
   de: {
     phrases: {
       heute: "hoje", morgen: "amanha", ubermorgen: "depois de amanha",
@@ -509,10 +530,15 @@ function localizedDueInput(input: string, locale: Locale) {
     // "25th", "1er", "25." e "1º" viram só o número; datas numéricas como "25.12." perdem o ponto final.
     .replace(/\b(\d{1,2})(?:st|nd|rd|th|er|e)\b/g, "$1").replace(/^(\d{1,2})\. (?=\D)/, "$1 ").replace(/(\d)\.$/, "$1");
   if (lexicon.phrases[text]) return lexicon.phrases[text];
+  if (locale === "ja") {
+    if (Object.hasOwn(lexicon.words, text)) return lexicon.words[text];
+    const date = /^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日?$/.exec(text);
+    if (date) return [date[3], Number(date[2]), date[1]].filter(Boolean).join("/");
+  }
   const days = lexicon.inDays.exec(text);
   if (days) return `em ${days[1]} dias`;
   const next = lexicon.next?.exec(text);
   if (next && lexicon.words[next[1]] && WEEKDAY_PT.includes(lexicon.words[next[1]])) return `proxima ${lexicon.words[next[1]]}`;
-  text = text.replace(/[a-z]+/g, (word) => Object.hasOwn(lexicon.words, word) ? lexicon.words[word] : word);
+  text = text.replace(/[a-zł]+/g, (word) => Object.hasOwn(lexicon.words, word) ? lexicon.words[word] : word);
   return text.replace(/^(\d{1,2}) (?:de|di) /, "$1 ").replace(/ (?:de|di) (\d{4})$/, " $1");
 }
