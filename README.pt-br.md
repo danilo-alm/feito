@@ -42,4 +42,4 @@ Na raiz do repositório, rode `pnpm dev:landing` e acesse a landing page em [htt
 
 [GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE).
 
-A [permissão adicional para a App Store e o Google Play](COPYING.stores) vale para o material cujos titulares de direitos a concederam.
+O Feito inclui uma [permissão adicional para a App Store e o Google Play](COPYING.stores). Ao enviar uma [contribuição](CONTRIBUTING.md), você concede a mesma permissão nos termos da seção 7 da AGPLv3.
