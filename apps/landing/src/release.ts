@@ -28,6 +28,9 @@ export type GitHubRelease = {
   assets: { name: string; browser_download_url: string; digest?: string | null }[];
 };
 
+/** `desktop-vX.Y.Z`, ou `vX.Y.Z` até a última versão compartilhada com o servidor. */
+const tagPrefix = /^(?:desktop-)?v(?=\d+\.\d+\.\d+)/;
+
 /** Os instaladores reconhecidos, na ordem da tabela; sem nenhum, não há o que oferecer. */
 export function parseRelease(data: GitHubRelease): Release | null {
   const installers = INSTALLERS.flatMap(({ kind, pattern }) => {
@@ -37,15 +40,15 @@ export function parseRelease(data: GitHubRelease): Release | null {
     return [{ kind, file: asset.name, url: asset.browser_download_url, sha256 }];
   });
   if (!installers.length) return null;
-  return { version: data.tag_name.replace(/^v/, ""), url: data.html_url, publishedAt: data.published_at, installers };
+  return { version: data.tag_name.replace(tagPrefix, ""), url: data.html_url, publishedAt: data.published_at, installers };
 }
 
 /**
  * A versão a oferecer, numa lista do GitHub da mais nova para a mais antiga: a última estável com instaladores e,
- * sem nenhuma, a última beta. Releases fora do padrão vX.Y.Z, como a fixa `updater`, ficam de fora.
+ * sem nenhuma, a última beta. As do servidor, as do mobile e as fixas do atualizador ficam de fora.
  */
 export function pickRelease(list: GitHubRelease[]): Release | null {
-  const versions = list.filter((item) => !item.draft && /^v\d+\.\d+\.\d+/.test(item.tag_name));
+  const versions = list.filter((item) => !item.draft && tagPrefix.test(item.tag_name));
   const first = (stable: boolean) => versions.filter((item) => !item.prerelease === stable).map(parseRelease).find(Boolean) ?? null;
   return first(true) ?? first(false);
 }

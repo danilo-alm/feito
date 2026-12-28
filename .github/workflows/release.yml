@@ -1,0 +1,117 @@
+name: Release
+
+# Servidor, desktop e mobile têm versões separadas. "Run workflow" abre ou atualiza o PR de release do app
+# escolhido, e cada push na main atualiza os que estiverem abertos. O merge do PR cria a tag <app>-vX.Y.Z e a
+# release no GitHub; a tag server-v* publica as imagens e faz o deploy, e a desktop-v* gera os instaladores.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: O que lançar
+        required: true
+        type: choice
+        options: [server, desktop, mobile]
+      version:
+        description: Versão X.Y.Z. Em branco, sai dos commits desde a última release do app
+        required: false
+        type: string
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: release-prepare
+      cancel-in-progress: false
+    steps:
+      # PRs e tags criados com o GITHUB_TOKEN não disparam outros workflows, então este usa um token próprio.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Abrir ou atualizar os PRs de release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          APP: ${{ inputs.app }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          open=$(gh pr list --state open --base main --limit 200 --json headRefName,isCrossRepository,number,title \
+            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | test("^release/(server|desktop|mobile)$")))]')
+          for app in ${APP:-$(jq -r '.[].headRefName | ltrimstr("release/")' <<< "$open")}; do
+            branch="release/$app"
+            number=$(jq -r --arg branch "$branch" '.[] | select(.headRefName == $branch) | .number' <<< "$open")
+            proposed=$(jq -r --arg branch "$branch" '.[] | select(.headRefName == $branch) | .title | split(" ") | last' <<< "$open")
+            git switch --quiet --force-create "$branch" origin/main
+            node scripts/release.mjs apply "$app" --version "$VERSION" --at-least "$proposed" > "$RUNNER_TEMP/plan.json"
+            version=$(jq -r '.version // empty' "$RUNNER_TEMP/plan.json")
+            if [[ -z "$version" ]]; then
+              echo "::notice::Nada a lançar em $app desde $(jq -r .base "$RUNNER_TEMP/plan.json")."
+              continue
+            fi
+            title="chore(release): $app $version"
+            {
+              jq -r .notes "$RUNNER_TEMP/plan.json"
+              printf '\n---\nO merge deste PR cria a tag `%s-v%s` e publica a versão. Ele se atualiza a cada push na main.\n' "$app" "$version"
+            } > "$RUNNER_TEMP/body.md"
+            git add --all
+            git commit --quiet --message "$title"
+            git push --quiet --force origin "$branch"
+            if [[ -n "$number" ]]; then
+              gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -f title="$title" -F body=@"$RUNNER_TEMP/body.md"
+            else
+              gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          done
+
+  tag:
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.merged
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && contains(fromJSON('["release/server", "release/desktop", "release/mobile"]'), github.head_ref)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+
+      # Só o desktop fica como "Latest" no GitHub: é para lá que o README manda quem procura um instalador.
+      - name: Criar a tag e a release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          BRANCH: ${{ github.head_ref }}
+          COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          app="${BRANCH#release/}"
+          version=$(node scripts/release.mjs version "$app")
+          tag="$app-v$version"
+          node scripts/release.mjs check "$tag"
+          node scripts/release.mjs notes "$app" > "$RUNNER_TEMP/notes.md"
+          latest=false
+          if [[ "$app" == desktop ]]; then latest=true; fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "$(node scripts/release.mjs name "$app") $version" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest="$latest"

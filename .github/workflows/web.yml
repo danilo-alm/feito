@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta']
+    tags: ['server-v[0-9]+.[0-9]+.[0-9]+']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,12 +32,15 @@ jobs:
 
       - name: Verificar versão da release
         if: github.ref_type == 'tag'
-        run: node scripts/check-release-version.mjs
+        run: node scripts/release.mjs check "$GITHUB_REF_NAME"
 
       # O typecheck web também cobre a suíte Playwright que importa código do desktop.
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm --filter @feito/web typecheck
+
+      # O mobile não tem workflow próprio e depende dos mesmos pacotes.
+      - run: pnpm --filter @feito/mobile typecheck
 
       # PostgreSQL 18 e Garage descartáveis, com segredos gerados nesta execução.
       - name: Subir PostgreSQL e Garage e migrar
@@ -229,20 +232,6 @@ jobs:
         run: |
           [[ "${{ needs.checks.result }}" == success && "${{ needs.desktop-ui.result }}" == success && "${{ needs.e2e.result }}" == success ]]
 
-  # Cada push na main atualiza o PR de release do release-please; o merge desse PR cria a tag
-  # vX.Y.Z, e o push da tag publica as imagens da versão e faz o deploy. Usa um token próprio:
-  # PRs e tags criados com o GITHUB_TOKEN não disparam outros workflows.
-  release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: googleapis/release-please-action@v4
-        with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-
   publish:
     # Os pushes da main e de tags de versão passam pelos testes antes de publicar.
     if: github.event_name == 'push'
@@ -275,21 +264,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # latest acompanha a release mais nova publicada no GitHub, como a landing: a estável, ou a
-      # beta enquanto não houver estável. Tags sem release, uma tag antiga reenviada ou uma beta
-      # depois da primeira estável não movem latest.
+      # latest acompanha a release mais nova do servidor no GitHub. Tags sem release ou uma tag antiga
+      # reenviada não movem latest.
       - id: channel
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 \
-            --json tagName,isPrerelease \
-            --jq '.[] | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-beta)?$")) | "\(.isPrerelease) \(.tagName)"')
-          stable=$(printf '%s\n' "$releases" | awk '$1 == "false" { print $2 }')
-          all=$(printf '%s\n' "$releases" | awk 'NF { print $2 }')
-          newest=$(printf '%s\n' "${stable:-$all}" | sort -V | tail -n 1)
+          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 \
+            --json tagName --jq '.[].tagName | select(test("^server-v[0-9]+\\.[0-9]+\\.[0-9]+$"))' | sort -V | tail -n 1)
           if [ "$TAG" = "$newest" ]; then latest=true; else latest=false; fi
           echo "latest=$latest (mais nova: ${newest:-nenhuma})"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
@@ -302,7 +286,7 @@ jobs:
           tags: |
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ steps.channel.outputs.latest == 'true' }}
-            type=semver,pattern={{version}},enable=${{ github.ref_type == 'tag' }}
+            type=match,pattern=server-v(.*),group=1,enable=${{ github.ref_type == 'tag' }}
             type=sha,format=long
 
       - uses: docker/build-push-action@v6
@@ -340,8 +324,8 @@ jobs:
             cd /srv/feito
             git fetch --quiet origin main --tags
             git merge --ff-only "$FEITO_COMMIT"
-            # As imagens da versão saem sem o "v" da tag: v0.14.0-beta publica 0.14.0-beta.
-            FEITO_VERSION=${FEITO_TAG#v}
+            # As imagens saem só com a versão: server-v1.2.0 publica 1.2.0.
+            FEITO_VERSION=${FEITO_TAG#server-v}
             env_file="$HOME/.config/feito/feito.env"
             if grep -q '^FEITO_VERSION=' "$env_file"; then
               sed -i "s/^FEITO_VERSION=.*/FEITO_VERSION=$FEITO_VERSION/" "$env_file"

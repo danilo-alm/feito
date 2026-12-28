@@ -43,6 +43,8 @@ describe("versão lida na build", () => {
     expect(pickRelease([updater, beta, release("v1.2.0-beta", true)])?.version).toBe("1.3.0-beta");
     expect(pickRelease([{ ...release("v1.5.0", false), draft: true }, beta])?.version).toBe("1.3.0-beta");
     expect(pickRelease([updater])).toBeNull();
+    // Servidor e mobile têm versões próprias, sem instaladores do desktop.
+    expect(pickRelease([release("server-v3.0.0", false), release("mobile-v2.0.0", false), release("desktop-v1.6.0", false), release("v1.2.0", false)])?.version).toBe("1.6.0");
   });
 });
 

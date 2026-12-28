@@ -56,7 +56,7 @@ export function updaterManifest({ tag, repo, notes, date, targets }) {
     if (!targets[target]) throw new Error(`Faltam os pacotes assinados de ${target}.`);
   }
   return {
-    version: tag.replace(/^v/, ""),
+    version: tag.replace(/^desktop-v/, ""),
     ...(notes?.trim() ? { notes: notes.trim() } : {}),
     pub_date: date,
     // Campo próprio do Feito: o app só instala a versão nova depois que o servidor conhece este protocolo.
