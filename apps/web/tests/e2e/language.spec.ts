@@ -66,8 +66,11 @@ test.describe("rolagem do menu de idiomas", () => {
     const extent = await dialog.evaluate((node) => node.scrollHeight - node.clientHeight);
     expect(extent).toBeGreaterThan(0);
     const before = await scrollY(page);
-    await swipeUp(page, x, y);
-    await expect.poll(scrollTop).toBe(extent);
+    // A lista cresce a cada idioma: um só gesto pode não chegar ao fim.
+    await expect(async () => {
+      await swipeUp(page, x, y);
+      expect(await scrollTop()).toBe(extent);
+    }).toPass();
     await swipeUp(page, x, y);
     expect(await scrollY(page)).toBe(before);
 
