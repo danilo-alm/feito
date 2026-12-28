@@ -103,7 +103,7 @@ docker compose -f compose.prod.yaml --env-file "$FEITO_ENV" up -d --wait
 
 `FEITO_ORIGIN` é o endereço HTTPS usado pelo navegador. `FEITO_HTTPS_PORT` define a porta HTTPS publicada pelo Compose. Inclua a porta em `FEITO_ORIGIN` quando o navegador acessá-la diretamente, como em `https://localhost:3000`.
 
-Com um domínio público e as portas 80 e 443 acessíveis, o Caddy obtém o certificado via ACME. Com `localhost` ou um IP, o certificado vem da CA interna. O Next.js e o PostgreSQL não publicam portas no host. O contêiner da aplicação roda com sistema de arquivos somente leitura, sem capabilities, e tem healthcheck em `/api/health/live` a cada 30 segundos. Essa checagem verifica apenas se o servidor HTTP responde, sem consultar o banco. O Docker pode considerar o app saudável mesmo com o banco indisponível. Para diagnóstico e validação da instalação, `/api/health` continua verificando os dois acessos ao banco e retorna `503` se algum falhar.
+Com um domínio público e as portas 80 e 443 acessíveis, o Caddy obtém o certificado via ACME. Com `localhost` ou um IP, o certificado vem da CA interna. O Next.js não publica portas no host, e o PostgreSQL só publica no loopback ([acesso ao banco](#acesso-ao-banco)). O contêiner da aplicação roda com sistema de arquivos somente leitura, sem capabilities, e tem healthcheck em `/api/health/live` a cada 30 segundos. Essa checagem verifica apenas se o servidor HTTP responde, sem consultar o banco. O Docker pode considerar o app saudável mesmo com o banco indisponível. Para diagnóstico e validação da instalação, `/api/health` continua verificando os dois acessos ao banco e retorna `503` se algum falhar.
 
 #### Atrás de outro proxy
 
@@ -117,9 +117,27 @@ feito.example.org {
 }
 ```
 
+#### Acesso ao banco
+
+Os dois Compose de produção publicam o PostgreSQL só em `127.0.0.1:5434` do servidor. Quem está dentro dele conecta direto; de outra máquina, só por túnel SSH. A porta não aparece na rede nem na internet. `POSTGRES_HOST_PORT` no arquivo de ambiente troca o número quando a 5434 já está em uso; o endereço é sempre o loopback. O `POSTGRES_PORT` que o `new-env.sh` grava vale só para o desenvolvimento.
+
+No servidor, com `psql` instalado nele:
+
+```sh
+psql -h 127.0.0.1 -p 5434 -U postgres -d feito
+```
+
+De outra máquina, abra o túnel e aponte o cliente (DBeaver, por exemplo) para `127.0.0.1:5434`:
+
+```sh
+ssh -N -L 5434:127.0.0.1:5434 usuario@servidor
+```
+
+A senha do `postgres` é a `POSTGRES_BOOTSTRAP_PASSWORD` do arquivo de ambiente. É um superusuário, que ignora a RLS e pode alterar qualquer dado. O conteúdo das tarefas continua cifrado no banco.
+
 ### Produção com Cloudflare Tunnel
 
-O [`compose.prod.tunnel.yaml`](../compose.prod.tunnel.yaml) estende os serviços do `compose.prod.yaml`, incluindo o PostgreSQL interno, e troca o Caddy pelo `cloudflared`. Nenhum serviço publica portas no host. Os dois arquivos usam o projeto `feito` e o mesmo volume `pgdata`: para passar de um para o outro, suba o novo com `--remove-orphans`, e os dados são mantidos.
+O [`compose.prod.tunnel.yaml`](../compose.prod.tunnel.yaml) estende os serviços do `compose.prod.yaml`, incluindo o PostgreSQL interno, e troca o Caddy pelo `cloudflared`. A única porta no host é a do PostgreSQL, no loopback ([acesso ao banco](#acesso-ao-banco)). Os dois arquivos usam o projeto `feito` e o mesmo volume `pgdata`: para passar de um para o outro, suba o novo com `--remove-orphans`, e os dados são mantidos.
 
 O arquivo de ambiente precisa, além do que o `new-env.sh` gera, de `CLOUDFLARE_TUNNEL_TOKEN` com o token do conector do túnel. `FEITO_ORIGIN` é o domínio público, por exemplo `https://feito.example.org`.
 

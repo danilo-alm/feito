@@ -6,7 +6,7 @@
   "trust": [
     {
       "b": "Código aberto",
-      "p": "Licença GPL-3.0"
+      "p": "Licença AGPL-3.0"
     },
     {
       "b": "Sem conta e sem e-mail",
@@ -135,7 +135,7 @@
   "faq": [
     {
       "q": "É de graça?",
-      "a": "Sim. O Feito é código aberto, sob a licença GPL-3.0, e não tem versão paga. Se quiser, dá para apoiar o projeto pelo app."
+      "a": "Sim. O Feito é código aberto, sob a licença AGPL-3.0, e não tem versão paga. Se quiser, dá para apoiar o projeto pelo app."
     },
     {
       "q": "Preciso de um servidor?",
@@ -308,7 +308,7 @@
   "c1": "# Instalar",
   "c2": "# Criar a primeira conta",
   "repo": "Código no GitHub",
-  "license": "Licença GPL-3.0",
+  "license": "Licença AGPL-3.0",
   "releases": "Versões",
   "langLabel": "Idioma",
   "themeLabel": "Tema",

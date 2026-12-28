@@ -78,13 +78,16 @@ describe("compose.prod.tunnel.yaml", () => {
 
   const services = () => project().services;
 
-  it("coloca o cloudflared na mesma rede do app e não publica portas no host", () => {
+  it("coloca o cloudflared na mesma rede do app e só publica o PostgreSQL, no loopback", () => {
     writeEnv();
     const { postgres, app, cloudflared, migrate, cli } = services();
 
     // O 502 vinha de uma Service URL em 127.0.0.1, que dentro de um contêiner aponta para ele mesmo.
-    for (const service of [postgres, app, cloudflared, migrate, cli]) {
+    expect(postgres.ports).toEqual([expect.objectContaining({ host_ip: "127.0.0.1", published: "5434", target: 5432 })]);
+    for (const service of [app, cloudflared, migrate, cli]) {
       expect(service.ports ?? []).toEqual([]);
+    }
+    for (const service of [postgres, app, cloudflared, migrate, cli]) {
       expect(service.network_mode).toBeUndefined();
     }
     expect(Object.keys(cloudflared.networks ?? {})).toEqual(Object.keys(app.networks ?? {}));

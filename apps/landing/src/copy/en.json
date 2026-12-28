@@ -6,7 +6,7 @@
   "trust": [
     {
       "b": "Open source",
-      "p": "GPL-3.0 license"
+      "p": "AGPL-3.0 license"
     },
     {
       "b": "No account, no email",
@@ -135,7 +135,7 @@
   "faq": [
     {
       "q": "Is it free?",
-      "a": "Yes. Feito is open source under the GPL-3.0 license, and there’s no paid version. If you like, you can support the project from the app."
+      "a": "Yes. Feito is open source under the AGPL-3.0 license, and there’s no paid version. If you like, you can support the project from the app."
     },
     {
       "q": "Do I need a server?",
@@ -308,7 +308,7 @@
   "c1": "# Install",
   "c2": "# Create the first account",
   "repo": "Code on GitHub",
-  "license": "GPL-3.0 license",
+  "license": "AGPL-3.0 license",
   "releases": "Releases",
   "langLabel": "Language",
   "themeLabel": "Theme",
