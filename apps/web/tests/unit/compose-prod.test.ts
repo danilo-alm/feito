@@ -77,6 +77,18 @@ describe("compose.prod.yaml", () => {
     expect(environment.FEITO_CADDY_SITE).toBe("site-behind-proxy");
   });
 
+  it("publica o PostgreSQL só no loopback, na 5434 ou na porta escolhida", () => {
+    const published = (overrides: Record<string, string> = {}) =>
+      (services(overrides).postgres as Service & { ports: Port[] }).ports;
+
+    expect(published()).toEqual([expect.objectContaining({ host_ip: "127.0.0.1", published: "5434", target: 5432 })]);
+    // O POSTGRES_PORT do new-env.sh é do desenvolvimento e não muda a porta de produção.
+    expect(published({ POSTGRES_PORT: "5432" })).toEqual([expect.objectContaining({ published: "5434" })]);
+    expect(published({ POSTGRES_HOST_PORT: "6543" })).toEqual([
+      expect.objectContaining({ host_ip: "127.0.0.1", published: "6543" }),
+    ]);
+  });
+
   it("usa latest por padrão e fixa todas as imagens do Feito em FEITO_VERSION", () => {
     const images = (overrides?: Record<string, string>) => {
       const { app, migrate, backup } = services(overrides);

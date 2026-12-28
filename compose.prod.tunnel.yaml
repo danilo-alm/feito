@@ -6,7 +6,8 @@
 # O projeto e o volume do banco são os mesmos: use um dos dois arquivos por vez.
 # O cloudflared alcança o Next.js pela rede do Compose.
 # Na rota do Tunnel (Public Hostname), use a Service URL http://app:3000.
-# Nenhum serviço publica portas no host: o HTTPS público termina na Cloudflare.
+# O HTTPS público termina na Cloudflare. A única porta no host é a do PostgreSQL, só em 127.0.0.1
+# (veja compose.prod.yaml).
 #
 # Além das variáveis do compose.prod.yaml, o arquivo de ambiente precisa de:
 #   CLOUDFLARE_TUNNEL_TOKEN  token do conector do Tunnel
