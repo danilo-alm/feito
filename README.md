@@ -41,3 +41,5 @@ Run `pnpm dev:landing` from the repository root to open the landing page at [htt
 ## License
 
 [GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE).
+
+Feito includes an [additional permission for the Apple App Store and Google Play](COPYING.stores). By submitting a [contribution](CONTRIBUTING.md), you grant the same permission under section 7 of the AGPLv3.

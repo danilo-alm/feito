@@ -1,0 +1,23 @@
+Feito mobile app distribution permission under GNU AGPL version 3, section 7
+
+The Feito maintainer grants this permission for all existing material
+in Feito that the maintainer is authorized to license on these terms.
+Anyone submitting a contribution for inclusion in Feito grants this
+permission for that contribution upon submission.
+
+These grants permit anyone to distribute Feito and modified versions in object
+code form through the Apple App Store and Google Play, and permits Apple
+and Google to redistribute those copies through their respective stores.
+
+For those distributions, you may accept and pass on mandatory store terms
+and use mandatory store distribution mechanisms even where they conflict
+with sections 3 and 10 of the GNU AGPL version 3, solely to the extent
+necessary to distribute the app through that store.
+
+All other obligations remain in effect, including providing the license,
+preserving required notices, making Corresponding Source available under
+section 6 and complying with section 13 where applicable. This permission
+does not limit the rights granted under the GNU AGPL to the source code.
+
+This permission applies only to material whose copyright holders have
+granted it. It does not change the licenses of third-party dependencies.
