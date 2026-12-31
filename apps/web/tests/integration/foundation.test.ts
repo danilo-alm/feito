@@ -8,14 +8,15 @@ import { POST as changePassword } from "@/app/api/v1/auth/password/route";
 import { GET as session } from "@/app/api/v1/auth/session/route";
 import { GET as pullReplica } from "@/app/api/v1/desktop-sync/route";
 import { GET as me } from "@/app/api/v1/me/route";
+import { GET as productEvents } from "@/app/api/v1/product-events/route";
 import { PATCH as patchPreferences } from "@/app/api/v1/preferences/route";
 import { createAuth } from "@/server/auth/better-auth";
 import { hashPassword } from "@/server/auth/password";
 import { MAX_INVOCATIONS, unwrapDek } from "@/server/crypto/envelope";
 import { connectDatabase } from "@/server/db/client";
-import { account, dekUsage, preferences, projects, tasks, tenantKeys, tenants, user } from "@/server/db/schema";
+import { account, dekUsage, preferences, projects, session as sessions, tasks, tenantKeys, tenants, user } from "@/server/db/schema";
 import { createTask, getTask } from "@/server/services/tasks";
-import { withTenant } from "@/server/db/tenant";
+import { advanceProductRevision, lockTenant, withTenant } from "@/server/db/tenant";
 import { getRuntime } from "@/server/runtime";
 import { administerAccount, createAccount, listAccounts } from "@/server/services/admin";
 import { replacePassword } from "@/server/services/identity";
@@ -246,6 +247,54 @@ describe("Phase 1 HTTP contract", () => {
       expect((await readMe(renewed[0])).status).toBe(401);
     } finally {
       clock.mockRestore();
+    }
+  });
+
+  it("accepts the previous credential until its successor is renewed, however long the lost reply was", async () => {
+    const { id, cookie } = await onboard();
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    const later = async (seconds: number) => {
+      clock.mockReturnValue(start + seconds * 1_000);
+      // The database keeps its own clock: move the last rotation to the past instead.
+      await admin.db.update(sessions).set({ updatedAt: sql`now() - interval '1 day'` }).where(eq(sessions.userId, id));
+    };
+    try {
+      await later(901);
+      const lost = cookieFrom(await readMe(cookie));
+      await later(90_000);
+      const retried = await readMe(cookie);
+      expect(retried.status).toBe(200);
+      const delivered = cookieFrom(retried);
+      expect(delivered.split("~")[1]).toEqual(lost.split("~")[1]);
+      expect((await readMe(delivered)).status).toBe(200);
+
+      await later(91_000);
+      expect((await readMe(delivered)).status).toBe(200);
+      await expectError(await readMe(cookie), 401, "UNAUTHENTICATED");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps the session when the event stream outlives its access token", async () => {
+    const { id, tenantId, cookie } = await onboard();
+    const response = await productEvents(request("/api/v1/product-events", { cookie }));
+    const reader = response.body!.getReader();
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    try {
+      await reader.read();
+      clock.mockReturnValue(start + 901_000);
+      await withTenant(runtime.db, tenantId, async (tx) => {
+        await advanceProductRevision(tx, await lockTenant(tx, tenantId));
+      });
+      expect((await reader.read()).done).toBe(false);
+      await admin.db.update(sessions).set({ updatedAt: sql`now() - interval '1 minute'` }).where(eq(sessions.userId, id));
+      expect((await readMe(cookie)).status).toBe(200);
+    } finally {
+      clock.mockRestore();
+      await reader.cancel();
     }
   });
 

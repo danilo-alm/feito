@@ -97,6 +97,24 @@ impl ServerSessions {
         Ok(())
     }
 
+    /// Keeps the cookie renewed by a reply that ran outside the session lock, unless a sign-out or
+    /// another reply replaced the one it was sent with. The server still accepts the previous
+    /// cookie, so a failure here does not fail the request.
+    async fn keep_renewed(&self, origin: &str, sent: &HeaderValue, response: &reqwest::Response) {
+        if response.status() == StatusCode::UNAUTHORIZED {
+            return;
+        }
+        let Ok(cookie) = received_session(response.headers()) else {
+            return;
+        };
+        let mut state = self.state.lock().await;
+        if matches!(state.cookies.get(origin), Some(Some(current)) if current == sent) {
+            let _ = self
+                .update_cookie(&mut state, origin.to_owned(), Some(cookie))
+                .await;
+        }
+    }
+
     async fn cookie(
         &self,
         state: &mut SessionState,
@@ -541,20 +559,25 @@ pub async fn server_request(
     }
     let response = request.send().await.map_err(|_| CONNECTION_ERROR)?;
     let status = response.status();
-    let replacement = if is_login && status == StatusCode::OK {
+    let login_cookie = if is_login && status == StatusCode::OK {
         Some(received_session(response.headers())?)
-    } else if !is_public
+    } else {
+        None
+    };
+    // Kept before the body, which may fail to arrive.
+    if !is_public
         && !is_login
         && !is_logout
         && status != StatusCode::UNAUTHORIZED
         && response.headers().contains_key(SET_COOKIE)
     {
-        Some(received_session(response.headers())?)
-    } else {
-        None
-    };
+        let cookie = received_session(response.headers())?;
+        sessions
+            .update_cookie(&mut state, origin.clone(), Some(cookie))
+            .await?;
+    }
     let result = read_response(response).await?;
-    if let Some(cookie) = replacement {
+    if let Some(cookie) = login_cookie {
         sessions
             .update_cookie(&mut state, origin, Some(cookie))
             .await?;
@@ -590,12 +613,13 @@ async fn send_attachment(
         .request(method, url)
         .header(ORIGIN, &origin)
         .header(CACHE_CONTROL, "no-store")
-        .header(COOKIE, cookie)
+        .header(COOKIE, &cookie)
         .timeout(ATTACHMENT_TIMEOUT);
     let response = prepare(request)
         .send()
         .await
         .map_err(|_| CONNECTION_ERROR)?;
+    sessions.keep_renewed(&origin, &cookie, &response).await;
     Ok(Some(response))
 }
 
@@ -854,10 +878,11 @@ async fn stream_product_events(
         .header(ORIGIN, &origin)
         .header(ACCEPT, "text/event-stream")
         .header(CACHE_CONTROL, "no-store")
-        .header(COOKIE, cookie)
+        .header(COOKIE, &cookie)
         .send()
         .await
         .map_err(|_| CONNECTION_ERROR)?;
+    sessions.keep_renewed(&origin, &cookie, &response).await;
     let content_type = response
         .headers()
         .get(CONTENT_TYPE)
@@ -1025,6 +1050,62 @@ mod tests {
             let sessions = open_sessions();
             let mut state = sessions.state.lock().await;
             assert!(sessions.cookie(&mut state, origin).await.unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn keeps_a_renewed_cookie_only_while_its_session_is_still_current() {
+        let dir = tempfile::tempdir().unwrap();
+        let origin = "https://feito.example.com";
+        let reply = |status: u16, token: &str| {
+            reqwest::Response::from(
+                tauri::http::Response::builder()
+                    .status(status)
+                    .header(
+                        SET_COOKIE,
+                        format!("{SESSION_COOKIE}={token}; Secure; HttpOnly; Path=/"),
+                    )
+                    .body(Vec::<u8>::new())
+                    .unwrap(),
+            )
+        };
+        let header = |token: &str| cookie_header(token.as_bytes()).unwrap();
+
+        tauri::async_runtime::block_on(async {
+            let sessions = ServerSessions::new(WorkspaceStore::new_dev(dir.path().into()));
+            let write = async |value: Option<&str>| {
+                let value = value.map(|token| Zeroizing::new(token.as_bytes().to_vec()));
+                let mut state = sessions.state.lock().await;
+                sessions
+                    .update_cookie(&mut state, origin.into(), value)
+                    .await
+                    .unwrap();
+            };
+            let current = async || {
+                let mut state = sessions.state.lock().await;
+                sessions.cookie(&mut state, origin).await.unwrap()
+            };
+
+            write(Some("first")).await;
+            sessions
+                .keep_renewed(origin, &header("first"), &reply(401, "refused"))
+                .await;
+            assert_eq!(current().await, Some(header("first")));
+            sessions
+                .keep_renewed(origin, &header("first"), &reply(200, "second"))
+                .await;
+            assert_eq!(current().await, Some(header("second")));
+
+            // Late replies to an older cookie, or after a sign-out, change nothing.
+            sessions
+                .keep_renewed(origin, &header("first"), &reply(200, "late"))
+                .await;
+            assert_eq!(current().await, Some(header("second")));
+            write(None).await;
+            sessions
+                .keep_renewed(origin, &header("second"), &reply(200, "late"))
+                .await;
+            assert_eq!(current().await, None);
         });
     }
 

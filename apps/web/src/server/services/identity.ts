@@ -84,11 +84,10 @@ export async function lockedIdentity(tx: Transaction, userId: string, lock: "sha
 }
 
 // A second tab may already have rotated this credential while this request was in flight.
-async function concurrentRefresh(tx: Transaction, id: string, nextHash: string) {
-  const [recent] = await tx.select({ id: session.id }).from(session).where(and(
-    eq(session.id, id), eq(session.token, nextHash), gt(session.updatedAt, sql`now() - interval '30 seconds'`),
-  ));
-  return !!recent;
+async function alreadyRotated(tx: Transaction, id: string, nextHash: string) {
+  const [rotated] = await tx.select({ id: session.id }).from(session)
+    .where(and(eq(session.id, id), eq(session.token, nextHash)));
+  return !!rotated;
 }
 
 export async function withSession<T>(
@@ -121,19 +120,20 @@ export async function withSession<T>(
     if (current.mustChangePassword && !options.allowProvisional) {
       throw new ApiError(403, "PASSWORD_CHANGE_REQUIRED", "Altere a senha para continuar.");
     }
+    const previous = digest(active.refresh);
+    const next = successor(config.secret, active.refresh);
+    // The reply with the renewed cookie may never have arrived (event stream, sleep, lost connection), so the
+    // previous secret keeps recovering its successor, with no deadline, until that successor is itself renewed.
+    const superseded = valid.token === digest(next);
     // A copied JWT alone cannot be paired with an arbitrary renewal secret.
-    if (!active.expired && valid.token !== digest(active.refresh)) throw unauthenticated();
-    if (active.expired) {
-      const next = successor(config.secret, active.refresh);
+    if (valid.token !== previous && !superseded) throw unauthenticated();
+    if (active.expired || superseded) {
       const tokens = issue(config.secret, valid.id, current.id, next);
-      const previous = digest(active.refresh);
-      if (valid.token === previous) {
+      if (!superseded) {
         const rotated = await tx.update(session).set({
           token: tokens.hash, updatedAt: sql`now()`, expiresAt: sql`now() + ${lifetime} * interval '1 second'`,
         }).where(and(eq(session.id, valid.id), eq(session.token, previous))).returning({ id: session.id });
-        if (!rotated.length && !await concurrentRefresh(tx, valid.id, tokens.hash)) throw unauthenticated();
-      } else if (!await concurrentRefresh(tx, valid.id, tokens.hash)) {
-        throw unauthenticated();
+        if (!rotated.length && !await alreadyRotated(tx, valid.id, tokens.hash)) throw unauthenticated();
       }
       replacement = tokens.cookie;
     }
